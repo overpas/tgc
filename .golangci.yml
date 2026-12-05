@@ -12,6 +12,8 @@ linters:
     - gomodguard
     - wsl
   settings:
+    lll:
+      line-length: 100
     depguard:
       rules:
         main:
