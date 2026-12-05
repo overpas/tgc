@@ -9,7 +9,7 @@ for that version until a test repeats it.
 
 | Spike | Question | Result |
 |---|---|---|
-| a | Can a program sign in as a user, create a group, add a bot and link the group into a Community? | Works for the sign-in, the group, the bot and the creation of a Community. The link of more chats and the deletion of a Community are not yet run. |
+| a | Can a program sign in as a user, create a group, add a bot and link the group into a Community? | Works. |
 | b | Can a mod take a prompt from outside and submit it as the owner? | Works in a terminal session and in a desktop app session. |
 | c | Does a permission hook work together with the permission dialog? | Works for a refusal from each side. An approval is not yet run. |
 | d | Can a background service start Claude Code with no sign-in error? | Works. |
@@ -35,8 +35,20 @@ for that version until a test repeats it.
   of the Community.
 - The creation of a Community with the private chat of a bot as its first chat failed with the
   server error CHAT_SAVE_PMC_FAILED. The cause is not known.
-- Open: the link of a second group, the link of the private chat of the bot, the removal of a
-  link and the deletion of a Community.
+- The link of a second group into the Community works. The link of the private chat of the bot
+  works with no message to the bot before it.
+- The Community reports each linked chat with a visible mark. The first chat had the mark. The
+  group and the bot chat that the program linked later did not have it, because the program did
+  not ask for it. What the mark changes for the owner in the Telegram app is not measured.
+- The removal of a link works. A Community with no chat stays in the account, and a deletion
+  call removes it.
+- A Community whose only chat was a group was no longer in the account after the deletion of
+  that group. If Telegram removed it or the user did is not known.
+- An assumption for the design: because the one attempt with the bot chat as the first chat
+  failed, the setup creates a group first, creates the Community with it, and then links the bot
+  chat.
+- Open: the limit of creations for each day, the meaning of the visible mark, and the view of the
+  result in the Telegram app.
 
 ## Spike b: a prompt through a mod
 
