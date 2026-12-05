@@ -1,0 +1,5 @@
+.claude/worktrees/
+.demos/
+build/feature-factory/
+build/impact-analysis/
+__pycache__/

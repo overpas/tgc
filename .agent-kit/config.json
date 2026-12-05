@@ -1,0 +1,94 @@
+{
+  "gates": [],
+  "uiGates": [],
+  "integrity": {
+    "protected": [],
+    "coderProtected": [],
+    "codeSuffixes": []
+  },
+  "devices": {},
+  "demo": {
+    "platforms": {}
+  },
+  "impact": {
+    "scoring": {
+      "importance": {
+        "I": {
+          "factor": 5,
+          "label": "Database, storage, encryption, keys, auth, lock, secrets"
+        },
+        "II": {
+          "factor": 3,
+          "label": "Navigation, architecture, DI, build config, docs and guidelines, new user-facing functionality"
+        },
+        "III": {
+          "factor": 2,
+          "label": "Change or removal of existing user-facing functionality"
+        },
+        "IV": {
+          "factor": 1,
+          "label": "Other code: helpers, resources, test tags"
+        }
+      },
+      "kinds": {
+        "creation": {
+          "factor": 1.0,
+          "label": "New functionality"
+        },
+        "change": {
+          "factor": 0.6,
+          "label": "Update or removal of existing behavior"
+        },
+        "refactor": {
+          "factor": 0.1,
+          "label": "Refactoring, behavior unchanged"
+        }
+      },
+      "thresholds": {
+        "modules": {
+          "medium": 5,
+          "high": 10,
+          "label": "Blast radius: modules changed"
+        },
+        "files": {
+          "medium": 20,
+          "high": 100,
+          "label": "Blast radius: code files, tests included"
+        },
+        "lines": {
+          "medium": 1000,
+          "high": 5000,
+          "label": "Blast radius: code lines (added + deleted), tests included"
+        },
+        "impact": {
+          "medium": 50,
+          "high": 500,
+          "label": "Impact sum"
+        },
+        "dependencies": {
+          "medium": 1,
+          "high": 3,
+          "label": "New dependency groups"
+        }
+      },
+      "security_floor": {
+        "enabled": true,
+        "importance": "I",
+        "kind": "change",
+        "minimum": "Medium"
+      },
+      "anomalies": {
+        "per_lines": 1000,
+        "min": 5,
+        "max": 5
+      }
+    },
+    "paths": {
+      "moduleMarkers": []
+    }
+  },
+  "docs": {
+    "codeSuffixes": []
+  },
+  "preCommit": []
+}

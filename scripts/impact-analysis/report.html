@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge impact report</title>
+<style>
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#17202b; --muted:#5b6675; --line:#dde2e8; --accent:#2f5d8a;
+  --code-bg:#eef1f5; --add:#e3f3e6; --del:#fbe7e7; --addfg:#1d6b33; --delfg:#9b2c2c;
+  --high:#b42318; --high-bg:#fde8e6; --med:#a15c00; --med-bg:#fdf0d9; --low:#1f7a44; --low-bg:#e2f4ea;
+  --display:system-ui,-apple-system,"Segoe UI",sans-serif; --body:system-ui,-apple-system,"Segoe UI",sans-serif; --mono:ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12171d; --surface:#1a2129; --fg:#e4e9ef; --muted:#9aa6b4; --line:#2c3642; --accent:#7fa8d1;
+  --code-bg:#202933; --add:#183322; --del:#3a1d1f; --addfg:#8fd6a5; --delfg:#f0a3a3;
+  --high:#ff8a7a; --high-bg:#3d1c19; --med:#f2b765; --med-bg:#3a2c14; --low:#79d39d; --low-bg:#173325; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12171d; --surface:#1a2129; --fg:#e4e9ef; --muted:#9aa6b4; --line:#2c3642; --accent:#7fa8d1;
+  --code-bg:#202933; --add:#183322; --del:#3a1d1f; --addfg:#8fd6a5; --delfg:#f0a3a3;
+  --high:#ff8a7a; --high-bg:#3d1c19; --med:#f2b765; --med-bg:#3a2c14; --low:#79d39d; --low-bg:#173325; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55;margin:0}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:20px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.2}
+h1{font-size:1.6rem} h2{font-size:1.22rem} h3{font-size:1.02rem}
+p{margin:0;max-width:74ch}
+.muted,.note{color:var(--muted)} .note{font-size:.84rem}
+.eyebrow{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+code,.mono{font-family:var(--mono);font-size:.86em}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:grid;gap:12px;min-width:0}
+.sev{display:inline-flex;font-weight:600;font-size:.76rem;letter-spacing:.06em;text-transform:uppercase;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.sev.high{color:var(--high);background:var(--high-bg)} .sev.medium{color:var(--med);background:var(--med-bg)} .sev.low{color:var(--low);background:var(--low-bg)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.88rem;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:6px;align-content:start;min-width:0;border-top-width:4px}
+.tile.high{border-top-color:var(--high)} .tile.medium{border-top-color:var(--med)} .tile.low{border-top-color:var(--low)}
+.tile .big{font-family:var(--display);font-size:1.6rem;font-variant-numeric:tabular-nums}
+.tile .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+tr.dim td{color:var(--muted)}
+.mods{display:grid;gap:6px}
+details.mod{border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0}
+details.mod>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr auto auto;gap:4px 14px;align-items:center;padding:8px 12px}
+details.mod>summary::-webkit-details-marker{display:none}
+details.mod>summary .nm{font-family:var(--mono);font-size:.86rem;min-width:0;overflow-wrap:anywhere}
+details.mod>summary .nm::before{content:"\25B8  ";color:var(--muted)}
+details.mod[open]>summary .nm::before{content:"\25BE  "}
+details.mod>summary .cnt{color:var(--muted);font-size:.82rem;white-space:nowrap}
+details.mod>summary .sc{font-weight:600;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.share{grid-column:1/-1;height:4px;border-radius:2px;background:var(--code-bg);overflow:hidden}
+.share i{display:block;height:100%;background:var(--accent)}
+details.mod .scroll{border-top:1px solid var(--line)}
+td.path{font-family:var(--mono);font-size:.8rem;overflow-wrap:anywhere}
+.anom{display:grid;gap:8px;padding:14px 0;border-top:1px solid var(--line)}
+.anom:first-child{border-top:0;padding-top:0}
+.anom .head{display:flex;gap:10px;align-items:baseline}
+.anom .n{color:var(--accent);font-weight:600}
+pre{margin:0;background:var(--code-bg);border-radius:6px;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:.8rem;line-height:1.5}
+pre span{display:block;white-space:pre}
+pre .added{background:var(--add);color:var(--addfg)} pre .deleted{background:var(--del);color:var(--delfg)} pre .context{color:var(--muted)}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script id="impact-data" type="application/json">__IMPACT_DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById("impact-data").textContent);
+const S=D.settings;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=n=>(Math.round(n*10)/10).toLocaleString("en-US");
+const sev=l=>`<span class="sev ${l.toLowerCase()}">${esc(l)}</span>`;
+const short=h=>esc(h.slice(0,8));
+const range=t=>`&lt;${fmt(t.medium)} · ${fmt(t.medium)}–&lt;${fmt(t.high)} · ≥${fmt(t.high)}`;
+const b=D.blast, imp=D.impact, dep=D.dependencies;
+const top=D.groups.length?D.groups[0].score||1:1;
+const nFiles=D.groups.reduce((s,g)=>s+g.files.length,0);
+
+const groups=D.groups.map((g,i)=>{
+  const tests=g.files.filter(f=>f.test).length;
+  const rows=g.files.map(f=>`<tr><td class="path">${esc(f.path.startsWith(g.name+"/")?f.path.slice(g.name.length+1):f.path)}${f.judged?"":' <span class="muted">(unjudged)</span>'}</td><td class="num">+${f.added} −${f.deleted}</td><td>${esc(f.level)} ${esc(f.label)}${f.test?" (test)":""}</td><td>${esc(f.kind)} ${S.kinds[f.kind].factor}</td><td class="num">${fmt(f.score)}</td></tr>`).join("");
+  return `<details class="mod"${i===0?" open":""}><summary><span class="nm">${esc(g.name)}</span><span class="cnt">${g.files.length} files${tests?`, ${tests} of them tests`:""}</span><span class="sc">${fmt(g.score)}</span><span class="share"><i style="width:${Math.max(0,100*g.score/top)}%"></i></span></summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Lines</th><th>Importance</th><th>Kind</th><th class="num">Score</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}).join("");
+
+const deps=dep.items.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Version</th><th>Counted</th><th>Reason</th><th>Purpose</th></tr></thead><tbody>${dep.items.map(d=>`<tr><td><code>${esc(d.name)}</code></td><td>${esc(d.version)}</td><td>${d.counted?"Yes":"No"}</td><td>${esc(d.reason)}</td><td>${esc(d.purpose||"")}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">No new dependencies and no version changes.</p>`;
+
+const anoms=D.anomalies.map((a,i)=>`<div class="anom"><div class="head"><span class="n">${i+1}</span><b>${esc(a.title)}</b></div><p>${esc(a.text)}</p>${a.file?`<code>${esc(a.file)}</code>`:""}${(a.snippet&&a.snippet.length)?`<pre>${a.snippet.map(l=>`<span class="${esc(l.type)}">${esc(l.text)}</span>`).join("")}</pre>`:""}</div>`).join("")||`<p class="muted">Nothing stands out.</p>`;
+const checked=D.checked.map(c=>`<p class="note"><b>Checked, not an anomaly:</b> ${esc(c)}</p>`).join("");
+
+const imps=Object.entries(S.importance).map(([k,v])=>`<tr><td>${esc(k)} · ${esc(v.label)}</td><td class="num">${v.factor}</td></tr>`).join("");
+const kinds=Object.entries(S.kinds).map(([k,v])=>`<tr><td>${esc(k)} · ${esc(v.label)}</td><td class="num">${v.factor}</td></tr>`).join("");
+const ths=Object.values(S.thresholds).map(t=>`<tr><td>${esc(t.label)}</td><td class="num">${fmt(t.medium)}</td><td class="num">${fmt(t.high)}</td></tr>`).join("");
+const fl=S.security_floor, an=S.anomalies;
+
+document.title="Merge impact report"+(D.meta.title?": "+D.meta.title:"");
+document.getElementById("app").innerHTML=`
+<header style="display:grid;gap:10px">
+  <span class="eyebrow">Impact analysis · overall = impact, raised one step at most</span>
+  <div class="meta"><span>Base <code>${short(D.meta.base)}</code></span><span>Head <code>${short(D.meta.head)}</code></span></div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h1>${esc(D.meta.title||"Merge impact")}</h1><span><span class="eyebrow" style="margin-right:6px">Overall</span>${sev(D.overall)}</span></div>
+  <p>${esc(D.meta.summary)}</p>
+  ${D.unjudged?`<p class="note">${D.unjudged} files have no judgment. They use the suggestion of the script.</p>`:""}
+</header>
+<div class="tiles">
+  <div class="tile ${b.level.toLowerCase()}"><div class="row"><span class="eyebrow">Blast radius</span>${sev(b.level)}</div><div class="big">${b.modules.value} / ${b.modules.total}</div><div class="muted">modules changed · ${fmt(b.files.value)} code files · ${fmt(b.lines.value)} code lines</div></div>
+  <div class="tile ${imp.level.toLowerCase()}"><div class="row"><span class="eyebrow">Impact</span>${sev(imp.level)}</div><div class="big">${fmt(imp.value)}</div><div class="muted">high from ${fmt(S.thresholds.impact.high)} · ${imp.top_share}% from level ${esc(imp.top_importance)} files${imp.floor_applied?" · raised by the security floor":""}</div></div>
+  <div class="tile ${dep.level.toLowerCase()}"><div class="row"><span class="eyebrow">New dependencies</span>${sev(dep.level)}</div><div class="big">${dep.count} ${dep.count===1?"group":"groups"}</div><div class="muted">${dep.items.filter(d=>d.counted).map(d=>"<code>"+esc(d.name)+"</code>").join(", ")||"none"}</div></div>
+</div>
+<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3>Impact by module</h3><span class="note">${D.groups.length} modules and folders · ${nFiles} files · sorted by score</span></div><div class="mods">${groups}</div></div>
+<div class="panel"><h3>Blast radius</h3><div class="scroll"><table><thead><tr><th>Measure</th><th class="num">Value</th><th>Low · Medium · High</th><th>Level</th></tr></thead><tbody>
+<tr><td>Modules changed</td><td class="num">${b.modules.value} of ${b.modules.total}</td><td>${range(S.thresholds.modules)}</td><td>${sev(b.modules.level)}</td></tr>
+<tr><td>Code files</td><td class="num">${fmt(b.files.value)}</td><td>${range(S.thresholds.files)}</td><td>${sev(b.files.level)}</td></tr>
+<tr><td>Code lines (+${fmt(b.lines.added)} −${fmt(b.lines.deleted)})</td><td class="num">${fmt(b.lines.value)}</td><td>${range(S.thresholds.lines)}</td><td>${sev(b.lines.level)}</td></tr>
+<tr class="dim"><td>Of which tests: files · lines</td><td class="num">${b.tests.files} · ${fmt(b.tests.lines)}</td><td>included above</td><td></td></tr></tbody></table></div><p class="note">Blast radius takes the highest of its three measures. Docs are not counted.</p></div>
+<div class="panel"><h3>New dependencies</h3>${deps}</div>
+<div class="panel"><h3>Anomalies <span class="muted" style="font-weight:400;font-size:.9rem">· ${D.anomalies.length} of up to ${D.anomaly_count}</span></h3><div>${anoms}</div>${checked}</div>
+<div class="panel"><h2>Settings</h2><p class="note">Read-only. The values come from the impact scoring of .agent-kit/config.json.</p>
+<div class="set"><div class="scroll"><table><thead><tr><th>Importance</th><th class="num">Factor</th></tr></thead><tbody>${imps}</tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Kind</th><th class="num">Factor</th></tr></thead><tbody>${kinds}</tbody></table></div></div>
+<div class="scroll"><table><thead><tr><th>Measure</th><th class="num">Medium from</th><th class="num">High from</th></tr></thead><tbody>${ths}</tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Rule</th><th>Value</th></tr></thead><tbody>
+<tr><td>Security floor</td><td>${fl.enabled?`on: level ${esc(fl.importance)} with kind ${esc(fl.kind)} makes impact at least ${esc(fl.minimum)}`:"off"}</td></tr>
+<tr><td>Anomalies</td><td>one per ${fmt(an.per_lines)} code lines, min ${an.min}, max ${an.max}</td></tr></tbody></table></div></div>`;
+</script>
+</body>
+</html>

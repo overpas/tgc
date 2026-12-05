@@ -1,0 +1,69 @@
+---
+name: setup
+description: Set up the agent kit in a project after copier copy - fill the stubs, write the verification gates, make the lint strict, install the pre-commit hook and commit. Only the user can run it, together with /edit-guidelines.
+disable-model-invocation: true
+---
+
+# Setup
+
+This skill fills the kit stubs of a project, so that the feature factory gets a working
+verification. It does the mechanical work and asks the user only for the decisions.
+
+## Rules
+
+- Run only when the user typed `/edit-guidelines /setup`, because the guard allows edits to the
+  stubs only in that turn. Without `/edit-guidelines`, tell the user to type it and stop.
+- Ask only with AskUserQuestion, because a new message from the user ends the turn and locks the
+  stubs again. At most three question rounds, and each question has a "(Recommended)" option. The
+  user's answers are the yes that `/edit-guidelines` asks for before an edit.
+- If the guard denies a write, stop and tell the user to type `/edit-guidelines /setup` again. The
+  scan shows what is still open, so a new run continues from there.
+- Keep the output small: no step narration, no config dumps, no file lists. Tell the user only a
+  decision to make or a result.
+- Apply the defaults of [references/defaults.md](references/defaults.md). Change a default only
+  when the user selects another option.
+
+## 1. Scan
+
+- Run `python3 scripts/setup/setup.py scan --json`. It gives the open items, the file suffixes,
+  the test folders, the hook state and the drift.
+- Read the build files, the linter configs, the CI files and the test folders that it points at.
+  Find the stack, the linters, the test commands and the conventions of the code.
+
+## 2. Ask
+
+Each round holds 1-4 questions. Skip a question when the scan answers it.
+
+1. Static analysis: the linters and their strictest preset, with a baseline for the current
+   findings. If the project has no linter, the standard linter of the stack.
+2. Tests: the layer of each test command (unit, integration, e2e). For a layer with no tests,
+   offer one small passing sample test and its command.
+3. Demo: skip (recommended), or the e2e capture command of each platform.
+
+## 3. Write
+
+- Write a plan file in the scratchpad and run
+  `python3 scripts/setup/setup.py apply <plan>`. It writes the gates, the integrity and docs values
+  of `.agent-kit/config.json`, the Project, Setup and Verification sections of AGENTS.md, and
+  installs the pre-commit hook. The plan format is in the defaults reference.
+- If `apply` reports a hook of the project, add a call to `.agent-kit/hooks/pre-commit` to it.
+- Write the lint config, its baseline and the sample tests that the user accepted.
+- Exclude `.claude/` from each linter, because `.claude/workflows/` holds workflow scripts with a
+  top-level `return`, not modules.
+- Fill `.agent-kit/demo.md`: the answers of round 3, or "None." for each item.
+- Fill the code-conventions skill from the conventions that the code shows. Keep it short and put
+  long parts in its `references/`.
+
+## 4. Check and commit
+
+- Run `python3 scripts/setup/setup.py verify`. Fix a failure that the setup caused. Report each
+  other failure to the user.
+- Run `python3 scripts/setup/setup.py scan`. Each line that it prints is an open item, so continue
+  until it prints nothing.
+- Commit on the session branch.
+
+## 5. Report
+
+At most four points, so that the user sees only what to act on: the levels and their gates in one
+line each, the open work for the user (a failing gate, a missing test layer, a device), and the
+branch.
