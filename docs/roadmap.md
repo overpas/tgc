@@ -33,7 +33,7 @@ This stage brings in the Telegram account of the owner. It splits the remaining 
 
 | # | Feature | Intent | Needs |
 |---|---|---|---|
-| 4 | Connect a Telegram account | The owner runs the setup, scans a QR code and types the two-step password. tgc keeps the sign-in safe, lets the owner choose or create the Community, and makes the bot or takes a bot that the owner gives. An uninstall command reverses each step. | 3, spike a |
+| 4 | Connect a Telegram account | The owner runs the setup, scans a QR code and types the two-step password. tgc keeps the sign-in safe, creates the Community with no question to the owner, and makes the bot or takes a bot that the owner gives. An uninstall command reverses each step. | 3, spike a |
 | 5 | Start a session from the Main chat | The owner sends a "new session" command in the Main chat and chooses a folder. A new chat with the bot appears in the Community, and the conversation with that session runs there. | 4 |
 | 6 | Many sessions and their end | The owner can list the sessions, see their state and close one. The chat of an ended session leaves the Community, and tgc deletes it after a set time. tgc obeys the limits of Telegram and knows its sessions after a restart. | 5 |
 | 7 | Run in the background | tgc starts when the owner logs in to the Mac and keeps running. The setup registers it and the uninstall removes it. | 6, spike d |

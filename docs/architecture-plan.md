@@ -123,7 +123,8 @@ So: **one executable + one embedded mod**.
 1. Have ready: a Mac with Claude Code installed and signed in; Telegram on the phone.
 2. Install `tgc` (one file).
 3. Run `tgc setup`: scan the QR code from Telegram Settings → Devices → enter the two-step
-   password if set → pick the existing "Claude Code" Community or create one.
+   password if set. tgc then creates the "Claude Code" Community by itself; a later setup uses
+   the Community that tgc created before.
 4. Open Telegram: the Community has a Main chat. Start Claude on the Mac and its chat appears, or
    send `/new` in Main.
 
@@ -196,7 +197,7 @@ supports. Expected shape (from memory, not verified in this research):
 
 ## Suggested build order
 - **M0 spikes** (each a throwaway program, decides go/no-go): (a) gotd QR login, create
-  supergroup, add bot, link into the existing Community, measure `FLOOD_WAIT`; (b) mod receiving
+  supergroup, add bot, link into a Community that the program creates, measure `FLOOD_WAIT`; (b) mod receiving
   an external trigger and calling `$.prompt.submit` in terminal *and* desktop; (c)
   `PermissionRequest` hook racing the terminal dialog; (d) spawned `claude -p` authenticating
   under a LaunchAgent (keychain access).
