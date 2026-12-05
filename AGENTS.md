@@ -96,17 +96,33 @@ writing rules, but it may keep names, versions and dated facts when they are the
   allow the edit for one turn.
 <!-- agent-kit:end -->
 
-## Project
-
-- <The rules of this project that the kit block does not cover, or remove this section.>
-
 ## Setup
 
-- <The tools to install on a new machine, and the pre-commit hook:
-  `git config core.hooksPath .agent-kit/hooks`.>
+- Go, at the version that `go.mod` names.
+- golangci-lint, for the static analysis gate and the pre-commit hook: `brew install golangci-lint`.
+- Python 3, for the kit scripts and hooks.
+- The pre-commit hook: `git config core.hooksPath .agent-kit/hooks`.
 
 ## Verification
 
-<The verification levels and their commands, as headed sections: "L1: Static analysis", "L2:
-Project tests" (unit, integration, e2e) and "L3: Setup tests". `/setup` writes them with the gates
-of `.agent-kit/config.json`, and the feature factory applies them when it chooses the gates.>
+The gates of `.agent-kit/config.json` run these levels in this order, so that the cheap checks fail
+first.
+
+### L1: Static analysis
+
+- `golangci-lint run ./...`, when code changed.
+- `go mod tidy -diff`, when code changed.
+
+### L2: Project tests
+
+A testing pyramid: many fast unit tests, fewer integration tests, few e2e tests. Integration and e2e
+tests run only after static analysis and unit tests pass, because they are slow.
+
+- Unit: `go test -race ./...`, when code changed.
+- Integration: none yet.
+- E2E: `go test -count=1 -tags=e2e ./e2e/...`, when user-facing behavior changed.
+
+### L3: Setup tests
+
+- `python3 -m unittest discover -s scripts/tests`, when scripts/, .claude/hooks/, .claude/workflows/
+  or .agent-kit/ changed.

@@ -1,0 +1,54 @@
+version: "2"
+
+run:
+  build-tags:
+    - e2e
+
+linters:
+  default: all
+  disable:
+    # Deprecated: exhaustruct_v5, gomodguard_v2 and wsl_v5 replace them and stay on.
+    - exhaustruct
+    - gomodguard
+    - wsl
+    # Duplicate: cyclop measures the same cyclomatic complexity with a lower limit and stays on.
+    - gocyclo
+  settings:
+    cyclop:
+      max-complexity: 20
+    lll:
+      line-length: 100
+    depguard:
+      rules:
+        main:
+          # Each dependency is a decision: add a module here in the change that adds it to go.mod.
+          list-mode: strict
+          files:
+            - $all
+          allow:
+            - $gostd
+            - github.com/overpas/tgc
+  exclusions:
+    presets:
+      # AGENTS.md forbids comments in code, so the rules that demand doc comments are off.
+      - comments
+    rules:
+      # The testing conventions forbid helper functions in tests and accept duplication there.
+      - path: _test\.go$
+        linters:
+          - dupl
+          - funlen
+    paths:
+      - \.claude
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  exclusions:
+    paths:
+      - \.claude
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
