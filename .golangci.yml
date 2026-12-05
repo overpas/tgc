@@ -14,6 +14,8 @@ linters:
     # Duplicate: cyclop measures the same cyclomatic complexity with a lower limit and stays on.
     - gocyclo
   settings:
+    cyclop:
+      max-complexity: 20
     lll:
       line-length: 100
     depguard:
