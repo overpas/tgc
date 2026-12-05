@@ -26,6 +26,12 @@ linters:
     presets:
       # AGENTS.md forbids comments in code, so the rules that demand doc comments are off.
       - comments
+    rules:
+      # The testing conventions forbid helper functions in tests and accept duplication there.
+      - path: _test\.go$
+        linters:
+          - dupl
+          - funlen
     paths:
       - \.claude
 

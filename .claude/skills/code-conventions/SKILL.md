@@ -1,6 +1,6 @@
 ---
 name: code-conventions
-description: MANDATORY for any work on this project. Invoke this skill FIRST, before reading code, planning or answering, whenever the task touches the project - new functionality, bug fixes, refactoring, tests, reviews, design decisions, build files, scripts or resources. It holds the conventions every change must meet.
+description: MANDATORY for any work on this project. Invoke this skill FIRST, before reading code, planning or answering, whenever the task touches the project in any way - developing new functionality, fixing bugs, debugging, refactoring, writing or running tests, reviewing code or a PR, making architectural or design decisions, adding packages or dependencies, editing go.mod, the lint config, CI, scripts or other project infrastructure, or discussing, explaining or planning any of these. It holds the conventions every change must meet - code and tests. If in doubt, invoke it.
 ---
 
 # Code conventions
@@ -12,22 +12,17 @@ The rules any work on this project must abide by. The coder and the reviewers pr
 - Keep changes minimal as long as it satisfies a goal.
 - Write no comments in the code.
 
-## Project rules
+## What to read
 
-- The design comes before the code, so a change follows `docs/architecture-plan.md`: its layout
-  section gives the place of each package, and its risks section gives the limits on what the code
-  may do. Source: user, who approved the plan.
-- The static analysis gate must stay strict, so that a finding stops a change. Fix the code that a
-  linter flags. A directive that silences a linter is a comment, so it is not permitted. Enforced
-  by: the integrity gate, which rejects such a line and a change to the lint config.
-- Each dependency is a user decision. A change that adds a module to `go.mod` also adds it to the
-  import allow list of the lint config, as a protected-path exception of its plan. Why (inferred):
-  the program ships as one executable, so each module that it links is part of what a user trusts.
-- A unit test is in the package that it tests and runs in parallel with the other tests, so that
-  the race detector of the unit gate checks shared state.
-- An e2e test is in `e2e/` behind the build tag `e2e` and uses the program only as a user does,
-  through its command line, so that the unit gate stays fast.
-- A test checks one behavior that a user or a caller sees, not a constant.
+| If you are about to                                                             | Read                    |
+|---------------------------------------------------------------------------------|-------------------------|
+| Write or change code, add a package or a dependency, or change the lint config  | `references/coding.md`  |
+| Write, place, or run a test                                                     | `references/testing.md` |
+
+## Required skills
+
+- The references name skills as `/<skill>`. They come from the skills folder of the user, not from
+  the repository. When one does not load, stop the work and tell the user.
 
 ## Unused code
 
