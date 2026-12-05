@@ -10,7 +10,7 @@ for that version until a test repeats it.
 | Spike | Question | Result |
 |---|---|---|
 | a | Can a program sign in as a user, create a group, add a bot and link the group into a Community? | Not run. The test servers of Telegram gave no account. |
-| b | Can a mod take a prompt from outside and submit it as the owner? | Works in a terminal session. Not yet run in the desktop app. |
+| b | Can a mod take a prompt from outside and submit it as the owner? | Works in a terminal session and in a desktop app session. |
 | c | Does a permission hook work together with the permission dialog? | Works for a refusal from each side. An approval is not yet run. |
 | d | Can a background service start Claude Code with no sign-in error? | Works. |
 
@@ -36,7 +36,12 @@ for that version until a test repeats it.
   the words of the owner. The effect on the automatic permission mode is not measured.
 - The mod interface also has a call that cancels the running turn. This spike did not run it. If
   it works, a desk session can be stopped from the phone, which the plan does not expect.
-- Open: the same test in the desktop app.
+- Desktop app: the same mod loaded into a session that was already running, reached the server on
+  the same machine and submitted the text. The text waited until the session was idle, and then
+  Claude received it as a normal message of the owner, with no mark of the mod. At its start the
+  mod saw the desktop session as a session with no terminal and no person at a prompt.
+- Open: how the desktop app shows such a prompt to the owner, and a mod that is installed for
+  each session and loads when a desktop session starts.
 
 ## Spike c: the permission hook and the dialog
 
