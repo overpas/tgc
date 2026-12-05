@@ -9,7 +9,7 @@ for that version until a test repeats it.
 
 | Spike | Question | Result |
 |---|---|---|
-| a | Can a program sign in as a user, create a group, add a bot and link the group into a Community? | Not run. The test servers of Telegram gave no account. |
+| a | Can a program sign in as a user, create a group, add a bot and link the group into a Community? | Works for the sign-in, the group, the bot and the creation of a Community. The link of more chats and the deletion of a Community are not yet run. |
 | b | Can a mod take a prompt from outside and submit it as the owner? | Works in a terminal session and in a desktop app session. |
 | c | Does a permission hook work together with the permission dialog? | Works for a refusal from each side. An approval is not yet run. |
 | d | Can a background service start Claude Code with no sign-in error? | Works. |
@@ -20,8 +20,23 @@ for that version until a test repeats it.
 - The test servers refused the fixed login code of the reserved test numbers, on each of the three
   test data centers. The Telegram library that the plan names says the same: the test numbers no
   longer register themselves. A throwaway account on the test servers is thus not available.
-- The Telegram library has the Community calls, and a program that uses them compiles.
-- Open: each step after the sign-in. It needs a real account, which is a decision of the user.
+- The user decided to run the spike on a real account. The results below are measurements of
+  2026-12-06 on the production servers, with an account that has no Premium subscription.
+- The sign-in with a QR code works. The program kept the sign-in only in memory, and its sign-out
+  removed the device from the account.
+- A group is created in about 0.2 seconds. The rename and the deletion of a group work.
+- The creation of a Community works. The call needs one chat, which becomes the first chat of the
+  Community. A Community is a chat type of its own, not a group with a flag.
+- Telegram answered a creation call that came directly after another creation call with a wait of
+  6 seconds, for a Community after a group and for a group after a Community. The repeated call
+  succeeded. The bridge must thus expect a wait between two creations.
+- A bot is created and deleted through a conversation with BotFather as the user. The bot joined a
+  group, became an admin and posted a message with buttons in the group that was the first chat
+  of the Community.
+- The creation of a Community with the private chat of a bot as its first chat failed with the
+  server error CHAT_SAVE_PMC_FAILED. The cause is not known.
+- Open: the link of a second group, the link of the private chat of the bot, the removal of a
+  link and the deletion of a Community.
 
 ## Spike b: a prompt through a mod
 
