@@ -11,6 +11,8 @@ linters:
     - exhaustruct
     - gomodguard
     - wsl
+    # Duplicate: cyclop measures the same cyclomatic complexity with a lower limit and stays on.
+    - gocyclo
   settings:
     lll:
       line-length: 100
