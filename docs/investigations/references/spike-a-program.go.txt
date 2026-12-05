@@ -1,0 +1,587 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gotd/td/bin"
+	"github.com/gotd/td/session"
+	"github.com/gotd/td/telegram"
+	"github.com/gotd/td/telegram/auth"
+	"github.com/gotd/td/telegram/auth/qrlogin"
+	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
+	"rsc.io/qr"
+)
+
+const mark = " (tgc spike, delete me)"
+
+var (
+	dir     = os.Getenv("SPIKE_DIR")
+	logFile *os.File
+	flooded bool
+)
+
+func out(format string, a ...any) {
+	line := fmt.Sprintf(format, a...)
+	fmt.Println(line)
+	if logFile != nil {
+		_, _ = fmt.Fprintln(logFile, line)
+	}
+}
+
+func step(name string, err error) bool {
+	if err == nil {
+		out("OK   %s", name)
+		return true
+	}
+	if wait, ok := tgerr.AsFloodWait(err); ok {
+		flooded = true
+		out("FAIL %s: FLOOD_WAIT of %v", name, wait)
+		return false
+	}
+	out("FAIL %s: %v", name, err)
+	return false
+}
+
+func waitOnFlood(next tg.Invoker) telegram.InvokeFunc {
+	return func(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
+		for try := 0; ; try++ {
+			err := next.Invoke(ctx, input, output)
+			wait, ok := tgerr.AsFloodWait(err)
+			if !ok || wait > time.Minute || try == 3 {
+				return err
+			}
+			kind := "FLOOD_WAIT"
+			if rpcErr, isRPC := tgerr.As(err); isRPC {
+				kind = rpcErr.Message
+			}
+			out("     %s on %T, the program waits %v", kind, input, wait)
+			select {
+			case <-time.After(wait + time.Second):
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+	}
+}
+
+func randomID() int64 {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return int64(binary.LittleEndian.Uint64(b[:]) >> 1)
+}
+
+func chatsOf(u tg.UpdatesClass) []tg.ChatClass {
+	switch v := u.(type) {
+	case *tg.Updates:
+		return v.Chats
+	case *tg.UpdatesCombined:
+		return v.Chats
+	}
+	out("     updates type %T", u)
+	return nil
+}
+
+func inChannel(ch *tg.Channel) *tg.InputChannel {
+	return &tg.InputChannel{ChannelID: ch.ID, AccessHash: ch.AccessHash}
+}
+
+func peerChannel(ch *tg.Channel) *tg.InputPeerChannel {
+	return &tg.InputPeerChannel{ChannelID: ch.ID, AccessHash: ch.AccessHash}
+}
+
+func showQR(_ context.Context, token qrlogin.Token) error {
+	code, err := qr.Encode(token.URL(), qr.L)
+	if err != nil {
+		return err
+	}
+	const quiet = 3
+	n := code.Size + 2*quiet
+	black := func(x, y int) bool {
+		x -= quiet
+		y -= quiet
+		return x >= 0 && y >= 0 && x < code.Size && y < code.Size && code.Black(x, y)
+	}
+	var b strings.Builder
+	b.WriteString("\x1b[2J\x1b[H")
+	b.WriteString("Telegram on the phone: Settings > Devices > Link Desktop Device, then scan:\n\n")
+	for y := 0; y < n; y += 2 {
+		for x := 0; x < n; x++ {
+			fg, bg := "97", "107"
+			if black(x, y) {
+				fg = "30"
+			}
+			if black(x, y+1) {
+				bg = "40"
+			}
+			b.WriteString("\x1b[" + fg + ";" + bg + "m▀")
+		}
+		b.WriteString("\x1b[0m\n")
+	}
+	b.WriteString("\nThe code changes about each 30 seconds. Ctrl-C stops the program.\n")
+	fmt.Print(b.String())
+	code.Scale = 8
+	_ = os.WriteFile(filepath.Join(dir, "qr.png"), code.PNG(), 0o600)
+	return nil
+}
+
+func askPassword(context.Context) (string, error) {
+	fmt.Print("\x1b[2J\x1b[H")
+	fmt.Print("Two-step password (not shown, not stored): ")
+	off := exec.Command("stty", "-echo")
+	off.Stdin = os.Stdin
+	_ = off.Run()
+	defer func() {
+		on := exec.Command("stty", "echo")
+		on.Stdin = os.Stdin
+		_ = on.Run()
+		fmt.Println()
+	}()
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
+}
+
+func login(ctx context.Context, client *telegram.Client, id int, hash string, loggedIn qrlogin.LoggedIn) error {
+	q := qrlogin.NewQR(client.API(), id, hash, qrlogin.Options{Migrate: client.MigrateTo, Password: askPassword})
+	_, err := q.Auth(ctx, loggedIn, showQR)
+	for i := 0; i < 2 && errors.Is(err, auth.ErrPasswordInvalid); i++ {
+		fmt.Println("That password is not correct.")
+		time.Sleep(time.Second)
+		pw, perr := askPassword(ctx)
+		if perr != nil {
+			return perr
+		}
+		_, err = client.Auth().Password(ctx, pw)
+	}
+	fmt.Print("\x1b[2J\x1b[H")
+	_ = os.Remove(filepath.Join(dir, "qr.png"))
+	return err
+}
+
+func topIncoming(ctx context.Context, api *tg.Client, peer tg.InputPeerClass) (int, string) {
+	res, err := api.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{Peer: peer, Limit: 5})
+	if err != nil {
+		return 0, ""
+	}
+	var msgs []tg.MessageClass
+	switch v := res.(type) {
+	case *tg.MessagesMessages:
+		msgs = v.Messages
+	case *tg.MessagesMessagesSlice:
+		msgs = v.Messages
+	}
+	for _, m := range msgs {
+		if msg, ok := m.(*tg.Message); ok && !msg.Out {
+			return msg.ID, msg.Message
+		}
+	}
+	return 0, ""
+}
+
+func ask(ctx context.Context, api *tg.Client, peer tg.InputPeerClass, text string) string {
+	before, _ := topIncoming(ctx, api, peer)
+	_, err := api.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{Peer: peer, Message: text, RandomID: randomID()})
+	if err != nil {
+		step("send a message to BotFather", err)
+		return ""
+	}
+	for i := 0; i < 20; i++ {
+		time.Sleep(time.Second)
+		if id, reply := topIncoming(ctx, api, peer); id > before {
+			return reply
+		}
+	}
+	return ""
+}
+
+func botCall(token, method string, form url.Values) (bool, string) {
+	client := &http.Client{Timeout: 20 * time.Second}
+	resp, err := client.PostForm("https://api.telegram.org/bot"+token+"/"+method, form)
+	if err != nil {
+		return false, strings.ReplaceAll(err.Error(), token, "<token>")
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var body struct {
+		OK          bool   `json:"ok"`
+		Description string `json:"description"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return false, "the answer is not JSON"
+	}
+	return body.OK, body.Description
+}
+
+type spike struct {
+	api       *tg.Client
+	community *tg.Community
+	extra     []*tg.Community
+	group1    *tg.Channel
+	group2    *tg.Channel
+	father    *tg.InputPeerUser
+	bot       *tg.User
+	botName   string
+	botToken  string
+	botLinked bool
+	g1Linked  bool
+	g2Linked  bool
+}
+
+func inCommunity(c *tg.Community) *tg.InputChannel {
+	return &tg.InputChannel{ChannelID: c.ID, AccessHash: c.AccessHash}
+}
+
+func (s *spike) joined(ctx context.Context, when string) []*tg.Community {
+	res, err := s.api.CommunitiesGetJoinedCommunities(ctx)
+	if !step("list the Communities of the account "+when, err) {
+		return nil
+	}
+	var chats []tg.ChatClass
+	switch v := res.(type) {
+	case *tg.MessagesChats:
+		chats = v.Chats
+	case *tg.MessagesChatsSlice:
+		chats = v.Chats
+	default:
+		out("     answer type %T", res)
+	}
+	total := 0
+	var marked []*tg.Community
+	for _, c := range chats {
+		com, ok := c.(*tg.Community)
+		if !ok {
+			out("     chat type %T", c)
+			continue
+		}
+		total++
+		if com.Creator && strings.HasSuffix(com.Title, mark) {
+			marked = append(marked, com)
+		}
+	}
+	out("     %d Communities, %d of them from the spike", total, len(marked))
+	return marked
+}
+
+func (s *spike) describe(ctx context.Context, when string) {
+	full, err := s.api.ChannelsGetFullChannel(ctx, inCommunity(s.community))
+	if !step("read the Community "+when, err) {
+		return
+	}
+	cf, ok := full.FullChat.(*tg.CommunityFull)
+	if !ok {
+		out("     full chat type %T", full.FullChat)
+		return
+	}
+	out("     %d linked chats", len(cf.LinkedPeers))
+	for _, p := range cf.LinkedPeers {
+		out("     linked %T visible=%v history=%v", p.Peer, p.Visible, p.CanViewHistory)
+	}
+}
+
+func (s *spike) createGroup(ctx context.Context, title string) *tg.Channel {
+	start := time.Now()
+	up, err := s.api.ChannelsCreateChannel(ctx, &tg.ChannelsCreateChannelRequest{Megagroup: true, Title: title + mark, About: "A test of tgc. You can delete it."})
+	if !step("create the group \""+title+"\"", err) {
+		return nil
+	}
+	out("     took %v", time.Since(start).Round(time.Millisecond))
+	for _, c := range chatsOf(up) {
+		if ch, ok := c.(*tg.Channel); ok {
+			return ch
+		}
+		out("     chat type %T", c)
+	}
+	out("FAIL the answer has no group")
+	return nil
+}
+
+func (s *spike) createCommunity(ctx context.Context, peer tg.InputPeerClass, what string) {
+	req := &tg.CommunitiesCreateRequest{Title: "tgc spike" + mark, Peer: peer}
+	req.SetAbout("A test of tgc. You can delete it.")
+	up, err := s.api.CommunitiesCreate(ctx, req)
+	if !step("create the Community with "+what+" as its first chat", err) {
+		return
+	}
+	for _, c := range chatsOf(up) {
+		switch v := c.(type) {
+		case *tg.Community:
+			out("     the answer has a Community, creator=%v", v.Creator)
+			s.community = v
+		case *tg.Channel:
+			out("     the answer has a group, linked=%v", v.LinkedCommunityID != 0)
+		default:
+			out("     chat type %T", c)
+		}
+	}
+	if s.community == nil {
+		out("FAIL the answer has no Community")
+	}
+}
+
+func (s *spike) link(ctx context.Context, peer tg.InputPeerClass, what string) bool {
+	req := &tg.CommunitiesTogglePeerLinkRequest{Community: inCommunity(s.community), Peer: peer}
+	ok, err := s.api.CommunitiesTogglePeerLink(ctx, req)
+	if step("link "+what+" into the Community", err) {
+		out("     result %v", ok)
+		return true
+	}
+	req.Visible = true
+	ok, err = s.api.CommunitiesTogglePeerLink(ctx, req)
+	if step("link "+what+" into the Community, with the visible flag", err) {
+		out("     result %v", ok)
+		return true
+	}
+	return false
+}
+
+func (s *spike) unlink(ctx context.Context, peer tg.InputPeerClass, what string) {
+	_, err := s.api.CommunitiesTogglePeerLink(ctx, &tg.CommunitiesTogglePeerLinkRequest{Deleted: true, Community: inCommunity(s.community), Peer: peer})
+	step("remove "+what+" from the Community", err)
+}
+
+func (s *spike) createBot(ctx context.Context) {
+	res, err := s.api.ContactsResolveUsername(ctx, &tg.ContactsResolveUsernameRequest{Username: "BotFather"})
+	if !step("find BotFather", err) || len(res.Users) == 0 {
+		return
+	}
+	fu, ok := res.Users[0].(*tg.User)
+	if !ok || !fu.Bot || !fu.Verified {
+		out("FAIL BotFather is not a verified bot")
+		return
+	}
+	s.father = &tg.InputPeerUser{UserID: fu.ID, AccessHash: fu.AccessHash}
+	ask(ctx, s.api, s.father, "/cancel")
+	first := ask(ctx, s.api, s.father, "/newbot")
+	if !strings.Contains(strings.ToLower(first), "name") {
+		out("FAIL BotFather did not ask for a name: %.160q", first)
+		ask(ctx, s.api, s.father, "/cancel")
+		return
+	}
+	ask(ctx, s.api, s.father, "tgc spike bot")
+	name := fmt.Sprintf("tgcspike%08d_bot", randomID()%100000000)
+	reply := ask(ctx, s.api, s.father, name)
+	token := regexp.MustCompile(`\d+:[A-Za-z0-9_-]{30,}`).FindString(reply)
+	if token == "" {
+		out("FAIL BotFather gave no token: %.160q", reply)
+		ask(ctx, s.api, s.father, "/cancel")
+		return
+	}
+	s.botName, s.botToken = name, token
+	out("OK   create a bot through BotFather (the token stays in memory)")
+	bres, err := s.api.ContactsResolveUsername(ctx, &tg.ContactsResolveUsernameRequest{Username: name})
+	if step("find the new bot", err) && len(bres.Users) > 0 {
+		s.bot, _ = bres.Users[0].(*tg.User)
+	}
+}
+
+func (s *spike) deleteBot(ctx context.Context) {
+	first := ask(ctx, s.api, s.father, "/deletebot")
+	if !strings.Contains(strings.ToLower(first), "choose a bot") {
+		out("FAIL BotFather did not ask which bot to delete: %.160q", first)
+		ask(ctx, s.api, s.father, "/cancel")
+		return
+	}
+	second := ask(ctx, s.api, s.father, "@"+s.botName)
+	if !strings.Contains(second, "@"+s.botName) {
+		out("FAIL BotFather did not name the spike bot, so the bot is NOT deleted: %.160q", second)
+		ask(ctx, s.api, s.father, "/cancel")
+		return
+	}
+	last := ask(ctx, s.api, s.father, "Yes, I am totally sure.")
+	if strings.Contains(strings.ToLower(last), "gone") || strings.Contains(strings.ToLower(last), "done") {
+		out("OK   delete the bot through BotFather")
+		return
+	}
+	out("FAIL delete the bot: %.160q", last)
+}
+
+func (s *spike) botChecks(ctx context.Context) {
+	in := inChannel(s.group1)
+	bu := &tg.InputUser{UserID: s.bot.ID, AccessHash: s.bot.AccessHash}
+	_, err := s.api.ChannelsInviteToChannel(ctx, &tg.ChannelsInviteToChannelRequest{Channel: in, Users: []tg.InputUserClass{bu}})
+	step("add the bot to group 1", err)
+	_, err = s.api.ChannelsEditAdmin(ctx, &tg.ChannelsEditAdminRequest{
+		Channel: in, UserID: bu,
+		AdminRights: tg.ChatAdminRights{ChangeInfo: true, DeleteMessages: true, PinMessages: true, InviteUsers: true, ManageTopics: true, Other: true},
+		Rank:        "bridge",
+	})
+	step("make the bot an admin of group 1", err)
+
+	ok, desc := botCall(s.botToken, "getMe", url.Values{})
+	if ok {
+		out("OK   the bot token works")
+	} else {
+		out("FAIL the bot token: %s", desc)
+	}
+	ok, desc = botCall(s.botToken, "sendMessage", url.Values{
+		"chat_id":      {"-100" + strconv.FormatInt(s.group1.ID, 10)},
+		"text":         {"tgc spike: a message from the bot, with buttons."},
+		"reply_markup": {`{"inline_keyboard":[[{"text":"Allow","callback_data":"a"},{"text":"Deny","callback_data":"d"}]]}`},
+	})
+	if ok {
+		out("OK   the bot posts a message with buttons in group 1")
+	} else {
+		out("FAIL the bot posts in group 1: %s", desc)
+	}
+}
+
+func (s *spike) work(ctx context.Context) {
+	left := s.joined(ctx, "at the start")
+	s.group1 = s.createGroup(ctx, "tgc spike 1")
+	if s.group1 == nil {
+		if len(left) > 0 {
+			s.community, s.extra = left[0], left[1:]
+		}
+		return
+	}
+	if len(left) > 0 {
+		s.community, s.extra = left[0], left[1:]
+		out("     the run uses the Community that an earlier run left")
+		s.describe(ctx, "that the earlier run left")
+		s.g1Linked = s.link(ctx, peerChannel(s.group1), "group 1")
+	} else {
+		s.createCommunity(ctx, peerChannel(s.group1), "group 1")
+		s.g1Linked = s.community != nil
+	}
+	if s.community == nil {
+		return
+	}
+	s.describe(ctx, "with group 1")
+
+	if !flooded {
+		s.group2 = s.createGroup(ctx, "tgc spike 2")
+	}
+	if s.group2 != nil {
+		s.g2Linked = s.link(ctx, peerChannel(s.group2), "group 2")
+	}
+
+	if ctx.Err() == nil && !flooded {
+		s.createBot(ctx)
+	}
+	if s.bot != nil {
+		s.botChecks(ctx)
+		botPeer := &tg.InputPeerUser{UserID: s.bot.ID, AccessHash: s.bot.AccessHash}
+		s.botLinked = s.link(ctx, botPeer, "the private chat of the bot")
+		if !s.botLinked {
+			_, err := s.api.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{Peer: botPeer, Message: "/start", RandomID: randomID()})
+			if step("send /start to the bot", err) {
+				time.Sleep(2 * time.Second)
+				s.botLinked = s.link(ctx, botPeer, "the private chat of the bot, after /start")
+			}
+		}
+	}
+	s.describe(ctx, "with each link")
+
+	if s.g2Linked {
+		s.unlink(ctx, peerChannel(s.group2), "group 2")
+		s.g2Linked = false
+		s.describe(ctx, "after the removal of group 2")
+	}
+
+	_, err := s.api.ChannelsEditTitle(ctx, &tg.ChannelsEditTitleRequest{Channel: inChannel(s.group1), Title: "tgc spike 1 renamed" + mark})
+	step("rename group 1", err)
+}
+
+func (s *spike) cleanup(ctx context.Context) {
+	out("--   cleanup")
+	if s.bot != nil {
+		if s.community != nil && s.botLinked {
+			s.unlink(ctx, &tg.InputPeerUser{UserID: s.bot.ID, AccessHash: s.bot.AccessHash}, "the private chat of the bot")
+		}
+		s.deleteBot(ctx)
+	}
+	if s.group2 != nil {
+		if s.community != nil && s.g2Linked {
+			s.unlink(ctx, peerChannel(s.group2), "group 2")
+		}
+		_, err := s.api.ChannelsDeleteChannel(ctx, inChannel(s.group2))
+		step("delete group 2", err)
+	}
+	if s.community != nil {
+		if s.group1 != nil && s.g1Linked {
+			s.unlink(ctx, peerChannel(s.group1), "group 1, the last chat,")
+		}
+		_, err := s.api.ChannelsDeleteChannel(ctx, inCommunity(s.community))
+		step("delete the Community", err)
+	}
+	for _, c := range s.extra {
+		_, err := s.api.ChannelsDeleteChannel(ctx, inCommunity(c))
+		step("delete one more Community that an earlier run left", err)
+	}
+	if s.group1 != nil {
+		_, err := s.api.ChannelsDeleteChannel(ctx, inChannel(s.group1))
+		step("delete group 1", err)
+	}
+	s.joined(ctx, "at the end")
+}
+
+func main() {
+	id, _ := strconv.Atoi(os.Getenv("TGC_API_ID"))
+	hash := os.Getenv("TGC_API_HASH")
+	if id == 0 || hash == "" || dir == "" {
+		fmt.Println("FAIL TGC_API_ID, TGC_API_HASH or SPIKE_DIR is not set")
+		os.Exit(2)
+	}
+	logFile, _ = os.Create(filepath.Join(dir, "result.log"))
+	defer func() { _ = logFile.Close() }()
+
+	dispatcher := tg.NewUpdateDispatcher()
+	loggedIn := qrlogin.OnLoginToken(dispatcher)
+	client := telegram.NewClient(id, hash, telegram.Options{
+		UpdateHandler:  dispatcher,
+		Middlewares:    []telegram.Middleware{telegram.MiddlewareFunc(waitOnFlood)},
+		SessionStorage: &session.StorageMemory{},
+		Device:         telegram.DeviceConfig{DeviceModel: "tgc-spike", SystemVersion: "macOS", AppVersion: "0.0.1"},
+	})
+
+	whole, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+	err := client.Run(whole, func(ctx context.Context) error {
+		work, stop := signal.NotifyContext(ctx, os.Interrupt)
+		defer stop()
+
+		wait, done := context.WithTimeout(work, 5*time.Minute)
+		err := login(wait, client, id, hash, loggedIn)
+		done()
+		if err != nil {
+			return fmt.Errorf("sign-in: %w", err)
+		}
+		defer func() {
+			_, err := client.API().AuthLogOut(ctx)
+			step("sign out, which removes the tgc-spike device", err)
+		}()
+		self, err := client.Self(ctx)
+		if err != nil {
+			return fmt.Errorf("self: %w", err)
+		}
+		out("OK   sign in with the QR code, premium=%v", self.Premium)
+
+		s := &spike{api: client.API()}
+		s.work(work)
+		stop()
+		s.cleanup(ctx)
+		return nil
+	})
+	if err != nil {
+		out("FAIL run: %v", err)
+		os.Exit(1)
+	}
+}
