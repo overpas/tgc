@@ -1,0 +1,42 @@
+version: "2"
+
+run:
+  build-tags:
+    - e2e
+
+linters:
+  default: all
+  disable:
+    # Deprecated: exhaustruct_v5, gomodguard_v2 and wsl_v5 replace them and stay on.
+    - exhaustruct
+    - gomodguard
+    - wsl
+  settings:
+    depguard:
+      rules:
+        main:
+          # Each dependency is a decision: add a module here in the change that adds it to go.mod.
+          list-mode: strict
+          files:
+            - $all
+          allow:
+            - $gostd
+            - github.com/overpas/tgc
+  exclusions:
+    presets:
+      # AGENTS.md forbids comments in code, so the rules that demand doc comments are off.
+      - comments
+    paths:
+      - \.claude
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  exclusions:
+    paths:
+      - \.claude
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"os"
+)
 
 var version = "dev"
 
@@ -9,5 +12,8 @@ func versionLine() string {
 }
 
 func main() {
-	fmt.Println(versionLine())
+	_, err := fmt.Fprintln(os.Stdout, versionLine())
+	if err != nil {
+		os.Exit(1)
+	}
 }

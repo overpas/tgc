@@ -1,10 +1,79 @@
 {
-  "gates": [],
+  "gates": [
+    {
+      "id": "lint",
+      "command": [
+        "golangci-lint",
+        "run",
+        "./..."
+      ],
+      "level": "L1: Static analysis",
+      "when": "code changed"
+    },
+    {
+      "id": "mod-tidy",
+      "command": [
+        "go",
+        "mod",
+        "tidy",
+        "-diff"
+      ],
+      "level": "L1: Static analysis",
+      "when": "code changed"
+    },
+    {
+      "id": "unit-tests",
+      "command": [
+        "go",
+        "test",
+        "-race",
+        "./..."
+      ],
+      "level": "L2: Project tests",
+      "when": "code changed"
+    },
+    {
+      "id": "e2e-tests",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-tags=e2e",
+        "./e2e/..."
+      ],
+      "level": "L2: Project tests",
+      "when": "user-facing behavior changed",
+      "needs": [
+        "lint",
+        "mod-tidy",
+        "unit-tests"
+      ]
+    },
+    {
+      "id": "kit-tests",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/tests"
+      ],
+      "level": "L3: Setup tests",
+      "when": "scripts/, .claude/hooks/, .claude/workflows/ or .agent-kit/ changed"
+    }
+  ],
   "uiGates": [],
   "integrity": {
-    "protected": [],
+    "protected": [
+      ".golangci.yml"
+    ],
     "coderProtected": [],
-    "codeSuffixes": []
+    "codeSuffixes": [
+      ".go"
+    ],
+    "testPath": "_test\\.go$",
+    "forbiddenLine": "//\\s*nolint"
   },
   "devices": {},
   "demo": {
@@ -88,7 +157,21 @@
     }
   },
   "docs": {
-    "codeSuffixes": []
+    "codeSuffixes": [
+      ".go"
+    ]
   },
-  "preCommit": []
+  "preCommit": [
+    [
+      "golangci-lint",
+      "run",
+      "./..."
+    ],
+    [
+      "go",
+      "mod",
+      "tidy",
+      "-diff"
+    ]
+  ]
 }
