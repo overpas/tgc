@@ -5,6 +5,14 @@ before the features that depend on them start. This file records what each exper
 Each result is a measurement of 2026-12-05 on macOS with Claude Code 2.1.337, and it is valid only
 for that version until a test repeats it.
 
+Two references for the build come from these experiments:
+
+- [references/spike-a-program.go.txt](references/spike-a-program.go.txt) is the program of spike a
+  in its last state. Each Telegram call in it worked on a real account. It is a reference, not
+  product code.
+- [owned-session-format.md](owned-session-format.md) records the messages of a session that tgc
+  starts, from a real run.
+
 ## Summary
 
 | Spike | Question | Result |

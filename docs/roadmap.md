@@ -73,6 +73,10 @@ These bind nothing until the user confirms them.
   can move forward if the protection must be complete from the first use.
 - A Community needs a group at its creation, as the spike notes show. At which moment tgc creates
   the Community, and with which group, is a decision for the design of feature 1.
+- A session that tgc starts takes the default permission mode of the owner, as the
+  [format notes](investigations/owned-session-format.md) show. With the automatic mode the chat
+  shows almost no permission buttons. In which mode tgc starts a session is a decision for the
+  board of feature 1.
 - If one build cannot finish feature 1, the split is: first the conversation and the permission
   buttons in the Main chat with a bot that the owner gives, then the setup, the Community and the
   session chats.
