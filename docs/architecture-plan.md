@@ -4,12 +4,13 @@
 
 The official Telegram plugin is a per-session MCP child process: it needs Bun, has a multi-step
 pairing setup, and binds one bot to one session (a second session that loads it kills the first
-one's poller). The goal is a different model: a Telegram **Community** ("Claude Code") whose group
-chats mirror every Claude Code session on this Mac — created and removed automatically, drivable
-from the phone, with new sessions startable from Telegram.
+one's poller). The goal is a different model: a Telegram **Community** ("Claude Code") with one
+group per project and one topic in that group per Claude Code session on this Mac — created and
+removed automatically, drivable from the phone, with new sessions startable from Telegram.
 
-Decisions made: **Community of groups** layout, **full two-way** control of sessions the bridge
-did not start, **Go single binary**. The project folder is empty; this is a greenfield design.
+Decisions made: **Community of project groups, one topic per session** layout (a project is a
+folder in the left pane of the desktop app; user decision 2026-12-06, replaces one group per
+session), **full two-way** control of sessions the bridge did not start, **Go single binary**.
 
 ## Verified facts the design rests on (checked 2026-12-05)
 
@@ -23,10 +24,30 @@ did not start, **Go single binary**. The project folder is empty; this is a gree
 - Provisioning calls: `channels.createChannel(megagroup)`, `channels.inviteToChannel`,
   `channels.editAdmin`, `channels.editTitle`, `channels.deleteChannel`, `folders.editPeerFolders`.
 - A bot must still do the talking: messages posted as the user don't push-notify and can't carry
-  inline buttons. Bot as admin reads all group messages. Group limits: 20 bot msgs/min per group,
-  4096 chars/message, **no streaming drafts in groups** (private chats only).
+  inline buttons. Bot as admin reads all group messages. Group limits: 20 bot msgs/min per group
+  (shared by all topics of the group), 4096 chars/message, **no streaming drafts in groups**
+  (`sendMessageDraft` takes a private chat only).
 - `gotd/td` (Go) is at Layer 236 and has the raw Community methods.
 - Unknowns: daily chat-creation quota (plan for `FLOOD_WAIT`), exact membership cap (~500).
+
+**Telegram topics (checked 2026-12-06)**
+- A supergroup becomes a forum at creation (`channels.createChannel` with `megagroup` and `forum`)
+  or later (`channels.toggleForum`, owner only). The Bot API cannot turn forum mode on.
+- A bot admin with `can_manage_topics` creates, renames, closes and reopens topics through the Bot
+  API (`createForumTopic`, `editForumTopic`, `closeForumTopic`, `reopenForumTopic`); with
+  `can_delete_messages` it deletes a topic together with all its messages (`deleteForumTopic`).
+  Sends take `message_thread_id`. Topic title: 1–128 chars. The General topic (id 1) cannot be
+  deleted; it can be closed, hidden and renamed.
+- Each topic has its own unread count, notification setting and pinned messages. Bot command
+  menus are scoped per chat, never per topic.
+- No documented cap on topics per group (a third-party list says 1,000,000) and no documented
+  rate for topic creation.
+- Measured on Telegram for Android, second account: a forum group inside a Community shows in the
+  Community list with its latest topics in the preview line; a tap opens the list of topics; each
+  topic has Mute, Close and Delete; the group menu offers "View as messages" (all topics in one
+  feed).
+- Topics also exist in a private chat with a bot (Bot API 9.3/9.4: the bot creates them, drafts
+  stream there).
 
 **Claude Code (v2.1.337 on this machine)**
 - Live-session registry: `~/.claude/sessions/<pid>.json` (`sessionId, cwd, name, kind,
@@ -45,6 +66,10 @@ did not start, **Go single binary**. The project folder is empty; this is a gree
 - Dead ends: Channels (CLI-only, chosen at launch, one session per bot), Remote Control (closed),
   the cross-session inbox socket (messages arrive as "another session", no user authority).
 - Two processes must never resume the same session id at once (transcript corruption).
+- Projects: the desktop app groups sessions in its left pane by the folder that the session
+  started from. For a session in a worktree it stores the worktree as `cwd` and the repository
+  folder as the origin; the live-session registry has only `cwd` (checked 2026-12-06 on Claude
+  Code 2.1.335).
 
 ## Architecture
 
@@ -55,6 +80,37 @@ In words: three layers. **Telegram** (the Community, your account, the bot) ⇄ 
 (Provisioner acting as you, Messenger acting as the bot, Reconciler + state, two session drivers)
 ⇄ **Claude Code** (its live-session registry, sessions tgc started, sessions you started with
 tgc hooks + mod loaded). Your account is used only to manage chats; the bot carries every message.
+
+### Layout in Telegram
+| Telegram | Claude Code | Created by | When |
+|---|---|---|---|
+| Community "Claude Code" | all sessions on this Mac | your account | setup |
+| Main chat (bot private chat) | tgc itself | your account links it | setup |
+| Forum group, one per project | a project (a folder in the desktop app's left pane) | your account | first session of the project |
+| General topic of the group | the project: `/new` here starts a session in it | Telegram | with the group |
+| Topic, one per session | a session | the bot | first real prompt of the session |
+
+Project of a session = the main worktree of the git repository that holds its `cwd`, else `cwd`
+itself. Why: the registry has only `cwd`, and this rule gives the folder that the desktop app shows
+for worktree sessions. Group title = folder name, description = full path.
+
+Why this layout beats one group per session:
+- Your account creates one group per project, not one per session, so creations are rare and the
+  `FLOOD_WAIT` and anti-abuse exposure shrink. Every per-session operation (create, rename, close,
+  delete a topic) goes through the bot.
+- The 100-chats-per-Community cap counts projects, not sessions.
+- The phone shows the same tree as the desktop app: project, then its sessions.
+
+What it costs:
+- One 20 msgs/min budget per group, shared by all live sessions of the project (see Messenger).
+- One command menu per group, the same in every topic.
+- A closed topic blocks new messages for members; if the owner (group creator) can still post in
+  it is not measured. Until it is, an ended session's topic stays open and gets an "ended" mark in
+  its title, so that a message there can resume the session.
+
+Rejected: every session as a topic of the bot's private chat. It needs no user account and allows
+streaming drafts, but it has no project level. It stays the fallback if the user-account route
+fails.
 
 ### Why a bot is needed in addition to the user account
 - **Notifications / unread badges**: anything posted through your own account is an outgoing
@@ -79,24 +135,31 @@ the my.telegram.org app registration, Claude Code itself. No cloud server; no Bu
 So: **one executable + one embedded mod**.
 
 ### Components
-1. **Provisioner** — the only code that uses the user account. Idempotent operations behind a
-   rate-limited queue that honours `FLOOD_WAIT`: create supergroup → invite bot → promote to admin →
-   `togglePeerLink` into the Community → set title/description (cwd, branch, session id). Also
-   mirrors prompts typed at the desk **as the user** so they show as normal outgoing bubbles
-   (message ids recorded so the bot doesn't route them back).
+1. **Provisioner** — the only code that uses the user account, once per project, never per
+   session. Idempotent operations behind a rate-limited queue that honours `FLOOD_WAIT`: create a
+   forum supergroup → invite bot → promote to admin with `can_manage_topics`,
+   `can_delete_messages`, `can_pin_messages` → `togglePeerLink` into the Community → set
+   title/description (folder name, path). Also mirrors prompts typed at the desk **as the user**
+   into the session's topic so they show as normal outgoing bubbles (message ids recorded so the
+   bot doesn't route them back).
 2. **Messenger** — one bot for all chats. Accepts updates only from the owner's user id (learned
-   from the user-account login, so no pairing step). Renders: assistant text (Markdown → Telegram
-   HTML, chunked), one "activity" message per turn edited in place for tool calls (throttled ~1
-   edit/3 s to stay under the group limit), a fresh message for the final answer so the phone
-   pings, diffs/long output as expandable quotes or files, permission requests and
-   `AskUserQuestion` as inline keyboards, per-chat command menu (`/stop /mode /model /handoff
-   /close`), a pinned status message.
-3. **Reconciler** — single loop comparing live sessions with existing chats. Key = `hostSessionId`
-   when present (desktop), else `sessionId`. Creates a chat lazily, only after a session's first
-   real prompt, and ignores `daemon-worker` kinds and pre-warmed desktop processes, to avoid chat
-   churn. On session end: mark ended, unlink from the Community and archive; delete after a
-   retention period (keeps under the 100-per-Community and membership caps). Resume of a known
-   session re-links its old chat.
+   from the user-account login, so no pairing step). Routes by (group, topic). Manages the topics:
+   create at a session's first real prompt, rename when the session's name changes, mark ended,
+   delete after retention. Renders: assistant text (Markdown → Telegram HTML, chunked), one
+   "activity" message per turn edited in place for tool calls, a fresh message for the final
+   answer so the phone pings, diffs/long output as expandable quotes or files, permission
+   requests and `AskUserQuestion` as inline keyboards, per-group command menu (`/new /list /stop
+   /mode /model /handoff /close`; session commands act on the topic they are sent in), a pinned
+   status message per topic. **One send queue per group** under the 20/min limit, shared by its
+   topics, in priority order: permission requests and questions, final answers, then activity
+   edits, which coalesce (only the latest state of each activity message is sent).
+3. **Reconciler** — single loop comparing live sessions with existing groups and topics. Two
+   keys: project path → group; session key (`hostSessionId` when present (desktop), else
+   `sessionId`) → (group, topic). Creates the project's group when its first session needs a
+   topic, and the topic lazily, only after a session's first real prompt; ignores `daemon-worker`
+   kinds and pre-warmed desktop processes, to avoid topic churn. On session end: mark the topic
+   ended; delete it after a retention period. Groups stay while the project has topics. Resume of
+   a known session reuses its old topic.
 4. **Session adapters** behind one interface (`Send`, `Interrupt`, `AnswerPermission`, event stream):
    - **Owned**: child `claude -p` stream-json processes. Full fidelity: partial text, interrupt,
      permissions without timeout, mode/model switching. `/handoff` stops the process and prints
@@ -107,7 +170,7 @@ So: **one executable + one embedded mod**.
      hook. Prompts via the mod, which holds a connection to the daemon and calls
      `$.prompt.submit({asUser:true})`. Known gaps: no token-level streaming, soft stop only
      (`continue:false`).
-   - Writing in the chat of an **ended** session resumes it as an Owned session (after checking
+   - Writing in the topic of an **ended** session resumes it as an Owned session (after checking
      the registry that it is not live elsewhere).
 5. **`tgc hook <event>`** — tiny subcommand of the same binary; Claude Code hooks call it, it
    forwards stdin JSON to the daemon socket and (for permissions) waits for the answer. Fails
@@ -115,9 +178,11 @@ So: **one executable + one embedded mod**.
 6. **tgc mod** — small JS mod packaged as a local Claude Code plugin, embedded in the binary and
    written out at install time. Sole job: prompt injection for attached sessions.
 7. **Main chat** — the bot's private chat, linked into the Community (owned-bot chats are allowed
-   there). `/new` → folder picker built from recent project dirs → session chat appears; `/list`,
-   `/status`. Later: free text goes to an orchestrator Claude session with tools for
-   create/list/stop.
+   there). `/new` → folder picker built from recent project dirs → the project's group appears if
+   it is new, and the session's topic appears in it; `/list`, `/status`. Later: free text goes to
+   an orchestrator Claude session with tools for create/list/stop.
+8. **General topic of a project group** — `/new` starts a session in that project with no folder
+   picker; `/list` lists the project's sessions.
 
 ### Setup guide (what a user does)
 1. Have ready: a Mac with Claude Code installed and signed in; Telegram on the phone.
@@ -125,8 +190,8 @@ So: **one executable + one embedded mod**.
 3. Run `tgc setup`: scan the QR code from Telegram Settings → Devices → enter the two-step
    password if set. tgc then creates the "Claude Code" Community by itself; a later setup uses
    the Community that tgc created before.
-4. Open Telegram: the Community has a Main chat. Start Claude on the Mac and its chat appears, or
-   send `/new` in Main.
+4. Open Telegram: the Community has a Main chat. Start Claude on the Mac and its topic appears in
+   the group of its project, or send `/new` in Main.
 
 **api_id: one for the app, not one per user.** Telegram issues api_id/api_hash per application
 (API Terms 2.1: "You must obtain your own api_id for your application"); nothing requires each
@@ -165,8 +230,8 @@ bot; the official Telegram plugin should be disabled to avoid two consumers on o
   client; it does not define what it means. Stated ban triggers are flooding, spamming and faking
   counters; appeal is by email to recover@telegram.org (human-read). tgc only creates private
   groups containing the user and their own bot and never contacts anyone else, so the exposure is
-  a false positive on bursts of group creation → lazy creation, a provisioning queue that honours
-  `FLOOD_WAIT`, a daily cap. Probability can't be quantified; the consequence is losing the main
+  a false positive on bursts of group creation → one group per project (not per session), lazy
+  creation, a provisioning queue that honours `FLOOD_WAIT`, a daily cap. Probability can't be quantified; the consequence is losing the main
   account.
   - **Optional isolated mode:** log tgc into a *second* Telegram account that owns the Community
     and the chats and invites the main account as a member. tgc never touches the main account.
@@ -200,8 +265,11 @@ supports. Expected shape (from memory, not verified in this research):
   supergroup, add bot, link into a Community that the program creates, measure `FLOOD_WAIT`; (b) mod receiving
   an external trigger and calling `$.prompt.submit` in terminal *and* desktop; (c)
   `PermissionRequest` hook racing the terminal dialog; (d) spawned `claude -p` authenticating
-  under a LaunchAgent (keychain access).
-- **M1** Owned sessions end to end: setup, Main `/new`, chat creation, conversation, permissions.
+  under a LaunchAgent (keychain access); (e) topics: the bot creates topics in a forum group
+  inside the Community, measure the rate and whether activity edits count against the group's
+  20/min, and whether the owner can post in a closed topic.
+- **M1** Owned sessions end to end: setup, Main `/new`, project group and session topic creation,
+  conversation, permissions.
 - **M2** Attached sessions: discovery + mirroring, then mod input, then hook permissions.
 - **M3** Lifecycle polish: retention/cleanup, resume-ended, handoff, files/images, orchestrator.
 
@@ -211,11 +279,13 @@ rendering) · `internal/reconcile` · `internal/session/{owned,attached}` · `in
 `internal/store` · `mod/` (embedded JS mod + plugin manifest).
 
 ## Verification
-- Spikes M0 a–d each end with an observable result in Telegram or the terminal.
-- M1: `/new` in Main → new chat appears in the Community on the phone → prompt → streamed reply →
+- Spikes M0 a–e each end with an observable result in Telegram or the terminal.
+- M1: `/new` in Main → the project's group appears in the Community on the phone with a topic
+  for the session → prompt → streamed reply →
   a Bash permission button approves → `/handoff` → `claude --resume <id>` continues at the desk.
-- M2: start `claude` in a terminal and a session in the desktop app → both chats appear after the
-  first prompt; desk-typed prompt shows as own bubble; phone prompt runs in the live session;
-  permission answered from the phone; closing the session archives the chat.
-- Unit tests for the reconciler (fake provisioner/registry) and the Markdown→Telegram renderer;
+- M2: start `claude` in a terminal and a session in the desktop app → both topics appear in the
+  group of their project after the first prompt (a worktree session lands in the group of its
+  repository); desk-typed prompt shows as own bubble; phone prompt runs in the live session;
+  permission answered from the phone; closing the session marks its topic ended.
+- Unit tests for the reconciler (fake provisioner/registry, project-path rule) and the Markdown→Telegram renderer;
   integration test against Telegram's test DC for provisioning.
