@@ -62,9 +62,10 @@ type Account interface {
 }
 
 type Options struct {
-	APIID   int
-	APIHash string
-	Notify  func(message string)
+	APIID     int
+	APIHash   string
+	Notify    func(message string)
+	NoUpdates bool
 }
 
 func newBotUserName() (string, error) {

@@ -117,6 +117,7 @@ func Run(
 
 	clientOptions.UpdateHandler = dispatcher
 	clientOptions.SessionStorage = keychainStorage{}
+	clientOptions.NoUpdates = options.NoUpdates
 	clientOptions.Device.DeviceModel = "tgc"
 	clientOptions.Device.SystemVersion = "macOS"
 	clientOptions.Device.AppVersion = "tgc"

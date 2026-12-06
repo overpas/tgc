@@ -67,6 +67,8 @@ func endSignIn(ctx context.Context, term terminal) error {
 		return err
 	}
 
+	options.NoUpdates = true
+
 	err = provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
 		return account.SignOut(ctx)
 	})

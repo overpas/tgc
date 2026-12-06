@@ -19,5 +19,7 @@ func accountOptions(term terminal) (provision.Options, error) {
 		return provision.Options{}, errNoAPIID
 	}
 
-	return provision.Options{APIID: appID, APIHash: hash, Notify: term.notify}, nil
+	return provision.Options{
+		APIID: appID, APIHash: hash, Notify: term.notify, NoUpdates: false,
+	}, nil
 }
