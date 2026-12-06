@@ -208,6 +208,8 @@ func (l *loop) answerRequest(
 	if err != nil {
 		l.answer(ctx, callback.ID, "This request is no longer open.")
 
+		l.settleRequest(request, "Not answered: the session ended.")
+
 		return
 	}
 

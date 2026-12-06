@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-func TestPermissionStopRemovesTheButtons(t *testing.T) {
+func TestStopDuringPermissionWaitEndsTheRequest(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
