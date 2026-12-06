@@ -3,4 +3,3 @@
 build/feature-factory/
 build/impact-analysis/
 __pycache__/
-e2e/tmp-project-*/
