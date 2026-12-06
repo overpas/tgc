@@ -227,6 +227,64 @@ class ModuleMarkerTest(unittest.TestCase):
 
         self.assertEqual(["packages/ui"], impact.build_dirs(names, RULES))
 
+    def test_a_code_file_marker_makes_each_package_folder_a_module(self):
+        rules = impact.load_rules({"paths": {"moduleMarkers": ["*.src"]}})
+        names = {"go.mod", "cmd/tool/main.src", "internal/bot/bot.src", "internal/session/owned/o.src", "e2e/flow_test.src", "README.md"}
+
+        self.assertEqual(
+            ["cmd/tool", "e2e", "internal/bot", "internal/session/owned"],
+            impact.module_dirs(sorted(impact.unit_dirs(names, rules)), rules),
+        )
+
+
+class ModuleFolderTest(unittest.TestCase):
+    NAMES = {"src/features/cart/a.src", "src/features/cart/deep/b.src", "src/features/pay/c.src", "src/core/d.src", "e.src"}
+
+    def test_a_folder_glob_matches_one_folder_per_segment(self):
+        rules = impact.load_rules({"paths": {"moduleFolders": ["src/features/*"]}})
+
+        self.assertEqual(["src/features/cart", "src/features/pay"], impact.folder_dirs(self.NAMES, rules))
+
+    def test_markers_and_folders_give_their_union_without_the_excluded_ones(self):
+        rules = impact.load_rules({"paths": {
+            "moduleMarkers": ["d.src"], "moduleFolders": ["src/features/*/", "src/*"], "moduleExclude": "^src/features$|pay",
+        }})
+
+        self.assertEqual(
+            ["src/core", "src/features/cart"],
+            impact.module_dirs(sorted(impact.unit_dirs(self.NAMES, rules)), rules),
+        )
+
+
+class ModulesCommandTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.repo = Path(self._tmp.name)
+        _build_repo(self.repo)
+        previous = os.getcwd()
+        os.chdir(self.repo)
+        self.addCleanup(os.chdir, previous)
+
+    def run_modules(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = impact.main(["modules", *args])
+        return code, out.getvalue().splitlines()
+
+    def test_prints_the_modules_of_the_config_at_a_revision(self):
+        self.assertEqual((0, ["packages/auth", "packages/old", "packages/ui"]), self.run_modules("--rev", "HEAD~1"))
+        self.assertEqual((0, ["packages/auth", "packages/ui"]), self.run_modules())
+
+    def test_given_rules_replace_the_config(self):
+        self.assertEqual(
+            (0, ["config", "packages/auth", "packages/ui"]),
+            self.run_modules("--folder", "packages/*", "--folder", "config", "--exclude", "^tools"),
+        )
+
+    def test_a_bad_exclude_regex_is_an_error(self):
+        self.assertEqual((2, []), self.run_modules("--folder", "*", "--exclude", "("))
+
 
 class SuggestTest(unittest.TestCase):
     def test_guideline_files_suggest_level_two(self):
@@ -313,6 +371,16 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(["Two.src", "One.src", "TwoTest.src"], [f["path"].split("/")[-1] for f in big["files"]])
         self.assertEqual([5.0, 3.0, 0.6], [f["score"] for f in big["files"]])
         self.assertEqual(json.loads(out)["overall"], data["overall"])
+
+    def test_without_module_rules_the_modules_part_is_not_defined_and_not_counted(self):
+        undefined = dict(_COLLECTED, modules=[], changed_modules=[])
+        settings = json.loads(json.dumps(SETTINGS))
+        settings["thresholds"]["modules"] = {"medium": 0, "high": 0, "label": "Modules changed"}
+
+        report = impact.build_report(settings, undefined, _JUDGED)
+
+        self.assertEqual({"value": 0, "total": 0, "defined": False, "level": ""}, report["blast"]["modules"])
+        self.assertEqual("Low", report["blast"]["level"])
 
     def test_unjudged_files_use_the_suggestion_and_are_counted(self):
         _render(self.dir, _JUDGED)

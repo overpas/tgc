@@ -36,6 +36,22 @@ When a pyramid layer has no tests, offer one small passing test in the test fold
 test tool of the stack, so that the gate of the layer runs from the start. Keep the test real: it
 checks one behavior of the code, not a constant.
 
+## Modules
+
+The blast radius of the impact analysis counts the modules that a change touches, so a module is
+the unit that a reviewer counts as one part of the architecture: a folder with a boundary to the
+other units. Each stack names it in its own way:
+
+- A build unit: a folder with its own build file. Rule: `markers`, the file name glob of the build
+  file. The build file at the root does not make a module.
+- A package folder, when the stack makes each folder of code one package. Rule: `markers`, the
+  glob of the code files.
+- A feature folder, when the project splits one build unit by convention. Rule: `folders`, folder
+  path globs with one glob per segment, such as `src/features/*`.
+
+Pick the coarsest unit that the code has. `exclude` is a regex of the folders that are not
+modules, such as generated code. Enforced by: `scripts/tests/test_impact_analysis.py`.
+
 ## Plan file
 
 `scripts/setup/setup.py apply` reads one JSON object:
@@ -53,6 +69,7 @@ checks one behavior of the code, not a constant.
   "codeSuffixes": ["<suffix>"],
   "testPath": "<regex of test file paths>",
   "baseline": "<regex of lint baseline files>",
+  "modules": {"markers": ["<file name glob>"], "folders": ["<folder glob>"], "exclude": "<regex>"},
   "setup": ["<a tool to install on a new machine>"],
   "project": ["<a project rule that the user named>"]
 }
