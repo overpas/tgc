@@ -297,7 +297,7 @@ func (l *loop) closeRequests(live *liveSession) {
 
 		delete(l.pending, key)
 
-		l.settleRequest(request, "Not answered: the session ended.")
+		l.settleRequest(request, sessionEndedOutcome)
 	}
 }
 

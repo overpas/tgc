@@ -19,19 +19,20 @@ const (
 		"Send /new to see your recent projects. Tap one to start a session in its own topic."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
-	notRunningText  = "This session is not running. Send /new in the Main chat to start a new one."
-	onlyTextText    = "Only text reaches the session."
-	closeOnlyText   = "/close works only in a session topic."
-	noTextNote      = "The session sent no text."
-	newSessionTitle = "New session"
-	topicNameLimit  = 40
-	groupTitleLimit = 128
-	hashLength      = 8
-	refuseMessage   = "The owner refused this."
-	commandClose    = "close"
-	folderPrefix    = "f:"
-	allowPrefix     = "p:a:"
-	refusePrefix    = "p:r:"
+	notRunningText      = "This session is not running. Send /new in the Main chat to start a new one."
+	onlyTextText        = "Only text reaches the session."
+	closeOnlyText       = "/close works only in a session topic."
+	noTextNote          = "The session sent no text."
+	newSessionTitle     = "New session"
+	topicNameLimit      = 40
+	groupTitleLimit     = 128
+	hashLength          = 8
+	refuseMessage       = "The owner refused this."
+	sessionEndedOutcome = "Not answered: the session ended."
+	commandClose        = "close"
+	folderPrefix        = "f:"
+	allowPrefix         = "p:a:"
+	refusePrefix        = "p:r:"
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -208,7 +209,7 @@ func (l *loop) answerRequest(
 	if err != nil {
 		l.answer(ctx, callback.ID, "This request is no longer open.")
 
-		l.settleRequest(request, "Not answered: the session ended.")
+		l.settleRequest(request, sessionEndedOutcome)
 
 		return
 	}
