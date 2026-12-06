@@ -81,6 +81,7 @@ const range=t=>`&lt;${fmt(t.medium)} · ${fmt(t.medium)}–&lt;${fmt(t.high)} ·
 const b=D.blast, imp=D.impact, dep=D.dependencies;
 const topScore=D.groups.length?D.groups[0].score||1:1;
 const nFiles=D.groups.reduce((s,g)=>s+g.files.length,0);
+const modDef=b.modules.defined!==false;
 
 const groups=D.groups.map((g,i)=>{
   const tests=g.files.filter(f=>f.test).length;
@@ -108,16 +109,16 @@ document.getElementById("app").innerHTML=`
   ${D.unjudged?`<p class="note">${D.unjudged} files have no judgment. They use the suggestion of the script.</p>`:""}
 </header>
 <div class="tiles">
-  <div class="tile ${b.level.toLowerCase()}"><div class="row"><span class="eyebrow">Blast radius</span>${sev(b.level)}</div><div class="big">${b.modules.value} / ${b.modules.total}</div><div class="muted">modules changed · ${fmt(b.files.value)} code files · ${fmt(b.lines.value)} code lines</div></div>
+  <div class="tile ${b.level.toLowerCase()}"><div class="row"><span class="eyebrow">Blast radius</span>${sev(b.level)}</div>${modDef?`<div class="big">${b.modules.value} / ${b.modules.total}</div><div class="muted">modules changed · ${fmt(b.files.value)} code files · ${fmt(b.lines.value)} code lines</div>`:`<div class="big">${fmt(b.files.value)} files</div><div class="muted">modules not defined · ${fmt(b.lines.value)} code lines</div>`}</div>
   <div class="tile ${imp.level.toLowerCase()}"><div class="row"><span class="eyebrow">Impact</span>${sev(imp.level)}</div><div class="big">${fmt(imp.value)}</div><div class="muted">high from ${fmt(S.thresholds.impact.high)} · ${imp.top_share}% from level ${esc(imp.top_importance)} files${imp.floor_applied?" · raised by the security floor":""}</div></div>
   <div class="tile ${dep.level.toLowerCase()}"><div class="row"><span class="eyebrow">New dependencies</span>${sev(dep.level)}</div><div class="big">${dep.count} ${dep.count===1?"group":"groups"}</div><div class="muted">${dep.items.filter(d=>d.counted).map(d=>"<code>"+esc(d.name)+"</code>").join(", ")||"none"}</div></div>
 </div>
 <div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline"><h3>Impact by module</h3><span class="note">${D.groups.length} modules and folders · ${nFiles} files · sorted by score</span></div><div class="mods">${groups}</div></div>
 <div class="panel"><h3>Blast radius</h3><div class="scroll"><table><thead><tr><th>Measure</th><th class="num">Value</th><th>Low · Medium · High</th><th>Level</th></tr></thead><tbody>
-<tr><td>Modules changed</td><td class="num">${b.modules.value} of ${b.modules.total}</td><td>${range(S.thresholds.modules)}</td><td>${sev(b.modules.level)}</td></tr>
+<tr${modDef?"":' class="dim"'}><td>Modules changed</td><td class="num">${modDef?`${b.modules.value} of ${b.modules.total}`:"not defined"}</td><td>${modDef?range(S.thresholds.modules):"not counted: the project has no module rules"}</td><td>${modDef?sev(b.modules.level):""}</td></tr>
 <tr><td>Code files</td><td class="num">${fmt(b.files.value)}</td><td>${range(S.thresholds.files)}</td><td>${sev(b.files.level)}</td></tr>
 <tr><td>Code lines (+${fmt(b.lines.added)} −${fmt(b.lines.deleted)})</td><td class="num">${fmt(b.lines.value)}</td><td>${range(S.thresholds.lines)}</td><td>${sev(b.lines.level)}</td></tr>
-<tr class="dim"><td>Of which tests: files · lines</td><td class="num">${b.tests.files} · ${fmt(b.tests.lines)}</td><td>included above</td><td></td></tr></tbody></table></div><p class="note">Blast radius takes the highest of its three measures. Docs are not counted.</p></div>
+<tr class="dim"><td>Of which tests: files · lines</td><td class="num">${b.tests.files} · ${fmt(b.tests.lines)}</td><td>included above</td><td></td></tr></tbody></table></div><p class="note">Blast radius takes the highest of its measures. Docs are not counted.</p></div>
 <div class="panel"><h3>New dependencies</h3>${deps}</div>
 <div class="panel"><h3>Anomalies <span class="muted" style="font-weight:400;font-size:.9rem">· ${D.anomalies.length} of up to ${D.anomaly_count}</span></h3><div>${anoms}</div>${checked}</div>
 <div class="panel"><h2>Settings</h2><p class="note">Read-only. The values come from the impact scoring of .agent-kit/config.json.</p>

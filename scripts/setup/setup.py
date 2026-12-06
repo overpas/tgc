@@ -170,11 +170,19 @@ def project_part(text: str) -> str:
     return text[index + len(END):] if index >= 0 else text
 
 
+def module_rules(config: dict) -> bool:
+    paths = config.get("impact", {}).get("paths", {})
+    return bool(paths.get("moduleMarkers") or paths.get("moduleFolders"))
+
+
 def stub_problems(root: Path) -> list[str]:
     problems = []
     try:
-        if not load_config(root).get("gates"):
+        config = load_config(root)
+        if not config.get("gates"):
             problems.append(f"{CONFIG}: no gates")
+        if not module_rules(config):
+            problems.append(f"{CONFIG}: no module rules for the impact analysis")
     except Error as error:
         problems.append(str(error))
     for name, text in ((DEMO, read(root, DEMO)), (CONVENTIONS, read(root, CONVENTIONS)), (AGENTS, project_part(read(root, AGENTS)))):
@@ -312,6 +320,26 @@ def write_agents(root: Path, plan: dict, entries: dict[str, list[dict]] | None, 
     (root / AGENTS).write_text(head + "\n\n" + part.strip("\n") + "\n", encoding="utf-8")
 
 
+def module_paths(plan: dict) -> dict:
+    modules = plan["modules"]
+    if not isinstance(modules, dict) or set(modules) - {"markers", "folders", "exclude"}:
+        raise Error("plan: modules needs only the keys markers, folders and exclude")
+    for key in ("markers", "folders"):
+        value = modules.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
+            raise Error(f"plan: modules.{key} must be a list of globs")
+    if not modules.get("markers") and not modules.get("folders"):
+        raise Error("plan: modules needs markers or folders")
+    exclude = modules.get("exclude", "")
+    if not isinstance(exclude, str):
+        raise Error("plan: modules.exclude must be a regex")
+    try:
+        re.compile(exclude)
+    except re.error as error:
+        raise Error(f"plan: modules.exclude is not a regex: {error}") from error
+    return {"moduleMarkers": modules.get("markers", []), "moduleFolders": modules.get("folders", []), "moduleExclude": exclude}
+
+
 def write_config(root: Path, plan: dict, gates: list[dict] | None) -> None:
     config = load_config(root)
     if gates is not None:
@@ -324,6 +352,13 @@ def write_config(root: Path, plan: dict, gates: list[dict] | None) -> None:
             integrity[key] = plan[key]
     if "codeSuffixes" in plan:
         config.setdefault("docs", {})["codeSuffixes"] = plan["codeSuffixes"]
+    if "modules" in plan:
+        paths = config.setdefault("impact", {}).setdefault("paths", {})
+        for key, value in module_paths(plan).items():
+            if value:
+                paths[key] = value
+            else:
+                paths.pop(key, None)
     (root / CONFIG).write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 
 

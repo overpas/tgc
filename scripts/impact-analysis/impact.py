@@ -59,6 +59,7 @@ class Rules(NamedTuple):
     user_facing: re.Pattern | None
     test: re.Pattern | None
     markers: list
+    folders: list
     exclude: re.Pattern | None
 
 
@@ -76,6 +77,7 @@ def load_rules(config: dict) -> Rules:
         compiled(paths.get("userFacing")),
         compiled(paths.get("test")),
         paths.get("moduleMarkers", []),
+        paths.get("moduleFolders", []),
         compiled(paths.get("moduleExclude")),
     )
 
@@ -206,6 +208,29 @@ def build_dirs(names: set[str], rules: Rules) -> list[str]:
     return sorted({posixpath.dirname(n) for n in names if is_marker(n, rules)})
 
 
+def parents(names: set[str]) -> set[str]:
+    found = set()
+    for name in names:
+        folder = posixpath.dirname(name)
+        while folder and folder not in found:
+            found.add(folder)
+            folder = posixpath.dirname(folder)
+    return found
+
+
+def matches_folder(folder: str, glob: str) -> bool:
+    parts, globs = folder.split("/"), glob.strip("/").split("/")
+    return len(parts) == len(globs) and all(fnmatch.fnmatchcase(p, g) for p, g in zip(parts, globs))
+
+
+def folder_dirs(names: set[str], rules: Rules) -> list[str]:
+    return sorted(d for d in parents(names) if any(matches_folder(d, g) for g in rules.folders))
+
+
+def unit_dirs(names: set[str], rules: Rules) -> set[str]:
+    return set(build_dirs(names, rules)) | set(folder_dirs(names, rules))
+
+
 def module_dirs(dirs: list[str], rules: Rules) -> list[str]:
     return [d for d in dirs if d and not (rules.exclude and rules.exclude.search(d))]
 
@@ -244,7 +269,7 @@ def collect(repo: Path, base: str, head: str, config: dict) -> dict:
     settings = config["scoring"]
     rules = load_rules(config)
     base_names, head_names = tree(repo, base), tree(repo, head)
-    all_dirs = sorted(set(build_dirs(base_names, rules)) | set(build_dirs(head_names, rules)))
+    all_dirs = sorted(unit_dirs(base_names, rules) | unit_dirs(head_names, rules))
     all_modules = module_dirs(all_dirs, rules)
     files = []
     for f in diff_files(repo, base, head):
@@ -348,16 +373,17 @@ def validate_judged(settings: dict, collected: dict, judged: object) -> None:
 def blast_radius(settings: dict, collected: dict, files: list[dict]) -> tuple[int, dict]:
     totals = code_totals(files)
     tests = code_totals([f for f in files if f["test"]])
+    defined = bool(collected["modules"])
     parts = {
         "modules": threshold_level(settings, "modules", len(collected["changed_modules"])),
         "files": threshold_level(settings, "files", totals.files),
         "lines": threshold_level(settings, "lines", totals.lines),
     }
-    level = max(parts.values())
+    level = max(v for k, v in parts.items() if defined or k != "modules")
     return level, {
         "level": level_name(level),
         "modules": {"value": len(collected["changed_modules"]), "total": len(collected["modules"]),
-                    "level": level_name(parts["modules"])},
+                    "defined": defined, "level": level_name(parts["modules"]) if defined else ""},
         "files": {"value": totals.files, "level": level_name(parts["files"])},
         "lines": {"value": totals.lines, "added": totals.added, "deleted": totals.deleted,
                   "level": level_name(parts["lines"])},
@@ -446,9 +472,21 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--out", required=True)
     r = sub.add_parser("render")
     r.add_argument("--dir", required=True)
+    m = sub.add_parser("modules")
+    m.add_argument("--rev", default="HEAD")
+    m.add_argument("--marker", action="append", default=[])
+    m.add_argument("--folder", action="append", default=[])
+    m.add_argument("--exclude")
     args = parser.parse_args(argv)
     try:
-        if args.command == "collect":
+        if args.command == "modules":
+            root = repo_root()
+            given = {"moduleMarkers": args.marker, "moduleFolders": args.folder, "moduleExclude": args.exclude}
+            config = {"paths": given} if args.marker or args.folder else load_config()
+            rules = load_rules(config)
+            for folder in module_dirs(sorted(unit_dirs(tree(root, args.rev), rules)), rules):
+                print(folder)
+        elif args.command == "collect":
             out = Path(args.out)
             out.mkdir(parents=True, exist_ok=True)
             data = collect(repo_root(), args.base, args.head, load_config())
@@ -456,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
             print(str(out / "collected.json"))
         else:
             print(json.dumps(render(Path(args.dir))))
-    except (ImpactError, OSError) as error:
+    except (ImpactError, OSError, re.error) as error:
         print(f"impact.py: {error}", file=sys.stderr)
         return 2
     return 0

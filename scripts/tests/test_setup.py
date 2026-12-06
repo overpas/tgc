@@ -81,6 +81,7 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(
             [
                 ".agent-kit/config.json: no gates",
+                ".agent-kit/config.json: no module rules for the impact analysis",
                 ".agent-kit/demo.md: placeholders left",
                 ".claude/skills/code-conventions/SKILL.md: placeholders left",
                 "AGENTS.md: placeholders left",
@@ -182,8 +183,30 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIn("unique id", output)
 
+    def test_apply_writes_the_module_rules_and_keeps_the_other_paths(self):
+        config = json.loads((self.root / setup.CONFIG).read_text(encoding="utf-8"))
+        config["impact"] = {"scoring": {}, "paths": {"test": "_test", "moduleExclude": "^old"}}
+        _write(self.root, setup.CONFIG, json.dumps(config))
+
+        code, output = self.run_main("apply", self.plan({"modules": {"markers": ["*.src"], "folders": []}}))
+
+        paths = json.loads((self.root / setup.CONFIG).read_text(encoding="utf-8"))["impact"]["paths"]
+        self.assertEqual((0, ""), (code, output))
+        self.assertEqual({"test": "_test", "moduleMarkers": ["*.src"]}, paths)
+
+    def test_apply_rejects_empty_and_malformed_module_rules(self):
+        for modules, message in (
+            ({}, "markers or folders"),
+            ({"markers": "*.src"}, "list of globs"),
+            ({"folders": ["src/*"], "exclude": "("}, "not a regex"),
+            ({"folders": ["src/*"], "other": 1}, "only the keys"),
+        ):
+            code, output = self.run_main("apply", self.plan({"modules": modules}))
+            self.assertEqual(2, code, modules)
+            self.assertIn(message, output)
+
     def test_a_done_project_scans_quietly(self):
-        self.run_main("apply", self.plan({"levels": {"static": [{"id": "lint", "command": ["true"]}]}}))
+        self.run_main("apply", self.plan({"levels": {"static": [{"id": "lint", "command": ["true"]}]}, "modules": {"folders": ["src/*"]}}))
         _write(self.root, setup.DEMO, "# Demo\n\n- None.\n")
         _write(self.root, setup.CONVENTIONS, "# Conventions\n\n- Keep it small.\n")
 
