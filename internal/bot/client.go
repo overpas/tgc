@@ -56,6 +56,14 @@ func (e *apiError) Error() string {
 	return fmt.Sprintf("telegram answered %d: %s", e.code, e.description)
 }
 
+type tooManyError struct {
+	wait time.Duration
+}
+
+func (e *tooManyError) Error() string {
+	return fmt.Sprintf("telegram asks to wait %v", e.wait)
+}
+
 var errNotBotAPI = errors.New("the answer is not a Bot API answer")
 
 type retryKind int
@@ -72,6 +80,7 @@ const (
 	retryTransient retryPolicy = iota
 	retryUntilFatal
 	retryNoDuplicate
+	retryQueued
 )
 
 func retryFor(result attempt, policy retryPolicy) retryKind {
@@ -90,6 +99,10 @@ func retryFor(result attempt, policy retryPolicy) retryKind {
 		var hidden *hiddenError
 
 		if errors.As(result.err, &hidden) && hidden.timedOut {
+			return retryNone
+		}
+	case retryQueued:
+		if result.retry == retryAfter {
 			return retryNone
 		}
 	case retryTransient:
@@ -157,6 +170,10 @@ func (c *Client) request(
 		kind := retryFor(result, policy)
 
 		if kind == retryNone {
+			if result.retry == retryAfter {
+				return wire.Node{}, &tooManyError{wait: result.wait}
+			}
+
 			return result.node, result.err
 		}
 

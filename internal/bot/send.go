@@ -87,21 +87,21 @@ func (c *Client) Send(
 	parts := split(text, messageLimit)
 
 	for index, part := range parts {
-		params := map[string]any{keyChatID: chatID, keyText: part}
-		if threadID != 0 {
-			params[keyThreadID] = threadID
+		item := delivery{
+			chatID: chatID, threadID: threadID, messageID: 0, text: part,
+			formatted: false, silent: false, rows: nil,
 		}
 
-		if len(rows) > 0 && index == len(parts)-1 {
-			params["reply_markup"] = keyboard(rows)
+		if index == len(parts)-1 {
+			item.rows = rows
 		}
 
-		result, err := c.call(ctx, "sendMessage", params)
+		id, err := c.deliver(ctx, item, retryTransient)
 		if err != nil {
 			return 0, err
 		}
 
-		last = result.Key("message_id").Int()
+		last = id
 	}
 
 	return last, nil
@@ -110,14 +110,10 @@ func (c *Client) Send(
 func (c *Client) Edit(
 	ctx context.Context, chatID, messageID int64, text string, rows [][]Button,
 ) error {
-	params := map[string]any{keyChatID: chatID, "message_id": messageID, keyText: text}
-	if len(rows) > 0 {
-		params["reply_markup"] = keyboard(rows)
-	} else {
-		params["reply_markup"] = map[string]any{"inline_keyboard": [][]any{}}
-	}
-
-	_, err := c.call(ctx, "editMessageText", params)
+	_, err := c.deliver(ctx, delivery{
+		chatID: chatID, threadID: 0, messageID: messageID, text: text,
+		formatted: false, silent: false, rows: rows,
+	}, retryTransient)
 
 	return err
 }
