@@ -71,17 +71,10 @@ type retryPolicy int
 const (
 	retryTransient retryPolicy = iota
 	retryUntilFatal
+	retryNoDuplicate
 )
 
-func retryFor(ctx context.Context, result attempt, policy retryPolicy) retryKind {
-	if ctx.Err() != nil {
-		if result.retry == retryAfter {
-			return retryAfter
-		}
-
-		return retryNone
-	}
-
+func retryFor(result attempt, policy retryPolicy) retryKind {
 	switch policy {
 	case retryUntilFatal:
 		if result.err == nil {
@@ -93,10 +86,13 @@ func retryFor(ctx context.Context, result attempt, policy retryPolicy) retryKind
 		}
 
 		return retryBackoff
-	case retryTransient:
-		if errors.Is(result.err, context.DeadlineExceeded) {
+	case retryNoDuplicate:
+		var hidden *hiddenError
+
+		if errors.As(result.err, &hidden) && hidden.timedOut {
 			return retryNone
 		}
+	case retryTransient:
 	}
 
 	return result.retry
@@ -154,7 +150,11 @@ func (c *Client) request(
 	for {
 		result := c.once(ctx, method, body, timeout)
 
-		kind := retryFor(ctx, result, policy)
+		if ctx.Err() != nil && result.retry != retryNone {
+			return wire.Node{}, fmt.Errorf("call %s: %w", method, ctx.Err())
+		}
+
+		kind := retryFor(result, policy)
 
 		if kind == retryNone {
 			return result.node, result.err
@@ -235,12 +235,8 @@ func (c *Client) once(
 }
 
 type hiddenError struct {
-	message string
-	cause   error
-}
-
-func (e *hiddenError) Unwrap() error {
-	return e.cause
+	message  string
+	timedOut bool
 }
 
 func (e *hiddenError) Error() string {
@@ -248,5 +244,8 @@ func (e *hiddenError) Error() string {
 }
 
 func (c *Client) hide(err error) error {
-	return &hiddenError{message: strings.ReplaceAll(err.Error(), c.token, "<token>"), cause: err}
+	return &hiddenError{
+		message:  strings.ReplaceAll(err.Error(), c.token, "<token>"),
+		timedOut: errors.Is(err, context.DeadlineExceeded),
+	}
 }

@@ -123,10 +123,16 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 		BotAdmin: true,
 	}
 
-	err := provision.EnsureGroup(
-		ctx, l.options.Account, &project.Group, spec, l.state.BotUserName,
-		func() error { return l.saveProject(folder, project) },
+	group, err := provision.EnsureGroup(
+		ctx, l.options.Account, project.Group, spec, l.state.BotUserName,
+		func(progress store.Group) error {
+			project.Group = progress
+
+			return l.saveProject(folder, project)
+		},
 	)
+	project.Group = group
+
 	if err != nil {
 		return 0, fmt.Errorf("prepare the group: %w", err)
 	}

@@ -146,8 +146,9 @@ func (c *Client) SetCommands(ctx context.Context, scope string, commands [][2]st
 }
 
 func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (int64, error) {
-	result, err := c.call(
+	result, err := c.request(
 		ctx, "createForumTopic", map[string]any{keyChatID: chatID, "name": name},
+		callTimeout, retryNoDuplicate,
 	)
 	if err != nil {
 		return 0, err

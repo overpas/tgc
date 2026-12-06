@@ -169,10 +169,15 @@ func makeCommunity(
 		return saveState(dir, *state)
 	}
 
-	err = provision.EnsureGroup(
-		ctx, account, &state.Group,
+	state.Group, err = provision.EnsureGroup(
+		ctx, account, state.Group,
 		provision.GroupSpec{Title: groupTitle, About: groupAbout, Forum: false, BotAdmin: false},
-		state.BotUserName, func() error { return saveState(dir, *state) },
+		state.BotUserName,
+		func(progress store.Group) error {
+			state.Group = progress
+
+			return saveState(dir, *state)
+		},
 	)
 	if err != nil {
 		return fmt.Errorf("prepare the group: %w", err)
