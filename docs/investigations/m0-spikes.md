@@ -33,6 +33,13 @@ Two references for the build come from these experiments:
   2026-12-06 on the production servers, with an account that has no Premium subscription.
 - The sign-in with a QR code works. The program kept the sign-in only in memory, and its sign-out
   removed the device from the account.
+- The sign-in with a QR code works with no person present (2026-12-06, second account of the
+  user, which has no two-step password). A program showed the code in a terminal on the Mac. An
+  agent opened the scanner of the Telegram app on a phone over USB, and the camera of the phone,
+  which looked at the screen, read the code. The sign-in ended 23 seconds after the first code,
+  with no question on the phone. The sign-out removed the device from the list on the phone.
+- Limit: with a two-step password on the account, the sign-in asks for the password after the
+  scan. An agent does not type the password of a real account, so the sign-in then needs a person.
 - A group is created in about 0.2 seconds. The rename and the deletion of a group work.
 - The creation of a Community works. The call needs one chat, which becomes the first chat of the
   Community. A Community is a chat type of its own, not a group with a flag.
