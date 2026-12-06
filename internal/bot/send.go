@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"slices"
+	"unicode/utf16"
 )
 
 const (
@@ -44,7 +45,7 @@ func fit(text []rune, limit int) int {
 	units := 0
 
 	for index, r := range text {
-		units += unitWidth(r)
+		units += utf16.RuneLen(r)
 		if units > limit {
 			return index
 		}
@@ -116,13 +117,6 @@ func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (in
 func (c *Client) RenameTopic(ctx context.Context, chatID, threadID int64, name string) error {
 	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, "name": name}
 	_, err := c.call(ctx, "editForumTopic", params)
-
-	return err
-}
-
-func (c *Client) CloseTopic(ctx context.Context, chatID, threadID int64) error {
-	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
-	_, err := c.call(ctx, "closeForumTopic", params)
 
 	return err
 }

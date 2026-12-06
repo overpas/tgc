@@ -395,7 +395,7 @@ func TestQueueSendsAPermissionRequestBeforeAnAnswerThatWaitsForTheWindow(t *test
 	wait := queue.process(t.Context())
 
 	if answerErr != nil || requestErr != nil || wait != time.Minute || len(sent.texts()) != 0 ||
-		answer.ID() != 0 || request.ID() != 0 {
+		answer.messageID() != 0 || request.messageID() != 0 {
 		t.Fatalf("Send() waited for the window: sent %q, wait %v", sent.texts(), wait)
 	}
 
@@ -405,8 +405,11 @@ func TestQueueSendsAPermissionRequestBeforeAnAnswerThatWaitsForTheWindow(t *test
 	texts := sent.texts()
 
 	if len(texts) != 2 || texts[0] != textPermission || texts[1] != textAnswer ||
-		request.ID() != 101 || answer.ID() != 102 {
-		t.Fatalf("sent %q with ids %d and %d, want the request first", texts, request.ID(), answer.ID())
+		request.messageID() != 101 || answer.messageID() != 102 {
+		t.Fatalf(
+			"sent %q with ids %d and %d, want the request first",
+			texts, request.messageID(), answer.messageID(),
+		)
 	}
 }
 
@@ -426,7 +429,7 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 
 	queue.process(t.Context())
 
-	err = queue.Edit(1, receipt, "decided")
+	err = queue.Edit(receipt, "decided")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +460,7 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 		t.Fatal(err)
 	}
 
-	err = queue.Edit(1, receipt, "decided")
+	err = queue.Edit(receipt, "decided")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,5 +470,35 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 	if len(sent.texts()) != 1 || len(reported) != 2 || !errors.Is(reported[0], errRefused) ||
 		!errors.Is(reported[1], errNotSent) {
 		t.Fatalf("sent %q and reported %v, want the refusal and no edit", sent.texts(), reported)
+	}
+}
+
+func TestQueueClosesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+
+	for range 21 {
+		_ = queue.enqueue(newItem(1, 7, []string{"a"}, levelMessage))
+	}
+
+	err := queue.CloseTopic(1, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	if len(sent.calls) != 20 {
+		t.Fatalf("sent %d calls, want 20 and the close waiting", len(sent.calls))
+	}
+
+	timeSource.Advance(time.Minute)
+	queue.process(t.Context())
+
+	if len(sent.calls) != 22 || !sent.calls[21].closing || sent.calls[20].closing {
+		t.Fatalf("calls = %+v, want the close after the last message", sent.calls)
 	}
 }

@@ -10,6 +10,7 @@ import (
 const (
 	methodSend        = "sendMessage"
 	methodEdit        = "editMessageText"
+	methodClose       = "closeForumTopic"
 	parseFailure      = "can't parse entities"
 	notModifiedAnswer = "message is not modified"
 )
@@ -22,9 +23,17 @@ type delivery struct {
 	formatted bool
 	silent    bool
 	rows      [][]Button
+	closing   bool
 }
 
 func (c *Client) deliver(ctx context.Context, item delivery, policy retryPolicy) (int64, error) {
+	if item.closing {
+		params := map[string]any{keyChatID: item.chatID, keyThreadID: item.threadID}
+		_, err := c.request(ctx, methodClose, params, callTimeout, policy)
+
+		return 0, err
+	}
+
 	method := methodSend
 	if item.messageID != 0 {
 		method = methodEdit

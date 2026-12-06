@@ -3,6 +3,7 @@ package bot
 import (
 	"slices"
 	"strings"
+	"unicode/utf16"
 )
 
 const blockGap = 2
@@ -102,7 +103,7 @@ func cutLine(line string, limit int) []string {
 	var piece strings.Builder
 
 	for _, char := range visibleText(line) {
-		width := unitWidth(char)
+		width := utf16.RuneLen(char)
 		if units+width > limit {
 			pieces = append(pieces, escapeHTML(piece.String()))
 			piece.Reset()

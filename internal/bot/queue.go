@@ -49,17 +49,17 @@ type sender interface {
 }
 
 type Receipt struct {
-	id atomic.Int64
+	chatID int64
+	id     atomic.Int64
 }
 
-func (r *Receipt) ID() int64 {
+func (r *Receipt) messageID() int64 {
 	return r.id.Load()
 }
 
 type item struct {
 	chatID    int64
 	threadID  int64
-	messageID int64
 	parts     []string
 	formatted bool
 	rows      [][]Button
@@ -69,20 +69,40 @@ type item struct {
 	sending   bool
 	receipt   *Receipt
 	editOf    *Receipt
+	closing   bool
 }
 
 func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
-		chatID: chatID, threadID: threadID, messageID: 0, parts: parts, formatted: false,
+		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
+		closing: false,
 	}
 }
 
+func (i *item) target() int64 {
+	switch {
+	case i.editOf != nil:
+		return i.editOf.messageID()
+	case i.progress != nil:
+		return i.progress.messageID
+	}
+
+	return 0
+}
+
 func (i *item) delivery() delivery {
+	if i.closing {
+		return delivery{
+			chatID: i.chatID, threadID: i.threadID, messageID: 0, text: "", formatted: false,
+			silent: false, rows: nil, closing: true,
+		}
+	}
+
 	last := i.next == len(i.parts)-1
 	next := delivery{
-		chatID: i.chatID, threadID: i.threadID, messageID: i.messageID, text: i.parts[i.next],
-		formatted: i.formatted, silent: i.next > 0, rows: nil,
+		chatID: i.chatID, threadID: i.threadID, messageID: i.target(), text: i.parts[i.next],
+		formatted: i.formatted, silent: i.next > 0, rows: nil, closing: false,
 	}
 
 	if last {
@@ -90,7 +110,6 @@ func (i *item) delivery() delivery {
 	}
 
 	if i.progress != nil {
-		next.messageID = i.progress.messageID
 		next.silent = true
 	}
 
@@ -131,8 +150,28 @@ func (c *chatQueue) windowReady(limit int, now time.Time) time.Time {
 	return c.calls[len(c.calls)-limit].Add(windowSpan)
 }
 
+func (c *chatQueue) eligible(next *item) bool {
+	switch {
+	case next.sending:
+		return false
+	case next.progress != nil && next.progress.failed:
+		next.progress.pending = nil
+		c.remove(next)
+
+		return false
+	case next.closing:
+		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
+	}
+
+	return true
+}
+
 func (c *chatQueue) readyAt(next *item, now time.Time) time.Time {
 	ready := c.pausedUntil
+
+	if next.closing {
+		return ready
+	}
 
 	limit := windowSize
 	if next.level == levelProgress {
@@ -191,7 +230,7 @@ type Outgoing struct {
 	Rows     [][]Button
 }
 
-func (m *SendQueue) Send(message Outgoing) (*Receipt, error) {
+func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	level := levelMessage
 	if message.Urgent {
 		level = levelPermission
@@ -209,42 +248,49 @@ func (m *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
 	queued.formatted = message.Markdown
 	queued.rows = message.Rows
-	queued.receipt = &Receipt{id: atomic.Int64{}}
+	queued.receipt = &Receipt{chatID: message.ChatID, id: atomic.Int64{}}
 
-	return queued.receipt, m.enqueue(queued)
+	return queued.receipt, q.enqueue(queued)
 }
 
-func (m *SendQueue) Edit(chatID int64, target *Receipt, text string) error {
-	queued := newItem(chatID, 0, []string{text}, levelMessage)
+func (q *SendQueue) Edit(target *Receipt, text string) error {
+	queued := newItem(target.chatID, 0, []string{text}, levelMessage)
 	queued.editOf = target
 
-	return m.enqueue(queued)
+	return q.enqueue(queued)
 }
 
-func (m *SendQueue) Update(progress *Progress, markup string, final bool) {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
+func (q *SendQueue) CloseTopic(chatID, threadID int64) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.closing = true
 
-	if m.closed || progress.failed {
+	return q.enqueue(queued)
+}
+
+func (q *SendQueue) Update(progress *Progress, markup string, final bool) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+
+	if q.closed || progress.failed {
 		return
 	}
 
-	urgent := final || progress.messageID == 0
+	firstOrFinal := final || progress.messageID == 0
 
 	if waiting := progress.pending; waiting != nil {
 		waiting.parts[0] = markup
 
-		if urgent && waiting.level == levelProgress {
-			m.chats[waiting.chatID].remove(waiting)
+		if firstOrFinal && waiting.level == levelProgress {
+			q.chats[waiting.chatID].remove(waiting)
 			waiting.level = levelMessage
-			m.add(waiting)
+			q.add(waiting)
 		}
 
 		return
 	}
 
 	level := levelProgress
-	if urgent {
+	if firstOrFinal {
 		level = levelMessage
 	}
 
@@ -253,74 +299,74 @@ func (m *SendQueue) Update(progress *Progress, markup string, final bool) {
 	queued.progress = progress
 	progress.pending = queued
 
-	m.add(queued)
+	q.add(queued)
 }
 
-func (m *SendQueue) Close() {
-	m.mutex.Lock()
-	m.closed = true
-	m.mutex.Unlock()
+func (q *SendQueue) Close() {
+	q.mutex.Lock()
+	q.closed = true
+	q.mutex.Unlock()
 
-	m.closeOnce.Do(func() { close(m.closing) })
+	q.closeOnce.Do(func() { close(q.closing) })
 }
 
-func (m *SendQueue) Run(ctx context.Context) {
+func (q *SendQueue) Run(ctx context.Context) {
 	for {
-		wait := m.process(ctx)
+		wait := q.process(ctx)
 
 		var timer <-chan time.Time
 		if wait > 0 {
-			timer = m.clock.After(wait)
+			timer = q.clock.After(wait)
 		}
 
 		select {
-		case <-m.wake:
+		case <-q.wake:
 		case <-timer:
-		case <-m.closing:
-			m.flush(ctx)
+		case <-q.closing:
+			q.flush(ctx)
 
 			return
 		case <-ctx.Done():
-			m.abort(ctx.Err())
+			q.abort(ctx.Err())
 
 			return
 		}
 	}
 }
 
-func (m *SendQueue) enqueue(queued *item) error {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
+func (q *SendQueue) enqueue(queued *item) error {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
 
-	if m.closed {
+	if q.closed {
 		return errQueueClosed
 	}
 
-	m.add(queued)
+	q.add(queued)
 
 	return nil
 }
 
-func (m *SendQueue) add(queued *item) {
-	chat, found := m.chats[queued.chatID]
+func (q *SendQueue) add(queued *item) {
+	chat, found := q.chats[queued.chatID]
 	if !found {
 		chat = &chatQueue{calls: nil, pausedUntil: time.Time{}, lists: [levelCount][]*item{}}
-		m.chats[queued.chatID] = chat
-		m.order = append(m.order, queued.chatID)
+		q.chats[queued.chatID] = chat
+		q.order = append(q.order, queued.chatID)
 	}
 
 	chat.lists[queued.level] = append(chat.lists[queued.level], queued)
 
 	select {
-	case m.wake <- struct{}{}:
+	case q.wake <- struct{}{}:
 	default:
 	}
 }
 
-func (m *SendQueue) flush(ctx context.Context) {
-	m.mutex.Lock()
+func (q *SendQueue) flush(ctx context.Context) {
+	q.mutex.Lock()
 
-	for _, chat := range m.chats {
+	for _, chat := range q.chats {
 		for _, dropped := range chat.lists[levelProgress] {
 			dropped.progress.pending = nil
 		}
@@ -328,59 +374,55 @@ func (m *SendQueue) flush(ctx context.Context) {
 		chat.lists[levelProgress] = nil
 	}
 
-	m.mutex.Unlock()
+	q.mutex.Unlock()
 
 	for {
-		wait := m.process(ctx)
+		wait := q.process(ctx)
 		if wait <= 0 {
 			return
 		}
 
 		select {
-		case <-m.clock.After(wait):
+		case <-q.clock.After(wait):
 		case <-ctx.Done():
-			m.abort(ctx.Err())
+			q.abort(ctx.Err())
 
 			return
 		}
 	}
 }
 
-func (m *SendQueue) abort(err error) {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
+func (q *SendQueue) abort(err error) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
 
-	for _, chat := range m.chats {
+	for _, chat := range q.chats {
 		for level := range chat.lists {
 			for _, queued := range slices.Clone(chat.lists[level]) {
-				m.finish(chat, queued, 0, err)
+				q.finish(chat, queued, 0, err)
 			}
 		}
 	}
 }
 
-func (m *SendQueue) process(ctx context.Context) time.Duration {
+func (q *SendQueue) process(ctx context.Context) time.Duration {
 	for {
-		now := m.clock.Now()
+		now := q.clock.Now()
 
-		m.mutex.Lock()
-		chat, next, wait := m.pick(now)
+		q.mutex.Lock()
+		chat, next, wait := q.pick(now)
 
 		if next == nil {
-			m.mutex.Unlock()
+			q.mutex.Unlock()
 
 			return wait
 		}
 
-		if next.editOf != nil {
-			next.messageID = next.editOf.ID()
+		if next.editOf != nil && next.target() == 0 {
+			q.finish(chat, next, 0, errNotSent)
+			q.mutex.Unlock()
 
-			if next.messageID == 0 {
-				m.finish(chat, next, 0, errNotSent)
-				m.mutex.Unlock()
-
-				continue
-			}
+			continue
 		}
 
 		next.sending = true
@@ -390,36 +432,29 @@ func (m *SendQueue) process(ctx context.Context) time.Duration {
 		}
 
 		request := next.delivery()
-		m.mutex.Unlock()
+		q.mutex.Unlock()
 
-		messageID, err := m.sender.deliver(ctx, request, retryQueued)
+		messageID, err := q.sender.deliver(ctx, request, retryQueued)
 
-		m.mutex.Lock()
-		m.settle(chat, next, messageID, err, now)
-		m.mutex.Unlock()
+		q.mutex.Lock()
+		q.settle(chat, next, messageID, err, now)
+		q.mutex.Unlock()
 	}
 }
 
-func (m *SendQueue) pick(now time.Time) (*chatQueue, *item, time.Duration) {
+func (q *SendQueue) pick(now time.Time) (*chatQueue, *item, time.Duration) {
 	var bestChat *chatQueue
 
 	var best *item
 
 	var soonest time.Time
 
-	for _, chatID := range m.order {
-		chat := m.chats[chatID]
+	for _, chatID := range q.order {
+		chat := q.chats[chatID]
 
 		for level := range chat.lists {
 			for _, queued := range slices.Clone(chat.lists[level]) {
-				if queued.sending {
-					continue
-				}
-
-				if queued.progress != nil && queued.progress.failed {
-					queued.progress.pending = nil
-					chat.remove(queued)
-
+				if !chat.eligible(queued) {
 					continue
 				}
 
@@ -444,7 +479,7 @@ func (m *SendQueue) pick(now time.Time) (*chatQueue, *item, time.Duration) {
 	return nil, nil, soonest.Sub(now)
 }
 
-func (m *SendQueue) settle(
+func (q *SendQueue) settle(
 	chat *chatQueue, done *item, messageID int64, err error, now time.Time,
 ) {
 	done.sending = false
@@ -461,7 +496,9 @@ func (m *SendQueue) settle(
 		return
 	}
 
-	chat.calls = append(chat.calls, now)
+	if !done.closing {
+		chat.calls = append(chat.calls, now)
+	}
 
 	if done.progress != nil {
 		done.progress.lastCall = now
@@ -472,7 +509,7 @@ func (m *SendQueue) settle(
 			done.progress.failed = true
 		}
 
-		m.finish(chat, done, 0, err)
+		q.finish(chat, done, 0, err)
 
 		return
 	}
@@ -483,16 +520,16 @@ func (m *SendQueue) settle(
 		done.progress.messageID = messageID
 	}
 
-	if done.next == len(done.parts) {
-		m.finish(chat, done, messageID, nil)
+	if done.closing || done.next == len(done.parts) {
+		q.finish(chat, done, messageID, nil)
 	}
 }
 
-func (m *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err error) {
+func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err error) {
 	chat.remove(done)
 
 	if err != nil {
-		m.report(err)
+		q.report(err)
 
 		return
 	}

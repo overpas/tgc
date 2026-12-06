@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-const doubleWidth = 2
+const escapeLength = 2
 
 func renderInline(text string) string {
 	var out strings.Builder
@@ -25,7 +25,7 @@ func inlineToken(text string, index int) (string, int) {
 	switch text[index] {
 	case '\\':
 		if index+1 < len(text) && isPunctuation(text[index+1]) {
-			return escapeHTML(text[index+1 : index+doubleWidth]), index + doubleWidth
+			return escapeHTML(text[index+1 : index+escapeLength]), index + escapeLength
 		}
 	case '`':
 		return codeSpan(text, index)
@@ -142,7 +142,7 @@ func strike(text string, index int) (string, int) {
 		return "~", index + 1
 	}
 
-	after := index + doubleWidth
+	after := index + len("~~")
 	if after >= len(text) || unicode.IsSpace(firstRune(text[after:])) {
 		return "~~", after
 	}
@@ -154,7 +154,7 @@ func strike(text string, index int) (string, int) {
 
 	inner := renderInline(text[after : after+closing])
 
-	return "<s>" + inner + "</s>", after + closing + doubleWidth
+	return "<s>" + inner + "</s>", after + closing + len("~~")
 }
 
 func link(text string, index int) (string, int) {

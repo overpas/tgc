@@ -103,12 +103,8 @@ func utf16Units(text string) int {
 	units := 0
 
 	for _, r := range text {
-		units += unitWidth(r)
+		units += utf16.RuneLen(r)
 	}
 
 	return units
-}
-
-func unitWidth(r rune) int {
-	return utf16.RuneLen(r)
 }

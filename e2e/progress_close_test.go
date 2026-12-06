@@ -111,7 +111,9 @@ func TestCloseDuringTurnStopsProgressBeforeTheNote(t *testing.T) {
 		return strings.Contains(call.Text(), "claude --resume") && call.Thread() == 501
 	})
 
-	stoppedAt, noteAt := -1, -1
+	bot.WaitCall(t, "closeForumTopic", func(fakeCall) bool { return true })
+
+	stoppedAt, noteAt, closeAt := -1, -1, -1
 
 	for index, call := range bot.Sequence() {
 		switch {
@@ -119,10 +121,16 @@ func TestCloseDuringTurnStopsProgressBeforeTheNote(t *testing.T) {
 			stoppedAt = index
 		case call.Method == methodSend && strings.Contains(call.Text(), "claude --resume"):
 			noteAt = index
+		case call.Method == "closeForumTopic":
+			closeAt = index
 		}
 	}
 
 	if stoppedAt < 0 || noteAt < stoppedAt {
 		t.Fatalf("Stopped edit at %d, note at %d, want Stopped first", stoppedAt, noteAt)
+	}
+
+	if closeAt < noteAt {
+		t.Fatalf("topic closed at %d, note at %d, want the note first", closeAt, noteAt)
 	}
 }

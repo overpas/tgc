@@ -70,7 +70,7 @@ type loop struct {
 	inbox       chan sessionEvent
 	quit        chan struct{}
 	forwarders  sync.WaitGroup
-	queue       *bot.SendQueue
+	sends       *bot.SendQueue
 	reporting   sync.Mutex
 	senders     sync.WaitGroup
 	stopSending context.CancelFunc
@@ -86,13 +86,13 @@ func Run(ctx context.Context, options Options) error {
 		inbox:       make(chan sessionEvent, inboxSize),
 		quit:        make(chan struct{}),
 		forwarders:  sync.WaitGroup{},
-		queue:       nil,
+		sends:       nil,
 		reporting:   sync.Mutex{},
 		senders:     sync.WaitGroup{},
 		stopSending: nil,
 	}
 
-	current.queue = bot.NewSendQueue(options.Bot, func(err error) {
+	current.sends = bot.NewSendQueue(options.Bot, func(err error) {
 		current.reportf("Cannot send a message: %v", err)
 	})
 
@@ -101,7 +101,7 @@ func Run(ctx context.Context, options Options) error {
 
 	current.stopSending = stopSending
 
-	current.senders.Go(func() { current.queue.Run(sendCtx) })
+	current.senders.Go(func() { current.sends.Run(sendCtx) })
 
 	current.setCommands(ctx)
 
@@ -119,7 +119,7 @@ func Run(ctx context.Context, options Options) error {
 				current.handleUpdate(ctx, update)
 			}
 		case event := <-current.inbox:
-			current.handleSessionEvent(ctx, event)
+			current.handleSessionEvent(event)
 		case err := <-fatal:
 			current.shutdown(ctx)
 			pollers.Wait()
@@ -170,7 +170,7 @@ func (l *loop) shutdown(ctx context.Context) {
 	stopping.Wait()
 
 	for _, live := range l.live {
-		l.finishSession(stopCtx, live, "Session ended.")
+		l.finishSession(live, "Session ended.")
 	}
 
 	close(l.quit)
@@ -179,7 +179,7 @@ func (l *loop) shutdown(ctx context.Context) {
 	stopWaiting := context.AfterFunc(stopCtx, l.stopSending)
 	defer stopWaiting()
 
-	l.queue.Close()
+	l.sends.Close()
 	l.senders.Wait()
 }
 

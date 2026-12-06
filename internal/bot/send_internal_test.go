@@ -48,8 +48,8 @@ func TestSendQueueCarriesThreadAndKeyboardOnTheWire(t *testing.T) {
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	if receipt.ID() != 42 || path != "/bot123:tok/sendMessage" {
-		t.Fatalf("message id = %d, path = %q", receipt.ID(), path)
+	if receipt.messageID() != 42 || path != "/bot123:tok/sendMessage" {
+		t.Fatalf("message id = %d, path = %q", receipt.messageID(), path)
 	}
 
 	if body["chat_id"] != float64(-1001) || body["message_thread_id"] != float64(55) ||

@@ -45,7 +45,7 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 }
 
 func (l *loop) send(chatID, threadID int64, text string) {
-	_, err := l.queue.Send(bot.Outgoing{
+	_, err := l.sends.Send(bot.Outgoing{
 		ChatID: chatID, ThreadID: threadID, Text: text, Markdown: false, Urgent: false, Rows: nil,
 	})
 	if err != nil {
@@ -80,7 +80,7 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	case message.Text == "":
 		l.send(message.ChatID, message.ThreadID, onlyTextText)
 	case isCommand && command == commandClose:
-		l.closeSession(ctx, live, "Session ended.")
+		l.closeSession(live, "Session ended.")
 	default:
 		l.prompt(ctx, live, message.Text)
 	}
@@ -153,7 +153,7 @@ func (l *loop) showFolders(chatID int64) {
 		rows = append(rows, []bot.Button{{Text: label, Data: folderPrefix + folderHash(folder)}})
 	}
 
-	_, err = l.queue.Send(bot.Outgoing{
+	_, err = l.sends.Send(bot.Outgoing{
 		ChatID: chatID, ThreadID: 0, Text: "Recent projects:", Markdown: false, Urgent: false, Rows: rows,
 	})
 	if err != nil {
@@ -213,7 +213,7 @@ func (l *loop) answerRequest(
 
 	l.answer(ctx, callback.ID, verdict)
 
-	err = l.queue.Edit(callback.ChatID, request.receipt, request.text+"\n\n"+verdict)
+	err = l.sends.Edit(request.receipt, request.text+"\n\n"+verdict)
 	if err != nil {
 		l.reportf("Cannot edit the request message: %v", err)
 	}

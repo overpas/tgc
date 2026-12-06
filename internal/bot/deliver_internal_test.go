@@ -34,7 +34,7 @@ func TestDeliverSendsHTMLAndSilentFlagsOnTheWire(t *testing.T) {
 
 	messageID, err := client.deliver(t.Context(), delivery{
 		chatID: -1001, threadID: 5, messageID: 0, text: "<b>hi</b>",
-		formatted: true, silent: true, rows: nil,
+		formatted: true, silent: true, rows: nil, closing: false,
 	}, retryTransient)
 
 	mutex.Lock()
@@ -81,7 +81,7 @@ func TestDeliverSendsPlainTextAgainWhenTelegramRefusesTheFormat(t *testing.T) {
 
 	messageID, err := client.deliver(t.Context(), delivery{
 		chatID: -1001, threadID: 0, messageID: 0, text: "<b>a &lt; b</b>",
-		formatted: true, silent: false, rows: nil,
+		formatted: true, silent: false, rows: nil, closing: false,
 	}, retryTransient)
 
 	mutex.Lock()
@@ -112,7 +112,7 @@ func TestDeliverCountsAnEditThatChangesNothingAsDone(t *testing.T) {
 
 	messageID, err := client.deliver(t.Context(), delivery{
 		chatID: -1001, threadID: 0, messageID: 9, text: "same",
-		formatted: false, silent: false, rows: nil,
+		formatted: false, silent: false, rows: nil, closing: false,
 	}, retryTransient)
 
 	if err != nil || messageID != 9 {
@@ -135,7 +135,8 @@ func TestRequestReturnsTheWaitOfTooManyRequestsWhenQueued(t *testing.T) {
 	client := New(server.URL, "123:tok", 7, nil)
 
 	_, err := client.deliver(t.Context(), delivery{
-		chatID: 1, threadID: 0, messageID: 0, text: "x", formatted: false, silent: false, rows: nil,
+		chatID: 1, threadID: 0, messageID: 0, text: "x", formatted: false, silent: false,
+		rows: nil, closing: false,
 	}, retryQueued)
 
 	var waiting *tooManyError

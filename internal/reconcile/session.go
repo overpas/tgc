@@ -31,7 +31,7 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 	started, err := owned.Start(ctx, folder)
 	if err != nil {
 		l.send(chatID, threadID, "Cannot start the session: "+err.Error())
-		l.closeTopic(ctx, chatID, threadID)
+		l.closeTopic(chatID, threadID)
 		l.send(mainChat, 0, "Cannot start the session: "+err.Error())
 
 		return
@@ -168,7 +168,7 @@ func (l *loop) saveProject(folder string, project store.Project) error {
 	return nil
 }
 
-func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
+func (l *loop) handleSessionEvent(item sessionEvent) {
 	live := item.live
 	if live.closing {
 		return
@@ -180,7 +180,7 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 	case owned.EventPermission:
 		l.askPermission(live, item.event.Request)
 	case owned.EventEnded:
-		l.closeSession(ctx, live, "Session stopped.")
+		l.closeSession(live, "Session stopped.")
 	case owned.EventText:
 		if live.turn != nil {
 			live.turn.addText(item.event.Text)
@@ -188,7 +188,7 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 	case owned.EventStep:
 		if live.turn != nil {
 			live.turn.addStep(item.event.Step)
-			l.showProgress(live.turn, live.key, bot.ProgressWorking, false)
+			l.showProgress(live.turn, live.key, bot.ProgressWorking)
 		}
 	}
 }
@@ -199,8 +199,6 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	switch {
 	case result.Failed:
 		l.send(live.key.chatID, live.key.threadID, "Error: "+result.Text)
-	case result.Text == "":
-		l.send(live.key.chatID, live.key.threadID, noTextNote)
 	default:
 		l.sendAnswer(live, result.Text)
 	}
@@ -220,7 +218,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 }
 
 func (l *loop) sendAnswer(live *liveSession, text string) {
-	_, err := l.queue.Send(bot.Outgoing{
+	_, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
 		Markdown: true, Urgent: false, Rows: nil,
 	})
@@ -233,12 +231,12 @@ func (l *loop) sendAnswer(live *liveSession, text string) {
 	}
 }
 
-func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState, final bool) {
+func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState) {
 	if current.progress == nil {
 		current.progress = bot.NewProgress(key.chatID, key.threadID)
 	}
 
-	l.queue.Update(current.progress, current.markup(state), final)
+	l.sends.Update(current.progress, current.markup(state), state != bot.ProgressWorking)
 }
 
 func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
@@ -249,7 +247,7 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 		return
 	}
 
-	l.showProgress(current, live.key, state, true)
+	l.showProgress(current, live.key, state)
 }
 
 func (l *loop) askPermission(live *liveSession, request owned.Request) {
@@ -262,7 +260,7 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 		{Text: "Refuse", Data: refusePrefix + key},
 	}}
 
-	receipt, err := l.queue.Send(bot.Outgoing{
+	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
 		Markdown: false, Urgent: true, Rows: rows,
 	})
@@ -277,23 +275,23 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	}
 }
 
-func (l *loop) closeSession(ctx context.Context, live *liveSession, reason string) {
+func (l *loop) closeSession(live *liveSession, reason string) {
 	live.closing = true
 
 	live.session.Stop()
-	l.finishSession(ctx, live, reason)
+	l.finishSession(live, reason)
 }
 
-func (l *loop) finishSession(ctx context.Context, live *liveSession, reason string) {
+func (l *loop) finishSession(live *liveSession, reason string) {
 	delete(l.live, live.key)
 
 	l.endProgress(live, bot.ProgressStopped)
 	l.send(live.key.chatID, live.key.threadID, resumeNote(reason, live))
-	l.closeTopic(ctx, live.key.chatID, live.key.threadID)
+	l.closeTopic(live.key.chatID, live.key.threadID)
 }
 
-func (l *loop) closeTopic(ctx context.Context, chatID, threadID int64) {
-	err := l.options.Bot.CloseTopic(ctx, chatID, threadID)
+func (l *loop) closeTopic(chatID, threadID int64) {
+	err := l.sends.CloseTopic(chatID, threadID)
 	if err != nil {
 		l.reportf("Cannot close the topic: %v", err)
 	}
