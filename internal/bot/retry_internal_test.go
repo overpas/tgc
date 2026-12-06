@@ -12,8 +12,12 @@ import (
 
 const shortTimeout = 50 * time.Millisecond
 
-func hangingOnceServer(calls *atomic.Int32) *httptest.Server {
-	return httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+func TestRequestResendsAfterTimeoutWhenTransient(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
 		_, _ = io.Copy(io.Discard, req.Body)
 
 		if calls.Add(1) == 1 {
@@ -24,14 +28,6 @@ func hangingOnceServer(calls *atomic.Int32) *httptest.Server {
 
 		_, _ = res.Write([]byte(`{"ok":true,"result":{"message_id":1,"message_thread_id":2}}`))
 	}))
-}
-
-func TestRequestResendsAfterTimeoutWhenTransient(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-
-	server := hangingOnceServer(&calls)
 	defer server.Close()
 
 	client := New(server.URL, "123:tok", 7, nil)
@@ -49,7 +45,17 @@ func TestRequestDoesNotResendAfterTimeoutWhenNoDuplicate(t *testing.T) {
 
 	var calls atomic.Int32
 
-	server := hangingOnceServer(&calls)
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		_, _ = io.Copy(io.Discard, req.Body)
+
+		if calls.Add(1) == 1 {
+			<-req.Context().Done()
+
+			return
+		}
+
+		_, _ = res.Write([]byte(`{"ok":true,"result":{"message_id":1,"message_thread_id":2}}`))
+	}))
 	defer server.Close()
 
 	client := New(server.URL, "123:tok", 7, nil)
