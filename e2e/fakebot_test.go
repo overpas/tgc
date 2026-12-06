@@ -21,6 +21,9 @@ const (
 	ownerID      = 4242
 	strangerID   = 9999
 	mainChat     = ownerID
+	methodSend   = "sendMessage"
+	methodEdit   = "editMessageText"
+	modeHTML     = "HTML"
 )
 
 type fakeCall struct {
@@ -84,6 +87,7 @@ type fakeBotAPI struct {
 
 	refuseToken bool
 	goneChat    int
+	limitEdit   bool
 }
 
 func newFakeBotAPI() *fakeBotAPI {
@@ -98,6 +102,7 @@ func newFakeBotAPI() *fakeBotAPI {
 
 		refuseToken: false,
 		goneChat:    0,
+		limitEdit:   false,
 	}
 	fake.server = httptest.NewServer(fake)
 
@@ -133,9 +138,21 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	var result any = true
 
 	switch method {
-	case "sendMessage":
+	case methodSend:
 		f.nextMessage++
 		result = map[string]any{keyMessageID: f.nextMessage}
+	case methodEdit:
+		if f.limitEdit {
+			f.limitEdit = false
+			f.mutex.Unlock()
+			res.WriteHeader(http.StatusTooManyRequests)
+			_, _ = res.Write([]byte(`{"ok":false,"error_code":429,` +
+				`"description":"Too Many Requests: retry after 2","parameters":{"retry_after":2}}`))
+
+			return
+		}
+
+		result = map[string]any{keyMessageID: params[keyMessageID]}
 	case "createForumTopic":
 		if chat, _ := params[keyChatID].(float64); int(chat) == f.goneChat {
 			f.mutex.Unlock()
@@ -159,6 +176,20 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	if err == nil {
 		_, _ = res.Write(body)
 	}
+}
+
+func (f *fakeBotAPI) RateLimitNextEdit() {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.limitEdit = true
+}
+
+func (f *fakeBotAPI) Sequence() []fakeCall {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	return append([]fakeCall(nil), f.calls...)
 }
 
 func (f *fakeBotAPI) DeleteChat(chatID int) {

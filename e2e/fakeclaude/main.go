@@ -12,11 +12,20 @@ import (
 
 const (
 	slowDelay    = 1500 * time.Millisecond
+	gapDelay     = 3200 * time.Millisecond
+	shortDelay   = 300 * time.Millisecond
+	longLines    = 300
 	logMode      = 0o600
 	exitEarly    = 3
 	openTries    = 50
 	openWait     = 10 * time.Millisecond
 	keyEvent     = "event"
+	keyText      = "text"
+	keyFilePath  = "file_path"
+	keyCommand   = "command"
+	keyInput     = "input"
+	keyName      = "name"
+	typeToolUse  = "tool_use"
 	keyType      = "type"
 	keySubtype   = "subtype"
 	typeResponse = "control_response"
@@ -159,7 +168,7 @@ func (f *fake) turn(message map[string]any) bool {
 	body, _ := message["message"].(map[string]any)
 	text, _ := body["content"].(string)
 
-	f.record(map[string]any{keyEvent: "in", keyType: "user", "text": text})
+	f.record(map[string]any{keyEvent: "in", keyType: "user", keyText: text})
 	f.emit(map[string]any{keyType: "system", keySubtype: "init", "session_id": f.sessionID})
 	f.emit(map[string]any{keyType: "mystery_event", "payload": 1})
 
@@ -175,6 +184,22 @@ func (f *fake) turn(message map[string]any) bool {
 		result, failed = "Boom", true
 	case strings.Contains(text, "run bash"):
 		result = f.askBash()
+	case strings.Contains(text, "use tools"):
+		result = f.useTools()
+	case strings.Contains(text, "rich markdown"):
+		result = richMarkdown
+	case strings.Contains(text, "long answer"):
+		result = longAnswer()
+	case strings.Contains(text, "steps then ask"):
+		f.step("Read", map[string]any{keyFilePath: f.file("main.go")})
+		time.Sleep(gapDelay)
+		f.step("Bash", map[string]any{keyCommand: "go test ./..."})
+		time.Sleep(shortDelay)
+
+		result = f.askBash()
+	case strings.Contains(text, "steps and pause"):
+		f.step("Read", map[string]any{keyFilePath: f.file("main.go")})
+		time.Sleep(slowDelay)
 	}
 
 	subtype := "success"
@@ -182,7 +207,7 @@ func (f *fake) turn(message map[string]any) bool {
 		subtype = "error_during_execution"
 	}
 
-	f.record(map[string]any{keyEvent: "out", keyType: typeResult, "text": result})
+	f.record(map[string]any{keyEvent: "out", keyType: typeResult, keyText: result})
 	f.emit(map[string]any{
 		keyType: typeResult, keySubtype: subtype, "is_error": failed, "result": result,
 		"session_id": f.sessionID,
@@ -191,17 +216,73 @@ func (f *fake) turn(message map[string]any) bool {
 	return false
 }
 
+const richMarkdown = "**Bold** & <tag>\n\n| name | n |\n|---|---|\n| a | 100 |\n\n" +
+	"```go\nx := 1\n```"
+
+func longAnswer() string {
+	var out strings.Builder
+
+	out.WriteString("Intro paragraph.\n\n```go\n")
+
+	for index := range longLines {
+		_, _ = fmt.Fprintf(&out, "line %03d: some code that fills the block\n", index)
+	}
+
+	out.WriteString("```\n\nThe end.")
+
+	return out.String()
+}
+
+func (f *fake) file(name string) string {
+	folder, _ := os.Getwd()
+
+	return filepath.Join(folder, name)
+}
+
+func (f *fake) assistant(parent any, blocks ...map[string]any) {
+	f.emit(map[string]any{
+		keyType: "assistant", "parent_tool_use_id": parent,
+		"message": map[string]any{"role": "assistant", "content": blocks},
+	})
+}
+
+func (f *fake) step(name string, input map[string]any) {
+	f.assistant(nil, map[string]any{
+		keyType: typeToolUse, "id": "toolu_" + name, keyName: name, keyInput: input,
+	})
+}
+
+func (f *fake) useTools() string {
+	f.step("Read", map[string]any{keyFilePath: f.file("main.go")})
+	time.Sleep(gapDelay)
+
+	f.assistant(nil,
+		map[string]any{keyType: keyText, keyText: "Now building the project"},
+		map[string]any{
+			keyType: typeToolUse, "id": "toolu_b", keyName: "Bash",
+			keyInput: map[string]any{keyCommand: "go build ./... && echo <ok>"},
+		},
+	)
+	f.assistant("toolu_b", map[string]any{
+		keyType: typeToolUse, "id": "toolu_c", keyName: "Grep",
+		keyInput: map[string]any{"pattern": "hidden"},
+	})
+	time.Sleep(shortDelay)
+
+	return "Built it"
+}
+
 func (f *fake) askBash() string {
 	f.asked++
 
 	input := map[string]any{
-		"command": fmt.Sprintf("touch /tmp/fakeclaude-file-%d", f.asked), "description": "Make a file",
+		keyCommand: fmt.Sprintf("touch /tmp/fakeclaude-file-%d", f.asked), "description": "Make a file",
 	}
 
 	f.emit(map[string]any{
 		keyType: "control_request", "request_id": "perm-1",
 		"request": map[string]any{
-			keySubtype: "can_use_tool", "tool_name": "Bash", "input": input,
+			keySubtype: "can_use_tool", "tool_name": "Bash", keyInput: input,
 			"description": "Make a file", "tool_use_id": "toolu_1",
 		},
 	})
