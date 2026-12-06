@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -214,6 +215,19 @@ class CollectTest(unittest.TestCase):
             impact.collect(self.repo, "HEAD~1", "HEAD", CONFIG)
 
 
+class ModuleMarkerTest(unittest.TestCase):
+    def test_a_glob_marker_makes_each_folder_with_a_match_a_module(self):
+        rules = impact.load_rules({"paths": {"moduleMarkers": ["*.src"]}})
+        names = {"main.src", "cmd/app/main.src", "lib/a/a.src", "lib/a/a_test.src", "lib/a/b/b.src", "docs/guide.md"}
+
+        self.assertEqual(["", "cmd/app", "lib/a", "lib/a/b"], impact.build_dirs(names, rules))
+
+    def test_an_exact_marker_matches_only_its_name(self):
+        names = {"packages/ui/package.json", "packages/ui/package.json.bak", "packages/old/other.json"}
+
+        self.assertEqual(["packages/ui"], impact.build_dirs(names, RULES))
+
+
 class SuggestTest(unittest.TestCase):
     def test_guideline_files_suggest_level_two(self):
         for path in (".claude/hooks/guard.py", ".claude/settings.json", ".agent-kit/config.json", "AGENTS.md"):
@@ -368,6 +382,28 @@ class RenderTest(unittest.TestCase):
         code, _, _ = _render(self.dir, many)
 
         self.assertEqual(2, code)
+
+
+_REPORT = (_ROOT / "scripts/impact-analysis/report.html").read_text()
+_WINDOW_NAMES = ("top", "window", "self", "location", "document", "parent", "frames", "name", "status", "history", "navigator", "length", "origin", "opener", "closed")
+
+
+def _page_script():
+    scripts = re.findall(r"<script>(.*?)</script>", _REPORT, re.DOTALL)
+    assert len(scripts) == 1
+    return scripts[0].strip()
+
+
+class ReportTemplateTest(unittest.TestCase):
+    def test_the_page_script_is_one_block(self):
+        script = _page_script()
+
+        self.assertEqual(("{", "}"), (script[0], script[-1]))
+
+    def test_the_page_script_declares_no_window_property(self):
+        declared = re.findall(r"\b(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)", _page_script())
+
+        self.assertEqual([], [name for name in declared if name in _WINDOW_NAMES])
 
 
 if __name__ == "__main__":

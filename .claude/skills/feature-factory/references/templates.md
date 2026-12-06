@@ -146,7 +146,7 @@ Path: `docs/decisions/NNNN-<title>.md`.
 ```markdown
 # NNNN. <Title>
 
-- Status: accepted
+- Status: <accepted, or proposed for an assumed decision>
 - Date: <YYYY-MM-DD>
 - Feature: <slug>
 

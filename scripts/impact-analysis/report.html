@@ -70,6 +70,7 @@ pre .added{background:var(--add);color:var(--addfg)} pre .deleted{background:var
 <div class="wrap" id="app"></div>
 <script id="impact-data" type="application/json">__IMPACT_DATA__</script>
 <script>
+{
 const D=JSON.parse(document.getElementById("impact-data").textContent);
 const S=D.settings;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -78,13 +79,13 @@ const sev=l=>`<span class="sev ${l.toLowerCase()}">${esc(l)}</span>`;
 const short=h=>esc(h.slice(0,8));
 const range=t=>`&lt;${fmt(t.medium)} · ${fmt(t.medium)}–&lt;${fmt(t.high)} · ≥${fmt(t.high)}`;
 const b=D.blast, imp=D.impact, dep=D.dependencies;
-const top=D.groups.length?D.groups[0].score||1:1;
+const topScore=D.groups.length?D.groups[0].score||1:1;
 const nFiles=D.groups.reduce((s,g)=>s+g.files.length,0);
 
 const groups=D.groups.map((g,i)=>{
   const tests=g.files.filter(f=>f.test).length;
   const rows=g.files.map(f=>`<tr><td class="path">${esc(f.path.startsWith(g.name+"/")?f.path.slice(g.name.length+1):f.path)}${f.judged?"":' <span class="muted">(unjudged)</span>'}</td><td class="num">+${f.added} −${f.deleted}</td><td>${esc(f.level)} ${esc(f.label)}${f.test?" (test)":""}</td><td>${esc(f.kind)} ${S.kinds[f.kind].factor}</td><td class="num">${fmt(f.score)}</td></tr>`).join("");
-  return `<details class="mod"${i===0?" open":""}><summary><span class="nm">${esc(g.name)}</span><span class="cnt">${g.files.length} files${tests?`, ${tests} of them tests`:""}</span><span class="sc">${fmt(g.score)}</span><span class="share"><i style="width:${Math.max(0,100*g.score/top)}%"></i></span></summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Lines</th><th>Importance</th><th>Kind</th><th class="num">Score</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  return `<details class="mod"${i===0?" open":""}><summary><span class="nm">${esc(g.name)}</span><span class="cnt">${g.files.length} files${tests?`, ${tests} of them tests`:""}</span><span class="sc">${fmt(g.score)}</span><span class="share"><i style="width:${Math.max(0,100*g.score/topScore)}%"></i></span></summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Lines</th><th>Importance</th><th>Kind</th><th class="num">Score</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }).join("");
 
 const deps=dep.items.length?`<div class="scroll"><table><thead><tr><th>Name</th><th>Version</th><th>Counted</th><th>Reason</th><th>Purpose</th></tr></thead><tbody>${dep.items.map(d=>`<tr><td><code>${esc(d.name)}</code></td><td>${esc(d.version)}</td><td>${d.counted?"Yes":"No"}</td><td>${esc(d.reason)}</td><td>${esc(d.purpose||"")}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">No new dependencies and no version changes.</p>`;
@@ -126,6 +127,7 @@ document.getElementById("app").innerHTML=`
 <div class="scroll"><table><thead><tr><th>Rule</th><th>Value</th></tr></thead><tbody>
 <tr><td>Security floor</td><td>${fl.enabled?`on: level ${esc(fl.importance)} with kind ${esc(fl.kind)} makes impact at least ${esc(fl.minimum)}`:"off"}</td></tr>
 <tr><td>Anomalies</td><td>one per ${fmt(an.per_lines)} code lines, min ${an.min}, max ${an.max}</td></tr></tbody></table></div></div>`;
+}
 </script>
 </body>
 </html>
