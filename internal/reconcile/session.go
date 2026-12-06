@@ -6,17 +6,11 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
-)
-
-const (
-	codeBadRequest = 400
-	codeForbidden  = 403
 )
 
 func (l *loop) startSession(ctx context.Context, hash string) {
@@ -101,7 +95,7 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 
 	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
 
-	if chatIsGone(err) {
+	if errors.Is(err, bot.ErrChatGone) {
 		delete(l.state.Projects, folder)
 
 		chatID, err = l.groupFor(ctx, folder)
@@ -119,37 +113,23 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 	return chatID, threadID, nil
 }
 
-func chatIsGone(err error) bool {
-	var apiErr *bot.APIError
-	if !errors.As(err, &apiErr) {
-		return false
-	}
-
-	description := strings.ToLower(apiErr.Description)
-
-	switch apiErr.Code {
-	case codeBadRequest:
-		return strings.Contains(description, "chat not found")
-	case codeForbidden:
-		return strings.Contains(description, "bot was kicked") ||
-			strings.Contains(description, "bot is not a member")
-	}
-
-	return false
-}
-
 func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 	project, found := l.state.Projects[folder]
 
 	if !found {
 		title := truncate(filepath.Base(folder), groupTitleLimit)
 
-		channelID, err := l.options.Account.CreateGroup(ctx, title, folder, true)
+		created, err := l.options.Account.CreateGroup(ctx, title, folder, true)
 		if err != nil {
 			return 0, fmt.Errorf("create the group: %w", err)
 		}
 
-		project = store.Project{BotChatID: provision.BotChatID(channelID), BotAdded: false, Linked: false}
+		project = store.Project{
+			BotChatID:  provision.BotChatID(created.ChannelID),
+			AccessHash: created.AccessHash,
+			BotAdded:   false,
+			Linked:     false,
+		}
 
 		err = l.saveProject(folder, project)
 		if err != nil {
@@ -157,10 +137,12 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 		}
 	}
 
-	channelID := provision.ChannelID(project.BotChatID)
+	group := provision.Group{
+		ChannelID: provision.ChannelID(project.BotChatID), AccessHash: project.AccessHash,
+	}
 
 	if !project.BotAdded {
-		err := l.options.Account.AddBot(ctx, channelID, l.options.BotUserName, true)
+		err := l.options.Account.AddBot(ctx, group, l.state.BotUserName, true)
 		if err != nil {
 			return 0, fmt.Errorf("add the bot to the group: %w", err)
 		}
@@ -174,7 +156,7 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 	}
 
 	if !project.Linked {
-		peer := provision.Peer{Kind: provision.PeerGroup, ID: channelID, UserName: ""}
+		peer := provision.Peer{Kind: provision.PeerGroup, Group: group, UserName: ""}
 
 		err := l.options.Account.Link(ctx, l.state.CommunityChannelID, peer)
 		if err != nil {
@@ -262,6 +244,10 @@ func (l *loop) closeSession(ctx context.Context, live *liveSession, reason strin
 	live.closing = true
 
 	live.session.Stop()
+	l.finishSession(ctx, live, reason)
+}
+
+func (l *loop) finishSession(ctx context.Context, live *liveSession, reason string) {
 	delete(l.live, live.key)
 
 	l.send(ctx, live.key.chatID, live.key.threadID, resumeNote(reason, live))

@@ -136,7 +136,7 @@ func TestCloseAndStopEndEachOpenSession(t *testing.T) {
 		t.Fatalf("note = %q, %v, want the id of a session that claude started", note.Text(), err)
 	}
 
-	if !strings.Contains(note.Text(), "cd "+project) || waitErr != nil ||
+	if !strings.Contains(note.Text(), "cd '"+project+"'") || waitErr != nil ||
 		!strings.Contains(string(output), "tgc runs.") ||
 		!strings.Contains(string(output), "Main chat: https://t.me/tgc_") ||
 		!strings.Contains(string(output), "tgc stopped.") || len(bot.Calls("closeForumTopic")) != 2 {

@@ -107,7 +107,7 @@ func ensureBot(
 	}
 
 	if found && state.BotUserName != "" {
-		return provision.Bot{UserName: state.BotUserName, ID: state.BotID, Token: string(token)}, nil
+		return provision.Bot{UserName: state.BotUserName, Token: string(token)}, nil
 	}
 
 	bot, err := account.EnsureBot(ctx, state.BotUserName)
@@ -121,7 +121,6 @@ func ensureBot(
 	}
 
 	state.BotUserName = bot.UserName
-	state.BotID = bot.ID
 
 	return bot, saveState(dir, *state)
 }
@@ -144,7 +143,10 @@ func ensureCommunity(
 		return nil
 	}
 
-	main := provision.Peer{Kind: provision.PeerBot, ID: bot.ID, UserName: bot.UserName}
+	main := provision.Peer{
+		Kind: provision.PeerBot, Group: provision.Group{ChannelID: 0, AccessHash: 0},
+		UserName: bot.UserName,
+	}
 
 	err := account.Link(ctx, state.CommunityChannelID, main)
 	if err != nil {
@@ -175,10 +177,12 @@ func makeCommunity(
 	}
 
 	if state.GroupChannelID == 0 {
-		state.GroupChannelID, err = account.CreateGroup(ctx, groupTitle, groupAbout, false)
-		if err != nil {
-			return fmt.Errorf("make the group: %w", err)
+		group, groupErr := account.CreateGroup(ctx, groupTitle, groupAbout, false)
+		if groupErr != nil {
+			return fmt.Errorf("make the group: %w", groupErr)
 		}
+
+		state.GroupChannelID, state.GroupAccessHash = group.ChannelID, group.AccessHash
 
 		err = saveState(dir, *state)
 		if err != nil {
@@ -186,8 +190,10 @@ func makeCommunity(
 		}
 	}
 
+	group := provision.Group{ChannelID: state.GroupChannelID, AccessHash: state.GroupAccessHash}
+
 	if !state.GroupBotAdded {
-		err = account.AddBot(ctx, state.GroupChannelID, bot.UserName, false)
+		err = account.AddBot(ctx, group, bot.UserName, false)
 		if err != nil {
 			return fmt.Errorf("add the bot to the group: %w", err)
 		}
@@ -200,7 +206,7 @@ func makeCommunity(
 		}
 	}
 
-	first := provision.Peer{Kind: provision.PeerGroup, ID: state.GroupChannelID, UserName: ""}
+	first := provision.Peer{Kind: provision.PeerGroup, Group: group, UserName: ""}
 
 	state.CommunityChannelID, err = account.CreateCommunity(ctx, communityTitle, first)
 	if err != nil {

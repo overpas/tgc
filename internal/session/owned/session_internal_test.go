@@ -334,27 +334,46 @@ func TestSessionStopClosesInputAndKeepsEndedProcess(t *testing.T) {
 func TestSessionGivesResumeCommand(t *testing.T) {
 	t.Parallel()
 
-	stdinReader, stdinWriter := io.Pipe()
-	stdoutReader, stdoutWriter := io.Pipe()
-
-	go func() {
-		_, _ = io.Copy(io.Discard, stdinReader)
-		_ = stdoutWriter.Close()
-	}()
-
-	session, err := newSession(
-		"sid-1", "/work/project", stdinWriter, stdoutReader, func() error { return nil }, func() {},
-	)
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name   string
+		folder string
+		want   string
+	}{
+		{"plain", "/work/project", "cd '/work/project' && claude --resume sid-1"},
+		{
+			"space", "/Users/x/Other Projects/tgc",
+			"cd '/Users/x/Other Projects/tgc' && claude --resume sid-1",
+		},
+		{"quote", "/work/it's", `cd '/work/it'\''s' && claude --resume sid-1`},
 	}
 
-	command := session.ResumeCommand()
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-	session.Stop()
+			stdinReader, stdinWriter := io.Pipe()
+			stdoutReader, stdoutWriter := io.Pipe()
 
-	if command != "cd /work/project && claude --resume sid-1" {
-		t.Fatalf("ResumeCommand() = %q", command)
+			go func() {
+				_, _ = io.Copy(io.Discard, stdinReader)
+				_ = stdoutWriter.Close()
+			}()
+
+			session, err := newSession(
+				"sid-1", test.folder, stdinWriter, stdoutReader, func() error { return nil }, func() {},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			command := session.ResumeCommand()
+
+			session.Stop()
+
+			if command != test.want {
+				t.Fatalf("ResumeCommand() = %q, want %q", command, test.want)
+			}
+		})
 	}
 }
 

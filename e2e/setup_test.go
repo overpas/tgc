@@ -149,7 +149,8 @@ func TestSetupMakesBotCommunityAndGroup(t *testing.T) {
 	}
 
 	wantGroups := []docGroup{{
-		ID: doc.Groups[0].ID, Title: "tgc", About: doc.Groups[0].About, Forum: false,
+		ID: doc.Groups[0].ID, AccessHash: doc.Groups[0].AccessHash, Title: "tgc",
+		About: doc.Groups[0].About, Forum: false,
 		Members: []string{doc.Bots[0].UserName}, Admins: []string{}, Rights: []string{},
 	}}
 
@@ -158,7 +159,8 @@ func TestSetupMakesBotCommunityAndGroup(t *testing.T) {
 	}
 
 	wantChats := []docChat{
-		{Kind: "group", ID: doc.Groups[0].ID}, {Kind: "bot", ID: doc.Bots[0].ID},
+		{Kind: "group", ID: doc.Groups[0].ID, UserName: ""},
+		{Kind: "bot", ID: 0, UserName: doc.Bots[0].UserName},
 	}
 
 	if doc.Communities[0].Title != "Claude Code" ||

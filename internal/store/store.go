@@ -25,24 +25,25 @@ const (
 )
 
 var (
-	ErrUnknownVersion = errors.New("unknown state version")
+	errUnknownVersion = errors.New("unknown state version")
 	ErrLocked         = errors.New("tgc already runs")
-	ErrSetting        = errors.New("invalid setting")
+	errSetting        = errors.New("invalid setting")
 )
 
 type Project struct {
-	BotChatID int64 `json:"botChatId"`
-	BotAdded  bool  `json:"botAdded"`
-	Linked    bool  `json:"linked"`
+	BotChatID  int64 `json:"botChatId"`
+	AccessHash int64 `json:"accessHash"`
+	BotAdded   bool  `json:"botAdded"`
+	Linked     bool  `json:"linked"`
 }
 
 type State struct {
 	Version            int                `json:"version"`
 	OwnerID            int64              `json:"ownerId"`
 	BotUserName        string             `json:"botUserName"`
-	BotID              int64              `json:"botId"`
 	CommunityChannelID int64              `json:"communityChannelId"`
 	GroupChannelID     int64              `json:"groupChannelId"`
+	GroupAccessHash    int64              `json:"groupAccessHash"`
 	GroupBotAdded      bool               `json:"groupBotAdded"`
 	MainLinked         bool               `json:"mainLinked"`
 	Projects           map[string]Project `json:"projects"`
@@ -66,10 +67,10 @@ func Open() (Dir, error) {
 		return Dir{}, fmt.Errorf("find the application support folder: %w", err)
 	}
 
-	return At(filepath.Join(base, "tgc"))
+	return at(filepath.Join(base, "tgc"))
 }
 
-func At(path string) (Dir, error) {
+func at(path string) (Dir, error) {
 	err := os.MkdirAll(path, dirMode)
 	if err != nil {
 		return Dir{}, fmt.Errorf("make the folder of tgc: %w", err)
@@ -100,7 +101,7 @@ func (d Dir) LoadState() (State, bool, error) {
 	}
 
 	if state.Version != stateVersion {
-		return State{}, false, fmt.Errorf("%w: %d", ErrUnknownVersion, state.Version)
+		return State{}, false, fmt.Errorf("%w: %d", errUnknownVersion, state.Version)
 	}
 
 	if state.Projects == nil {
@@ -143,14 +144,14 @@ func (d Dir) LoadSettings() (Settings, error) {
 		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
 
 		if !found || name != foldersName {
-			return Settings{}, fmt.Errorf("%w: unknown line %q", ErrSetting, line)
+			return Settings{}, fmt.Errorf("%w: unknown line %q", errSetting, line)
 		}
 
 		folders, convErr := strconv.Atoi(value)
 		if convErr != nil || folders < minFolders || folders > maxFolders {
 			return Settings{}, fmt.Errorf(
 				"%w: %s must be a whole number from %d to %d, not %q",
-				ErrSetting, foldersName, minFolders, maxFolders, value,
+				errSetting, foldersName, minFolders, maxFolders, value,
 			)
 		}
 

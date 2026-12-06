@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -15,31 +14,18 @@ import (
 )
 
 const (
-	pollRetryWait    = 5 * time.Second
-	shutdownTimeout  = 30 * time.Second
-	inboxSize        = 64
-	codeUnauthorized = 401
-	codeConflict     = 409
-)
-
-var (
-	errTokenRefused = errors.New(
-		"telegram refuses the bot token. Check the bot in BotFather, then run tgc setup again",
-	)
-	errTokenShared = errors.New(
-		"another program reads the updates of this bot. Stop it, then run tgc again",
-	)
+	shutdownTimeout = 30 * time.Second
+	inboxSize       = 64
 )
 
 type Options struct {
-	Bot         *bot.Client
-	Account     provision.Account
-	Dir         store.Dir
-	State       store.State
-	Settings    store.Settings
-	BotUserName string
-	Home        string
-	Out         io.Writer
+	Bot      *bot.Client
+	Account  provision.Account
+	Dir      store.Dir
+	State    store.State
+	Settings store.Settings
+	Home     string
+	Out      io.Writer
 }
 
 type topicKey struct {
@@ -131,28 +117,9 @@ func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update, fatal chan
 				return
 			}
 
-			var apiErr *bot.APIError
-			if errors.As(err, &apiErr) && apiErr.Code == codeUnauthorized {
-				fatal <- errTokenRefused
+			fatal <- err
 
-				return
-			}
-
-			if errors.As(err, &apiErr) && apiErr.Code == codeConflict {
-				fatal <- errTokenShared
-
-				return
-			}
-
-			l.reportf("Telegram cannot be reached: %v. tgc tries again.", err)
-
-			select {
-			case <-time.After(pollRetryWait):
-			case <-ctx.Done():
-				return
-			}
-
-			continue
+			return
 		}
 
 		select {
@@ -167,8 +134,18 @@ func (l *loop) shutdown(ctx context.Context) {
 	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
 
+	var stopping sync.WaitGroup
+
 	for _, live := range l.live {
-		l.closeSession(stopCtx, live, "Session ended.")
+		live.closing = true
+
+		stopping.Go(live.session.Stop)
+	}
+
+	stopping.Wait()
+
+	for _, live := range l.live {
+		l.finishSession(stopCtx, live, "Session ended.")
 	}
 
 	close(l.quit)

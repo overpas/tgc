@@ -19,6 +19,7 @@ func TestRecentFoldersListsNewestFirstWithRules(t *testing.T) {
 
 	for _, folder := range []string{
 		filepath.Join(work, "alpha"), filepath.Join(work, "beta"), filepath.Join(work, "gamma"),
+		filepath.Join(work, "delta"),
 		filepath.Join(work, "alpha", ".claude", "worktrees", "feature"), scratch,
 		filepath.Join(home, ".claude", "projects", "p1"),
 	} {
@@ -51,6 +52,10 @@ func TestRecentFoldersListsNewestFirstWithRules(t *testing.T) {
 		{name: "d", cwd: scratch, changed: now.Add(-10 * time.Minute)},
 		{name: "e", cwd: filepath.Join(work, "gamma"), changed: now.Add(-3 * time.Hour)},
 		{name: "f", cwd: filepath.Join(work, "alpha"), changed: now.Add(-5 * time.Hour)},
+		{
+			name: "g", changed: now.Add(-20 * time.Minute),
+			cwd: filepath.Join(work, "delta", ".claude", "worktrees", "gone"),
+		},
 	}
 
 	for _, record := range records {
@@ -80,7 +85,8 @@ func TestRecentFoldersListsNewestFirstWithRules(t *testing.T) {
 	}
 
 	want := []string{
-		filepath.Join(work, "alpha"), filepath.Join(work, "beta"), filepath.Join(work, "gamma"),
+		filepath.Join(work, "delta"), filepath.Join(work, "alpha"), filepath.Join(work, "beta"),
+		filepath.Join(work, "gamma"),
 	}
 
 	if !reflect.DeepEqual(all, want) {

@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -9,18 +10,15 @@ import (
 )
 
 type Message struct {
-	ChatID    int64
-	ThreadID  int64
-	MessageID int64
-	Text      string
+	ChatID   int64
+	ThreadID int64
+	Text     string
 }
 
 type Callback struct {
-	ID        string
-	ChatID    int64
-	ThreadID  int64
-	MessageID int64
-	Data      string
+	ID     string
+	ChatID int64
+	Data   string
 }
 
 type Update struct {
@@ -35,7 +33,15 @@ func (c *Client) Poll(ctx context.Context) ([]Update, error) {
 		"allowed_updates": []string{"message", "callback_query"},
 	}
 
-	result, err := c.request(ctx, "getUpdates", params, pollSeconds*time.Second+pollGrace, false)
+	result, err := c.request(ctx, "getUpdates", params, pollSeconds*time.Second+pollGrace)
+	if errors.Is(err, ErrTokenRefused) {
+		return nil, ErrTokenRefused
+	}
+
+	if errors.Is(err, ErrUpdatesTaken) {
+		return nil, ErrUpdatesTaken
+	}
+
 	if err != nil {
 		return nil, err
 	}
@@ -62,10 +68,9 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 
 		return Update{
 			Message: &Message{
-				ChatID:    message.Path("chat", "id").Int(),
-				ThreadID:  message.Key("message_thread_id").Int(),
-				MessageID: message.Key("message_id").Int(),
-				Text:      message.Key("text").Text(),
+				ChatID:   message.Path("chat", "id").Int(),
+				ThreadID: message.Key("message_thread_id").Int(),
+				Text:     message.Key("text").Text(),
 			},
 			Callback: nil,
 		}, true
@@ -79,11 +84,9 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 	return Update{
 		Message: nil,
 		Callback: &Callback{
-			ID:        query.Key("id").Text(),
-			ChatID:    query.Path("message", "chat", "id").Int(),
-			ThreadID:  query.Path("message", "message_thread_id").Int(),
-			MessageID: query.Path("message", "message_id").Int(),
-			Data:      query.Key("data").Text(),
+			ID:     query.Key("id").Text(),
+			ChatID: query.Path("message", "chat", "id").Int(),
+			Data:   query.Key("data").Text(),
 		},
 	}, true
 }

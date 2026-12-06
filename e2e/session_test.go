@@ -525,7 +525,8 @@ func TestTapMakesGroupOnceAndTopicEachTime(t *testing.T) {
 
 	botName := doc.Bots[0].UserName
 	wantGroup := docGroup{
-		ID: doc.Groups[1].ID, Title: filepath.Base(project), About: project, Forum: true,
+		ID: doc.Groups[1].ID, AccessHash: doc.Groups[1].AccessHash,
+		Title: filepath.Base(project), About: project, Forum: true,
 		Members: []string{botName}, Admins: []string{botName},
 		Rights: []string{"manageTopics", "deleteMessages", "pinMessages"},
 	}

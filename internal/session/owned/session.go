@@ -87,12 +87,10 @@ func newSession(
 	return session, nil
 }
 
-func (s *Session) ID() string {
-	return s.id
-}
-
 func (s *Session) ResumeCommand() string {
-	return "cd " + s.folder + " && claude --resume " + s.id
+	quoted := "'" + strings.ReplaceAll(s.folder, "'", `'\''`) + "'"
+
+	return "cd " + quoted + " && claude --resume " + s.id
 }
 
 func (s *Session) Events() <-chan Event {

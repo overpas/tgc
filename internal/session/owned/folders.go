@@ -15,6 +15,7 @@ import (
 
 const (
 	worktreeMarker  = "/.git/worktrees/"
+	claudeWorktrees = "/.claude/worktrees/"
 	recordHeadLines = 200
 )
 
@@ -170,7 +171,7 @@ func sessionFolder(file string) string {
 func repositoryOf(folder string) string {
 	root, err := os.OpenRoot(folder)
 	if err != nil {
-		return folder
+		return removedWorktreeOwner(folder)
 	}
 
 	defer func() { _ = root.Close() }()
@@ -187,6 +188,15 @@ func repositoryOf(folder string) string {
 
 	repository, _, found := strings.Cut(strings.TrimSpace(target), worktreeMarker)
 	if !found || repository == "" {
+		return folder
+	}
+
+	return repository
+}
+
+func removedWorktreeOwner(folder string) string {
+	repository, name, found := strings.Cut(folder, claudeWorktrees)
+	if !found || repository == "" || name == "" || strings.Contains(name, "/") {
 		return folder
 	}
 

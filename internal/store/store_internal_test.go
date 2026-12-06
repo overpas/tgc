@@ -1,4 +1,4 @@
-package store_test
+package store
 
 import (
 	"errors"
@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/overpas/tgc/internal/store"
 )
 
 func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
@@ -16,15 +14,17 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := store.At(path)
+	dir, err := at(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var first store.State
+	var first State
 
 	first.OwnerID = 7
-	first.Projects = map[string]store.Project{"/a": {BotChatID: 1, BotAdded: false, Linked: false}}
+	first.Projects = map[string]Project{
+		"/a": {BotChatID: 1, AccessHash: 0, BotAdded: false, Linked: false},
+	}
 
 	err = dir.SaveState(first)
 	if err != nil {
@@ -40,7 +40,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 
 	t.Cleanup(func() { _ = os.Chmod(path, readOnly|fs.FileMode(0o2)<<6) })
 
-	var second store.State
+	var second State
 
 	second.OwnerID = 8
 
@@ -62,7 +62,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 func TestLoadStateRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	dir, err := store.At(t.TempDir())
+	dir, err := at(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,10 +72,10 @@ func TestLoadStateRoundTrip(t *testing.T) {
 		t.Fatalf("empty LoadState() = %v, %v", found, err)
 	}
 
-	want := store.State{
-		Version: 0, OwnerID: 7, BotUserName: "b_bot", BotID: 3, CommunityChannelID: 4,
-		GroupChannelID: 5, GroupBotAdded: true, MainLinked: true,
-		Projects: map[string]store.Project{"/p": {BotChatID: 9, BotAdded: true, Linked: false}},
+	want := State{
+		Version: 0, OwnerID: 7, BotUserName: "b_bot", CommunityChannelID: 4,
+		GroupChannelID: 5, GroupAccessHash: 6, GroupBotAdded: true, MainLinked: true,
+		Projects: map[string]Project{"/p": {BotChatID: 9, AccessHash: 0, BotAdded: true, Linked: false}},
 	}
 
 	err = dir.SaveState(want)
@@ -90,7 +90,7 @@ func TestLoadStateRoundTrip(t *testing.T) {
 
 	want.Version = got.Version
 	if got.OwnerID != want.OwnerID || got.BotUserName != want.BotUserName ||
-		got.BotID != want.BotID || got.CommunityChannelID != want.CommunityChannelID ||
+		got.CommunityChannelID != want.CommunityChannelID ||
 		got.GroupChannelID != want.GroupChannelID || !got.GroupBotAdded || !got.MainLinked ||
 		got.Projects["/p"] != want.Projects["/p"] {
 		t.Fatalf("state = %+v, want %+v", got, want)
@@ -102,7 +102,7 @@ func TestLoadStateRefusesUnknownVersion(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := store.At(path)
+	dir, err := at(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestLoadStateRefusesUnknownVersion(t *testing.T) {
 
 	_, _, loadErr := dir.LoadState()
 
-	if !errors.Is(loadErr, store.ErrUnknownVersion) {
+	if !errors.Is(loadErr, errUnknownVersion) {
 		t.Fatalf("LoadState() error = %v, want ErrUnknownVersion", loadErr)
 	}
 }
@@ -141,7 +141,7 @@ func TestLoadSettings(t *testing.T) {
 
 			path := t.TempDir()
 
-			dir, err := store.At(path)
+			dir, err := at(path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -156,7 +156,7 @@ func TestLoadSettings(t *testing.T) {
 			got, loadErr := dir.LoadSettings()
 
 			if test.wantErr {
-				if !errors.Is(loadErr, store.ErrSetting) || !strings.Contains(loadErr.Error(), "folders") {
+				if !errors.Is(loadErr, errSetting) || !strings.Contains(loadErr.Error(), "folders") {
 					t.Fatalf("LoadSettings() error = %v, want a message that names folders", loadErr)
 				}
 
@@ -175,7 +175,7 @@ func TestEnsureSettingsWritesDefaultOnce(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := store.At(path)
+	dir, err := at(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestEnsureSettingsWritesDefaultOnce(t *testing.T) {
 func TestLockRefusesSecondHolder(t *testing.T) {
 	t.Parallel()
 
-	dir, err := store.At(t.TempDir())
+	dir, err := at(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestLockRefusesSecondHolder(t *testing.T) {
 
 	_, secondErr := dir.Lock()
 
-	if !errors.Is(secondErr, store.ErrLocked) {
+	if !errors.Is(secondErr, ErrLocked) {
 		t.Fatalf("second Lock() error = %v, want ErrLocked", secondErr)
 	}
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,19 +15,44 @@ import (
 )
 
 const (
-	pollSeconds     = 30
-	pollGrace       = 15 * time.Second
-	callTimeout     = 30 * time.Second
-	tooManyRequests = 429
-	serverError     = 500
-	firstBackoff    = time.Second
-	maxBackoff      = 30 * time.Second
-	backoffFactor   = 2
+	pollSeconds   = 30
+	pollGrace     = 15 * time.Second
+	callTimeout   = 30 * time.Second
+	firstBackoff  = time.Second
+	maxBackoff    = 30 * time.Second
+	backoffFactor = 2
+)
+
+var (
+	ErrChatGone     = errors.New("the chat of the topic is gone or the bot is not in it")
+	ErrTokenRefused = errors.New(
+		"telegram refuses the bot token. Check the bot in BotFather, then run tgc setup again",
+	)
+	ErrUpdatesTaken = errors.New(
+		"another program reads the updates of this bot. Stop it, then run tgc again",
+	)
 )
 
 type APIError struct {
 	Code        int
 	Description string
+}
+
+func (e *APIError) Is(target error) bool {
+	description := strings.ToLower(e.Description)
+
+	switch target {
+	case ErrChatGone:
+		return e.Code == http.StatusBadRequest && strings.Contains(description, "chat not found") ||
+			e.Code == http.StatusForbidden && (strings.Contains(description, "bot was kicked") ||
+				strings.Contains(description, "bot is not a member"))
+	case ErrTokenRefused:
+		return e.Code == http.StatusUnauthorized
+	case ErrUpdatesTaken:
+		return e.Code == http.StatusConflict
+	}
+
+	return false
 }
 
 func (e *APIError) Error() string {
@@ -50,7 +76,7 @@ func New(base, token string, ownerID int64, notify func(message string)) *Client
 func (c *Client) call(
 	ctx context.Context, method string, params map[string]any,
 ) (wire.Node, error) {
-	return c.request(ctx, method, params, callTimeout, true)
+	return c.request(ctx, method, params, callTimeout)
 }
 
 func (c *Client) request(
@@ -58,7 +84,6 @@ func (c *Client) request(
 	method string,
 	params map[string]any,
 	timeout time.Duration,
-	persistent bool,
 ) (wire.Node, error) {
 	body, err := json.Marshal(params)
 	if err != nil {
@@ -68,7 +93,7 @@ func (c *Client) request(
 	backoff := firstBackoff
 
 	for {
-		result, wait, err := c.once(ctx, method, body, timeout, persistent)
+		result, wait, err := c.once(ctx, method, body, timeout)
 		if wait <= 0 {
 			return result, err
 		}
@@ -91,7 +116,7 @@ func (c *Client) request(
 }
 
 func (c *Client) once(
-	ctx context.Context, method string, body []byte, timeout time.Duration, persistent bool,
+	ctx context.Context, method string, body []byte, timeout time.Duration,
 ) (wire.Node, time.Duration, error) {
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -111,7 +136,7 @@ func (c *Client) once(
 	if err != nil {
 		failure := fmt.Errorf("call %s: %w", method, c.hide(err))
 
-		return wire.Node{}, c.transportWait(ctx, persistent), failure
+		return wire.Node{}, c.transportWait(ctx), failure
 	}
 
 	defer func() { _ = response.Body.Close() }()
@@ -120,14 +145,14 @@ func (c *Client) once(
 	if err != nil {
 		failure := fmt.Errorf("read %s: %w", method, c.hide(err))
 
-		return wire.Node{}, c.transportWait(ctx, persistent), failure
+		return wire.Node{}, c.transportWait(ctx), failure
 	}
 
 	node, err := wire.Parse(data)
 	if err != nil {
 		wait := time.Duration(0)
-		if response.StatusCode >= serverError {
-			wait = c.transportWait(ctx, persistent)
+		if response.StatusCode >= http.StatusInternalServerError {
+			wait = c.transportWait(ctx)
 		}
 
 		return wire.Node{}, wait, fmt.Errorf("read %s: answer %d: %w", method, response.StatusCode, err)
@@ -141,19 +166,19 @@ func (c *Client) once(
 	description := node.Key("description").Text()
 
 	switch {
-	case code == tooManyRequests:
+	case code == http.StatusTooManyRequests:
 		retry := time.Duration(node.Path("parameters", "retry_after").Int()) * time.Second
 
 		return wire.Node{}, max(retry, time.Second), nil
-	case code >= serverError && persistent && ctx.Err() == nil:
+	case code >= http.StatusInternalServerError && ctx.Err() == nil:
 		return wire.Node{}, firstBackoff, &APIError{Code: code, Description: description}
 	}
 
 	return wire.Node{}, 0, &APIError{Code: code, Description: description}
 }
 
-func (c *Client) transportWait(ctx context.Context, persistent bool) time.Duration {
-	if persistent && ctx.Err() == nil {
+func (c *Client) transportWait(ctx context.Context) time.Duration {
+	if ctx.Err() == nil {
 		return firstBackoff
 	}
 

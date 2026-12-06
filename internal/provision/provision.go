@@ -21,15 +21,19 @@ var (
 	errNotFound      = errors.New("not found in the account")
 )
 
+type Group struct {
+	ChannelID  int64
+	AccessHash int64
+}
+
 type Peer struct {
 	Kind     PeerKind
-	ID       int64
+	Group    Group
 	UserName string
 }
 
 type Bot struct {
 	UserName string
-	ID       int64
 	Token    string
 }
 
@@ -42,8 +46,8 @@ type Account interface {
 	SignIn(ctx context.Context, ui UI) (int64, error)
 	EnsureBot(ctx context.Context, userName string) (Bot, error)
 	FindCommunity(ctx context.Context, title string) (int64, bool, error)
-	CreateGroup(ctx context.Context, title, about string, forum bool) (int64, error)
-	AddBot(ctx context.Context, groupID int64, botUserName string, admin bool) error
+	CreateGroup(ctx context.Context, title, about string, forum bool) (Group, error)
+	AddBot(ctx context.Context, group Group, botUserName string, admin bool) error
 	CreateCommunity(ctx context.Context, title string, first Peer) (int64, error)
 	Link(ctx context.Context, communityID int64, peer Peer) error
 	SignOut(ctx context.Context) error

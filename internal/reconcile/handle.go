@@ -25,7 +25,6 @@ const (
 	newSessionTitle = "New session"
 	topicNameLimit  = 40
 	groupTitleLimit = 128
-	folderListLimit = 1000
 	hashLength      = 8
 	refuseMessage   = "The owner refused this."
 	commandClose    = "close"

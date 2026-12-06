@@ -69,13 +69,13 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 		},
 	)
 
-	groupID, groupErr := account.CreateGroup(t.Context(), "tgc", "about", false)
+	group, groupErr := account.CreateGroup(t.Context(), "tgc", "about", false)
 	communityID, communityErr := account.CreateCommunity(
-		t.Context(), "Claude Code", Peer{Kind: PeerGroup, ID: groupID, UserName: ""},
+		t.Context(), "Claude Code", Peer{Kind: PeerGroup, Group: group, UserName: ""},
 	)
 
-	if groupErr != nil || groupID != 77 || api.groupCalls != 2 {
-		t.Fatalf("CreateGroup() = %d, %v after %d calls", groupID, groupErr, api.groupCalls)
+	if groupErr != nil || group != (Group{ChannelID: 77, AccessHash: 5}) || api.groupCalls != 2 {
+		t.Fatalf("CreateGroup() = %+v, %v after %d calls", group, groupErr, api.groupCalls)
 	}
 
 	if communityErr != nil || communityID != 88 || api.communityCalls != 3 {
@@ -90,6 +90,86 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 
 	if len(messages) != 3 || !strings.Contains(messages[0], "6s") {
 		t.Fatalf("messages = %v, want a message with the wait for each wait", messages)
+	}
+}
+
+type recordingAPI struct {
+	rawAPI
+
+	invited  []*tg.ChannelsInviteToChannelRequest
+	promoted []*tg.ChannelsEditAdminRequest
+	linked   []*tg.CommunitiesTogglePeerLinkRequest
+}
+
+func (r *recordingAPI) ResolveUsername(
+	context.Context, *tg.ContactsResolveUsernameRequest,
+) ([]tg.UserClass, error) {
+	bot := new(tg.User)
+	bot.ID = 31
+	bot.AccessHash = 32
+	bot.Bot = true
+
+	return []tg.UserClass{bot}, nil
+}
+
+func (r *recordingAPI) InviteToChannel(
+	_ context.Context, request *tg.ChannelsInviteToChannelRequest,
+) error {
+	r.invited = append(r.invited, request)
+
+	return nil
+}
+
+func (r *recordingAPI) EditAdmin(_ context.Context, request *tg.ChannelsEditAdminRequest) error {
+	r.promoted = append(r.promoted, request)
+
+	return nil
+}
+
+func (r *recordingAPI) JoinedCommunities(context.Context) ([]tg.ChatClass, error) {
+	community := new(tg.Community)
+	community.ID = 88
+	community.AccessHash = 89
+	community.Creator = true
+
+	return []tg.ChatClass{community}, nil
+}
+
+func (r *recordingAPI) TogglePeerLink(
+	_ context.Context, request *tg.CommunitiesTogglePeerLinkRequest,
+) error {
+	r.linked = append(r.linked, request)
+
+	return nil
+}
+
+func TestGroupOfAnEarlierRunIsUsableFromItsSavedValue(t *testing.T) {
+	t.Parallel()
+
+	api := new(recordingAPI)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+	saved := Group{ChannelID: 77, AccessHash: 5}
+
+	addErr := account.AddBot(t.Context(), saved, "tgc_aaaaaa_bot", true)
+	linkErr := account.Link(
+		t.Context(), 88, Peer{Kind: PeerGroup, Group: saved, UserName: ""},
+	)
+
+	if addErr != nil || linkErr != nil {
+		t.Fatalf("AddBot() = %v, Link() = %v, want both to succeed", addErr, linkErr)
+	}
+
+	invitedTo, isChannel := api.invited[0].Channel.(*tg.InputChannel)
+	linkedPeer, isPeer := api.linked[0].Peer.(*tg.InputPeerChannel)
+
+	if !isChannel || invitedTo.ChannelID != 77 || invitedTo.AccessHash != 5 ||
+		!isPeer || linkedPeer.ChannelID != 77 || linkedPeer.AccessHash != 5 || len(api.promoted) != 1 {
+		t.Fatalf("calls = %+v, %+v, want the saved group id and access hash", api.invited, api.linked)
 	}
 }
 

@@ -154,7 +154,7 @@ func (a *telegramAccount) newBot(ctx context.Context, father tg.InputPeerClass) 
 		return Bot{}, errNoBotToken
 	}
 
-	return Bot{UserName: userName, ID: 0, Token: token}, nil
+	return Bot{UserName: userName, Token: token}, nil
 }
 
 func (a *telegramAccount) existingBot(
@@ -180,5 +180,5 @@ func (a *telegramAccount) existingBot(
 		return Bot{}, errNoBotToken
 	}
 
-	return Bot{UserName: userName, ID: 0, Token: token}, nil
+	return Bot{UserName: userName, Token: token}, nil
 }

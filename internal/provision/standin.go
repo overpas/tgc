@@ -7,12 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/overpas/tgc/internal/standin"
 	"os"
 	"path/filepath"
 	"slices"
 
 	"github.com/overpas/tgc/internal/secret"
+	"github.com/overpas/tgc/internal/standin"
 )
 
 const (
@@ -20,28 +20,30 @@ const (
 	standinFileMode      = 0o600
 	firstStandinID       = 1000
 	standinPasswordTries = 2
+	standinHashFactor    = 31
 )
 
 var errStandinRefused = errors.New("CHAT_SAVE_PMC_FAILED")
 
 type standinBot struct {
 	UserName string `json:"userName"`
-	ID       int64  `json:"id"`
 }
 
 type standinGroup struct {
-	ID      int64    `json:"id"`
-	Title   string   `json:"title"`
-	About   string   `json:"about"`
-	Forum   bool     `json:"forum"`
-	Members []string `json:"members"`
-	Admins  []string `json:"admins"`
-	Rights  []string `json:"rights"`
+	ID         int64    `json:"id"`
+	AccessHash int64    `json:"accessHash"`
+	Title      string   `json:"title"`
+	About      string   `json:"about"`
+	Forum      bool     `json:"forum"`
+	Members    []string `json:"members"`
+	Admins     []string `json:"admins"`
+	Rights     []string `json:"rights"`
 }
 
 type standinChat struct {
-	Kind string `json:"kind"`
-	ID   int64  `json:"id"`
+	Kind     string `json:"kind"`
+	ID       int64  `json:"id,omitempty"`
+	UserName string `json:"userName,omitempty"`
 }
 
 type standinCommunity struct {
@@ -150,7 +152,7 @@ func (a *standinAccount) EnsureBot(_ context.Context, userName string) (Bot, err
 	if userName != "" {
 		for _, bot := range a.doc.Bots {
 			if bot.UserName == userName {
-				return Bot{UserName: bot.UserName, ID: bot.ID, Token: a.doc.BotToken}, nil
+				return Bot{UserName: bot.UserName, Token: a.doc.BotToken}, nil
 			}
 		}
 
@@ -162,10 +164,9 @@ func (a *standinAccount) EnsureBot(_ context.Context, userName string) (Bot, err
 		return Bot{}, err
 	}
 
-	bot := standinBot{UserName: name, ID: a.newID()}
-	a.doc.Bots = append(a.doc.Bots, bot)
+	a.doc.Bots = append(a.doc.Bots, standinBot{UserName: name})
 
-	return Bot{UserName: bot.UserName, ID: bot.ID, Token: a.doc.BotToken}, a.save()
+	return Bot{UserName: name, Token: a.doc.BotToken}, a.save()
 }
 
 func (a *standinAccount) FindCommunity(_ context.Context, title string) (int64, bool, error) {
@@ -180,24 +181,34 @@ func (a *standinAccount) FindCommunity(_ context.Context, title string) (int64, 
 
 func (a *standinAccount) CreateGroup(
 	_ context.Context, title, about string, forum bool,
-) (int64, error) {
+) (Group, error) {
+	id := a.newID()
 	group := standinGroup{
-		ID: a.newID(), Title: title, About: about, Forum: forum,
+		ID: id, AccessHash: id * standinHashFactor, Title: title, About: about, Forum: forum,
 		Members: []string{}, Admins: []string{}, Rights: []string{},
 	}
 	a.doc.Groups = append(a.doc.Groups, group)
 
-	return group.ID, a.save()
+	return Group{ChannelID: group.ID, AccessHash: group.AccessHash}, a.save()
+}
+
+func (a *standinAccount) groupIndex(group Group) (int, error) {
+	index := slices.IndexFunc(a.doc.Groups, func(known standinGroup) bool {
+		return known.ID == group.ChannelID && known.AccessHash == group.AccessHash
+	})
+	if index < 0 {
+		return 0, fmt.Errorf("%w: the group %d", errNotFound, group.ChannelID)
+	}
+
+	return index, nil
 }
 
 func (a *standinAccount) AddBot(
-	_ context.Context, groupID int64, botUserName string, admin bool,
+	_ context.Context, group Group, botUserName string, admin bool,
 ) error {
-	index := slices.IndexFunc(a.doc.Groups, func(group standinGroup) bool {
-		return group.ID == groupID
-	})
-	if index < 0 {
-		return fmt.Errorf("%w: the group %d", errNotFound, groupID)
+	index, err := a.groupIndex(group)
+	if err != nil {
+		return err
 	}
 
 	a.doc.Groups[index].Members = append(a.doc.Groups[index].Members, botUserName)
@@ -217,9 +228,14 @@ func (a *standinAccount) CreateCommunity(
 		return 0, errStandinRefused
 	}
 
+	_, err := a.groupIndex(first.Group)
+	if err != nil {
+		return 0, err
+	}
+
 	community := standinCommunity{
 		ID: a.newID(), Title: title,
-		Chats: []standinChat{{Kind: "group", ID: first.ID}},
+		Chats: []standinChat{{Kind: "group", ID: first.Group.ChannelID, UserName: ""}},
 	}
 	a.doc.Communities = append(a.doc.Communities, community)
 
@@ -234,14 +250,18 @@ func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) e
 		return fmt.Errorf("%w: the Community %d", errNotFound, communityID)
 	}
 
-	kind := "group"
-	if peer.Kind == PeerBot {
-		kind = "bot"
+	chat := standinChat{Kind: "bot", ID: 0, UserName: peer.UserName}
+
+	if peer.Kind == PeerGroup {
+		_, err := a.groupIndex(peer.Group)
+		if err != nil {
+			return err
+		}
+
+		chat = standinChat{Kind: "group", ID: peer.Group.ChannelID, UserName: ""}
 	}
 
-	a.doc.Communities[index].Chats = append(
-		a.doc.Communities[index].Chats, standinChat{Kind: kind, ID: peer.ID},
-	)
+	a.doc.Communities[index].Chats = append(a.doc.Communities[index].Chats, chat)
 
 	return a.save()
 }

@@ -122,14 +122,13 @@ func serve(
 	)
 
 	err := reconcile.Run(ctx, reconcile.Options{
-		Bot:         bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
-		Account:     account,
-		Dir:         prepared.dir,
-		State:       prepared.state,
-		Settings:    prepared.settings,
-		BotUserName: prepared.state.BotUserName,
-		Home:        prepared.home,
-		Out:         term.stdout,
+		Bot:      bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
+		Account:  account,
+		Dir:      prepared.dir,
+		State:    prepared.state,
+		Settings: prepared.settings,
+		Home:     prepared.home,
+		Out:      term.stdout,
 	})
 	if err != nil {
 		return fmt.Errorf("run the loop: %w", err)

@@ -91,12 +91,14 @@ func TestSetupContinuesFromStepsThatAreDone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	state := `{"version":1,"ownerId":4242,"botUserName":"tgc_aaaaaa_bot","botId":1001,` +
-		`"communityChannelId":0,"groupChannelId":1000,"groupBotAdded":false,"mainLinked":false,` +
+	state := `{"version":1,"ownerId":4242,"botUserName":"tgc_aaaaaa_bot",` +
+		`"communityChannelId":0,"groupChannelId":1000,"groupAccessHash":31000,` +
+		`"groupBotAdded":false,"mainLinked":false,` +
 		`"projects":{}}`
 	account := `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` + botLogin +
-		`","signedIn":true,"nextId":1002,"bots":[{"userName":"tgc_aaaaaa_bot","id":1001}],` +
-		`"groups":[{"id":1000,"title":"tgc","about":"","forum":false,"members":[],"admins":[],` +
+		`","signedIn":true,"nextId":1002,"bots":[{"userName":"tgc_aaaaaa_bot"}],` +
+		`"groups":[{"id":1000,"accessHash":31000,"title":"tgc","about":"","forum":false,` +
+		`"members":[],"admins":[],` +
 		`"rights":[]}]}`
 
 	err = errors.Join(

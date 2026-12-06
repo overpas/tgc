@@ -81,6 +81,8 @@ type fakeBotAPI struct {
 	nextUpdate  int
 	nextMessage int
 	nextThread  int
+
+	refuseToken bool
 }
 
 func newFakeBotAPI() *fakeBotAPI {
@@ -92,6 +94,8 @@ func newFakeBotAPI() *fakeBotAPI {
 		nextUpdate:  1,
 		nextMessage: 100,
 		nextThread:  500,
+
+		refuseToken: false,
 	}
 	fake.server = httptest.NewServer(fake)
 
@@ -211,6 +215,13 @@ func (f *fakeBotAPI) WaitCall(
 }
 
 func (f *fakeBotAPI) serveUpdates(res http.ResponseWriter, params map[string]any) {
+	if f.refuseToken {
+		res.WriteHeader(http.StatusUnauthorized)
+		_, _ = res.Write([]byte(`{"ok":false,"error_code":401,"description":"Unauthorized"}`))
+
+		return
+	}
+
 	offset, _ := params["offset"].(float64)
 	deadline := time.Now().Add(300 * time.Millisecond)
 

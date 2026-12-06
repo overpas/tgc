@@ -63,7 +63,6 @@ type telegramAccount struct {
 	login       func(ctx context.Context, ui UI) (int64, error)
 	notify      func(message string)
 	sleep       func(ctx context.Context, wait time.Duration) error
-	groups      map[int64]*tg.Channel
 	communities map[int64]*tg.Community
 	bots        map[string]*tg.User
 }
@@ -79,7 +78,6 @@ func newTelegramAccount(
 		login:       login,
 		notify:      notify,
 		sleep:       sleep,
-		groups:      map[int64]*tg.Channel{},
 		communities: map[int64]*tg.Community{},
 		bots:        map[string]*tg.User{},
 	}
@@ -261,13 +259,6 @@ func (a *telegramAccount) EnsureBot(ctx context.Context, userName string) (Bot, 
 		return Bot{}, err
 	}
 
-	user, err := a.botUser(ctx, bot.UserName)
-	if err != nil {
-		return Bot{}, err
-	}
-
-	bot.ID = user.ID
-
 	return bot, nil
 }
 
@@ -292,7 +283,7 @@ func (a *telegramAccount) FindCommunity(
 
 func (a *telegramAccount) CreateGroup(
 	ctx context.Context, title, about string, forum bool,
-) (int64, error) {
+) (Group, error) {
 	var request tg.ChannelsCreateChannelRequest
 
 	request.Megagroup = true
@@ -313,35 +304,28 @@ func (a *telegramAccount) CreateGroup(
 		return nil
 	})
 	if err != nil {
-		return 0, fmt.Errorf("create the group %q: %w", title, err)
+		return Group{}, fmt.Errorf("create the group %q: %w", title, err)
 	}
 
 	for _, chat := range chats {
 		channel, ok := chat.(*tg.Channel)
 		if ok {
-			a.groups[channel.ID] = channel
-
-			return channel.ID, nil
+			return Group{ChannelID: channel.ID, AccessHash: channel.AccessHash}, nil
 		}
 	}
 
-	return 0, fmt.Errorf("%w: the answer has no group", errNotFound)
+	return Group{}, fmt.Errorf("%w: the answer has no group", errNotFound)
 }
 
 func (a *telegramAccount) AddBot(
-	ctx context.Context, groupID int64, botUserName string, admin bool,
+	ctx context.Context, group Group, botUserName string, admin bool,
 ) error {
-	group, found := a.groups[groupID]
-	if !found {
-		return fmt.Errorf("%w: the group %d", errNotFound, groupID)
-	}
-
 	user, err := a.botUser(ctx, botUserName)
 	if err != nil {
 		return err
 	}
 
-	channel := &tg.InputChannel{ChannelID: group.ID, AccessHash: group.AccessHash}
+	channel := &tg.InputChannel{ChannelID: group.ChannelID, AccessHash: group.AccessHash}
 	input := &tg.InputUser{UserID: user.ID, AccessHash: user.AccessHash}
 
 	var invite tg.ChannelsInviteToChannelRequest
@@ -502,12 +486,9 @@ func (a *telegramAccount) withPeer(
 	ctx context.Context, peer Peer, use func(input tg.InputPeerClass),
 ) error {
 	if peer.Kind == PeerGroup {
-		group, found := a.groups[peer.ID]
-		if !found {
-			return fmt.Errorf("%w: the group %d", errNotFound, peer.ID)
-		}
-
-		use(&tg.InputPeerChannel{ChannelID: group.ID, AccessHash: group.AccessHash})
+		use(&tg.InputPeerChannel{
+			ChannelID: peer.Group.ChannelID, AccessHash: peer.Group.AccessHash,
+		})
 
 		return nil
 	}
