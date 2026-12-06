@@ -197,6 +197,7 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 		l.askPermission(ctx, live, item.event.Request)
 	case owned.EventEnded:
 		l.closeSession(ctx, live, "Session stopped.")
+	case owned.EventStep, owned.EventText:
 	}
 }
 

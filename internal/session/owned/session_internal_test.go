@@ -420,3 +420,54 @@ func TestSummarizeCutsALongCommand(t *testing.T) {
 		t.Fatalf("summarize() = %d bytes, valid = %v", len(got), utf8.ValidString(got))
 	}
 }
+
+func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		_, _ = io.Copy(io.Discard, stdinReader)
+		_ = stdoutWriter.Close()
+	}()
+
+	session, err := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lines := []string{
+		`{"type":"assistant","parent_tool_use_id":null,"message":{"content":[` +
+			`{"type":"text","text":"Reading the file"},` +
+			`{"type":"tool_use","name":"Read","input":{"file_path":"/work/internal/a.go"}}]}}`,
+		`{"type":"assistant","parent_tool_use_id":"toolu_9","message":{"content":[` +
+			`{"type":"tool_use","name":"Grep","input":{"pattern":"hidden"}}]}}`,
+		`{"type":"assistant","parent_tool_use_id":null,"message":{"content":[` +
+			`{"type":"tool_use","name":"Bash","input":{"command":"ls /etc"}},` +
+			`{"type":"tool_use","name":"TodoWrite","input":{}}]}}`,
+		`{"type":"result","subtype":"success","is_error":false,"result":"ok"}`,
+	}
+
+	for _, line := range lines {
+		_, _ = io.WriteString(stdoutWriter, line+"\n")
+	}
+
+	got := make([]Event, 0, 5)
+
+	for range 5 {
+		got = append(got, <-session.Events())
+	}
+
+	session.Stop()
+
+	if got[0].Kind != EventText || got[0].Text != "Reading the file" ||
+		got[1].Kind != EventStep || got[1].Step != (Step{Tool: "Read", Detail: "internal/a.go"}) ||
+		got[2].Kind != EventStep || got[2].Step != (Step{Tool: "Bash", Detail: "ls /etc"}) ||
+		got[3].Kind != EventStep || got[3].Step != (Step{Tool: "TodoWrite", Detail: ""}) ||
+		got[4].Kind != EventResult {
+		t.Fatalf("events = %+v, want a text, three steps of the main agent and the result", got)
+	}
+}

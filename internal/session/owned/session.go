@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -27,7 +28,14 @@ const (
 	EventResult EventKind = iota
 	EventPermission
 	EventEnded
+	EventStep
+	EventText
 )
+
+type Step struct {
+	Tool   string
+	Detail string
+}
 
 type Request struct {
 	ID      string
@@ -40,6 +48,7 @@ type Event struct {
 	Text    string
 	Failed  bool
 	Request Request
+	Step    Step
 }
 
 var errUnknownRequest = errors.New("no such permission request")
@@ -206,6 +215,8 @@ func (s *Session) handle(line []byte) {
 	switch node.Key(typeKey).Text() {
 	case "result":
 		s.emit(resultEvent(node))
+	case "assistant":
+		s.handleAssistant(node)
 	case "control_request":
 		request := node.Key("request")
 		if request.Key("subtype").Text() != "can_use_tool" {
@@ -227,6 +238,48 @@ func (s *Session) handle(line []byte) {
 
 		s.emit(event)
 	}
+}
+
+func (s *Session) handleAssistant(node wire.Node) {
+	if node.Key("parent_tool_use_id").Text() != "" {
+		return
+	}
+
+	for _, block := range node.Path("message", "content").List() {
+		switch block.Key(typeKey).Text() {
+		case "text":
+			text := block.Key("text").Text()
+			if strings.TrimSpace(text) == "" {
+				continue
+			}
+
+			event := newEvent(EventText)
+			event.Text = text
+
+			s.emit(event)
+		case "tool_use":
+			event := newEvent(EventStep)
+			event.Step = Step{
+				Tool:   block.Key("name").Text(),
+				Detail: s.relative(cutSummary(mainInput(block.Key("input")))),
+			}
+
+			s.emit(event)
+		}
+	}
+}
+
+func (s *Session) relative(text string) string {
+	if !filepath.IsAbs(text) {
+		return text
+	}
+
+	rel, err := filepath.Rel(s.folder, text)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return text
+	}
+
+	return rel
 }
 
 func (s *Session) emit(event Event) {
@@ -261,16 +314,27 @@ func resultEvent(node wire.Node) Event {
 }
 
 func newEvent(kind EventKind) Event {
-	return Event{Kind: kind, Text: "", Failed: false, Request: Request{ID: "", Tool: "", Summary: ""}}
+	return Event{
+		Kind: kind, Text: "", Failed: false, Request: Request{ID: "", Tool: "", Summary: ""},
+		Step: Step{Tool: "", Detail: ""},
+	}
+}
+
+func mainInput(input wire.Node) string {
+	for _, key := range []string{"command", "file_path", "path", "url", "pattern"} {
+		if text := input.Key(key).Text(); text != "" {
+			return text
+		}
+	}
+
+	return ""
 }
 
 func summarize(request wire.Node) string {
 	input := request.Key("input")
 
-	for _, key := range []string{"command", "file_path", "path", "url", "pattern"} {
-		if text := input.Key(key).Text(); text != "" {
-			return cutSummary(text)
-		}
+	if text := mainInput(input); text != "" {
+		return cutSummary(text)
 	}
 
 	if description := request.Key("description").Text(); description != "" {
