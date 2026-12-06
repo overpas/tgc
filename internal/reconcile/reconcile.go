@@ -46,12 +46,13 @@ type liveSession struct {
 	busy    bool
 	closing bool
 	queue   []string
+	turn    *turn
 }
 
 type pendingRequest struct {
 	live      *liveSession
 	requestID string
-	messageID int64
+	receipt   *bot.Receipt
 	text      string
 }
 
@@ -69,6 +70,9 @@ type loop struct {
 	inbox       chan sessionEvent
 	quit        chan struct{}
 	forwarders  sync.WaitGroup
+	sends       *bot.SendQueue
+	reporting   sync.Mutex
+	sending     sync.WaitGroup
 }
 
 func Run(ctx context.Context, options Options) error {
@@ -81,7 +85,19 @@ func Run(ctx context.Context, options Options) error {
 		inbox:       make(chan sessionEvent, inboxSize),
 		quit:        make(chan struct{}),
 		forwarders:  sync.WaitGroup{},
+		sends:       nil,
+		reporting:   sync.Mutex{},
+		sending:     sync.WaitGroup{},
 	}
+
+	current.sends = bot.NewSendQueue(options.Bot, func(err error) {
+		current.reportf("Cannot send a message: %v", err)
+	})
+
+	sendCtx, stopSending := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopSending()
+
+	current.sending.Go(func() { current.sends.Run(sendCtx) })
 
 	current.setCommands(ctx)
 
@@ -99,14 +115,14 @@ func Run(ctx context.Context, options Options) error {
 				current.handleUpdate(ctx, update)
 			}
 		case event := <-current.inbox:
-			current.handleSessionEvent(ctx, event)
+			current.handleSessionEvent(event)
 		case err := <-fatal:
-			current.shutdown(ctx)
+			current.shutdown(ctx, stopSending)
 			pollers.Wait()
 
 			return err
 		case <-ctx.Done():
-			current.shutdown(ctx)
+			current.shutdown(ctx, stopSending)
 			pollers.Wait()
 
 			return nil
@@ -135,7 +151,7 @@ func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update, fatal chan
 	}
 }
 
-func (l *loop) shutdown(ctx context.Context) {
+func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
 
@@ -150,14 +166,23 @@ func (l *loop) shutdown(ctx context.Context) {
 	stopping.Wait()
 
 	for _, live := range l.live {
-		l.finishSession(stopCtx, live, "Session ended.")
+		l.finishSession(live, "Session ended.")
 	}
 
 	close(l.quit)
 	l.forwarders.Wait()
+
+	stopWaiting := context.AfterFunc(stopCtx, stopSending)
+	defer stopWaiting()
+
+	l.sends.Close()
+	l.sending.Wait()
 }
 
 func (l *loop) reportf(format string, args ...any) {
+	l.reporting.Lock()
+	defer l.reporting.Unlock()
+
 	_, _ = fmt.Fprintf(l.options.Out, format+"\n", args...)
 }
 

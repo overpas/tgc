@@ -19,18 +19,20 @@ const (
 		"Send /new to see your recent projects. Tap one to start a session in its own topic."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
-	notRunningText  = "This session is not running. Send /new in the Main chat to start a new one."
-	onlyTextText    = "Only text reaches the session."
-	closeOnlyText   = "/close works only in a session topic."
-	newSessionTitle = "New session"
-	topicNameLimit  = 40
-	groupTitleLimit = 128
-	hashLength      = 8
-	refuseMessage   = "The owner refused this."
-	commandClose    = "close"
-	folderPrefix    = "f:"
-	allowPrefix     = "p:a:"
-	refusePrefix    = "p:r:"
+	notRunningText      = "This session is not running. Send /new in the Main chat to start a new one."
+	onlyTextText        = "Only text reaches the session."
+	closeOnlyText       = "/close works only in a session topic."
+	noTextNote          = "The session sent no text."
+	newSessionTitle     = "New session"
+	topicNameLimit      = 40
+	groupTitleLimit     = 128
+	hashLength          = 8
+	refuseMessage       = "The owner refused this."
+	sessionEndedOutcome = "Not answered: the session ended."
+	commandClose        = "close"
+	folderPrefix        = "f:"
+	allowPrefix         = "p:a:"
+	refusePrefix        = "p:r:"
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -43,13 +45,13 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 	}
 }
 
-func (l *loop) send(ctx context.Context, chatID, threadID int64, text string) int64 {
-	messageID, err := l.options.Bot.Send(ctx, chatID, threadID, text, nil)
+func (l *loop) send(chatID, threadID int64, text string) {
+	_, err := l.sends.Send(bot.Outgoing{
+		ChatID: chatID, ThreadID: threadID, Text: text, Markdown: false, Urgent: false, Rows: nil,
+	})
 	if err != nil {
 		l.reportf("Cannot send a message: %v", err)
 	}
-
-	return messageID
 }
 
 func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
@@ -58,11 +60,11 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	if message.ChatID == l.mainChat() {
 		switch command {
 		case "new":
-			l.showFolders(ctx, message.ChatID)
+			l.showFolders(message.ChatID)
 		case commandClose:
-			l.send(ctx, message.ChatID, 0, closeOnlyText)
+			l.send(message.ChatID, 0, closeOnlyText)
 		default:
-			l.send(ctx, message.ChatID, 0, helpText)
+			l.send(message.ChatID, 0, helpText)
 		}
 
 		return
@@ -70,23 +72,23 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 
 	live, found := l.live[topicKey{chatID: message.ChatID, threadID: message.ThreadID}]
 	if !found {
-		l.handleOutsideSession(ctx, message, command, isCommand)
+		l.handleOutsideSession(message, command, isCommand)
 
 		return
 	}
 
 	switch {
 	case message.Text == "":
-		l.send(ctx, message.ChatID, message.ThreadID, onlyTextText)
+		l.send(message.ChatID, message.ThreadID, onlyTextText)
 	case isCommand && command == commandClose:
-		l.closeSession(ctx, live, "Session ended.")
+		l.closeSession(live, "Session ended.")
 	default:
 		l.prompt(ctx, live, message.Text)
 	}
 }
 
 func (l *loop) handleOutsideSession(
-	ctx context.Context, message bot.Message, command string, isCommand bool,
+	message bot.Message, command string, isCommand bool,
 ) {
 	if !slices.Contains(l.groupChats(), message.ChatID) {
 		return
@@ -94,13 +96,13 @@ func (l *loop) handleOutsideSession(
 
 	if message.ThreadID == 0 {
 		if isCommand && command == commandClose {
-			l.send(ctx, message.ChatID, 0, closeOnlyText)
+			l.send(message.ChatID, 0, closeOnlyText)
 		}
 
 		return
 	}
 
-	l.send(ctx, message.ChatID, message.ThreadID, notRunningText)
+	l.send(message.ChatID, message.ThreadID, notRunningText)
 }
 
 func (l *loop) groupChats() []int64 {
@@ -122,16 +124,16 @@ func folderHash(folder string) string {
 	return hex.EncodeToString(sum[:])[:hashLength]
 }
 
-func (l *loop) showFolders(ctx context.Context, chatID int64) {
+func (l *loop) showFolders(chatID int64) {
 	folders, err := owned.RecentFolders(l.options.Home, l.options.Settings.Folders)
 	if err != nil {
-		l.send(ctx, chatID, 0, "Cannot read the recent projects: "+err.Error())
+		l.send(chatID, 0, "Cannot read the recent projects: "+err.Error())
 
 		return
 	}
 
 	if len(folders) == 0 {
-		l.send(ctx, chatID, 0, noProjectsText)
+		l.send(chatID, 0, noProjectsText)
 
 		return
 	}
@@ -152,7 +154,9 @@ func (l *loop) showFolders(ctx context.Context, chatID int64) {
 		rows = append(rows, []bot.Button{{Text: label, Data: folderPrefix + folderHash(folder)}})
 	}
 
-	_, err = l.options.Bot.Send(ctx, chatID, 0, "Recent projects:", rows)
+	_, err = l.sends.Send(bot.Outgoing{
+		ChatID: chatID, ThreadID: 0, Text: "Recent projects:", Markdown: false, Urgent: false, Rows: rows,
+	})
 	if err != nil {
 		l.reportf("Cannot send the folder list: %v", err)
 	}
@@ -205,17 +209,14 @@ func (l *loop) answerRequest(
 	if err != nil {
 		l.answer(ctx, callback.ID, "This request is no longer open.")
 
+		l.settleRequest(request, sessionEndedOutcome)
+
 		return
 	}
 
 	l.answer(ctx, callback.ID, verdict)
 
-	err = l.options.Bot.Edit(
-		ctx, callback.ChatID, request.messageID, request.text+"\n\n"+verdict, nil,
-	)
-	if err != nil {
-		l.reportf("Cannot edit the request message: %v", err)
-	}
+	l.settleRequest(request, verdict)
 }
 
 func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
@@ -237,18 +238,19 @@ func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
 		return
 	}
 
-	l.deliver(ctx, live, text)
+	l.deliver(live, text)
 }
 
-func (l *loop) deliver(ctx context.Context, live *liveSession, text string) {
+func (l *loop) deliver(live *liveSession, text string) {
 	err := live.session.Send(text)
 	if err != nil {
-		l.send(ctx, live.key.chatID, live.key.threadID, "Cannot reach the session: "+err.Error())
+		l.send(live.key.chatID, live.key.threadID, "Cannot reach the session: "+err.Error())
 
 		return
 	}
 
 	live.busy = true
+	live.turn = newTurn()
 }
 
 func truncate(text string, limit int) string {
