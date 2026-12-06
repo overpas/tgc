@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -130,29 +131,42 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	entries := claudeLog(data).Entries()
-	wantKinds := []string{
-		"args", "in:initialize", "in:user:" + first, "out:result:You said: " + first,
-		"in:user:slow one", "out:result:You said: slow one",
-		"in:user:second one", "out:result:You said: second one",
-		"in:user:fail turn", "out:result:Boom",
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+
+	var start claudeEntry
+
+	err = json.Unmarshal([]byte(lines[0]), &start)
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if !reflect.DeepEqual(claudeLog(data).Kinds(), wantKinds) {
-		t.Fatalf("log = %v, want %v", claudeLog(data).Kinds(), wantKinds)
+	wantLines := []string{
+		`{"event":"in","type":"initialize"}`,
+		`{"event":"in","text":"` + first + `","type":"user"}`,
+		`{"event":"out","text":"You said: ` + first + `","type":"result"}`,
+		`{"event":"in","text":"slow one","type":"user"}`,
+		`{"event":"out","text":"You said: slow one","type":"result"}`,
+		`{"event":"in","text":"second one","type":"user"}`,
+		`{"event":"out","text":"You said: second one","type":"result"}`,
+		`{"event":"in","text":"fail turn","type":"user"}`,
+		`{"event":"out","text":"Boom","type":"result"}`,
+	}
+
+	if !reflect.DeepEqual(lines[1:], wantLines) {
+		t.Fatalf("log = %q, want %q after the start line", lines[1:], wantLines)
 	}
 
 	wantArgs := []string{
 		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-		"--permission-prompt-tool", "stdio", "--session-id", entries[0].Args[len(entries[0].Args)-1],
+		"--permission-prompt-tool", "stdio", "--session-id", start.Args[len(start.Args)-1],
 	}
 
-	resolved, _ := filepath.EvalSymlinks(entries[0].Cwd)
+	resolved, _ := filepath.EvalSymlinks(start.Cwd)
 	wantFolder, _ := filepath.EvalSymlinks(project)
 
-	if !reflect.DeepEqual(entries[0].Args, wantArgs) || resolved != wantFolder ||
+	if !reflect.DeepEqual(start.Args, wantArgs) || resolved != wantFolder ||
 		rename.Params["name"] != first[:40] {
 		t.Fatalf("claude ran with %v in %q, topic named %v",
-			entries[0].Args, resolved, rename.Params["name"])
+			start.Args, resolved, rename.Params["name"])
 	}
 }

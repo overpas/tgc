@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -144,7 +145,14 @@ func TestPermissionButtonsReachClaude(t *testing.T) {
 
 	var decisions []claudeEntry
 
-	for _, entry := range claudeLog(data).Entries() {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
+		var entry claudeEntry
+
+		err = json.Unmarshal([]byte(line), &entry)
+		if err != nil {
+			t.Fatal(err)
+		}
+
 		if entry.Type == "control_response" {
 			decisions = append(decisions, entry)
 		}

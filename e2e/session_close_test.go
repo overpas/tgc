@@ -137,6 +137,8 @@ func TestCloseAndStopEndEachOpenSession(t *testing.T) {
 	}
 
 	if !strings.Contains(note.Text(), "cd "+project) || waitErr != nil ||
+		!strings.Contains(string(output), "tgc runs.") ||
+		!strings.Contains(string(output), "Main chat: https://t.me/tgc_") ||
 		!strings.Contains(string(output), "tgc stopped.") || len(bot.Calls("closeForumTopic")) != 2 {
 		t.Fatalf("tgc ended with %v after %d closes:\n%s",
 			waitErr, len(bot.Calls("closeForumTopic")), output)

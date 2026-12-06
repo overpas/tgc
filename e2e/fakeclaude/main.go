@@ -14,6 +14,8 @@ const (
 	slowDelay    = 1500 * time.Millisecond
 	logMode      = 0o600
 	exitEarly    = 3
+	openTries    = 50
+	openWait     = 10 * time.Millisecond
 	keyEvent     = "event"
 	keyType      = "type"
 	keySubtype   = "subtype"
@@ -37,9 +39,19 @@ func main() {
 		os.Exit(1)
 	}
 
-	logFile, err := root.OpenFile(
-		filepath.Base(logPath), os.O_CREATE|os.O_APPEND|os.O_WRONLY, logMode,
-	)
+	var logFile *os.File
+
+	for range openTries {
+		logFile, err = root.OpenFile(
+			filepath.Base(logPath), os.O_CREATE|os.O_APPEND|os.O_WRONLY, logMode,
+		)
+		if err == nil {
+			break
+		}
+
+		time.Sleep(openWait)
+	}
+
 	if err != nil {
 		os.Exit(1)
 	}
@@ -134,12 +146,16 @@ func (f *fake) serve() int {
 				return exitEarly
 			}
 
-			f.turn(message)
+			if f.turn(message) {
+				f.record(map[string]any{keyEvent: "exit"})
+
+				return 0
+			}
 		}
 	}
 }
 
-func (f *fake) turn(message map[string]any) {
+func (f *fake) turn(message map[string]any) bool {
 	body, _ := message["message"].(map[string]any)
 	text, _ := body["content"].(string)
 
@@ -151,6 +167,8 @@ func (f *fake) turn(message map[string]any) {
 	failed := false
 
 	switch {
+	case strings.Contains(text, "exit now"):
+		return true
 	case strings.Contains(text, "slow"):
 		time.Sleep(slowDelay)
 	case strings.Contains(text, "fail turn"):
@@ -169,6 +187,8 @@ func (f *fake) turn(message map[string]any) {
 		keyType: typeResult, keySubtype: subtype, "is_error": failed, "result": result,
 		"session_id": f.sessionID,
 	})
+
+	return false
 }
 
 func (f *fake) askBash() string {

@@ -417,7 +417,7 @@ func TestNewWithNoRecentProjectExplainsWhatToDo(t *testing.T) {
 
 	bot.Say(mainChat, 0, ownerID, "/new")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.Contains(call.Text(), "Claude Code session in a folder at the desk")
+		return strings.Contains(call.Text(), "agent session in a folder at the desk")
 	})
 }
 
