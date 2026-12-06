@@ -38,6 +38,14 @@ type topicKey struct {
 	threadID int64
 }
 
+type turn struct {
+	started     time.Time
+	steps       []owned.Step
+	pendingText string
+	note        string
+	progress    *bot.Progress
+}
+
 type liveSession struct {
 	key     topicKey
 	folder  string
@@ -46,6 +54,7 @@ type liveSession struct {
 	busy    bool
 	closing bool
 	queue   []string
+	turn    *turn
 }
 
 type pendingRequest struct {
@@ -69,6 +78,9 @@ type loop struct {
 	inbox       chan sessionEvent
 	quit        chan struct{}
 	forwarders  sync.WaitGroup
+	messenger   *bot.Messenger
+	senders     sync.WaitGroup
+	stopSending context.CancelFunc
 }
 
 func Run(ctx context.Context, options Options) error {
@@ -81,7 +93,17 @@ func Run(ctx context.Context, options Options) error {
 		inbox:       make(chan sessionEvent, inboxSize),
 		quit:        make(chan struct{}),
 		forwarders:  sync.WaitGroup{},
+		messenger:   bot.NewMessenger(options.Bot),
+		senders:     sync.WaitGroup{},
+		stopSending: nil,
 	}
+
+	sendCtx, stopSending := context.WithCancel(context.WithoutCancel(ctx))
+	defer stopSending()
+
+	current.stopSending = stopSending
+
+	current.senders.Go(func() { current.messenger.Run(sendCtx) })
 
 	current.setCommands(ctx)
 
@@ -155,6 +177,12 @@ func (l *loop) shutdown(ctx context.Context) {
 
 	close(l.quit)
 	l.forwarders.Wait()
+
+	stopWaiting := context.AfterFunc(stopCtx, l.stopSending)
+	defer stopWaiting()
+
+	l.messenger.Close()
+	l.senders.Wait()
 }
 
 func (l *loop) reportf(format string, args ...any) {

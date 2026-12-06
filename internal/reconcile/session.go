@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
@@ -45,6 +46,7 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 		busy:    false,
 		closing: false,
 		queue:   nil,
+		turn:    nil,
 	}
 	l.live[live.key] = live
 
@@ -175,30 +177,87 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 
 	switch item.event.Kind {
 	case owned.EventResult:
-		live.busy = false
-
-		text := item.event.Text
-		if item.event.Failed {
-			text = "Error: " + text
-		}
-
-		if text == "" {
-			text = "The session sent no text."
-		}
-
-		l.send(ctx, live.key.chatID, live.key.threadID, text)
-
-		if len(live.queue) > 0 {
-			next := live.queue[0]
-			live.queue = live.queue[1:]
-			l.deliver(ctx, live, next)
-		}
+		l.finishTurn(ctx, live, item.event)
 	case owned.EventPermission:
 		l.askPermission(ctx, live, item.event.Request)
 	case owned.EventEnded:
 		l.closeSession(ctx, live, "Session stopped.")
-	case owned.EventStep, owned.EventText:
+	case owned.EventText:
+		if live.turn != nil {
+			live.turn.pendingText = item.event.Text
+		}
+	case owned.EventStep:
+		l.addStep(live, item.event.Step)
 	}
+}
+
+func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.Event) {
+	live.busy = false
+
+	if result.Failed || result.Text == "" {
+		text := "Error: " + result.Text
+		if !result.Failed {
+			text = "The session sent no text."
+		}
+
+		l.send(ctx, live.key.chatID, live.key.threadID, text)
+	} else {
+		_, err := l.messenger.Send(ctx, bot.Outgoing{
+			ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: result.Text,
+			Markdown: true, Urgent: false, Rows: nil,
+		})
+		if err != nil {
+			l.reportf("Cannot send a message: %v", err)
+		}
+	}
+
+	state := stateDone
+	if result.Failed {
+		state = stateStopped
+	}
+
+	l.endProgress(live, state)
+
+	if len(live.queue) > 0 {
+		next := live.queue[0]
+		live.queue = live.queue[1:]
+		l.deliver(ctx, live, next)
+	}
+}
+
+func (l *loop) addStep(live *liveSession, step owned.Step) {
+	current := live.turn
+	if current == nil {
+		return
+	}
+
+	if current.pendingText != "" {
+		current.note = current.pendingText
+		current.pendingText = ""
+	}
+
+	current.steps = append(current.steps, step)
+
+	if current.progress == nil {
+		current.progress = bot.NewProgress(live.key.chatID, live.key.threadID)
+	}
+
+	l.messenger.Update(current.progress, progressText(
+		stateWorking, current.steps, current.note, time.Since(current.started),
+	), false)
+}
+
+func (l *loop) endProgress(live *liveSession, state progressState) {
+	current := live.turn
+	live.turn = nil
+
+	if current == nil || current.progress == nil {
+		return
+	}
+
+	l.messenger.Update(current.progress, progressText(
+		state, current.steps, "", time.Since(current.started),
+	), true)
 }
 
 func (l *loop) askPermission(ctx context.Context, live *liveSession, request owned.Request) {
@@ -211,7 +270,10 @@ func (l *loop) askPermission(ctx context.Context, live *liveSession, request own
 		{Text: "Refuse", Data: refusePrefix + key},
 	}}
 
-	messageID, err := l.options.Bot.Send(ctx, live.key.chatID, live.key.threadID, text, rows)
+	messageID, err := l.messenger.Send(ctx, bot.Outgoing{
+		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
+		Markdown: false, Urgent: true, Rows: rows,
+	})
 	if err != nil {
 		l.reportf("Cannot send a permission request: %v", err)
 
@@ -233,6 +295,7 @@ func (l *loop) closeSession(ctx context.Context, live *liveSession, reason strin
 func (l *loop) finishSession(ctx context.Context, live *liveSession, reason string) {
 	delete(l.live, live.key)
 
+	l.endProgress(live, stateStopped)
 	l.send(ctx, live.key.chatID, live.key.threadID, resumeNote(reason, live))
 	l.closeTopic(ctx, live.key.chatID, live.key.threadID)
 }

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
@@ -44,7 +45,9 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 }
 
 func (l *loop) send(ctx context.Context, chatID, threadID int64, text string) int64 {
-	messageID, err := l.options.Bot.Send(ctx, chatID, threadID, text, nil)
+	messageID, err := l.messenger.Send(ctx, bot.Outgoing{
+		ChatID: chatID, ThreadID: threadID, Text: text, Markdown: false, Urgent: false, Rows: nil,
+	})
 	if err != nil {
 		l.reportf("Cannot send a message: %v", err)
 	}
@@ -152,7 +155,9 @@ func (l *loop) showFolders(ctx context.Context, chatID int64) {
 		rows = append(rows, []bot.Button{{Text: label, Data: folderPrefix + folderHash(folder)}})
 	}
 
-	_, err = l.options.Bot.Send(ctx, chatID, 0, "Recent projects:", rows)
+	_, err = l.messenger.Send(ctx, bot.Outgoing{
+		ChatID: chatID, ThreadID: 0, Text: "Recent projects:", Markdown: false, Urgent: false, Rows: rows,
+	})
 	if err != nil {
 		l.reportf("Cannot send the folder list: %v", err)
 	}
@@ -210,8 +215,8 @@ func (l *loop) answerRequest(
 
 	l.answer(ctx, callback.ID, verdict)
 
-	err = l.options.Bot.Edit(
-		ctx, callback.ChatID, request.messageID, request.text+"\n\n"+verdict, nil,
+	err = l.messenger.Edit(
+		ctx, callback.ChatID, request.messageID, request.text+"\n\n"+verdict,
 	)
 	if err != nil {
 		l.reportf("Cannot edit the request message: %v", err)
@@ -249,6 +254,9 @@ func (l *loop) deliver(ctx context.Context, live *liveSession, text string) {
 	}
 
 	live.busy = true
+	live.turn = &turn{
+		started: time.Now(), steps: nil, pendingText: "", note: "", progress: nil,
+	}
 }
 
 func truncate(text string, limit int) string {
