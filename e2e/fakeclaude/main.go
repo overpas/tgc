@@ -26,6 +26,7 @@ type fake struct {
 	sessionID string
 	writer    *bufio.Writer
 	reader    *bufio.Reader
+	asked     int
 }
 
 func main() {
@@ -48,6 +49,7 @@ func main() {
 		sessionID: "",
 		writer:    bufio.NewWriter(os.Stdout),
 		reader:    bufio.NewReader(os.Stdin),
+		asked:     0,
 	}
 
 	for index, arg := range os.Args {
@@ -170,7 +172,11 @@ func (f *fake) turn(message map[string]any) {
 }
 
 func (f *fake) askBash() string {
-	input := map[string]any{"command": "touch /tmp/fakeclaude-file", "description": "Make a file"}
+	f.asked++
+
+	input := map[string]any{
+		"command": fmt.Sprintf("touch /tmp/fakeclaude-file-%d", f.asked), "description": "Make a file",
+	}
 
 	f.emit(map[string]any{
 		keyType: "control_request", "request_id": "perm-1",
