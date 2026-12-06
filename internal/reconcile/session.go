@@ -297,10 +297,14 @@ func (l *loop) closeRequests(live *liveSession) {
 
 		delete(l.pending, key)
 
-		err := l.sends.Edit(request.receipt, request.text+"\n\nNot answered: the session ended.")
-		if err != nil {
-			l.reportf("Cannot edit the request message: %v", err)
-		}
+		l.settleRequest(request, "Not answered: the session ended.")
+	}
+}
+
+func (l *loop) settleRequest(request *pendingRequest, outcome string) {
+	err := l.sends.Edit(request.receipt, request.text+"\n\n"+outcome)
+	if err != nil {
+		l.reportf("Cannot edit the request message: %v", err)
 	}
 }
 

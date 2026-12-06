@@ -213,10 +213,7 @@ func (l *loop) answerRequest(
 
 	l.answer(ctx, callback.ID, verdict)
 
-	err = l.sends.Edit(request.receipt, request.text+"\n\n"+verdict)
-	if err != nil {
-		l.reportf("Cannot edit the request message: %v", err)
-	}
+	l.settleRequest(request, verdict)
 }
 
 func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
