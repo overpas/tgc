@@ -2,7 +2,12 @@ package bot
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,6 +17,7 @@ const (
 	textAnswer     = "answer"
 	textMessage    = "message"
 	textPermission = "permission"
+	textClose      = "close the topic"
 )
 
 var errRefused = errors.New("refused")
@@ -51,7 +57,7 @@ type fakeSender struct {
 	nextID   int64
 }
 
-func (f *fakeSender) deliver(_ context.Context, item delivery, _ retryPolicy) (int64, error) {
+func (f *fakeSender) deliver(_ context.Context, item delivery) (int64, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
@@ -66,6 +72,30 @@ func (f *fakeSender) deliver(_ context.Context, item delivery, _ retryPolicy) (i
 	f.nextID++
 
 	return 100 + f.nextID, nil
+}
+
+func (f *fakeSender) closeTopic(_ context.Context, chatID, threadID int64) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: threadID, messageID: 0, text: textClose, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	return nil
+}
+
+type updatingSender struct {
+	*fakeSender
+
+	during func()
+}
+
+func (u *updatingSender) deliver(ctx context.Context, item delivery) (int64, error) {
+	u.during()
+
+	return u.fakeSender.deliver(ctx, item)
 }
 
 func (f *fakeSender) texts() []string {
@@ -221,6 +251,37 @@ func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) 
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "two" {
 		t.Fatalf("sent %q, want the second change after 3s", texts)
+	}
+}
+
+func TestQueueKeepsAChangeAtProgressPriorityWhileTheFirstSendIsInFlight(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	progress := NewProgress(1, 0)
+	updating := &updatingSender{fakeSender: sent, during: nil}
+	queue := newSendQueue(updating, timeSource, func(error) {})
+
+	updating.during = func() {
+		queue.Update(progress, "two", false)
+
+		updating.during = func() {}
+	}
+
+	queue.Update(progress, "one", false)
+
+	wait := queue.process(t.Context())
+
+	if len(sent.texts()) != 1 || wait != 3*time.Second {
+		t.Fatalf("sent %q and waits %v, want one call and a wait of 3s", sent.texts(), wait)
+	}
+
+	timeSource.Advance(3 * time.Second)
+	queue.process(t.Context())
+
+	if texts := sent.texts(); len(texts) != 2 || texts[1] != "two" {
+		t.Fatalf("sent %q, want the change after 3s", texts)
 	}
 }
 
@@ -498,7 +559,122 @@ func TestQueueClosesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
 	timeSource.Advance(time.Minute)
 	queue.process(t.Context())
 
-	if len(sent.calls) != 22 || !sent.calls[21].closing || sent.calls[20].closing {
+	if len(sent.calls) != 22 || sent.calls[21].text != textClose || sent.calls[20].text == textClose {
 		t.Fatalf("calls = %+v, want the close after the last message", sent.calls)
+	}
+}
+
+func TestSendQueueCarriesThreadAndKeyboardOnTheWire(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var path string
+
+	var body map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		path = req.URL.Path
+		_ = json.Unmarshal(data, &body)
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":42}}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+	queue := newSendQueue(client, systemClock{}, func(error) {})
+	rows := [][]Button{{{Text: "Allow", Data: "a:1"}, {Text: "Refuse", Data: "r:1"}}}
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: -1001, ThreadID: 55, Text: "hello", Markdown: false, Urgent: true, Rows: rows,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if receipt.messageID() != 42 || path != "/bot123:tok/sendMessage" {
+		t.Fatalf("message id = %d, path = %q", receipt.messageID(), path)
+	}
+
+	if body["chat_id"] != float64(-1001) || body["message_thread_id"] != float64(55) ||
+		body["text"] != "hello" {
+		t.Fatalf("body = %v", body)
+	}
+
+	markup, marshalErr := json.Marshal(body["reply_markup"])
+	if marshalErr != nil {
+		t.Fatal(marshalErr)
+	}
+
+	want := `{"inline_keyboard":[[{"callback_data":"a:1","text":"Allow"},` +
+		`{"callback_data":"r:1","text":"Refuse"}]]}`
+
+	if string(markup) != want {
+		t.Fatalf("reply_markup = %s, want %s", markup, want)
+	}
+}
+
+func TestSendQueueSplitsLongTextAtLineBreakWithTheKeyboardOnTheLastPart(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var bodies []map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		var body map[string]any
+
+		_ = json.Unmarshal(data, &body)
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		bodies = append(bodies, body)
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":1}}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+	queue := newSendQueue(client, systemClock{}, func(error) {})
+	first := strings.Repeat("a", 4000)
+	second := strings.Repeat("b", 3000)
+	rows := [][]Button{{{Text: "Allow", Data: "a:1"}}}
+
+	_, err := queue.Send(Outgoing{
+		ChatID: -1001, ThreadID: 55, Text: first + "\n" + second, Markdown: false, Urgent: false,
+		Rows: rows,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if len(bodies) != 2 || bodies[0]["text"] != first || bodies[1]["text"] != second {
+		t.Fatalf("bodies = %d, want 2 parts split at the line break", len(bodies))
+	}
+
+	_, firstSilent := bodies[0]["disable_notification"]
+	_, firstKeyboard := bodies[0]["reply_markup"]
+
+	if firstSilent || firstKeyboard || bodies[1]["disable_notification"] != true ||
+		bodies[1]["reply_markup"] == nil || bodies[1]["message_thread_id"] != float64(55) {
+		t.Fatalf("bodies = %v, want the later part silent with the keyboard", bodies)
 	}
 }

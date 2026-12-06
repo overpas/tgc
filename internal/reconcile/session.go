@@ -196,16 +196,14 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	live.busy = false
 
-	switch {
-	case result.Failed:
-		l.send(live.key.chatID, live.key.threadID, "Error: "+result.Text)
-	default:
-		l.sendAnswer(live, result.Text)
-	}
-
 	state := bot.ProgressDone
+
 	if result.Failed {
+		l.send(live.key.chatID, live.key.threadID, "Error: "+result.Text)
+
 		state = bot.ProgressStopped
+	} else {
+		l.sendAnswer(live, result.Text)
 	}
 
 	l.endProgress(live, state)

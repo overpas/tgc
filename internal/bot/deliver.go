@@ -23,28 +23,27 @@ type delivery struct {
 	formatted bool
 	silent    bool
 	rows      [][]Button
-	closing   bool
 }
 
-func (c *Client) deliver(ctx context.Context, item delivery, policy retryPolicy) (int64, error) {
-	if item.closing {
-		params := map[string]any{keyChatID: item.chatID, keyThreadID: item.threadID}
-		_, err := c.request(ctx, methodClose, params, callTimeout, policy)
+func (c *Client) closeTopic(ctx context.Context, chatID, threadID int64) error {
+	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
+	_, err := c.request(ctx, methodClose, params, callTimeout, retryQueued)
 
-		return 0, err
-	}
+	return err
+}
 
+func (c *Client) deliver(ctx context.Context, item delivery) (int64, error) {
 	method := methodSend
 	if item.messageID != 0 {
 		method = methodEdit
 	}
 
-	result, err := c.request(ctx, method, item.params(), callTimeout, policy)
+	result, err := c.request(ctx, method, item.params(), callTimeout, retryQueued)
 
 	if item.formatted && refusedWith(err, parseFailure) {
 		item.text = visibleText(item.text)
 		item.formatted = false
-		result, err = c.request(ctx, method, item.params(), callTimeout, policy)
+		result, err = c.request(ctx, method, item.params(), callTimeout, retryQueued)
 	}
 
 	if method == methodEdit && refusedWith(err, notModifiedAnswer) {

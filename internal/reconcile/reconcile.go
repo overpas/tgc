@@ -72,8 +72,7 @@ type loop struct {
 	forwarders  sync.WaitGroup
 	sends       *bot.SendQueue
 	reporting   sync.Mutex
-	senders     sync.WaitGroup
-	stopSending context.CancelFunc
+	sending     sync.WaitGroup
 }
 
 func Run(ctx context.Context, options Options) error {
@@ -88,8 +87,7 @@ func Run(ctx context.Context, options Options) error {
 		forwarders:  sync.WaitGroup{},
 		sends:       nil,
 		reporting:   sync.Mutex{},
-		senders:     sync.WaitGroup{},
-		stopSending: nil,
+		sending:     sync.WaitGroup{},
 	}
 
 	current.sends = bot.NewSendQueue(options.Bot, func(err error) {
@@ -99,9 +97,7 @@ func Run(ctx context.Context, options Options) error {
 	sendCtx, stopSending := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopSending()
 
-	current.stopSending = stopSending
-
-	current.senders.Go(func() { current.sends.Run(sendCtx) })
+	current.sending.Go(func() { current.sends.Run(sendCtx) })
 
 	current.setCommands(ctx)
 
@@ -121,12 +117,12 @@ func Run(ctx context.Context, options Options) error {
 		case event := <-current.inbox:
 			current.handleSessionEvent(event)
 		case err := <-fatal:
-			current.shutdown(ctx)
+			current.shutdown(ctx, stopSending)
 			pollers.Wait()
 
 			return err
 		case <-ctx.Done():
-			current.shutdown(ctx)
+			current.shutdown(ctx, stopSending)
 			pollers.Wait()
 
 			return nil
@@ -155,7 +151,7 @@ func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update, fatal chan
 	}
 }
 
-func (l *loop) shutdown(ctx context.Context) {
+func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
 
@@ -176,11 +172,11 @@ func (l *loop) shutdown(ctx context.Context) {
 	close(l.quit)
 	l.forwarders.Wait()
 
-	stopWaiting := context.AfterFunc(stopCtx, l.stopSending)
+	stopWaiting := context.AfterFunc(stopCtx, stopSending)
 	defer stopWaiting()
 
 	l.sends.Close()
-	l.senders.Wait()
+	l.sending.Wait()
 }
 
 func (l *loop) reportf(format string, args ...any) {

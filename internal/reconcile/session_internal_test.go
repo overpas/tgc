@@ -71,7 +71,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	current := &loop{
 		options: options, state: state, live: nil, pending: nil, nextRequest: 0, inbox: nil,
 		quit: nil, forwarders: sync.WaitGroup{}, sends: nil, reporting: sync.Mutex{},
-		senders: sync.WaitGroup{}, stopSending: nil,
+		sending: sync.WaitGroup{},
 	}
 
 	_, firstErr := current.groupFor(t.Context(), "/work/alpha")

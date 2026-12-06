@@ -118,3 +118,49 @@ func cutLine(line string, limit int) []string {
 
 	return append(pieces, escapeHTML(piece.String()))
 }
+
+func split(text string) []string {
+	parts := make([]string, 0)
+	rest := []rune(text)
+
+	for {
+		window := fit(rest, messageLimit)
+		if window == len(rest) {
+			break
+		}
+
+		cut, skip := window, 0
+
+		if index := lastLineBreak(rest[:window]); index > 0 {
+			cut, skip = index, 1
+		}
+
+		parts = append(parts, string(rest[:cut]))
+		rest = rest[cut+skip:]
+	}
+
+	return append(parts, string(rest))
+}
+
+func fit(text []rune, limit int) int {
+	units := 0
+
+	for index, r := range text {
+		units += utf16.RuneLen(r)
+		if units > limit {
+			return index
+		}
+	}
+
+	return len(text)
+}
+
+func lastLineBreak(text []rune) int {
+	for index, t := range slices.Backward(text) {
+		if t == '\n' {
+			return index
+		}
+	}
+
+	return -1
+}
