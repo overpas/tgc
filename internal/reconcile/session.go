@@ -234,7 +234,7 @@ func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState
 		current.progress = bot.NewProgress(key.chatID, key.threadID)
 	}
 
-	l.sends.Update(current.progress, current.markup(state), state != bot.ProgressWorking)
+	l.sends.Update(current.progress, current.markup(state), state)
 }
 
 func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {

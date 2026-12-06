@@ -271,7 +271,6 @@ func (s *Session) handleAssistant(node wire.Node) {
 
 func (s *Session) stepDetail(input wire.Node) string {
 	key, text := mainInput(input)
-	text = cutSummary(text)
 
 	if key == "file_path" || key == "path" {
 		return s.relative(text)

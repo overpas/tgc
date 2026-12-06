@@ -18,6 +18,7 @@ const (
 	textMessage    = "message"
 	textPermission = "permission"
 	textClose      = "close the topic"
+	textTwo        = "two"
 )
 
 var errRefused = errors.New("refused")
@@ -154,7 +155,7 @@ func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "progress", false)
+	queue.Update(progress, "progress", ProgressWorking)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
 
@@ -181,9 +182,9 @@ func TestQueueKeepsOnlyTheLatestTextOfAProgressChange(t *testing.T) {
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", false)
-	queue.Update(progress, "two", false)
-	queue.Update(progress, "three", false)
+	queue.Update(progress, "one", ProgressWorking)
+	queue.Update(progress, textTwo, ProgressWorking)
+	queue.Update(progress, "three", ProgressWorking)
 	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 1 || texts[0] != "three" {
@@ -210,7 +211,7 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "progress", false)
+	queue.Update(progress, "progress", ProgressWorking)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 
 	wait := queue.process(t.Context())
@@ -236,9 +237,9 @@ func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) 
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", false)
+	queue.Update(progress, "one", ProgressWorking)
 	queue.process(t.Context())
-	queue.Update(progress, "two", false)
+	queue.Update(progress, textTwo, ProgressWorking)
 
 	wait := queue.process(t.Context())
 
@@ -249,7 +250,7 @@ func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) 
 	timeSource.Advance(3 * time.Second)
 	queue.process(t.Context())
 
-	if texts := sent.texts(); len(texts) != 2 || texts[1] != "two" {
+	if texts := sent.texts(); len(texts) != 2 || texts[1] != textTwo {
 		t.Fatalf("sent %q, want the second change after 3s", texts)
 	}
 }
@@ -264,12 +265,12 @@ func TestQueueKeepsAChangeAtProgressPriorityWhileTheFirstSendIsInFlight(t *testi
 	queue := newSendQueue(updating, timeSource, func(error) {})
 
 	updating.during = func() {
-		queue.Update(progress, "two", false)
+		queue.Update(progress, textTwo, ProgressWorking)
 
 		updating.during = func() {}
 	}
 
-	queue.Update(progress, "one", false)
+	queue.Update(progress, "one", ProgressWorking)
 
 	wait := queue.process(t.Context())
 
@@ -280,8 +281,38 @@ func TestQueueKeepsAChangeAtProgressPriorityWhileTheFirstSendIsInFlight(t *testi
 	timeSource.Advance(3 * time.Second)
 	queue.process(t.Context())
 
-	if texts := sent.texts(); len(texts) != 2 || texts[1] != "two" {
+	if texts := sent.texts(); len(texts) != 2 || texts[1] != textTwo {
 		t.Fatalf("sent %q, want the change after 3s", texts)
+	}
+}
+
+func TestQueueKeepsMessagePriorityForTheFirstSendThatTelegramLimitsWhileAChangeWaits(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	progress := NewProgress(1, 0)
+	other := NewProgress(1, 0)
+	other.messageID = 60
+	updating := &updatingSender{fakeSender: sent, during: nil}
+	queue := newSendQueue(updating, timeSource, func(error) {})
+	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
+
+	updating.during = func() {
+		queue.Update(progress, textTwo, ProgressWorking)
+
+		updating.during = func() {}
+	}
+
+	queue.Update(progress, "one", ProgressWorking)
+	queue.Update(other, "other", ProgressWorking)
+	queue.process(t.Context())
+
+	timeSource.Advance(2 * time.Second)
+	queue.process(t.Context())
+
+	if texts := sent.texts(); len(texts) != 3 || texts[1] != textTwo || texts[2] != "other" {
+		t.Fatalf("sent %q, want the first send of the progress message before the other change", texts)
 	}
 }
 
@@ -294,10 +325,10 @@ func TestQueueSendsAFinalStateAtOnceAndInPlaceOfAWaitingChange(t *testing.T) {
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", false)
+	queue.Update(progress, "one", ProgressWorking)
 	queue.process(t.Context())
-	queue.Update(progress, "two", false)
-	queue.Update(progress, "done", true)
+	queue.Update(progress, textTwo, ProgressWorking)
+	queue.Update(progress, "done", ProgressDone)
 	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "done" {
@@ -318,8 +349,8 @@ func TestQueueSendsAProgressMessageOnceWithTheLatestTextWhileItWaits(t *testing.
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "first", false)
-	queue.Update(progress, "second", false)
+	queue.Update(progress, "first", ProgressWorking)
+	queue.Update(progress, "second", ProgressWorking)
 	timeSource.Advance(time.Second)
 	queue.process(t.Context())
 
@@ -340,7 +371,7 @@ func TestQueuePausesTheChatOnTooManyRequestsThenSendsTheHighestPriority(t *testi
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "change", false)
+	queue.Update(progress, "change", ProgressWorking)
 	queue.process(t.Context())
 
 	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
@@ -371,9 +402,9 @@ func TestQueueStopsChangesOfAProgressMessageTelegramRefuses(t *testing.T) {
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", false)
+	queue.Update(progress, "one", ProgressWorking)
 	queue.process(t.Context())
-	queue.Update(progress, "two", true)
+	queue.Update(progress, textTwo, ProgressDone)
 	timeSource.Advance(time.Minute)
 	queue.process(t.Context())
 
@@ -401,7 +432,7 @@ func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "change", false)
+	queue.Update(progress, "change", ProgressWorking)
 
 	_, err := queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false, Rows: nil,

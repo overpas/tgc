@@ -87,7 +87,7 @@ func TestProgressMessageShowsStepsAndNote(t *testing.T) {
 
 	bot.Say(mainChat, 0, ownerID, "/new")
 
-	list := bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
+	list := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return len(call.Buttons()) > 0
 	})
 
@@ -95,7 +95,7 @@ func TestProgressMessageShowsStepsAndNote(t *testing.T) {
 
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
-	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
 	})
 

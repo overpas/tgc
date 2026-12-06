@@ -264,7 +264,7 @@ func (q *SendQueue) CloseTopic(chatID, threadID int64) error {
 	return q.enqueue(queued)
 }
 
-func (q *SendQueue) Update(progress *Progress, markup string, final bool) {
+func (q *SendQueue) Update(progress *Progress, markup string, state ProgressState) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
@@ -272,7 +272,7 @@ func (q *SendQueue) Update(progress *Progress, markup string, final bool) {
 		return
 	}
 
-	firstOrFinal := final || (progress.messageID == 0 && !progress.sending)
+	firstOrFinal := state != ProgressWorking || (progress.messageID == 0 && !progress.sending)
 
 	if waiting := progress.pending; waiting != nil {
 		waiting.parts[0] = markup
@@ -432,15 +432,11 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 			}
 		}
 
-		var request delivery
-
-		if next.kind != kindCloseTopic {
-			request = next.delivery()
-		}
+		call := q.callFor(next)
 
 		q.mutex.Unlock()
 
-		messageID, err := q.transmit(ctx, next, request)
+		messageID, err := call(ctx)
 
 		q.mutex.Lock()
 		q.settle(chat, next, messageID, err, now)
@@ -448,12 +444,20 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 	}
 }
 
-func (q *SendQueue) transmit(ctx context.Context, next *item, request delivery) (int64, error) {
+func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 	if next.kind == kindCloseTopic {
-		return 0, q.sender.closeTopic(ctx, next.chatID, next.threadID)
+		chatID, threadID := next.chatID, next.threadID
+
+		return func(ctx context.Context) (int64, error) {
+			return 0, q.sender.closeTopic(ctx, chatID, threadID)
+		}
 	}
 
-	return q.sender.deliver(ctx, request)
+	request := next.delivery()
+
+	return func(ctx context.Context) (int64, error) {
+		return q.sender.deliver(ctx, request)
+	}
 }
 
 func (q *SendQueue) pick(now time.Time) (*chatQueue, *item, time.Duration) {
@@ -507,6 +511,13 @@ func (q *SendQueue) settle(
 
 		if done.progress != nil && done.progress.pending != nil {
 			chat.remove(done)
+
+			if replacement := done.progress.pending; done.progress.messageID == 0 &&
+				replacement.level != done.level {
+				chat.remove(replacement)
+				replacement.level = done.level
+				q.add(replacement)
+			}
 		} else if done.progress != nil {
 			done.progress.pending = done
 		}
