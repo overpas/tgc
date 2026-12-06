@@ -375,7 +375,7 @@ func (a *telegramAccount) CreateCommunity(
 
 	request.Title = title
 
-	err := a.withPeer(first, func(input tg.InputPeerClass) { request.Peer = input })
+	err := a.withPeer(ctx, first, func(input tg.InputPeerClass) { request.Peer = input })
 	if err != nil {
 		return 0, err
 	}
@@ -416,7 +416,7 @@ func (a *telegramAccount) Link(ctx context.Context, communityID int64, peer Peer
 
 	var request tg.CommunitiesTogglePeerLinkRequest
 
-	err = a.withPeer(peer, func(input tg.InputPeerClass) { request.Peer = input })
+	err = a.withPeer(ctx, peer, func(input tg.InputPeerClass) { request.Peer = input })
 	if err != nil {
 		return err
 	}
@@ -498,7 +498,9 @@ func (a *telegramAccount) joined(ctx context.Context) ([]*tg.Community, error) {
 	return communities, nil
 }
 
-func (a *telegramAccount) withPeer(peer Peer, use func(input tg.InputPeerClass)) error {
+func (a *telegramAccount) withPeer(
+	ctx context.Context, peer Peer, use func(input tg.InputPeerClass),
+) error {
 	if peer.Kind == PeerGroup {
 		group, found := a.groups[peer.ID]
 		if !found {
@@ -510,15 +512,14 @@ func (a *telegramAccount) withPeer(peer Peer, use func(input tg.InputPeerClass))
 		return nil
 	}
 
-	for _, user := range a.bots {
-		if user.ID == peer.ID {
-			use(&tg.InputPeerUser{UserID: user.ID, AccessHash: user.AccessHash})
-
-			return nil
-		}
+	user, err := a.botUser(ctx, peer.UserName)
+	if err != nil {
+		return err
 	}
 
-	return fmt.Errorf("%w: the bot %d", ErrNotFound, peer.ID)
+	use(&tg.InputPeerUser{UserID: user.ID, AccessHash: user.AccessHash})
+
+	return nil
 }
 
 func (a *telegramAccount) community(ctx context.Context, communityID int64) (*tg.Community, error) {

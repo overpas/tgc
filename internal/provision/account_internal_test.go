@@ -71,7 +71,7 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 
 	groupID, groupErr := account.CreateGroup(t.Context(), "tgc", "about", false)
 	communityID, communityErr := account.CreateCommunity(
-		t.Context(), "Claude Code", Peer{Kind: PeerGroup, ID: groupID},
+		t.Context(), "Claude Code", Peer{Kind: PeerGroup, ID: groupID, UserName: ""},
 	)
 
 	if groupErr != nil || groupID != 77 || api.groupCalls != 2 {

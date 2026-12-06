@@ -22,8 +22,9 @@ var (
 )
 
 type Peer struct {
-	Kind PeerKind
-	ID   int64
+	Kind     PeerKind
+	ID       int64
+	UserName string
 }
 
 type Bot struct {
@@ -65,6 +66,12 @@ func NewBotUserName() (string, error) {
 	return fmt.Sprintf("tgc_%x_bot", raw), nil
 }
 
+const chatIDBase = 1000000000000
+
 func ChatID(groupID int64) int64 {
-	return -1000000000000 - groupID
+	return -chatIDBase - groupID
+}
+
+func GroupID(chatID int64) int64 {
+	return -chatIDBase - chatID
 }

@@ -74,7 +74,8 @@ func TestLoadStateRoundTrip(t *testing.T) {
 
 	want := store.State{
 		Version: 0, OwnerID: 7, BotUserName: "b_bot", BotID: 3, CommunityID: 4, GroupID: 5,
-		Projects: map[string]int64{"/p": 9},
+		MainLinked: true,
+		Projects:   map[string]int64{"/p": 9},
 	}
 
 	err = dir.SaveState(want)
@@ -90,7 +91,7 @@ func TestLoadStateRoundTrip(t *testing.T) {
 	want.Version = got.Version
 	if got.OwnerID != want.OwnerID || got.BotUserName != want.BotUserName ||
 		got.BotID != want.BotID || got.CommunityID != want.CommunityID ||
-		got.GroupID != want.GroupID || got.Projects["/p"] != 9 {
+		got.GroupID != want.GroupID || !got.MainLinked || got.Projects["/p"] != 9 {
 		t.Fatalf("state = %+v, want %+v", got, want)
 	}
 }

@@ -1,0 +1,37 @@
+//go:build e2e
+
+package e2e_test
+
+type docBot struct {
+	UserName string `json:"userName"`
+	ID       int64  `json:"id"`
+}
+
+type docGroup struct {
+	ID      int64    `json:"id"`
+	Title   string   `json:"title"`
+	About   string   `json:"about"`
+	Forum   bool     `json:"forum"`
+	Members []string `json:"members"`
+	Admins  []string `json:"admins"`
+	Rights  []string `json:"rights"`
+}
+
+type docChat struct {
+	Kind string `json:"kind"`
+	ID   int64  `json:"id"`
+}
+
+type docCommunity struct {
+	ID    int64     `json:"id"`
+	Title string    `json:"title"`
+	Chats []docChat `json:"chats"`
+}
+
+type accountDoc struct {
+	SignedIn    bool           `json:"signedIn"`
+	QRShown     int            `json:"qrShown"`
+	Bots        []docBot       `json:"bots"`
+	Groups      []docGroup     `json:"groups"`
+	Communities []docCommunity `json:"communities"`
+}

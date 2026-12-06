@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/gotd/td v0.176.0
 	github.com/keybase/go-keychain v0.0.1
+	rsc.io/qr v0.2.0
 )
 
 require (
@@ -45,5 +46,4 @@ require (
 	golang.org/x/text v0.40.0 // indirect
 	golang.org/x/tools v0.48.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
-	rsc.io/qr v0.2.0 // indirect
 )

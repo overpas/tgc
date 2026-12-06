@@ -37,6 +37,7 @@ type State struct {
 	BotID       int64            `json:"botId"`
 	CommunityID int64            `json:"communityId"`
 	GroupID     int64            `json:"groupId"`
+	MainLinked  bool             `json:"mainLinked"`
 	Projects    map[string]int64 `json:"projects"`
 }
 
