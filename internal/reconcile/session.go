@@ -6,19 +6,21 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
-	groupGoneLow  = 400
-	groupGoneHigh = 403
+	codeBadRequest = 400
+	codeForbidden  = 403
 )
 
 func (l *loop) startSession(ctx context.Context, hash string) {
-	mainChat := l.state.OwnerID
+	mainChat := l.mainChat()
 
 	folder, found := l.findFolder(ctx, hash)
 	if !found {
@@ -34,9 +36,9 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 
 	started, err := owned.Start(ctx, folder)
 	if err != nil {
-		l.send(ctx, chatID, threadID, "Cannot start Claude Code: "+err.Error())
+		l.send(ctx, chatID, threadID, "Cannot start the session: "+err.Error())
 		l.closeTopic(ctx, chatID, threadID)
-		l.send(ctx, mainChat, 0, "Cannot start Claude Code: "+err.Error())
+		l.send(ctx, mainChat, 0, "Cannot start the session: "+err.Error())
 
 		return
 	}
@@ -54,35 +56,30 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 
 	l.forwarders.Go(func() { l.forward(live) })
 
-	l.send(ctx, chatID, threadID, "Session in "+folder+".\nWrite a message here to talk to Claude.")
+	l.send(
+		ctx, chatID, threadID,
+		"Session in "+folder+".\nWrite a message here to talk to the session.",
+	)
 	l.send(ctx, mainChat, 0, "Session started: "+topicLink(chatID, threadID))
 }
 
 func (l *loop) findFolder(ctx context.Context, hash string) (string, bool) {
-	mainChat := l.state.OwnerID
+	mainChat := l.mainChat()
 
-	folders, err := owned.RecentFolders(l.options.Home, folderListLimit, owned.TemporaryFolders())
-	if err != nil {
+	folder, err := owned.FindFolder(l.options.Home, func(folder string) bool {
+		return folderHash(folder) == hash
+	})
+
+	switch {
+	case errors.Is(err, owned.ErrFolderGone):
+		l.send(ctx, mainChat, 0, "The folder "+folder+" no longer exists.")
+	case errors.Is(err, owned.ErrFolderUnknown):
+		l.send(ctx, mainChat, 0, "This project is not in the recent list. Send /new again.")
+	case err != nil:
 		l.send(ctx, mainChat, 0, "Cannot read the recent projects: "+err.Error())
-
-		return "", false
-	}
-
-	for _, folder := range folders {
-		if folderHash(folder) != hash {
-			continue
-		}
-
-		if !folderExists(folder) {
-			l.send(ctx, mainChat, 0, "The folder "+folder+" no longer exists.")
-
-			return "", false
-		}
-
+	default:
 		return folder, true
 	}
-
-	l.send(ctx, mainChat, 0, "This project is not in the recent list. Send /new again.")
 
 	return "", false
 }
@@ -104,8 +101,7 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 
 	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
 
-	var apiErr *bot.APIError
-	if errors.As(err, &apiErr) && apiErr.Code >= groupGoneLow && apiErr.Code <= groupGoneHigh {
+	if chatIsGone(err) {
 		delete(l.state.Projects, folder)
 
 		chatID, err = l.groupFor(ctx, folder)
@@ -123,39 +119,88 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 	return chatID, threadID, nil
 }
 
+func chatIsGone(err error) bool {
+	var apiErr *bot.APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+
+	description := strings.ToLower(apiErr.Description)
+
+	switch apiErr.Code {
+	case codeBadRequest:
+		return strings.Contains(description, "chat not found")
+	case codeForbidden:
+		return strings.Contains(description, "bot was kicked") ||
+			strings.Contains(description, "bot is not a member")
+	}
+
+	return false
+}
+
 func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
-	if chatID, found := l.state.Projects[folder]; found {
-		return chatID, nil
+	project, found := l.state.Projects[folder]
+
+	if !found {
+		title := truncate(filepath.Base(folder), groupTitleLimit)
+
+		channelID, err := l.options.Account.CreateGroup(ctx, title, folder, true)
+		if err != nil {
+			return 0, fmt.Errorf("create the group: %w", err)
+		}
+
+		project = store.Project{BotChatID: provision.BotChatID(channelID), BotAdded: false, Linked: false}
+
+		err = l.saveProject(folder, project)
+		if err != nil {
+			return 0, err
+		}
 	}
 
-	title := truncate(filepath.Base(folder), groupTitleLimit)
+	channelID := provision.ChannelID(project.BotChatID)
 
-	groupID, err := l.options.Account.CreateGroup(ctx, title, folder, true)
+	if !project.BotAdded {
+		err := l.options.Account.AddBot(ctx, channelID, l.options.BotUserName, true)
+		if err != nil {
+			return 0, fmt.Errorf("add the bot to the group: %w", err)
+		}
+
+		project.BotAdded = true
+
+		err = l.saveProject(folder, project)
+		if err != nil {
+			return 0, err
+		}
+	}
+
+	if !project.Linked {
+		peer := provision.Peer{Kind: provision.PeerGroup, ID: channelID, UserName: ""}
+
+		err := l.options.Account.Link(ctx, l.state.CommunityChannelID, peer)
+		if err != nil {
+			return 0, fmt.Errorf("link the group into the Community: %w", err)
+		}
+
+		project.Linked = true
+
+		err = l.saveProject(folder, project)
+		if err != nil {
+			return 0, err
+		}
+	}
+
+	return project.BotChatID, nil
+}
+
+func (l *loop) saveProject(folder string, project store.Project) error {
+	l.state.Projects[folder] = project
+
+	err := l.options.Dir.SaveState(l.state)
 	if err != nil {
-		return 0, fmt.Errorf("create the group: %w", err)
+		return fmt.Errorf("save the state: %w", err)
 	}
 
-	err = l.options.Account.AddBot(ctx, groupID, l.options.BotInfo, true)
-	if err != nil {
-		return 0, fmt.Errorf("add the bot to the group: %w", err)
-	}
-
-	err = l.options.Account.Link(
-		ctx, l.state.CommunityID, provision.Peer{Kind: provision.PeerGroup, ID: groupID, UserName: ""},
-	)
-	if err != nil {
-		return 0, fmt.Errorf("link the group into the Community: %w", err)
-	}
-
-	chatID := provision.ChatID(groupID)
-	l.state.Projects[folder] = chatID
-
-	err = l.options.Dir.SaveState(l.state)
-	if err != nil {
-		return 0, fmt.Errorf("save the state: %w", err)
-	}
-
-	return chatID, nil
+	return nil
 }
 
 func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
@@ -174,7 +219,7 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 		}
 
 		if text == "" {
-			text = "Claude sent no text."
+			text = "The session sent no text."
 		}
 
 		l.send(ctx, live.key.chatID, live.key.threadID, text)
@@ -194,7 +239,7 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 func (l *loop) askPermission(ctx context.Context, live *liveSession, request owned.Request) {
 	l.nextRequest++
 	key := strconv.Itoa(l.nextRequest)
-	text := "Claude asks to use " + request.Tool + ":\n" + request.Summary
+	text := "The session asks to use " + request.Tool + ":\n" + request.Summary
 
 	rows := [][]bot.Button{{
 		{Text: "Allow", Data: allowPrefix + key},

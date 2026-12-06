@@ -24,7 +24,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 	var first store.State
 
 	first.OwnerID = 7
-	first.Projects = map[string]int64{"/a": 1}
+	first.Projects = map[string]store.Project{"/a": {BotChatID: 1, BotAdded: false, Linked: false}}
 
 	err = dir.SaveState(first)
 	if err != nil {
@@ -54,7 +54,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 		t.Fatalf("LoadState() = %v, %v", found, err)
 	}
 
-	if got.OwnerID != 7 || got.Projects["/a"] != 1 {
+	if got.OwnerID != 7 || got.Projects["/a"].BotChatID != 1 {
 		t.Fatalf("state = %+v, want the first state", got)
 	}
 }
@@ -73,9 +73,9 @@ func TestLoadStateRoundTrip(t *testing.T) {
 	}
 
 	want := store.State{
-		Version: 0, OwnerID: 7, BotUserName: "b_bot", BotID: 3, CommunityID: 4, GroupID: 5,
-		MainLinked: true,
-		Projects:   map[string]int64{"/p": 9},
+		Version: 0, OwnerID: 7, BotUserName: "b_bot", BotID: 3, CommunityChannelID: 4,
+		GroupChannelID: 5, GroupBotAdded: true, MainLinked: true,
+		Projects: map[string]store.Project{"/p": {BotChatID: 9, BotAdded: true, Linked: false}},
 	}
 
 	err = dir.SaveState(want)
@@ -90,8 +90,9 @@ func TestLoadStateRoundTrip(t *testing.T) {
 
 	want.Version = got.Version
 	if got.OwnerID != want.OwnerID || got.BotUserName != want.BotUserName ||
-		got.BotID != want.BotID || got.CommunityID != want.CommunityID ||
-		got.GroupID != want.GroupID || !got.MainLinked || got.Projects["/p"] != 9 {
+		got.BotID != want.BotID || got.CommunityChannelID != want.CommunityChannelID ||
+		got.GroupChannelID != want.GroupChannelID || !got.GroupBotAdded || !got.MainLinked ||
+		got.Projects["/p"] != want.Projects["/p"] {
 		t.Fatalf("state = %+v, want %+v", got, want)
 	}
 }

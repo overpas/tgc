@@ -30,15 +30,22 @@ var (
 	ErrSetting        = errors.New("invalid setting")
 )
 
+type Project struct {
+	BotChatID int64 `json:"botChatId"`
+	BotAdded  bool  `json:"botAdded"`
+	Linked    bool  `json:"linked"`
+}
+
 type State struct {
-	Version     int              `json:"version"`
-	OwnerID     int64            `json:"ownerId"`
-	BotUserName string           `json:"botUserName"`
-	BotID       int64            `json:"botId"`
-	CommunityID int64            `json:"communityId"`
-	GroupID     int64            `json:"groupId"`
-	MainLinked  bool             `json:"mainLinked"`
-	Projects    map[string]int64 `json:"projects"`
+	Version            int                `json:"version"`
+	OwnerID            int64              `json:"ownerId"`
+	BotUserName        string             `json:"botUserName"`
+	BotID              int64              `json:"botId"`
+	CommunityChannelID int64              `json:"communityChannelId"`
+	GroupChannelID     int64              `json:"groupChannelId"`
+	GroupBotAdded      bool               `json:"groupBotAdded"`
+	MainLinked         bool               `json:"mainLinked"`
+	Projects           map[string]Project `json:"projects"`
 }
 
 type Settings struct {
@@ -76,7 +83,7 @@ func (d Dir) LoadState() (State, bool, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		var state State
 
-		state.Projects = map[string]int64{}
+		state.Projects = map[string]Project{}
 
 		return state, false, nil
 	}
@@ -97,7 +104,7 @@ func (d Dir) LoadState() (State, bool, error) {
 	}
 
 	if state.Projects == nil {
-		state.Projects = map[string]int64{}
+		state.Projects = map[string]Project{}
 	}
 
 	return state, true, nil

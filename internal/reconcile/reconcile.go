@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
@@ -14,20 +15,31 @@ import (
 )
 
 const (
-	pollRetryWait   = 5 * time.Second
-	shutdownTimeout = 30 * time.Second
-	inboxSize       = 64
+	pollRetryWait    = 5 * time.Second
+	shutdownTimeout  = 30 * time.Second
+	inboxSize        = 64
+	codeUnauthorized = 401
+	codeConflict     = 409
+)
+
+var (
+	errTokenRefused = errors.New(
+		"telegram refuses the bot token. Check the bot in BotFather, then run tgc setup again",
+	)
+	errTokenShared = errors.New(
+		"another program reads the updates of this bot. Stop it, then run tgc again",
+	)
 )
 
 type Options struct {
-	Bot      *bot.Client
-	Account  provision.Account
-	Dir      store.Dir
-	State    store.State
-	Settings store.Settings
-	BotInfo  provision.Bot
-	Home     string
-	Out      io.Writer
+	Bot         *bot.Client
+	Account     provision.Account
+	Dir         store.Dir
+	State       store.State
+	Settings    store.Settings
+	BotUserName string
+	Home        string
+	Out         io.Writer
 }
 
 type topicKey struct {
@@ -83,10 +95,11 @@ func Run(ctx context.Context, options Options) error {
 	current.setCommands(ctx)
 
 	updates := make(chan []bot.Update)
+	fatal := make(chan error, 1)
 
 	var pollers sync.WaitGroup
 
-	pollers.Go(func() { current.poll(ctx, updates) })
+	pollers.Go(func() { current.poll(ctx, updates, fatal) })
 
 	for {
 		select {
@@ -96,6 +109,11 @@ func Run(ctx context.Context, options Options) error {
 			}
 		case event := <-current.inbox:
 			current.handleSessionEvent(ctx, event)
+		case err := <-fatal:
+			current.shutdown(ctx)
+			pollers.Wait()
+
+			return err
 		case <-ctx.Done():
 			current.shutdown(ctx)
 			pollers.Wait()
@@ -105,11 +123,24 @@ func Run(ctx context.Context, options Options) error {
 	}
 }
 
-func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update) {
+func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update, fatal chan<- error) {
 	for ctx.Err() == nil {
 		batch, err := l.options.Bot.Poll(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
+				return
+			}
+
+			var apiErr *bot.APIError
+			if errors.As(err, &apiErr) && apiErr.Code == codeUnauthorized {
+				fatal <- errTokenRefused
+
+				return
+			}
+
+			if errors.As(err, &apiErr) && apiErr.Code == codeConflict {
+				fatal <- errTokenShared
+
 				return
 			}
 

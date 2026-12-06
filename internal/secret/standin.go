@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/overpas/tgc/internal/standin"
 )
 
 const (
@@ -15,12 +17,12 @@ const (
 )
 
 func folder() (string, error) {
-	home, err := os.UserHomeDir()
+	root, err := standin.Dir()
 	if err != nil {
-		return "", fmt.Errorf("find the home folder: %w", err)
+		return "", err
 	}
 
-	return filepath.Join(home, ".tgc-standin", "keychain"), nil
+	return filepath.Join(root, "keychain"), nil
 }
 
 func Set(name string, value []byte) error {

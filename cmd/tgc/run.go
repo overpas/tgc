@@ -20,12 +20,11 @@ func (n notice) Error() string {
 }
 
 const (
-	errNotSetUp  notice = "tgc is not set up. Run tgc setup first."
-	errRunning   notice = "tgc already runs. Stop the other tgc first."
-	errStopFirst notice = "tgc runs. Stop tgc first, then run tgc signout."
+	errNotSetUp notice = "tgc is not set up. Run tgc setup first."
+	errRunning  notice = "tgc already runs. Stop the other tgc first."
 )
 
-type runtime struct {
+type runConfig struct {
 	dir      store.Dir
 	state    store.State
 	settings store.Settings
@@ -33,51 +32,51 @@ type runtime struct {
 	home     string
 }
 
-func hasSecret(name string) (bool, []byte, error) {
+func readSecret(name string) ([]byte, bool, error) {
 	data, found, err := secret.Get(name)
 	if err != nil {
-		return false, nil, fmt.Errorf("read the stored secrets: %w", err)
+		return nil, false, fmt.Errorf("read the stored secrets: %w", err)
 	}
 
-	return found, data, nil
+	return data, found, nil
 }
 
-func prepare() (runtime, error) {
+func prepare() (runConfig, error) {
 	dir, err := store.Open()
 	if err != nil {
-		return runtime{}, fmt.Errorf("open the folder of tgc: %w", err)
+		return runConfig{}, fmt.Errorf("open the folder of tgc: %w", err)
 	}
 
 	state, stateFound, err := dir.LoadState()
 	if err != nil {
-		return runtime{}, fmt.Errorf("read the state: %w", err)
+		return runConfig{}, fmt.Errorf("read the state: %w", err)
 	}
 
-	tokenFound, token, err := hasSecret(secret.BotToken)
+	token, tokenFound, err := readSecret(secret.BotToken)
 	if err != nil {
-		return runtime{}, err
+		return runConfig{}, err
 	}
 
-	sessionFound, _, err := hasSecret(secret.AccountSession)
+	_, sessionFound, err := readSecret(secret.AccountSession)
 	if err != nil {
-		return runtime{}, err
+		return runConfig{}, err
 	}
 
-	if !stateFound || !tokenFound || !sessionFound || state.CommunityID == 0 {
-		return runtime{}, errNotSetUp
+	if !stateFound || !tokenFound || !sessionFound || state.CommunityChannelID == 0 {
+		return runConfig{}, errNotSetUp
 	}
 
 	settings, err := dir.LoadSettings()
 	if err != nil {
-		return runtime{}, fmt.Errorf("read the settings: %w", err)
+		return runConfig{}, fmt.Errorf("read the settings: %w", err)
 	}
 
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return runtime{}, fmt.Errorf("find the home folder: %w", err)
+		return runConfig{}, fmt.Errorf("find the home folder: %w", err)
 	}
 
-	return runtime{
+	return runConfig{
 		dir: dir, state: state, settings: settings, token: string(token), home: home,
 	}, nil
 }
@@ -115,7 +114,7 @@ func run(ctx context.Context, term terminal) error {
 }
 
 func serve(
-	ctx context.Context, term terminal, prepared runtime, account provision.Account,
+	ctx context.Context, term terminal, prepared runConfig, account provision.Account,
 ) error {
 	_, _ = fmt.Fprintf(
 		term.stdout, "tgc runs.\nMain chat: https://t.me/%s\nPress Ctrl+C to stop.\n",
@@ -123,16 +122,14 @@ func serve(
 	)
 
 	err := reconcile.Run(ctx, reconcile.Options{
-		Bot:      bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID),
-		Account:  account,
-		Dir:      prepared.dir,
-		State:    prepared.state,
-		Settings: prepared.settings,
-		BotInfo: provision.Bot{
-			UserName: prepared.state.BotUserName, ID: prepared.state.BotID, Token: "",
-		},
-		Home: prepared.home,
-		Out:  term.stdout,
+		Bot:         bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
+		Account:     account,
+		Dir:         prepared.dir,
+		State:       prepared.state,
+		Settings:    prepared.settings,
+		BotUserName: prepared.state.BotUserName,
+		Home:        prepared.home,
+		Out:         term.stdout,
 	})
 	if err != nil {
 		return fmt.Errorf("run the loop: %w", err)

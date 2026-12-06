@@ -1,13 +1,12 @@
-package owned_test
+package owned
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
-
-	"github.com/overpas/tgc/internal/session/owned"
 )
 
 func TestRecentFoldersListsNewestFirstWithRules(t *testing.T) {
@@ -70,12 +69,12 @@ func TestRecentFoldersListsNewestFirstWithRules(t *testing.T) {
 		}
 	}
 
-	all, err := owned.RecentFolders(home, 10, []string{scratch})
+	all, err := recentFolders(home, 10, []string{scratch})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	limited, err := owned.RecentFolders(home, 2, []string{scratch})
+	limited, err := recentFolders(home, 2, []string{scratch})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,5 +89,44 @@ func TestRecentFoldersListsNewestFirstWithRules(t *testing.T) {
 
 	if !reflect.DeepEqual(limited, want[:2]) {
 		t.Fatalf("RecentFolders() with a limit of 2 = %v, want %v", limited, want[:2])
+	}
+}
+
+func TestFindFolderSeparatesGoneFromUnknown(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	here := filepath.Join(home, "here")
+	gone := filepath.Join(home, "gone")
+
+	err := os.MkdirAll(filepath.Join(home, ".claude", "projects", "p1"), 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.MkdirAll(here, 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, cwd := range map[string]string{"a": here, "b": gone} {
+		path := filepath.Join(home, ".claude", "projects", "p1", name+".jsonl")
+
+		err = os.WriteFile(path, []byte(`{"type":"user","cwd":"`+cwd+`"}`+"\n"), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	foundHere, errHere := findFolder(home, nil, func(folder string) bool { return folder == here })
+	_, errGone := findFolder(home, nil, func(folder string) bool { return folder == gone })
+	_, errUnknown := findFolder(home, nil, func(string) bool { return false })
+
+	if errHere != nil || foundHere != here {
+		t.Fatalf("findFolder() = %q, %v", foundHere, errHere)
+	}
+
+	if !errors.Is(errGone, ErrFolderGone) || !errors.Is(errUnknown, ErrFolderUnknown) {
+		t.Fatalf("errors = %v, %v", errGone, errUnknown)
 	}
 }

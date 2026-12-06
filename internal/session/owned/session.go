@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/overpas/tgc/internal/wire"
 )
@@ -41,10 +42,11 @@ type Event struct {
 	Request Request
 }
 
-var ErrUnknownRequest = errors.New("no such permission request")
+var errUnknownRequest = errors.New("no such permission request")
 
 type Session struct {
 	id      string
+	folder  string
 	stdin   io.WriteCloser
 	events  chan Event
 	quit    chan struct{}
@@ -56,10 +58,11 @@ type Session struct {
 }
 
 func newSession(
-	id string, stdin io.WriteCloser, stdout io.Reader, wait func() error, kill func(),
+	id, folder string, stdin io.WriteCloser, stdout io.Reader, wait func() error, kill func(),
 ) (*Session, error) {
 	session := &Session{
 		id:      id,
+		folder:  folder,
 		stdin:   stdin,
 		events:  make(chan Event, eventBuffer),
 		quit:    make(chan struct{}),
@@ -86,6 +89,10 @@ func newSession(
 
 func (s *Session) ID() string {
 	return s.id
+}
+
+func (s *Session) ResumeCommand() string {
+	return "cd " + s.folder + " && claude --resume " + s.id
 }
 
 func (s *Session) Events() <-chan Event {
@@ -131,7 +138,7 @@ func (s *Session) answer(requestID string, allow bool, message string) error {
 	s.mutex.Unlock()
 
 	if !found {
-		return fmt.Errorf("%w: %s", ErrUnknownRequest, requestID)
+		return fmt.Errorf("%w: %s", errUnknownRequest, requestID)
 	}
 
 	body := map[string]any{"behavior": "deny", "message": message}
@@ -185,7 +192,11 @@ func (s *Session) read(stdout io.Reader, wait func() error) {
 
 	_ = wait()
 
-	s.emit(newEvent(EventEnded))
+	select {
+	case <-s.quit:
+	default:
+		s.emit(newEvent(EventEnded))
+	}
 }
 
 func (s *Session) handle(line []byte) {
@@ -232,14 +243,16 @@ func resultEvent(node wire.Node) Event {
 	text := node.Key("result").Text()
 
 	if failed && text == "" {
-		text = "The turn ended with " + node.Key("subtype").Text()
+		items := node.Key("errors").List()
 
-		var textSb237 strings.Builder
-		for _, item := range node.Key("errors").List() {
-			textSb237.WriteString(": " + item.Text())
+		parts := make([]string, 0, len(items)+1)
+		parts = append(parts, "The turn ended with "+node.Key("subtype").Text())
+
+		for _, item := range items {
+			parts = append(parts, item.Text())
 		}
 
-		text += textSb237.String()
+		text = strings.Join(parts, ": ")
 	}
 
 	event := newEvent(EventResult)
@@ -273,7 +286,12 @@ func summarize(request wire.Node) string {
 
 	text := string(data)
 	if len(text) > summaryLimit {
-		text = text[:summaryLimit]
+		cut := summaryLimit
+		for cut > 0 && !utf8.RuneStart(text[cut]) {
+			cut--
+		}
+
+		text = text[:cut]
 	}
 
 	return text

@@ -21,7 +21,7 @@ func (a *telegramAccount) retry(ctx context.Context, call func() error) error {
 			return err
 		}
 
-		a.notify(fmt.Sprintf("Telegram asks to wait %v. Setup waits and continues.", wait))
+		a.notify(fmt.Sprintf("Telegram asks to wait %v. tgc waits and continues.", wait))
 
 		err = a.sleep(ctx, wait+time.Second)
 		if err != nil {

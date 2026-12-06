@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/overpas/tgc/internal/standin"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,9 +16,10 @@ import (
 )
 
 const (
-	standinDirMode  = 0o700
-	standinFileMode = 0o600
-	firstStandinID  = 1000
+	standinDirMode       = 0o700
+	standinFileMode      = 0o600
+	firstStandinID       = 1000
+	standinPasswordTries = 2
 )
 
 var errStandinRefused = errors.New("CHAT_SAVE_PMC_FAILED")
@@ -69,12 +71,12 @@ type standinAccount struct {
 func Run(
 	ctx context.Context, _ Options, work func(ctx context.Context, account Account) error,
 ) error {
-	home, err := os.UserHomeDir()
+	dir, err := standin.Dir()
 	if err != nil {
-		return fmt.Errorf("find the home folder: %w", err)
+		return err
 	}
 
-	path := filepath.Join(home, ".tgc-standin", "account.json")
+	path := filepath.Join(dir, "account.json")
 
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
@@ -119,13 +121,19 @@ func (a *standinAccount) SignIn(_ context.Context, prompts UI) (int64, error) {
 		return 0, a.fail(ErrNoTwoStep)
 	}
 
-	password, err := prompts.Password()
-	if err != nil {
-		return 0, err
-	}
+	for try := 0; ; try++ {
+		password, err := prompts.Password()
+		if err != nil {
+			return 0, err
+		}
 
-	if password != a.doc.Phrase {
-		return 0, a.fail(ErrWrongPassword)
+		if password == a.doc.Phrase {
+			break
+		}
+
+		if try == standinPasswordTries {
+			return 0, a.fail(errWrongPassword)
+		}
 	}
 
 	a.doc.SignedIn = true
@@ -146,10 +154,10 @@ func (a *standinAccount) EnsureBot(_ context.Context, userName string) (Bot, err
 			}
 		}
 
-		return Bot{}, fmt.Errorf("%w: the bot %s", ErrNotFound, userName)
+		return Bot{}, fmt.Errorf("%w: the bot %s", errNotFound, userName)
 	}
 
-	name, err := NewBotUserName()
+	name, err := newBotUserName()
 	if err != nil {
 		return Bot{}, err
 	}
@@ -183,19 +191,19 @@ func (a *standinAccount) CreateGroup(
 }
 
 func (a *standinAccount) AddBot(
-	_ context.Context, groupID int64, bot Bot, admin bool,
+	_ context.Context, groupID int64, botUserName string, admin bool,
 ) error {
 	index := slices.IndexFunc(a.doc.Groups, func(group standinGroup) bool {
 		return group.ID == groupID
 	})
 	if index < 0 {
-		return fmt.Errorf("%w: the group %d", ErrNotFound, groupID)
+		return fmt.Errorf("%w: the group %d", errNotFound, groupID)
 	}
 
-	a.doc.Groups[index].Members = append(a.doc.Groups[index].Members, bot.UserName)
+	a.doc.Groups[index].Members = append(a.doc.Groups[index].Members, botUserName)
 
 	if admin {
-		a.doc.Groups[index].Admins = append(a.doc.Groups[index].Admins, bot.UserName)
+		a.doc.Groups[index].Admins = append(a.doc.Groups[index].Admins, botUserName)
 		a.doc.Groups[index].Rights = []string{"manageTopics", "deleteMessages", "pinMessages"}
 	}
 
@@ -223,7 +231,7 @@ func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) e
 		return community.ID == communityID
 	})
 	if index < 0 {
-		return fmt.Errorf("%w: the Community %d", ErrNotFound, communityID)
+		return fmt.Errorf("%w: the Community %d", errNotFound, communityID)
 	}
 
 	kind := "group"

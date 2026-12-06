@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/overpas/tgc/internal/wire"
 )
@@ -35,7 +36,7 @@ func TestSessionSendsInitializeFirstThenUserMessage(t *testing.T) {
 	}()
 
 	session, err := newSession(
-		"sid", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func TestSessionReportsResultAndErrorOfTurns(t *testing.T) {
 	}()
 
 	session, err := newSession(
-		"sid", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +166,7 @@ func TestSessionAnswersPermissionRequests(t *testing.T) {
 	}()
 
 	session, err := newSession(
-		"sid", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -228,7 +229,7 @@ func TestSessionRejectsAnswerToUnknownRequest(t *testing.T) {
 	}()
 
 	session, err := newSession(
-		"sid", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -238,8 +239,8 @@ func TestSessionRejectsAnswerToUnknownRequest(t *testing.T) {
 
 	session.Stop()
 
-	if !errors.Is(answerErr, ErrUnknownRequest) {
-		t.Fatalf("Allow() error = %v, want ErrUnknownRequest", answerErr)
+	if !errors.Is(answerErr, errUnknownRequest) {
+		t.Fatalf("Allow() error = %v, want errUnknownRequest", answerErr)
 	}
 }
 
@@ -278,7 +279,7 @@ func TestSessionIgnoresUnknownLines(t *testing.T) {
 	}()
 
 	session, err := newSession(
-		"sid", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +299,7 @@ func TestSessionIgnoresUnknownLines(t *testing.T) {
 	}
 }
 
-func TestSessionStopClosesInputAndReportsEnd(t *testing.T) {
+func TestSessionStopClosesInputAndKeepsEndedProcess(t *testing.T) {
 	t.Parallel()
 
 	stdinReader, stdinWriter := io.Pipe()
@@ -311,7 +312,7 @@ func TestSessionStopClosesInputAndReportsEnd(t *testing.T) {
 
 	killed := make(chan struct{}, 1)
 
-	session, err := newSession("sid", stdinWriter, stdoutReader, func() error { return nil },
+	session, err := newSession("sid", "/work", stdinWriter, stdoutReader, func() error { return nil },
 		func() { killed <- struct{}{} })
 	if err != nil {
 		t.Fatal(err)
@@ -320,14 +321,61 @@ func TestSessionStopClosesInputAndReportsEnd(t *testing.T) {
 	session.Stop()
 
 	for event := range session.Events() {
-		if event.Kind != EventEnded {
-			t.Fatalf("event = %+v, want only the end of the session", event)
-		}
+		t.Fatalf("event = %+v, want none after Stop()", event)
 	}
 
 	select {
 	case <-killed:
 		t.Fatal("Stop() killed a process that ended when its input closed")
 	case <-time.After(10 * time.Millisecond):
+	}
+}
+
+func TestSessionGivesResumeCommand(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		_, _ = io.Copy(io.Discard, stdinReader)
+		_ = stdoutWriter.Close()
+	}()
+
+	session, err := newSession(
+		"sid-1", "/work/project", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	command := session.ResumeCommand()
+
+	session.Stop()
+
+	if command != "cd /work/project && claude --resume sid-1" {
+		t.Fatalf("ResumeCommand() = %q", command)
+	}
+}
+
+func TestSummarizeCutsOnRuneBoundary(t *testing.T) {
+	t.Parallel()
+
+	input := map[string]any{"note": strings.Repeat("é", 400)}
+
+	request, err := json.Marshal(map[string]any{"input": input})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	node, err := wire.Parse(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := summarize(node)
+
+	if !utf8.ValidString(got) || len(got) > summaryLimit {
+		t.Fatalf("summarize() = %d bytes, valid = %v", len(got), utf8.ValidString(got))
 	}
 }

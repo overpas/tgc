@@ -2,6 +2,7 @@ package owned
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,14 +13,23 @@ import (
 	"github.com/overpas/tgc/internal/wire"
 )
 
-const worktreeMarker = "/.git/worktrees/"
+const (
+	worktreeMarker  = "/.git/worktrees/"
+	recordHeadLines = 200
+)
+
+var (
+	ErrFolderGone    = errors.New("the folder no longer exists")
+	ErrFolderUnknown = errors.New("the folder is not in the recent list")
+)
 
 type recent struct {
 	folder  string
 	changed time.Time
+	exists  bool
 }
 
-func TemporaryFolders() []string {
+func temporaryFolders() []string {
 	folders := []string{"/tmp", "/private/tmp", "/var/folders", "/private/var/folders"}
 
 	temp := os.TempDir()
@@ -33,7 +43,53 @@ func TemporaryFolders() []string {
 	return folders
 }
 
-func RecentFolders(home string, limit int, excluded []string) ([]string, error) {
+func RecentFolders(home string, limit int) ([]string, error) {
+	return recentFolders(home, limit, temporaryFolders())
+}
+
+func FindFolder(home string, match func(folder string) bool) (string, error) {
+	return findFolder(home, temporaryFolders(), match)
+}
+
+func findFolder(home string, excluded []string, match func(folder string) bool) (string, error) {
+	list, err := scanFolders(home, excluded)
+	if err != nil {
+		return "", err
+	}
+
+	for _, item := range list {
+		if !match(item.folder) {
+			continue
+		}
+
+		if !item.exists {
+			return item.folder, ErrFolderGone
+		}
+
+		return item.folder, nil
+	}
+
+	return "", ErrFolderUnknown
+}
+
+func recentFolders(home string, limit int, excluded []string) ([]string, error) {
+	list, err := scanFolders(home, excluded)
+	if err != nil {
+		return nil, err
+	}
+
+	folders := make([]string, 0, min(limit, len(list)))
+
+	for _, item := range list {
+		if item.exists && len(folders) < limit {
+			folders = append(folders, item.folder)
+		}
+	}
+
+	return folders, nil
+}
+
+func scanFolders(home string, excluded []string) ([]recent, error) {
 	files, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", "*.jsonl"))
 	if err != nil {
 		return nil, fmt.Errorf("list the session records: %w", err)
@@ -53,14 +109,17 @@ func RecentFolders(home string, limit int, excluded []string) ([]string, error) 
 		}
 
 		folder = repositoryOf(folder)
-		if usable(folder, excluded) && info.ModTime().After(latest[folder]) {
+		if !isExcluded(folder, excluded) && info.ModTime().After(latest[folder]) {
 			latest[folder] = info.ModTime()
 		}
 	}
 
 	list := make([]recent, 0, len(latest))
 	for folder, changed := range latest {
-		list = append(list, recent{folder: folder, changed: changed})
+		info, statErr := os.Stat(folder)
+		list = append(list, recent{
+			folder: folder, changed: changed, exists: statErr == nil && info.IsDir(),
+		})
 	}
 
 	slices.SortFunc(list, func(left, right recent) int {
@@ -71,12 +130,7 @@ func RecentFolders(home string, limit int, excluded []string) ([]string, error) 
 		return strings.Compare(left.folder, right.folder)
 	})
 
-	folders := make([]string, 0, min(limit, len(list)))
-	for _, item := range list[:min(limit, len(list))] {
-		folders = append(folders, item.folder)
-	}
-
-	return folders, nil
+	return list, nil
 }
 
 func sessionFolder(file string) string {
@@ -96,7 +150,7 @@ func sessionFolder(file string) string {
 
 	reader := bufio.NewReader(handle)
 
-	for range 200 {
+	for range recordHeadLines {
 		line, readErr := reader.ReadString('\n')
 		if strings.Contains(line, `"cwd"`) {
 			node, parseErr := wire.Parse([]byte(line))
@@ -139,17 +193,12 @@ func repositoryOf(folder string) string {
 	return repository
 }
 
-func usable(folder string, excluded []string) bool {
-	info, err := os.Stat(folder)
-	if err != nil || !info.IsDir() {
-		return false
-	}
-
+func isExcluded(folder string, excluded []string) bool {
 	for _, prefix := range excluded {
 		if folder == prefix || strings.HasPrefix(folder, strings.TrimRight(prefix, "/")+"/") {
-			return false
+			return true
 		}
 	}
 
-	return true
+	return false
 }

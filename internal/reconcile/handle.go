@@ -4,8 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -17,9 +15,9 @@ import (
 )
 
 const (
-	helpText = "tgc starts Claude Code sessions on your Mac.\n" +
+	helpText = "tgc starts agent sessions on your Mac.\n" +
 		"Send /new to see your recent projects. Tap one to start a session in its own topic."
-	noProjectsText = "No recent project found. Start a Claude Code session in a folder " +
+	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
 	notRunningText  = "This session is not running. Send /new in the Main chat to start a new one."
 	onlyTextText    = "Only text reaches the session."
@@ -58,7 +56,7 @@ func (l *loop) send(ctx context.Context, chatID, threadID int64, text string) in
 func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 
-	if message.ChatID == l.state.OwnerID {
+	if message.ChatID == l.mainChat() {
 		switch command {
 		case "new":
 			l.showFolders(ctx, message.ChatID)
@@ -108,12 +106,12 @@ func (l *loop) handleOutsideSession(
 
 func (l *loop) projectChats() []int64 {
 	chats := make([]int64, 0, len(l.state.Projects)+1)
-	for _, chat := range l.state.Projects {
-		chats = append(chats, chat)
+	for _, project := range l.state.Projects {
+		chats = append(chats, project.BotChatID)
 	}
 
-	if l.state.GroupID != 0 {
-		chats = append(chats, provision.ChatID(l.state.GroupID))
+	if l.state.GroupChannelID != 0 {
+		chats = append(chats, provision.BotChatID(l.state.GroupChannelID))
 	}
 
 	return chats
@@ -126,9 +124,7 @@ func folderHash(folder string) string {
 }
 
 func (l *loop) showFolders(ctx context.Context, chatID int64) {
-	folders, err := owned.RecentFolders(
-		l.options.Home, l.options.Settings.Folders, owned.TemporaryFolders(),
-	)
+	folders, err := owned.RecentFolders(l.options.Home, l.options.Settings.Folders)
 	if err != nil {
 		l.send(ctx, chatID, 0, "Cannot read the recent projects: "+err.Error())
 
@@ -267,19 +263,14 @@ func topicName(text string) string {
 }
 
 func topicLink(chatID, threadID int64) string {
-	return "https://t.me/c/" + strconv.FormatInt(provision.GroupID(chatID), 10) + "/" +
+	return "https://t.me/c/" + strconv.FormatInt(provision.ChannelID(chatID), 10) + "/" +
 		strconv.FormatInt(threadID, 10)
 }
 
-func folderExists(folder string) bool {
-	info, err := os.Stat(folder)
-
-	return err == nil && info.IsDir()
+func resumeNote(reason string, live *liveSession) string {
+	return reason + " To continue at the desk: " + live.session.ResumeCommand()
 }
 
-func resumeNote(reason string, live *liveSession) string {
-	return fmt.Sprintf(
-		"%s To continue at the desk: cd %s && claude --resume %s",
-		reason, live.folder, live.session.ID(),
-	)
+func (l *loop) mainChat() int64 {
+	return l.state.OwnerID
 }

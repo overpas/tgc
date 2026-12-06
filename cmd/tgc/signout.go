@@ -10,6 +10,8 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
+const errStopFirst notice = "tgc runs. Stop tgc first, then run tgc signout."
+
 func signout(ctx context.Context, term terminal) error {
 	dir, err := store.Open()
 	if err != nil {
@@ -27,12 +29,12 @@ func signout(ctx context.Context, term terminal) error {
 
 	defer func() { _ = lock.Release() }()
 
-	sessionFound, _, err := hasSecret(secret.AccountSession)
+	_, sessionFound, err := readSecret(secret.AccountSession)
 	if err != nil {
 		return err
 	}
 
-	tokenFound, _, err := hasSecret(secret.BotToken)
+	_, tokenFound, err := readSecret(secret.BotToken)
 	if err != nil {
 		return err
 	}

@@ -183,7 +183,7 @@ func signIn(
 	}
 
 	if errors.Is(err, auth.ErrPasswordInvalid) {
-		return 0, ErrWrongPassword
+		return 0, errWrongPassword
 	}
 
 	if err != nil {
@@ -325,18 +325,18 @@ func (a *telegramAccount) CreateGroup(
 		}
 	}
 
-	return 0, fmt.Errorf("%w: the answer has no group", ErrNotFound)
+	return 0, fmt.Errorf("%w: the answer has no group", errNotFound)
 }
 
 func (a *telegramAccount) AddBot(
-	ctx context.Context, groupID int64, bot Bot, admin bool,
+	ctx context.Context, groupID int64, botUserName string, admin bool,
 ) error {
 	group, found := a.groups[groupID]
 	if !found {
-		return fmt.Errorf("%w: the group %d", ErrNotFound, groupID)
+		return fmt.Errorf("%w: the group %d", errNotFound, groupID)
 	}
 
-	user, err := a.botUser(ctx, bot.UserName)
+	user, err := a.botUser(ctx, botUserName)
 	if err != nil {
 		return err
 	}
@@ -405,7 +405,7 @@ func (a *telegramAccount) CreateCommunity(
 		}
 	}
 
-	return 0, fmt.Errorf("%w: the answer has no Community", ErrNotFound)
+	return 0, fmt.Errorf("%w: the answer has no Community", errNotFound)
 }
 
 func (a *telegramAccount) Link(ctx context.Context, communityID int64, peer Peer) error {
@@ -477,7 +477,7 @@ func (a *telegramAccount) botUser(ctx context.Context, userName string) (*tg.Use
 		}
 	}
 
-	return nil, fmt.Errorf("%w: the bot %s", ErrNotFound, userName)
+	return nil, fmt.Errorf("%w: the bot %s", errNotFound, userName)
 }
 
 func (a *telegramAccount) joined(ctx context.Context) ([]*tg.Community, error) {
@@ -504,7 +504,7 @@ func (a *telegramAccount) withPeer(
 	if peer.Kind == PeerGroup {
 		group, found := a.groups[peer.ID]
 		if !found {
-			return fmt.Errorf("%w: the group %d", ErrNotFound, peer.ID)
+			return fmt.Errorf("%w: the group %d", errNotFound, peer.ID)
 		}
 
 		use(&tg.InputPeerChannel{ChannelID: group.ID, AccessHash: group.AccessHash})
@@ -538,7 +538,7 @@ func (a *telegramAccount) community(ctx context.Context, communityID int64) (*tg
 
 	community, found := a.communities[communityID]
 	if !found {
-		return nil, fmt.Errorf("%w: the Community %d", ErrNotFound, communityID)
+		return nil, fmt.Errorf("%w: the Community %d", errNotFound, communityID)
 	}
 
 	return community, nil

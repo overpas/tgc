@@ -16,9 +16,9 @@ const (
 
 var (
 	ErrNoTwoStep     = errors.New("the account has no two-step password")
-	ErrWrongPassword = errors.New("the two-step password is not correct")
-	ErrNoBotToken    = errors.New("BotFather gave no token")
-	ErrNotFound      = errors.New("not found in the account")
+	errWrongPassword = errors.New("the two-step password is not correct")
+	errNoBotToken    = errors.New("BotFather gave no token")
+	errNotFound      = errors.New("not found in the account")
 )
 
 type Peer struct {
@@ -43,7 +43,7 @@ type Account interface {
 	EnsureBot(ctx context.Context, userName string) (Bot, error)
 	FindCommunity(ctx context.Context, title string) (int64, bool, error)
 	CreateGroup(ctx context.Context, title, about string, forum bool) (int64, error)
-	AddBot(ctx context.Context, groupID int64, bot Bot, admin bool) error
+	AddBot(ctx context.Context, groupID int64, botUserName string, admin bool) error
 	CreateCommunity(ctx context.Context, title string, first Peer) (int64, error)
 	Link(ctx context.Context, communityID int64, peer Peer) error
 	SignOut(ctx context.Context) error
@@ -55,7 +55,7 @@ type Options struct {
 	Notify  func(message string)
 }
 
-func NewBotUserName() (string, error) {
+func newBotUserName() (string, error) {
 	var raw [3]byte
 
 	_, err := rand.Read(raw[:])
@@ -66,12 +66,12 @@ func NewBotUserName() (string, error) {
 	return fmt.Sprintf("tgc_%x_bot", raw), nil
 }
 
-const chatIDBase = 1000000000000
+const botChatIDBase = 1000000000000
 
-func ChatID(groupID int64) int64 {
-	return -chatIDBase - groupID
+func BotChatID(channelID int64) int64 {
+	return -botChatIDBase - channelID
 }
 
-func GroupID(chatID int64) int64 {
-	return -chatIDBase - chatID
+func ChannelID(botChatID int64) int64 {
+	return -botChatIDBase - botChatID
 }

@@ -44,7 +44,7 @@ func (a *telegramAccount) father(ctx context.Context) (*tg.InputPeerUser, error)
 		}
 	}
 
-	return nil, fmt.Errorf("%w: BotFather is not a verified bot", ErrNotFound)
+	return nil, fmt.Errorf("%w: BotFather is not a verified bot", errNotFound)
 }
 
 func (a *telegramAccount) topIncoming(
@@ -116,7 +116,7 @@ func (a *telegramAccount) ask(
 }
 
 func (a *telegramAccount) newBot(ctx context.Context, father tg.InputPeerClass) (Bot, error) {
-	userName, err := NewBotUserName()
+	userName, err := newBotUserName()
 	if err != nil {
 		return Bot{}, err
 	}
@@ -134,7 +134,7 @@ func (a *telegramAccount) newBot(ctx context.Context, father tg.InputPeerClass) 
 	if !strings.Contains(strings.ToLower(first), "name") {
 		_, _ = a.ask(ctx, father, "/cancel")
 
-		return Bot{}, fmt.Errorf("%w: BotFather did not ask for a name", ErrNoBotToken)
+		return Bot{}, fmt.Errorf("%w: BotFather did not ask for a name", errNoBotToken)
 	}
 
 	_, err = a.ask(ctx, father, botName)
@@ -151,7 +151,7 @@ func (a *telegramAccount) newBot(ctx context.Context, father tg.InputPeerClass) 
 	if !found {
 		_, _ = a.ask(ctx, father, "/cancel")
 
-		return Bot{}, ErrNoBotToken
+		return Bot{}, errNoBotToken
 	}
 
 	return Bot{UserName: userName, ID: 0, Token: token}, nil
@@ -177,7 +177,7 @@ func (a *telegramAccount) existingBot(
 
 	token, found := parseToken(reply)
 	if !found {
-		return Bot{}, ErrNoBotToken
+		return Bot{}, errNoBotToken
 	}
 
 	return Bot{UserName: userName, ID: 0, Token: token}, nil
