@@ -13,8 +13,6 @@ import (
 var errNetwork = errors.New("network down")
 
 type fakeAccount struct {
-	provision.Account
-
 	created   int
 	addFails  int
 	added     int
@@ -60,7 +58,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		return nil
 	}
 
-	account := &fakeAccount{Account: nil, created: 0, addFails: 1, added: 0, linked: 0, lastTitle: ""}
+	account := &fakeAccount{created: 0, addFails: 1, added: 0, linked: 0, lastTitle: ""}
 	state := store.State{
 		Version: 0, OwnerID: 0, BotUserName: "tgc_x_bot", CommunityChannelID: 7,
 		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,

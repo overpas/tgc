@@ -31,7 +31,6 @@ type docCommunity struct {
 
 type accountDoc struct {
 	SignedIn    bool           `json:"signedIn"`
-	QRShown     int            `json:"qrShown"`
 	Bots        []docBot       `json:"bots"`
 	Groups      []docGroup     `json:"groups"`
 	Communities []docCommunity `json:"communities"`

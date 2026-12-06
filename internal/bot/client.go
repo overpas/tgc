@@ -15,12 +15,13 @@ import (
 )
 
 const (
-	pollSeconds   = 30
-	pollGrace     = 15 * time.Second
-	callTimeout   = 30 * time.Second
-	firstBackoff  = time.Second
-	maxBackoff    = 30 * time.Second
-	backoffFactor = 2
+	defaultAPIBase = "https://api.telegram.org"
+	pollSeconds    = 30
+	pollGrace      = 15 * time.Second
+	callTimeout    = 30 * time.Second
+	firstBackoff   = time.Second
+	maxBackoff     = 30 * time.Second
+	backoffFactor  = 2
 )
 
 var (
@@ -65,6 +66,42 @@ const (
 	retryBackoff
 )
 
+type retryPolicy int
+
+const (
+	retryTransient retryPolicy = iota
+	retryUntilFatal
+)
+
+func retryFor(ctx context.Context, result attempt, policy retryPolicy) retryKind {
+	if ctx.Err() != nil {
+		if result.retry == retryAfter {
+			return retryAfter
+		}
+
+		return retryNone
+	}
+
+	switch policy {
+	case retryUntilFatal:
+		if result.err == nil {
+			return result.retry
+		}
+
+		if errors.Is(result.err, ErrTokenRefused) || errors.Is(result.err, ErrUpdatesTaken) {
+			return retryNone
+		}
+
+		return retryBackoff
+	case retryTransient:
+		if errors.Is(result.err, context.DeadlineExceeded) {
+			return retryNone
+		}
+	}
+
+	return result.retry
+}
+
 type attempt struct {
 	node  wire.Node
 	err   error
@@ -97,7 +134,7 @@ func New(base, token string, ownerID int64, notify func(message string)) *Client
 func (c *Client) call(
 	ctx context.Context, method string, params map[string]any,
 ) (wire.Node, error) {
-	return c.request(ctx, method, params, callTimeout, false)
+	return c.request(ctx, method, params, callTimeout, retryTransient)
 }
 
 func (c *Client) request(
@@ -105,7 +142,7 @@ func (c *Client) request(
 	method string,
 	params map[string]any,
 	timeout time.Duration,
-	persistent bool,
+	policy retryPolicy,
 ) (wire.Node, error) {
 	body, err := json.Marshal(params)
 	if err != nil {
@@ -117,18 +154,15 @@ func (c *Client) request(
 	for {
 		result := c.once(ctx, method, body, timeout)
 
-		if persistent && result.err != nil && ctx.Err() == nil &&
-			!errors.Is(result.err, ErrTokenRefused) && !errors.Is(result.err, ErrUpdatesTaken) {
-			result.retry = retryBackoff
-		}
+		kind := retryFor(ctx, result, policy)
 
-		if result.retry == retryNone || result.retry == retryBackoff && ctx.Err() != nil {
+		if kind == retryNone {
 			return result.node, result.err
 		}
 
 		wait := result.wait
 
-		if result.retry == retryBackoff {
+		if kind == retryBackoff {
 			if c.notify != nil {
 				c.notify(fmt.Sprintf("Telegram cannot be reached: %v. tgc tries again.", result.err))
 			}
@@ -202,6 +236,11 @@ func (c *Client) once(
 
 type hiddenError struct {
 	message string
+	cause   error
+}
+
+func (e *hiddenError) Unwrap() error {
+	return e.cause
 }
 
 func (e *hiddenError) Error() string {
@@ -209,5 +248,5 @@ func (e *hiddenError) Error() string {
 }
 
 func (c *Client) hide(err error) error {
-	return &hiddenError{message: strings.ReplaceAll(err.Error(), c.token, "<token>")}
+	return &hiddenError{message: strings.ReplaceAll(err.Error(), c.token, "<token>"), cause: err}
 }

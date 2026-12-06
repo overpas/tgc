@@ -58,7 +58,6 @@ type standinDoc struct {
 	OwnerID     int64              `json:"ownerId"`
 	BotToken    string             `json:"botToken"`
 	SignedIn    bool               `json:"signedIn"`
-	QRShown     int                `json:"qrShown"`
 	NextID      int64              `json:"nextId"`
 	Bots        []standinBot       `json:"bots"`
 	Groups      []standinGroup     `json:"groups"`
@@ -116,8 +115,6 @@ func (a *standinAccount) SignIn(_ context.Context, prompts UI) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-
-	a.doc.QRShown++
 
 	if !a.doc.TwoStep {
 		return 0, a.fail(ErrNoTwoStep)

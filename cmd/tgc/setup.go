@@ -71,12 +71,12 @@ func setupSteps(
 
 	state.OwnerID = ownerID
 
-	bot, err := ensureBot(ctx, dir, &state, account)
+	err = ensureBot(ctx, dir, &state, account)
 	if err != nil {
 		return err
 	}
 
-	err = ensureCommunity(ctx, dir, &state, account, bot)
+	err = ensureCommunity(ctx, dir, &state, account)
 	if err != nil {
 		return err
 	}
@@ -100,29 +100,29 @@ func setupSteps(
 
 func ensureBot(
 	ctx context.Context, dir store.Dir, state *store.State, account provision.Account,
-) (provision.Bot, error) {
-	token, found, err := readSecret(secret.BotToken)
+) error {
+	_, found, err := readSecret(secret.BotToken)
 	if err != nil {
-		return provision.Bot{}, err
+		return err
 	}
 
 	if found && state.BotUserName != "" {
-		return provision.Bot{UserName: state.BotUserName, Token: string(token)}, nil
+		return nil
 	}
 
 	bot, err := account.EnsureBot(ctx, state.BotUserName)
 	if err != nil {
-		return provision.Bot{}, fmt.Errorf("get the bot: %w", err)
+		return fmt.Errorf("get the bot: %w", err)
 	}
 
 	err = secret.Set(secret.BotToken, []byte(bot.Token))
 	if err != nil {
-		return provision.Bot{}, fmt.Errorf("store the bot token: %w", err)
+		return fmt.Errorf("store the bot token: %w", err)
 	}
 
 	state.BotUserName = bot.UserName
 
-	return bot, saveState(dir, *state)
+	return saveState(dir, *state)
 }
 
 func ensureCommunity(
@@ -130,10 +130,9 @@ func ensureCommunity(
 	dir store.Dir,
 	state *store.State,
 	account provision.Account,
-	bot provision.Bot,
 ) error {
 	if state.CommunityChannelID == 0 {
-		err := makeCommunity(ctx, dir, state, account, bot)
+		err := makeCommunity(ctx, dir, state, account)
 		if err != nil {
 			return err
 		}
@@ -143,7 +142,7 @@ func ensureCommunity(
 		return nil
 	}
 
-	err := account.Link(ctx, state.CommunityChannelID, provision.BotPeer(bot.UserName))
+	err := account.Link(ctx, state.CommunityChannelID, provision.BotPeer(state.BotUserName))
 	if err != nil {
 		return fmt.Errorf("link the Main chat into the Community: %w", err)
 	}
@@ -158,7 +157,6 @@ func makeCommunity(
 	dir store.Dir,
 	state *store.State,
 	account provision.Account,
-	bot provision.Bot,
 ) error {
 	communityID, found, err := account.FindCommunity(ctx, communityTitle)
 	if err != nil {
@@ -171,40 +169,17 @@ func makeCommunity(
 		return saveState(dir, *state)
 	}
 
-	if state.Group.ChannelID == 0 {
-		group, groupErr := account.CreateGroup(ctx, groupTitle, groupAbout, false)
-		if groupErr != nil {
-			return fmt.Errorf("make the group: %w", groupErr)
-		}
-
-		state.Group = store.Group{
-			ChannelID: group.ChannelID, AccessHash: group.AccessHash, BotAdded: false,
-		}
-
-		err = saveState(dir, *state)
-		if err != nil {
-			return err
-		}
-	}
-
-	group := provision.Group{ChannelID: state.Group.ChannelID, AccessHash: state.Group.AccessHash}
-
-	if !state.Group.BotAdded {
-		err = account.AddBot(ctx, group, bot.UserName, false)
-		if err != nil {
-			return fmt.Errorf("add the bot to the group: %w", err)
-		}
-
-		state.Group.BotAdded = true
-
-		err = saveState(dir, *state)
-		if err != nil {
-			return err
-		}
+	err = provision.EnsureGroup(
+		ctx, account, &state.Group,
+		provision.GroupSpec{Title: groupTitle, About: groupAbout, Forum: false, BotAdmin: false},
+		state.BotUserName, func() error { return saveState(dir, *state) },
+	)
+	if err != nil {
+		return fmt.Errorf("prepare the group: %w", err)
 	}
 
 	state.CommunityChannelID, err = account.CreateCommunity(
-		ctx, communityTitle, provision.GroupPeer(group),
+		ctx, communityTitle, provision.GroupPeer(provision.GroupOf(state.Group)),
 	)
 	if err != nil {
 		state.CommunityChannelID = 0

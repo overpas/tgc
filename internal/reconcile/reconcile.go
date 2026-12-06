@@ -18,9 +18,15 @@ const (
 	inboxSize       = 64
 )
 
+type groupMaker interface {
+	CreateGroup(ctx context.Context, title, about string, forum bool) (provision.Group, error)
+	AddBot(ctx context.Context, group provision.Group, botUserName string, admin bool) error
+	Link(ctx context.Context, communityID int64, peer provision.Peer) error
+}
+
 type Options struct {
 	Bot       *bot.Client
-	Account   provision.Account
+	Account   groupMaker
 	SaveState func(store.State) error
 	State     store.State
 	Settings  store.Settings

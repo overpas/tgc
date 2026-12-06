@@ -114,50 +114,26 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 }
 
 func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
-	project, found := l.state.Projects[folder]
+	project := l.state.Projects[folder]
 
-	if !found {
-		title := truncate(filepath.Base(folder), groupTitleLimit)
-
-		created, err := l.options.Account.CreateGroup(ctx, title, folder, true)
-		if err != nil {
-			return 0, fmt.Errorf("create the group: %w", err)
-		}
-
-		project = store.Project{
-			Group: store.Group{
-				ChannelID: created.ChannelID, AccessHash: created.AccessHash, BotAdded: false,
-			},
-			Linked: false,
-		}
-
-		err = l.saveProject(folder, project)
-		if err != nil {
-			return 0, err
-		}
+	spec := provision.GroupSpec{
+		Title:    truncate(filepath.Base(folder), groupTitleLimit),
+		About:    folder,
+		Forum:    true,
+		BotAdmin: true,
 	}
 
-	group := provision.Group{
-		ChannelID: project.Group.ChannelID, AccessHash: project.Group.AccessHash,
-	}
-
-	if !project.Group.BotAdded {
-		err := l.options.Account.AddBot(ctx, group, l.state.BotUserName, true)
-		if err != nil {
-			return 0, fmt.Errorf("add the bot to the group: %w", err)
-		}
-
-		project.Group.BotAdded = true
-
-		err = l.saveProject(folder, project)
-		if err != nil {
-			return 0, err
-		}
+	err := provision.EnsureGroup(
+		ctx, l.options.Account, &project.Group, spec, l.state.BotUserName,
+		func() error { return l.saveProject(folder, project) },
+	)
+	if err != nil {
+		return 0, fmt.Errorf("prepare the group: %w", err)
 	}
 
 	if !project.Linked {
 		err := l.options.Account.Link(
-			ctx, l.state.CommunityChannelID, provision.GroupPeer(group),
+			ctx, l.state.CommunityChannelID, provision.GroupPeer(provision.GroupOf(project.Group)),
 		)
 		if err != nil {
 			return 0, fmt.Errorf("link the group into the Community: %w", err)

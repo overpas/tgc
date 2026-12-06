@@ -32,7 +32,9 @@ func (c *Client) Poll(ctx context.Context) ([]Update, error) {
 		"allowed_updates": []string{"message", "callback_query"},
 	}
 
-	result, err := c.request(ctx, "getUpdates", params, pollSeconds*time.Second+pollGrace, true)
+	timeout := pollSeconds*time.Second + pollGrace
+
+	result, err := c.request(ctx, "getUpdates", params, timeout, retryUntilFatal)
 	if err != nil {
 		return nil, err
 	}

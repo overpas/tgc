@@ -9,5 +9,5 @@ func APIBase() string {
 		return base
 	}
 
-	return "https://api.telegram.org"
+	return defaultAPIBase
 }

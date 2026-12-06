@@ -88,7 +88,7 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 func (l *loop) handleOutsideSession(
 	ctx context.Context, message bot.Message, command string, isCommand bool,
 ) {
-	if !slices.Contains(l.projectChats(), message.ChatID) {
+	if !slices.Contains(l.groupChats(), message.ChatID) {
 		return
 	}
 
@@ -103,7 +103,7 @@ func (l *loop) handleOutsideSession(
 	l.send(ctx, message.ChatID, message.ThreadID, notRunningText)
 }
 
-func (l *loop) projectChats() []int64 {
+func (l *loop) groupChats() []int64 {
 	chats := make([]int64, 0, len(l.state.Projects)+1)
 	for _, project := range l.state.Projects {
 		chats = append(chats, provision.BotChatID(project.Group.ChannelID))
