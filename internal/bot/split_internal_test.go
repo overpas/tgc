@@ -11,7 +11,7 @@ func TestSplitCutsAtLimitWithNoLineBreak(t *testing.T) {
 
 	text := strings.Repeat("é", 9000)
 
-	parts := split(text, 4096)
+	parts := split(text)
 
 	if len(parts) != 3 || len([]rune(parts[0])) != 4096 || len([]rune(parts[2])) != 808 {
 		t.Fatalf("parts = %d", len(parts))
@@ -23,7 +23,7 @@ func TestSplitCountsUTF16Units(t *testing.T) {
 
 	text := strings.Repeat("😀", 2100)
 
-	parts := split(text, 4096)
+	parts := split(text)
 
 	if len(parts) != 2 {
 		t.Fatalf("parts = %d, want 2", len(parts))

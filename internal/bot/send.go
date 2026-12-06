@@ -18,12 +18,12 @@ type Button struct {
 	Data string
 }
 
-func split(text string, limit int) []string {
+func split(text string) []string {
 	parts := make([]string, 0)
 	rest := []rune(text)
 
 	for {
-		window := fit(rest, limit)
+		window := fit(rest, messageLimit)
 		if window == len(rest) {
 			break
 		}
@@ -84,7 +84,7 @@ func (c *Client) Send(
 ) (int64, error) {
 	var last int64
 
-	parts := split(text, messageLimit)
+	parts := split(text)
 
 	for index, part := range parts {
 		item := delivery{
