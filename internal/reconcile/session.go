@@ -125,10 +125,10 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 		}
 
 		project = store.Project{
-			BotChatID:  provision.BotChatID(created.ChannelID),
-			AccessHash: created.AccessHash,
-			BotAdded:   false,
-			Linked:     false,
+			Group: store.Group{
+				ChannelID: created.ChannelID, AccessHash: created.AccessHash, BotAdded: false,
+			},
+			Linked: false,
 		}
 
 		err = l.saveProject(folder, project)
@@ -138,16 +138,16 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 	}
 
 	group := provision.Group{
-		ChannelID: provision.ChannelID(project.BotChatID), AccessHash: project.AccessHash,
+		ChannelID: project.Group.ChannelID, AccessHash: project.Group.AccessHash,
 	}
 
-	if !project.BotAdded {
+	if !project.Group.BotAdded {
 		err := l.options.Account.AddBot(ctx, group, l.state.BotUserName, true)
 		if err != nil {
 			return 0, fmt.Errorf("add the bot to the group: %w", err)
 		}
 
-		project.BotAdded = true
+		project.Group.BotAdded = true
 
 		err = l.saveProject(folder, project)
 		if err != nil {
@@ -156,9 +156,9 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 	}
 
 	if !project.Linked {
-		peer := provision.Peer{Kind: provision.PeerGroup, Group: group, UserName: ""}
-
-		err := l.options.Account.Link(ctx, l.state.CommunityChannelID, peer)
+		err := l.options.Account.Link(
+			ctx, l.state.CommunityChannelID, provision.GroupPeer(group),
+		)
 		if err != nil {
 			return 0, fmt.Errorf("link the group into the Community: %w", err)
 		}
@@ -171,13 +171,13 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 		}
 	}
 
-	return project.BotChatID, nil
+	return provision.BotChatID(project.Group.ChannelID), nil
 }
 
 func (l *loop) saveProject(folder string, project store.Project) error {
 	l.state.Projects[folder] = project
 
-	err := l.options.Dir.SaveState(l.state)
+	err := l.options.SaveState(l.state)
 	if err != nil {
 		return fmt.Errorf("save the state: %w", err)
 	}

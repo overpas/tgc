@@ -347,88 +347,6 @@ func TestCommandParsesName(t *testing.T) {
 	}
 }
 
-func TestAPIErrorMatchesSentinels(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name   string
-		err    error
-		target error
-		want   bool
-	}{
-		{
-			name:   "chat not found",
-			err:    &bot.APIError{Code: 400, Description: "Bad Request: chat not found"},
-			target: bot.ErrChatGone,
-			want:   true,
-		},
-		{
-			name: "bot was kicked",
-			err: &bot.APIError{
-				Code: 403, Description: "Forbidden: bot was kicked from the supergroup chat",
-			},
-			target: bot.ErrChatGone,
-			want:   true,
-		},
-		{
-			name: "bot is not a member",
-			err: &bot.APIError{
-				Code: 403, Description: "Forbidden: bot is not a member of the supergroup chat",
-			},
-			target: bot.ErrChatGone,
-			want:   true,
-		},
-		{
-			name: "not enough rights",
-			err: &bot.APIError{
-				Code: 400, Description: "Bad Request: not enough rights to create a topic",
-			},
-			target: bot.ErrChatGone,
-			want:   false,
-		},
-		{
-			name:   "chat is not a forum",
-			err:    &bot.APIError{Code: 400, Description: "Bad Request: the chat is not a forum"},
-			target: bot.ErrChatGone,
-			want:   false,
-		},
-		{
-			name:   "other forbidden",
-			err:    &bot.APIError{Code: 403, Description: "Forbidden: bot can't initiate conversation"},
-			target: bot.ErrChatGone,
-			want:   false,
-		},
-		{
-			name:   "unauthorized",
-			err:    &bot.APIError{Code: 401, Description: "Unauthorized"},
-			target: bot.ErrTokenRefused,
-			want:   true,
-		},
-		{
-			name:   "conflict",
-			err:    &bot.APIError{Code: 409, Description: "Conflict: terminated by other getUpdates"},
-			target: bot.ErrUpdatesTaken,
-			want:   true,
-		},
-		{
-			name:   "conflict is not a refused token",
-			err:    &bot.APIError{Code: 409, Description: "Conflict"},
-			target: bot.ErrTokenRefused,
-			want:   false,
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			if got := errors.Is(test.err, test.target); got != test.want {
-				t.Fatalf("errors.Is(%v, %v) = %v, want %v", test.err, test.target, got, test.want)
-			}
-		})
-	}
-}
-
 func TestPollRetriesServerErrorsAndStopsOnRefusedToken(t *testing.T) {
 	t.Parallel()
 
@@ -476,5 +394,48 @@ func TestPollRetriesServerErrorsAndStopsOnRefusedToken(t *testing.T) {
 
 	if !errors.Is(secondErr, bot.ErrTokenRefused) {
 		t.Fatalf("Poll() error = %v, want ErrTokenRefused", secondErr)
+	}
+}
+
+func TestPollRetriesAnswersThatAreNotBotAPIJSON(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	calls := 0
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		calls++
+
+		if calls == 1 {
+			_, _ = io.WriteString(res, "<html><body>Sign in to the Wi-Fi</body></html>")
+
+			return
+		}
+
+		_, _ = io.WriteString(res,
+			`{"ok":true,"result":[{"update_id":1,"message":{"from":{"id":7},"chat":{"id":5},"text":"hi"}}]}`)
+	}))
+	defer server.Close()
+
+	var notes []string
+
+	note := func(message string) { notes = append(notes, message) }
+	client := bot.New(server.URL, "123:tok", 7, note)
+
+	updates, err := client.Poll(t.Context())
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if err != nil || len(updates) != 1 || calls != 2 {
+		t.Fatalf("Poll() = %v, %v after %d calls, want a retry that succeeds", updates, err, calls)
+	}
+
+	if len(notes) != 1 || !strings.Contains(notes[0], "Telegram cannot be reached") {
+		t.Fatalf("notes = %v, want one line that says Telegram cannot be reached", notes)
 	}
 }

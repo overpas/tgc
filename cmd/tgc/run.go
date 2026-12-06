@@ -22,6 +22,9 @@ func (n notice) Error() string {
 const (
 	errNotSetUp notice = "tgc is not set up. Run tgc setup first."
 	errRunning  notice = "tgc already runs. Stop the other tgc first."
+	errToken    notice = "Telegram refuses the bot token. Check the bot in BotFather, " +
+		"then run tgc setup again."
+	errTaken notice = "Another program reads the updates of this bot. Stop it, then run tgc again."
 )
 
 type runConfig struct {
@@ -106,6 +109,14 @@ func run(ctx context.Context, term terminal) error {
 	err = provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
 		return serve(ctx, term, prepared, account)
 	})
+	if errors.Is(err, bot.ErrTokenRefused) {
+		return errToken
+	}
+
+	if errors.Is(err, bot.ErrUpdatesTaken) {
+		return errTaken
+	}
+
 	if err != nil {
 		return fmt.Errorf("tgc failed: %w", err)
 	}
@@ -122,13 +133,13 @@ func serve(
 	)
 
 	err := reconcile.Run(ctx, reconcile.Options{
-		Bot:      bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
-		Account:  account,
-		Dir:      prepared.dir,
-		State:    prepared.state,
-		Settings: prepared.settings,
-		Home:     prepared.home,
-		Out:      term.stdout,
+		Bot:       bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
+		Account:   account,
+		SaveState: prepared.dir.SaveState,
+		State:     prepared.state,
+		Settings:  prepared.settings,
+		Home:      prepared.home,
+		Out:       term.stdout,
 	})
 	if err != nil {
 		return fmt.Errorf("run the loop: %w", err)

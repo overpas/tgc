@@ -19,13 +19,13 @@ const (
 )
 
 type Options struct {
-	Bot      *bot.Client
-	Account  provision.Account
-	Dir      store.Dir
-	State    store.State
-	Settings store.Settings
-	Home     string
-	Out      io.Writer
+	Bot       *bot.Client
+	Account   provision.Account
+	SaveState func(store.State) error
+	State     store.State
+	Settings  store.Settings
+	Home      string
+	Out       io.Writer
 }
 
 type topicKey struct {

@@ -71,7 +71,7 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 
 	group, groupErr := account.CreateGroup(t.Context(), "tgc", "about", false)
 	communityID, communityErr := account.CreateCommunity(
-		t.Context(), "Claude Code", Peer{Kind: PeerGroup, Group: group, UserName: ""},
+		t.Context(), "Claude Code", GroupPeer(group),
 	)
 
 	if groupErr != nil || group != (Group{ChannelID: 77, AccessHash: 5}) || api.groupCalls != 2 {
@@ -157,7 +157,7 @@ func TestGroupOfAnEarlierRunIsUsableFromItsSavedValue(t *testing.T) {
 
 	addErr := account.AddBot(t.Context(), saved, "tgc_aaaaaa_bot", true)
 	linkErr := account.Link(
-		t.Context(), 88, Peer{Kind: PeerGroup, Group: saved, UserName: ""},
+		t.Context(), 88, GroupPeer(saved),
 	)
 
 	if addErr != nil || linkErr != nil {

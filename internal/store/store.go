@@ -30,11 +30,15 @@ var (
 	errSetting        = errors.New("invalid setting")
 )
 
-type Project struct {
-	BotChatID  int64 `json:"botChatId"`
+type Group struct {
+	ChannelID  int64 `json:"channelId"`
 	AccessHash int64 `json:"accessHash"`
 	BotAdded   bool  `json:"botAdded"`
-	Linked     bool  `json:"linked"`
+}
+
+type Project struct {
+	Group  Group `json:"group"`
+	Linked bool  `json:"linked"`
 }
 
 type State struct {
@@ -42,9 +46,7 @@ type State struct {
 	OwnerID            int64              `json:"ownerId"`
 	BotUserName        string             `json:"botUserName"`
 	CommunityChannelID int64              `json:"communityChannelId"`
-	GroupChannelID     int64              `json:"groupChannelId"`
-	GroupAccessHash    int64              `json:"groupAccessHash"`
-	GroupBotAdded      bool               `json:"groupBotAdded"`
+	Group              Group              `json:"group"`
 	MainLinked         bool               `json:"mainLinked"`
 	Projects           map[string]Project `json:"projects"`
 }

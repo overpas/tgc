@@ -7,11 +7,11 @@ import (
 	"fmt"
 )
 
-type PeerKind int
+type peerKind int
 
 const (
-	PeerGroup PeerKind = iota
-	PeerBot
+	peerGroup peerKind = iota
+	peerBot
 )
 
 var (
@@ -27,9 +27,17 @@ type Group struct {
 }
 
 type Peer struct {
-	Kind     PeerKind
-	Group    Group
-	UserName string
+	kind     peerKind
+	group    Group
+	userName string
+}
+
+func GroupPeer(group Group) Peer {
+	return Peer{kind: peerGroup, group: group, userName: ""}
+}
+
+func BotPeer(userName string) Peer {
+	return Peer{kind: peerBot, group: Group{ChannelID: 0, AccessHash: 0}, userName: userName}
 }
 
 type Bot struct {

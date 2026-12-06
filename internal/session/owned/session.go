@@ -269,12 +269,12 @@ func summarize(request wire.Node) string {
 
 	for _, key := range []string{"command", "file_path", "path", "url", "pattern"} {
 		if text := input.Key(key).Text(); text != "" {
-			return text
+			return cutSummary(text)
 		}
 	}
 
 	if description := request.Key("description").Text(); description != "" {
-		return description
+		return cutSummary(description)
 	}
 
 	data, err := json.Marshal(input.Raw())
@@ -282,15 +282,18 @@ func summarize(request wire.Node) string {
 		return ""
 	}
 
-	text := string(data)
-	if len(text) > summaryLimit {
-		cut := summaryLimit
-		for cut > 0 && !utf8.RuneStart(text[cut]) {
-			cut--
-		}
+	return cutSummary(string(data))
+}
 
-		text = text[:cut]
+func cutSummary(text string) string {
+	if len(text) <= summaryLimit {
+		return text
 	}
 
-	return text
+	cut := summaryLimit
+	for cut > 0 && !utf8.RuneStart(text[cut]) {
+		cut--
+	}
+
+	return text[:cut]
 }

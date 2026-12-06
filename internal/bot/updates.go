@@ -2,7 +2,6 @@ package bot
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -33,15 +32,7 @@ func (c *Client) Poll(ctx context.Context) ([]Update, error) {
 		"allowed_updates": []string{"message", "callback_query"},
 	}
 
-	result, err := c.request(ctx, "getUpdates", params, pollSeconds*time.Second+pollGrace)
-	if errors.Is(err, ErrTokenRefused) {
-		return nil, ErrTokenRefused
-	}
-
-	if errors.Is(err, ErrUpdatesTaken) {
-		return nil, ErrUpdatesTaken
-	}
-
+	result, err := c.request(ctx, "getUpdates", params, pollSeconds*time.Second+pollGrace, true)
 	if err != nil {
 		return nil, err
 	}

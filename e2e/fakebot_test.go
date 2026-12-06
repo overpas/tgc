@@ -83,6 +83,7 @@ type fakeBotAPI struct {
 	nextThread  int
 
 	refuseToken bool
+	goneChat    int
 }
 
 func newFakeBotAPI() *fakeBotAPI {
@@ -96,6 +97,7 @@ func newFakeBotAPI() *fakeBotAPI {
 		nextThread:  500,
 
 		refuseToken: false,
+		goneChat:    0,
 	}
 	fake.server = httptest.NewServer(fake)
 
@@ -135,6 +137,16 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		f.nextMessage++
 		result = map[string]any{keyMessageID: f.nextMessage}
 	case "createForumTopic":
+		if chat, _ := params[keyChatID].(float64); int(chat) == f.goneChat {
+			f.mutex.Unlock()
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = res.Write([]byte(
+				`{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}`,
+			))
+
+			return
+		}
+
 		f.nextThread++
 		result = map[string]any{"message_thread_id": f.nextThread, "name": params["name"]}
 	case "getMe":
@@ -147,6 +159,13 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	if err == nil {
 		_, _ = res.Write(body)
 	}
+}
+
+func (f *fakeBotAPI) DeleteChat(chatID int) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.goneChat = chatID
 }
 
 func (f *fakeBotAPI) Say(chatID, threadID, fromID int, text string) {

@@ -224,18 +224,18 @@ func (a *standinAccount) AddBot(
 func (a *standinAccount) CreateCommunity(
 	_ context.Context, title string, first Peer,
 ) (int64, error) {
-	if first.Kind == PeerBot {
+	if first.kind == peerBot {
 		return 0, errStandinRefused
 	}
 
-	_, err := a.groupIndex(first.Group)
+	_, err := a.groupIndex(first.group)
 	if err != nil {
 		return 0, err
 	}
 
 	community := standinCommunity{
 		ID: a.newID(), Title: title,
-		Chats: []standinChat{{Kind: "group", ID: first.Group.ChannelID, UserName: ""}},
+		Chats: []standinChat{{Kind: "group", ID: first.group.ChannelID, UserName: ""}},
 	}
 	a.doc.Communities = append(a.doc.Communities, community)
 
@@ -250,15 +250,15 @@ func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) e
 		return fmt.Errorf("%w: the Community %d", errNotFound, communityID)
 	}
 
-	chat := standinChat{Kind: "bot", ID: 0, UserName: peer.UserName}
+	chat := standinChat{Kind: "bot", ID: 0, UserName: peer.userName}
 
-	if peer.Kind == PeerGroup {
-		_, err := a.groupIndex(peer.Group)
+	if peer.kind == peerGroup {
+		_, err := a.groupIndex(peer.group)
 		if err != nil {
 			return err
 		}
 
-		chat = standinChat{Kind: "group", ID: peer.Group.ChannelID, UserName: ""}
+		chat = standinChat{Kind: "group", ID: peer.group.ChannelID, UserName: ""}
 	}
 
 	a.doc.Communities[index].Chats = append(a.doc.Communities[index].Chats, chat)

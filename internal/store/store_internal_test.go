@@ -23,7 +23,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 
 	first.OwnerID = 7
 	first.Projects = map[string]Project{
-		"/a": {BotChatID: 1, AccessHash: 0, BotAdded: false, Linked: false},
+		"/a": {Group: Group{ChannelID: 1, AccessHash: 0, BotAdded: false}, Linked: false},
 	}
 
 	err = dir.SaveState(first)
@@ -54,7 +54,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 		t.Fatalf("LoadState() = %v, %v", found, err)
 	}
 
-	if got.OwnerID != 7 || got.Projects["/a"].BotChatID != 1 {
+	if got.OwnerID != 7 || got.Projects["/a"].Group.ChannelID != 1 {
 		t.Fatalf("state = %+v, want the first state", got)
 	}
 }
@@ -74,8 +74,10 @@ func TestLoadStateRoundTrip(t *testing.T) {
 
 	want := State{
 		Version: 0, OwnerID: 7, BotUserName: "b_bot", CommunityChannelID: 4,
-		GroupChannelID: 5, GroupAccessHash: 6, GroupBotAdded: true, MainLinked: true,
-		Projects: map[string]Project{"/p": {BotChatID: 9, AccessHash: 0, BotAdded: true, Linked: false}},
+		Group: Group{ChannelID: 5, AccessHash: 6, BotAdded: true}, MainLinked: true,
+		Projects: map[string]Project{
+			"/p": {Group: Group{ChannelID: 9, AccessHash: 0, BotAdded: true}, Linked: false},
+		},
 	}
 
 	err = dir.SaveState(want)
@@ -91,7 +93,7 @@ func TestLoadStateRoundTrip(t *testing.T) {
 	want.Version = got.Version
 	if got.OwnerID != want.OwnerID || got.BotUserName != want.BotUserName ||
 		got.CommunityChannelID != want.CommunityChannelID ||
-		got.GroupChannelID != want.GroupChannelID || !got.GroupBotAdded || !got.MainLinked ||
+		got.Group != want.Group || !got.MainLinked ||
 		got.Projects["/p"] != want.Projects["/p"] {
 		t.Fatalf("state = %+v, want %+v", got, want)
 	}

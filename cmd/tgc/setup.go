@@ -143,12 +143,7 @@ func ensureCommunity(
 		return nil
 	}
 
-	main := provision.Peer{
-		Kind: provision.PeerBot, Group: provision.Group{ChannelID: 0, AccessHash: 0},
-		UserName: bot.UserName,
-	}
-
-	err := account.Link(ctx, state.CommunityChannelID, main)
+	err := account.Link(ctx, state.CommunityChannelID, provision.BotPeer(bot.UserName))
 	if err != nil {
 		return fmt.Errorf("link the Main chat into the Community: %w", err)
 	}
@@ -176,13 +171,15 @@ func makeCommunity(
 		return saveState(dir, *state)
 	}
 
-	if state.GroupChannelID == 0 {
+	if state.Group.ChannelID == 0 {
 		group, groupErr := account.CreateGroup(ctx, groupTitle, groupAbout, false)
 		if groupErr != nil {
 			return fmt.Errorf("make the group: %w", groupErr)
 		}
 
-		state.GroupChannelID, state.GroupAccessHash = group.ChannelID, group.AccessHash
+		state.Group = store.Group{
+			ChannelID: group.ChannelID, AccessHash: group.AccessHash, BotAdded: false,
+		}
 
 		err = saveState(dir, *state)
 		if err != nil {
@@ -190,15 +187,15 @@ func makeCommunity(
 		}
 	}
 
-	group := provision.Group{ChannelID: state.GroupChannelID, AccessHash: state.GroupAccessHash}
+	group := provision.Group{ChannelID: state.Group.ChannelID, AccessHash: state.Group.AccessHash}
 
-	if !state.GroupBotAdded {
+	if !state.Group.BotAdded {
 		err = account.AddBot(ctx, group, bot.UserName, false)
 		if err != nil {
 			return fmt.Errorf("add the bot to the group: %w", err)
 		}
 
-		state.GroupBotAdded = true
+		state.Group.BotAdded = true
 
 		err = saveState(dir, *state)
 		if err != nil {
@@ -206,9 +203,9 @@ func makeCommunity(
 		}
 	}
 
-	first := provision.Peer{Kind: provision.PeerGroup, Group: group, UserName: ""}
-
-	state.CommunityChannelID, err = account.CreateCommunity(ctx, communityTitle, first)
+	state.CommunityChannelID, err = account.CreateCommunity(
+		ctx, communityTitle, provision.GroupPeer(group),
+	)
 	if err != nil {
 		state.CommunityChannelID = 0
 

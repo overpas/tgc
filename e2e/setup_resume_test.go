@@ -92,8 +92,8 @@ func TestSetupContinuesFromStepsThatAreDone(t *testing.T) {
 	}
 
 	state := `{"version":1,"ownerId":4242,"botUserName":"tgc_aaaaaa_bot",` +
-		`"communityChannelId":0,"groupChannelId":1000,"groupAccessHash":31000,` +
-		`"groupBotAdded":false,"mainLinked":false,` +
+		`"communityChannelId":0,` +
+		`"group":{"channelId":1000,"accessHash":31000,"botAdded":false},"mainLinked":false,` +
 		`"projects":{}}`
 	account := `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` + botLogin +
 		`","signedIn":true,"nextId":1002,"bots":[{"userName":"tgc_aaaaaa_bot"}],` +

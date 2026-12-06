@@ -50,21 +50,24 @@ func (f *fakeAccount) Link(_ context.Context, _ int64, _ provision.Peer) error {
 }
 
 func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	t.Parallel()
 
-	dir, err := store.Open()
-	if err != nil {
-		t.Fatal(err)
+	var saved store.State
+
+	save := func(state store.State) error {
+		saved = state
+
+		return nil
 	}
 
 	account := &fakeAccount{Account: nil, created: 0, addFails: 1, added: 0, linked: 0, lastTitle: ""}
 	state := store.State{
 		Version: 0, OwnerID: 0, BotUserName: "tgc_x_bot", CommunityChannelID: 7,
-		GroupChannelID: 0, GroupAccessHash: 0, GroupBotAdded: false, MainLinked: false,
+		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
 		Projects: map[string]store.Project{},
 	}
 	options := Options{
-		Bot: nil, Account: account, Dir: dir, State: state, Settings: store.Settings{Folders: 0},
+		Bot: nil, Account: account, SaveState: save, State: state, Settings: store.Settings{Folders: 0},
 		Home: "", Out: nil,
 	}
 	current := &loop{
@@ -74,10 +77,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 
 	_, firstErr := current.groupFor(t.Context(), "/work/alpha")
 
-	saved, _, loadErr := dir.LoadState()
-	if loadErr != nil {
-		t.Fatal(loadErr)
-	}
+	snapshot := saved.Projects["/work/alpha"]
 
 	chatID, secondErr := current.groupFor(t.Context(), "/work/alpha")
 
@@ -85,7 +85,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		t.Fatalf("groupFor() = %v, then %v, want a failure, then success", firstErr, secondErr)
 	}
 
-	if saved.Projects["/work/alpha"].BotChatID == 0 || saved.Projects["/work/alpha"].BotAdded {
+	if snapshot.Group.ChannelID == 0 || snapshot.Group.BotAdded {
 		t.Fatalf("state after the failure = %+v, want the group saved with no bot yet", saved)
 	}
 

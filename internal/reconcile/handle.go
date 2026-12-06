@@ -106,11 +106,11 @@ func (l *loop) handleOutsideSession(
 func (l *loop) projectChats() []int64 {
 	chats := make([]int64, 0, len(l.state.Projects)+1)
 	for _, project := range l.state.Projects {
-		chats = append(chats, project.BotChatID)
+		chats = append(chats, provision.BotChatID(project.Group.ChannelID))
 	}
 
-	if l.state.GroupChannelID != 0 {
-		chats = append(chats, provision.BotChatID(l.state.GroupChannelID))
+	if l.state.Group.ChannelID != 0 {
+		chats = append(chats, provision.BotChatID(l.state.Group.ChannelID))
 	}
 
 	return chats

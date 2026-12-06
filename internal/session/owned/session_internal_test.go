@@ -398,3 +398,25 @@ func TestSummarizeCutsOnRuneBoundary(t *testing.T) {
 		t.Fatalf("summarize() = %d bytes, valid = %v", len(got), utf8.ValidString(got))
 	}
 }
+
+func TestSummarizeCutsALongCommand(t *testing.T) {
+	t.Parallel()
+
+	request, err := json.Marshal(map[string]any{
+		"input": map[string]any{"command": strings.Repeat("é", 3000)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	node, err := wire.Parse(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := summarize(node)
+
+	if !utf8.ValidString(got) || len(got) > summaryLimit || got == "" {
+		t.Fatalf("summarize() = %d bytes, valid = %v", len(got), utf8.ValidString(got))
+	}
+}

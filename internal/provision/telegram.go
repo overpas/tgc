@@ -485,15 +485,15 @@ func (a *telegramAccount) joined(ctx context.Context) ([]*tg.Community, error) {
 func (a *telegramAccount) withPeer(
 	ctx context.Context, peer Peer, use func(input tg.InputPeerClass),
 ) error {
-	if peer.Kind == PeerGroup {
+	if peer.kind == peerGroup {
 		use(&tg.InputPeerChannel{
-			ChannelID: peer.Group.ChannelID, AccessHash: peer.Group.AccessHash,
+			ChannelID: peer.group.ChannelID, AccessHash: peer.group.AccessHash,
 		})
 
 		return nil
 	}
 
-	user, err := a.botUser(ctx, peer.UserName)
+	user, err := a.botUser(ctx, peer.userName)
 	if err != nil {
 		return err
 	}
