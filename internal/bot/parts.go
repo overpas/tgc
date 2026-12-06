@@ -102,7 +102,7 @@ func cutLine(line string, limit int) []string {
 	for _, char := range visibleText(line) {
 		width := utf16.RuneLen(char)
 		if units+width > limit {
-			pieces = append(pieces, escape(piece.String()))
+			pieces = append(pieces, EscapeHTML(piece.String()))
 			piece.Reset()
 
 			units = 0
@@ -113,5 +113,5 @@ func cutLine(line string, limit int) []string {
 		units += width
 	}
 
-	return append(pieces, escape(piece.String()))
+	return append(pieces, EscapeHTML(piece.String()))
 }

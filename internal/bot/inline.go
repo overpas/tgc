@@ -12,12 +12,12 @@ const (
 	linkTrail   = len(`">`)
 )
 
-func escape(text string) string {
+func EscapeHTML(text string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
 }
 
 func escapeAttribute(text string) string {
-	return strings.ReplaceAll(escape(text), `"`, "&quot;")
+	return strings.ReplaceAll(EscapeHTML(text), `"`, "&quot;")
 }
 
 func visibleText(markup string) string {
@@ -112,7 +112,7 @@ func inlineToken(text string, index int) (string, int) {
 	switch text[index] {
 	case '\\':
 		if index+1 < len(text) && isPunctuation(text[index+1]) {
-			return escape(text[index+1 : index+doubleWidth]), index + doubleWidth
+			return EscapeHTML(text[index+1 : index+doubleWidth]), index + doubleWidth
 		}
 	case '`':
 		return codeSpan(text, index)
@@ -124,7 +124,7 @@ func inlineToken(text string, index int) (string, int) {
 		return link(text, index)
 	}
 
-	return escape(text[index : index+1]), index + 1
+	return EscapeHTML(text[index : index+1]), index + 1
 }
 
 func isPunctuation(char byte) bool {
@@ -158,7 +158,7 @@ func codeSpan(text string, index int) (string, int) {
 				content = content[1 : len(content)-1]
 			}
 
-			return "<code>" + escape(content) + "</code>", search + width
+			return "<code>" + EscapeHTML(content) + "</code>", search + width
 		}
 
 		search += closing

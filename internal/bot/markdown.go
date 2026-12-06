@@ -131,7 +131,7 @@ func parseFence(lines []string) (block, int, bool) {
 			break
 		}
 
-		body = append(body, escape(line))
+		body = append(body, EscapeHTML(line))
 	}
 
 	opening, closing := "<pre>", "</pre>"
@@ -279,7 +279,7 @@ func alignRows(rows [][]string) []string {
 	lines := make([]string, 0, len(rows)+1)
 
 	for index, row := range rows {
-		lines = append(lines, escape(formatRow(row, widths)))
+		lines = append(lines, EscapeHTML(formatRow(row, widths)))
 
 		if index == 0 {
 			dashes := make([]string, len(widths))
