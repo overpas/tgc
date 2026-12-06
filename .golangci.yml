@@ -28,6 +28,9 @@ linters:
           allow:
             - $gostd
             - github.com/overpas/tgc
+            - github.com/gotd/td
+            - rsc.io/qr
+            - github.com/keybase/go-keychain
   exclusions:
     presets:
       # AGENTS.md forbids comments in code, so the rules that demand doc comments are off.
