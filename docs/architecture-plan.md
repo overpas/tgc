@@ -41,7 +41,9 @@ session), **full two-way** control of sessions the bridge did not start, **Go si
 - Each topic has its own unread count, notification setting and pinned messages. Bot command
   menus are scoped per chat, never per topic.
 - No documented cap on topics per group (a third-party list says 1,000,000) and no documented
-  rate for topic creation.
+  rate for topic creation. Measured (spike e): the bot created 23 topics in 30 s before a 35 s
+  wait; topic deletion got no wait; **edits count against the 20/min of the group** like new
+  messages; the owner (group creator) can post in a closed topic and the bot receives it.
 - Measured on Telegram for Android, second account: a forum group inside a Community shows in the
   Community list with its latest topics in the preview line; a tap opens the list of topics; each
   topic has Mute, Close and Delete; the group menu offers "View as messages" (all topics in one
@@ -104,9 +106,8 @@ Why this layout beats one group per session:
 What it costs:
 - One 20 msgs/min budget per group, shared by all live sessions of the project (see Messenger).
 - One command menu per group, the same in every topic.
-- A closed topic blocks new messages for members; if the owner (group creator) can still post in
-  it is not measured. Until it is, an ended session's topic stays open and gets an "ended" mark in
-  its title, so that a message there can resume the session.
+- An ended session's topic is closed (a lock in the list). The owner can still post there and
+  the bot receives it, so a message in it can resume the session; the bot reopens the topic.
 
 Rejected: every session as a topic of the bot's private chat. It needs no user account and allows
 streaming drafts, but it has no project level. It stays the fallback if the user-account route
@@ -144,21 +145,22 @@ So: **one executable + one embedded mod**.
    bot doesn't route them back).
 2. **Messenger** — one bot for all chats. Accepts updates only from the owner's user id (learned
    from the user-account login, so no pairing step). Routes by (group, topic). Manages the topics:
-   create at a session's first real prompt, rename when the session's name changes, mark ended,
-   delete after retention. Renders: assistant text (Markdown → Telegram HTML, chunked), one
+   create at a session's first real prompt, rename when the session's name changes, close when it
+   ends, reopen on resume, delete after retention. Renders: assistant text (Markdown → Telegram HTML, chunked), one
    "activity" message per turn edited in place for tool calls, a fresh message for the final
    answer so the phone pings, diffs/long output as expandable quotes or files, permission
    requests and `AskUserQuestion` as inline keyboards, per-group command menu (`/new /list /stop
    /mode /model /handoff /close`; session commands act on the topic they are sent in), a pinned
    status message per topic. **One send queue per group** under the 20/min limit, shared by its
    topics, in priority order: permission requests and questions, final answers, then activity
-   edits, which coalesce (only the latest state of each activity message is sent).
+   edits, which coalesce (only the latest state of each activity message is sent). Edits use the
+   same budget as messages (spike e).
 3. **Reconciler** — single loop comparing live sessions with existing groups and topics. Two
    keys: project path → group; session key (`hostSessionId` when present (desktop), else
    `sessionId`) → (group, topic). Creates the project's group when its first session needs a
    topic, and the topic lazily, only after a session's first real prompt; ignores `daemon-worker`
-   kinds and pre-warmed desktop processes, to avoid topic churn. On session end: mark the topic
-   ended; delete it after a retention period. Groups stay while the project has topics. Resume of
+   kinds and pre-warmed desktop processes, to avoid topic churn. On session end: close the topic;
+   delete it after a retention period. Groups stay while the project has topics. Resume of
    a known session reuses its old topic.
 4. **Session adapters** behind one interface (`Send`, `Interrupt`, `AnswerPermission`, event stream):
    - **Owned**: child `claude -p` stream-json processes. Full fidelity: partial text, interrupt,
@@ -286,6 +288,6 @@ rendering) · `internal/reconcile` · `internal/session/{owned,attached}` · `in
 - M2: start `claude` in a terminal and a session in the desktop app → both topics appear in the
   group of their project after the first prompt (a worktree session lands in the group of its
   repository); desk-typed prompt shows as own bubble; phone prompt runs in the live session;
-  permission answered from the phone; closing the session marks its topic ended.
+  permission answered from the phone; closing the session closes its topic.
 - Unit tests for the reconciler (fake provisioner/registry, project-path rule) and the Markdown→Telegram renderer;
   integration test against Telegram's test DC for provisioning.

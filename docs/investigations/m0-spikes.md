@@ -1,6 +1,6 @@
 # M0 spikes: results
 
-The [architecture plan](../architecture-plan.md) names four experiments that must give a result
+The [architecture plan](../architecture-plan.md) names five experiments that must give a result
 before the features that depend on them start. This file records what each experiment showed.
 Each result is a measurement of 2026-12-05 on macOS with Claude Code 2.1.337, and it is valid only
 for that version until a test repeats it.
@@ -21,6 +21,7 @@ Two references for the build come from these experiments:
 | b | Can a mod take a prompt from outside and submit it as the owner? | Works in a terminal session and in a desktop app session. |
 | c | Does a permission hook work together with the permission dialog? | Works for a refusal from each side. An approval is not yet run. |
 | d | Can a background service start Claude Code with no sign-in error? | Works. |
+| e | Can the bot keep one topic for each session in a group of the Community, inside the limits of Telegram? | Works. Edits count against the message limit of the group. |
 
 ## Spike a: Telegram account and Community
 
@@ -96,3 +97,26 @@ Two references for the build come from these experiments:
   The run answered and reported no sign-in error.
 - Open: a run that stays open for a long conversation, and a start after a reboot before the
   owner unlocks the login keychain.
+
+## Spike e: topics for sessions
+
+Measurements of 2026-12-06 on the production servers, with the second account of the user on
+Telegram for Android. The group had topics and was a chat of a Community. A new bot was an admin of
+the group with the rights to manage topics, to delete messages and to pin messages. The bot made
+each call through the Bot API, as fast as each answer came.
+
+- Creation of topics: 23 topics in 30 seconds, then a wait of 35 seconds, then the rest. Each new
+  topic gave the bot a service message with its topic id.
+- Messages: 20 messages, then a wait of 33 seconds. The result was the same for 20 messages in
+  one topic and for 20 messages split between two topics. The limit is thus for the group, and
+  the topics of the group share it.
+- Edits: 20 edits of one message, then a wait of 14 seconds. After 15 messages, the 6th edit got
+  a wait of 33 seconds. Edits and messages thus share one limit of 20 in each minute.
+- Deletion of topics: 28 topics in 33 seconds, with no wait.
+- A closed topic: the bot still posted in it. The owner, who made the group, saw the message
+  field and a bar to reopen the topic, and posted in it. The bot got that message with the id of
+  the topic. The list of topics shows a lock on a closed topic.
+- The bot got each message of the owner in a topic, and each change of a topic, with the id of
+  the topic.
+- Each topic in the list shows its own count of unread messages.
+- Open: the limit of creations for each day, and the limits when many sessions run for hours.

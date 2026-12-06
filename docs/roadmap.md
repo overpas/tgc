@@ -41,7 +41,7 @@ Feature 1 leaves these out, so that one run can finish it. Each one is in a late
 |---|---|---|---|
 | 2 | Readable replies and progress | Replies show with formatting. A long reply comes as more than one message. While Claude uses tools, one progress message changes in place. The final answer is a new message, so that the phone alerts. | 1 |
 | 3 | Questions, stop, mode and model | When Claude asks a question with options, the topic shows buttons, and the tap is the answer. The owner can stop a running turn and change the mode and the model from the topic. | 2 |
-| 4 | Many sessions and their end | The owner can list the sessions and see their state. A "new session" command in the General topic of a project group starts a session in that project. The topic of an ended session shows that the session ended, and tgc deletes the topic after a set time. tgc obeys the limits of Telegram: the sessions of one project share the message limit of its group, and a permission request or a final answer never waits for a progress message. tgc knows its sessions after a restart. | 1 |
+| 4 | Many sessions and their end | The owner can list the sessions and see their state. A "new session" command in the General topic of a project group starts a session in that project. The topic of an ended session closes, and tgc deletes the topic after a set time. tgc obeys the limits of Telegram: the sessions of one project share the message limit of its group, and a permission request or a final answer never waits for a progress message. tgc knows its sessions after a restart. | 1 |
 | 5 | Run in the background | tgc starts when the owner logs in to the Mac and keeps running. The setup registers it, and an uninstall command reverses each step of the setup. | 4 |
 | 6 | Hand a session to the desk and back | The owner can move a session from Telegram to the terminal. A message in the topic of an ended session starts that session again. | 4 |
 
@@ -49,7 +49,7 @@ Feature 1 leaves these out, so that one run can finish it. Each one is in a late
 
 | # | Feature | Intent | Needs |
 |---|---|---|---|
-| 7 | See desk sessions in Telegram | A session that the owner starts in the terminal or in the desktop app gets a topic after its first prompt, in the group of the project that the desktop app shows for it. A session in a worktree goes to the group of its repository. The topic shows the prompts as messages of the owner, and the replies and tool use of Claude. When the session ends, the topic shows that the session ended. | 5 |
+| 7 | See desk sessions in Telegram | A session that the owner starts in the terminal or in the desktop app gets a topic after its first prompt, in the group of the project that the desktop app shows for it. A session in a worktree goes to the group of its repository. The topic shows the prompts as messages of the owner, and the replies and tool use of Claude. When the session ends, the topic closes. | 5 |
 | 8 | Prompt a desk session from the phone | A message in the topic of a desk session runs in that live session, as if the owner typed it at the desk. | 7 |
 | 9 | Approve for a desk session from the phone | A permission request of a desk session shows in its topic with buttons. The first answer wins, from the phone or from the desk. | 7 |
 
@@ -75,10 +75,9 @@ These bind nothing until the user confirms them.
   Community together with the group of the first project. The final choice is a decision for the
   design of feature 1.
 - The owner wants a group for each project and a topic for each session, as the
-  [architecture plan](architecture-plan.md) records. Spike e of the plan measures what feature 1
-  and feature 4 need: the rate at which the bot can create topics, if the edits of a progress
-  message count against the message limit of the group, and if the owner can write in a closed
-  topic. Until the measurement, the topic of an ended session stays open and gets a mark.
+  [architecture plan](architecture-plan.md) records. The [spike notes](investigations/m0-spikes.md)
+  show that the edits of a progress message count against the message limit of the group, and
+  that the owner can write in a closed topic.
 - A session that tgc starts takes the default permission mode of the owner, as the
   [format notes](investigations/owned-session-format.md) show. With the automatic mode the topic
   shows almost no permission buttons. In which mode tgc starts a session is a decision for the
