@@ -18,6 +18,10 @@ const (
 	pollGrace       = 15 * time.Second
 	callTimeout     = 30 * time.Second
 	tooManyRequests = 429
+	serverError     = 500
+	firstBackoff    = time.Second
+	maxBackoff      = 30 * time.Second
+	backoffFactor   = 2
 )
 
 type APIError struct {
@@ -34,38 +38,48 @@ type Client struct {
 	token   string
 	ownerID int64
 	offset  int64
+	notify  func(message string)
 }
 
-func New(base, token string, ownerID int64) *Client {
-	return &Client{base: strings.TrimRight(base, "/"), token: token, ownerID: ownerID, offset: 0}
-}
-
-type User struct {
-	ID       int64
-	UserName string
-}
-
-func (c *Client) Me(ctx context.Context) (User, error) {
-	node, err := c.call(ctx, "getMe", map[string]any{}, callTimeout)
-	if err != nil {
-		return User{}, err
+func New(base, token string, ownerID int64, notify func(message string)) *Client {
+	return &Client{
+		base: strings.TrimRight(base, "/"), token: token, ownerID: ownerID, offset: 0, notify: notify,
 	}
-
-	return User{ID: node.Key("id").Int(), UserName: node.Key("username").Text()}, nil
 }
 
 func (c *Client) call(
-	ctx context.Context, method string, params map[string]any, timeout time.Duration,
+	ctx context.Context, method string, params map[string]any,
+) (wire.Node, error) {
+	return c.request(ctx, method, params, callTimeout, true)
+}
+
+func (c *Client) request(
+	ctx context.Context,
+	method string,
+	params map[string]any,
+	timeout time.Duration,
+	persistent bool,
 ) (wire.Node, error) {
 	body, err := json.Marshal(params)
 	if err != nil {
 		return wire.Node{}, fmt.Errorf("encode %s: %w", method, err)
 	}
 
+	backoff := firstBackoff
+
 	for {
-		node, wait, err := c.once(ctx, method, body, timeout)
+		result, wait, err := c.once(ctx, method, body, timeout, persistent)
 		if wait <= 0 {
-			return node, err
+			return result, err
+		}
+
+		if err != nil && c.notify != nil {
+			c.notify(fmt.Sprintf("Telegram cannot be reached: %v. tgc tries again.", err))
+		}
+
+		if err != nil {
+			wait = backoff
+			backoff = min(backoff*backoffFactor, maxBackoff)
 		}
 
 		select {
@@ -77,7 +91,7 @@ func (c *Client) call(
 }
 
 func (c *Client) once(
-	ctx context.Context, method string, body []byte, timeout time.Duration,
+	ctx context.Context, method string, body []byte, timeout time.Duration, persistent bool,
 ) (wire.Node, time.Duration, error) {
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -95,19 +109,28 @@ func (c *Client) once(
 
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return wire.Node{}, 0, fmt.Errorf("call %s: %w", method, c.hide(err))
+		failure := fmt.Errorf("call %s: %w", method, c.hide(err))
+
+		return wire.Node{}, c.transportWait(ctx, persistent), failure
 	}
 
 	defer func() { _ = response.Body.Close() }()
 
 	data, err := io.ReadAll(response.Body)
 	if err != nil {
-		return wire.Node{}, 0, fmt.Errorf("read %s: %w", method, c.hide(err))
+		failure := fmt.Errorf("read %s: %w", method, c.hide(err))
+
+		return wire.Node{}, c.transportWait(ctx, persistent), failure
 	}
 
 	node, err := wire.Parse(data)
 	if err != nil {
-		return wire.Node{}, 0, fmt.Errorf("read %s: %w", method, err)
+		wait := time.Duration(0)
+		if response.StatusCode >= serverError {
+			wait = c.transportWait(ctx, persistent)
+		}
+
+		return wire.Node{}, wait, fmt.Errorf("read %s: answer %d: %w", method, response.StatusCode, err)
 	}
 
 	if node.Key("ok").Bool() {
@@ -115,13 +138,26 @@ func (c *Client) once(
 	}
 
 	code := int(node.Key("error_code").Int())
-	if code == tooManyRequests {
+	description := node.Key("description").Text()
+
+	switch {
+	case code == tooManyRequests:
 		retry := time.Duration(node.Path("parameters", "retry_after").Int()) * time.Second
 
 		return wire.Node{}, max(retry, time.Second), nil
+	case code >= serverError && persistent && ctx.Err() == nil:
+		return wire.Node{}, firstBackoff, &APIError{Code: code, Description: description}
 	}
 
-	return wire.Node{}, 0, &APIError{Code: code, Description: node.Key("description").Text()}
+	return wire.Node{}, 0, &APIError{Code: code, Description: description}
+}
+
+func (c *Client) transportWait(ctx context.Context, persistent bool) time.Duration {
+	if persistent && ctx.Err() == nil {
+		return firstBackoff
+	}
+
+	return 0
 }
 
 type hiddenError struct {

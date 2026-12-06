@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"slices"
+	"unicode/utf16"
 )
 
 const (
@@ -17,14 +18,19 @@ type Button struct {
 	Data string
 }
 
-func Split(text string, limit int) []string {
+func split(text string, limit int) []string {
 	parts := make([]string, 0)
 	rest := []rune(text)
 
-	for len(rest) > limit {
-		cut, skip := limit, 0
+	for {
+		window := fit(rest, limit)
+		if window == len(rest) {
+			break
+		}
 
-		if index := lastLineBreak(rest[:limit]); index > 0 {
+		cut, skip := window, 0
+
+		if index := lastLineBreak(rest[:window]); index > 0 {
 			cut, skip = index, 1
 		}
 
@@ -33,6 +39,19 @@ func Split(text string, limit int) []string {
 	}
 
 	return append(parts, string(rest))
+}
+
+func fit(text []rune, limit int) int {
+	units := 0
+
+	for index, r := range text {
+		units += utf16.RuneLen(r)
+		if units > limit {
+			return index
+		}
+	}
+
+	return len(text)
 }
 
 func lastLineBreak(text []rune) int {
@@ -65,7 +84,7 @@ func (c *Client) Send(
 ) (int64, error) {
 	var last int64
 
-	parts := Split(text, messageLimit)
+	parts := split(text, messageLimit)
 
 	for index, part := range parts {
 		params := map[string]any{keyChatID: chatID, keyText: part}
@@ -77,12 +96,12 @@ func (c *Client) Send(
 			params["reply_markup"] = keyboard(rows)
 		}
 
-		node, err := c.call(ctx, "sendMessage", params, callTimeout)
+		result, err := c.call(ctx, "sendMessage", params)
 		if err != nil {
 			return 0, err
 		}
 
-		last = node.Key("message_id").Int()
+		last = result.Key("message_id").Int()
 	}
 
 	return last, nil
@@ -98,7 +117,7 @@ func (c *Client) Edit(
 		params["reply_markup"] = map[string]any{"inline_keyboard": [][]any{}}
 	}
 
-	_, err := c.call(ctx, "editMessageText", params, callTimeout)
+	_, err := c.call(ctx, "editMessageText", params)
 
 	return err
 }
@@ -109,7 +128,7 @@ func (c *Client) Answer(ctx context.Context, callbackID, text string) error {
 		params[keyText] = text
 	}
 
-	_, err := c.call(ctx, "answerCallbackQuery", params, callTimeout)
+	_, err := c.call(ctx, "answerCallbackQuery", params)
 
 	return err
 }
@@ -121,32 +140,32 @@ func (c *Client) SetCommands(ctx context.Context, scope string, commands [][2]st
 	}
 
 	params := map[string]any{"commands": list, "scope": map[string]string{"type": scope}}
-	_, err := c.call(ctx, "setMyCommands", params, callTimeout)
+	_, err := c.call(ctx, "setMyCommands", params)
 
 	return err
 }
 
 func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (int64, error) {
-	node, err := c.call(
-		ctx, "createForumTopic", map[string]any{keyChatID: chatID, "name": name}, callTimeout,
+	result, err := c.call(
+		ctx, "createForumTopic", map[string]any{keyChatID: chatID, "name": name},
 	)
 	if err != nil {
 		return 0, err
 	}
 
-	return node.Key(keyThreadID).Int(), nil
+	return result.Key(keyThreadID).Int(), nil
 }
 
 func (c *Client) RenameTopic(ctx context.Context, chatID, threadID int64, name string) error {
 	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, "name": name}
-	_, err := c.call(ctx, "editForumTopic", params, callTimeout)
+	_, err := c.call(ctx, "editForumTopic", params)
 
 	return err
 }
 
 func (c *Client) CloseTopic(ctx context.Context, chatID, threadID int64) error {
 	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
-	_, err := c.call(ctx, "closeForumTopic", params, callTimeout)
+	_, err := c.call(ctx, "closeForumTopic", params)
 
 	return err
 }

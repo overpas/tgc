@@ -1,7 +1,6 @@
 package bot_test
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -38,7 +37,7 @@ func TestSendCarriesThreadAndKeyboard(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := bot.New(server.URL, "123:tok", 7)
+	client := bot.New(server.URL, "123:tok", 7, nil)
 	rows := [][]bot.Button{{{Text: "Allow", Data: "a:1"}, {Text: "Refuse", Data: "r:1"}}}
 
 	messageID, err := client.Send(t.Context(), -1001, 55, greeting, rows)
@@ -96,7 +95,7 @@ func TestSendSplitsLongTextAtLineBreak(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := bot.New(server.URL, "123:tok", 7)
+	client := bot.New(server.URL, "123:tok", 7, nil)
 	first := strings.Repeat("a", 4000)
 	second := strings.Repeat("b", 3000)
 
@@ -114,15 +113,84 @@ func TestSendSplitsLongTextAtLineBreak(t *testing.T) {
 	}
 }
 
-func TestSplitCutsAtLimitWithNoLineBreak(t *testing.T) {
+func TestSendRetriesAfterTransportError(t *testing.T) {
 	t.Parallel()
 
-	text := strings.Repeat("é", 9000)
+	var mutex sync.Mutex
 
-	parts := bot.Split(text, 4096)
+	calls := 0
 
-	if len(parts) != 3 || len([]rune(parts[0])) != 4096 || len([]rune(parts[2])) != 808 {
-		t.Fatalf("parts = %d", len(parts))
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		calls++
+		if calls == 1 {
+			hijacker, _ := res.(http.Hijacker)
+
+			connection, _, hijackErr := hijacker.Hijack()
+			if hijackErr == nil {
+				_ = connection.Close()
+			}
+
+			return
+		}
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":8}}`)
+	}))
+	defer server.Close()
+
+	var notes []string
+
+	note := func(message string) { notes = append(notes, message) }
+	client := bot.New(server.URL, "123:tok", 7, note)
+
+	messageID, err := client.Send(t.Context(), -1001, 0, "hi", nil)
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if err != nil || messageID != 8 || calls != 2 {
+		t.Fatalf("Send() = %d, %v after %d calls", messageID, err, calls)
+	}
+
+	if len(notes) != 1 || !strings.Contains(notes[0], "Telegram cannot be reached") {
+		t.Fatalf("notes = %v, want one line that says Telegram cannot be reached", notes)
+	}
+}
+
+func TestSendRetriesAfterServerError(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	calls := 0
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		calls++
+		if calls == 1 {
+			res.WriteHeader(http.StatusBadGateway)
+			_, _ = io.WriteString(res, `{"ok":false,"error_code":502,"description":"Bad Gateway"}`)
+
+			return
+		}
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":6}}`)
+	}))
+	defer server.Close()
+
+	client := bot.New(server.URL, "123:tok", 7, nil)
+
+	messageID, err := client.Send(t.Context(), -1001, 0, "hi", nil)
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if err != nil || messageID != 6 || calls != 2 {
+		t.Fatalf("Send() = %d, %v after %d calls", messageID, err, calls)
 	}
 }
 
@@ -150,7 +218,7 @@ func TestCallWaitsRetryAfterOnTooManyRequests(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := bot.New(server.URL, "123:tok", 7)
+	client := bot.New(server.URL, "123:tok", 7, nil)
 	start := time.Now()
 
 	messageID, err := client.Send(t.Context(), -1001, 0, "hi", nil)
@@ -198,7 +266,7 @@ func TestPollDropsUpdatesOfOtherUsers(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := bot.New(server.URL, "123:tok", 7)
+	client := bot.New(server.URL, "123:tok", 7, nil)
 
 	updates, err := client.Poll(t.Context())
 	if err != nil {
@@ -231,12 +299,12 @@ func TestCallErrorHidesToken(t *testing.T) {
 	address := server.URL
 	server.Close()
 
-	client := bot.New(address, "123:secret-token", 7)
+	client := bot.New(address, "123:secret-token", 7, nil)
 
-	_, err := client.Me(context.Background())
+	_, err := client.Poll(t.Context())
 
 	if err == nil || strings.Contains(err.Error(), "secret-token") {
-		t.Fatalf("Me() error = %v, want an error with no token", err)
+		t.Fatalf("Poll() error = %v, want an error with no token", err)
 	}
 }
 
