@@ -283,9 +283,25 @@ func (l *loop) closeSession(live *liveSession, reason string) {
 func (l *loop) finishSession(live *liveSession, reason string) {
 	delete(l.live, live.key)
 
+	l.closeRequests(live)
 	l.endProgress(live, bot.ProgressStopped)
 	l.send(live.key.chatID, live.key.threadID, resumeNote(reason, live))
 	l.closeTopic(live.key.chatID, live.key.threadID)
+}
+
+func (l *loop) closeRequests(live *liveSession) {
+	for key, request := range l.pending {
+		if request.live != live {
+			continue
+		}
+
+		delete(l.pending, key)
+
+		err := l.sends.Edit(request.receipt, request.text+"\n\nNot answered: the session ended.")
+		if err != nil {
+			l.reportf("Cannot edit the request message: %v", err)
+		}
+	}
 }
 
 func (l *loop) closeTopic(chatID, threadID int64) {
