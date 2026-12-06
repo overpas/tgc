@@ -316,6 +316,47 @@ func TestQueueKeepsMessagePriorityForTheFirstSendThatTelegramLimitsWhileAChangeW
 	}
 }
 
+func TestQueueSendsTheLimitedFirstProgressSendBeforeAnAnswerThatCameDuringIt(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name  string
+		state ProgressState
+	}{
+		{name: "a change comes during the first send", state: ProgressWorking},
+		{name: "the final state comes during the first send", state: ProgressDone},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+			timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+			progress := NewProgress(1, 0)
+			updating := &updatingSender{fakeSender: sent, during: nil}
+			queue := newSendQueue(updating, timeSource, func(error) {})
+			sent.failures[0] = &tooManyError{wait: 2 * time.Second}
+
+			updating.during = func() {
+				_ = queue.enqueue(newItem(1, 0, []string{"answer"}, levelMessage))
+				queue.Update(progress, textTwo, test.state)
+
+				updating.during = func() {}
+			}
+
+			queue.Update(progress, "one", ProgressWorking)
+			queue.process(t.Context())
+			timeSource.Advance(2 * time.Second)
+			queue.process(t.Context())
+
+			if texts := sent.texts(); len(texts) != 3 || texts[1] != textTwo || texts[2] != "answer" {
+				t.Fatalf("sent %q, want the progress message before the answer", texts)
+			}
+		})
+	}
+}
+
 func TestQueueSendsAFinalStateAtOnceAndInPlaceOfAWaitingChange(t *testing.T) {
 	t.Parallel()
 

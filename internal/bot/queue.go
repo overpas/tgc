@@ -185,6 +185,24 @@ func (c *chatQueue) remove(gone *item) {
 	})
 }
 
+func (c *chatQueue) retry(limited *item) {
+	switch {
+	case limited.progress == nil:
+	case limited.progress.pending == nil:
+		limited.progress.pending = limited
+	case limited.progress.messageID == 0:
+		c.takePlace(limited, limited.progress.pending)
+	default:
+		c.remove(limited)
+	}
+}
+
+func (c *chatQueue) takePlace(old, next *item) {
+	c.remove(next)
+	next.level = old.level
+	c.lists[old.level][slices.Index(c.lists[old.level], old)] = next
+}
+
 func later(first, second time.Time) time.Time {
 	if second.After(first) {
 		return second
@@ -508,19 +526,7 @@ func (q *SendQueue) settle(
 
 	if waiting, limited := errors.AsType[*tooManyError](err); limited {
 		chat.pausedUntil = now.Add(waiting.wait)
-
-		if done.progress != nil && done.progress.pending != nil {
-			chat.remove(done)
-
-			if replacement := done.progress.pending; done.progress.messageID == 0 &&
-				replacement.level != done.level {
-				chat.remove(replacement)
-				replacement.level = done.level
-				q.add(replacement)
-			}
-		} else if done.progress != nil {
-			done.progress.pending = done
-		}
+		chat.retry(done)
 
 		return
 	}

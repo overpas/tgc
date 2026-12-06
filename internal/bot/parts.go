@@ -6,7 +6,10 @@ import (
 	"unicode/utf16"
 )
 
-const blockGap = 2
+const (
+	blockGap     = 2
+	messageLimit = 4096
+)
 
 type packer struct {
 	limit   int

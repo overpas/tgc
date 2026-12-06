@@ -3,10 +3,9 @@ package bot
 import "context"
 
 const (
-	messageLimit = 4096
-	keyChatID    = "chat_id"
-	keyText      = "text"
-	keyThreadID  = "message_thread_id"
+	keyChatID   = "chat_id"
+	keyText     = "text"
+	keyThreadID = "message_thread_id"
 )
 
 type Button struct {
