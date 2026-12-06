@@ -261,12 +261,23 @@ func (s *Session) handleAssistant(node wire.Node) {
 			event := newEvent(EventStep)
 			event.Step = Step{
 				Tool:   block.Key("name").Text(),
-				Detail: s.relative(cutSummary(mainInput(block.Key("input")))),
+				Detail: s.stepDetail(block.Key("input")),
 			}
 
 			s.emit(event)
 		}
 	}
+}
+
+func (s *Session) stepDetail(input wire.Node) string {
+	key, text := mainInput(input)
+	text = cutSummary(text)
+
+	if key == "file_path" || key == "path" {
+		return s.relative(text)
+	}
+
+	return text
 }
 
 func (s *Session) relative(text string) string {
@@ -320,20 +331,20 @@ func newEvent(kind EventKind) Event {
 	}
 }
 
-func mainInput(input wire.Node) string {
+func mainInput(input wire.Node) (string, string) {
 	for _, key := range []string{"command", "file_path", "path", "url", "pattern"} {
 		if text := input.Key(key).Text(); text != "" {
-			return text
+			return key, text
 		}
 	}
 
-	return ""
+	return "", ""
 }
 
 func summarize(request wire.Node) string {
 	input := request.Key("input")
 
-	if text := mainInput(input); text != "" {
+	if _, text := mainInput(input); text != "" {
 		return cutSummary(text)
 	}
 

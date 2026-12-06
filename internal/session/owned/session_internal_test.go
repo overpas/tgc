@@ -447,6 +447,7 @@ func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
 			`{"type":"tool_use","name":"Grep","input":{"pattern":"hidden"}}]}}`,
 		`{"type":"assistant","parent_tool_use_id":null,"message":{"content":[` +
 			`{"type":"tool_use","name":"Bash","input":{"command":"ls /etc"}},` +
+			`{"type":"tool_use","name":"Shell","input":{"command":"/work/run.sh --flag"}},` +
 			`{"type":"tool_use","name":"TodoWrite","input":{}}]}}`,
 		`{"type":"result","subtype":"success","is_error":false,"result":"ok"}`,
 	}
@@ -455,9 +456,9 @@ func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
 		_, _ = io.WriteString(stdoutWriter, line+"\n")
 	}
 
-	got := make([]Event, 0, 5)
+	got := make([]Event, 0, 6)
 
-	for range 5 {
+	for range 6 {
 		got = append(got, <-session.Events())
 	}
 
@@ -466,8 +467,9 @@ func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
 	if got[0].Kind != EventText || got[0].Text != "Reading the file" ||
 		got[1].Kind != EventStep || got[1].Step != (Step{Tool: "Read", Detail: "internal/a.go"}) ||
 		got[2].Kind != EventStep || got[2].Step != (Step{Tool: "Bash", Detail: "ls /etc"}) ||
-		got[3].Kind != EventStep || got[3].Step != (Step{Tool: "TodoWrite", Detail: ""}) ||
-		got[4].Kind != EventResult {
-		t.Fatalf("events = %+v, want a text, three steps of the main agent and the result", got)
+		got[3].Kind != EventStep || got[3].Step != (Step{Tool: "Shell", Detail: "/work/run.sh --flag"}) ||
+		got[4].Kind != EventStep || got[4].Step != (Step{Tool: "TodoWrite", Detail: ""}) ||
+		got[5].Kind != EventResult {
+		t.Fatalf("events = %+v, want a text, four steps of the main agent and the result", got)
 	}
 }
