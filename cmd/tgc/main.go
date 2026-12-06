@@ -1,19 +1,72 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"fmt"
+	"io"
 	"os"
+	"os/signal"
+	"syscall"
 )
 
 var version = "dev"
+
+const usageExit = 2
+
+type terminal struct {
+	stdin  *os.File
+	reader *bufio.Reader
+	stdout io.Writer
+	stderr io.Writer
+}
 
 func versionLine() string {
 	return "tgc " + version
 }
 
 func main() {
-	_, err := fmt.Fprintln(os.Stdout, versionLine())
-	if err != nil {
-		os.Exit(1)
+	term := terminal{
+		stdin:  os.Stdin,
+		reader: bufio.NewReader(os.Stdin),
+		stdout: os.Stdout,
+		stderr: os.Stderr,
 	}
+
+	os.Exit(execute(os.Args[1:], term))
+}
+
+func execute(args []string, term terminal) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	verb := ""
+	if len(args) > 0 {
+		verb = args[0]
+	}
+
+	var err error
+
+	switch verb {
+	case "version":
+		_, err = fmt.Fprintln(term.stdout, versionLine())
+	case "setup":
+		err = setup(ctx, term)
+	case "signout":
+		err = signout(ctx, term)
+	case "":
+		err = run(ctx, term)
+	default:
+		_, _ = fmt.Fprintf(term.stderr, "Unknown verb %q. Use setup, signout or version.\n", verb)
+
+		return usageExit
+	}
+
+	if err != nil {
+		_, _ = fmt.Fprintln(term.stderr, err.Error())
+
+		return 1
+	}
+
+	return 0
 }

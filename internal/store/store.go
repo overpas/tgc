@@ -1,0 +1,235 @@
+package store
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+)
+
+const (
+	stateVersion   = 1
+	stateFile      = "state.json"
+	settingsFile   = "settings"
+	lockFile       = "lock"
+	dirMode        = 0o700
+	fileMode       = 0o600
+	minFolders     = 1
+	maxFolders     = 100
+	defaultFolders = 10
+	foldersName    = "folders"
+)
+
+var (
+	errUnknownVersion = errors.New("unknown state version")
+	ErrLocked         = errors.New("tgc already runs")
+	errSetting        = errors.New("invalid setting")
+)
+
+type Group struct {
+	ChannelID  int64 `json:"channelId"`
+	AccessHash int64 `json:"accessHash"`
+	BotAdded   bool  `json:"botAdded"`
+}
+
+type Project struct {
+	Group  Group `json:"group"`
+	Linked bool  `json:"linked"`
+}
+
+type State struct {
+	Version            int                `json:"version"`
+	OwnerID            int64              `json:"ownerId"`
+	BotUserName        string             `json:"botUserName"`
+	CommunityChannelID int64              `json:"communityChannelId"`
+	Group              Group              `json:"group"`
+	MainLinked         bool               `json:"mainLinked"`
+	Projects           map[string]Project `json:"projects"`
+}
+
+type Settings struct {
+	Folders int
+}
+
+type Dir struct {
+	path string
+}
+
+type Lock struct {
+	file *os.File
+}
+
+func Open() (Dir, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return Dir{}, fmt.Errorf("find the application support folder: %w", err)
+	}
+
+	return at(filepath.Join(base, "tgc"))
+}
+
+func at(path string) (Dir, error) {
+	err := os.MkdirAll(path, dirMode)
+	if err != nil {
+		return Dir{}, fmt.Errorf("make the folder of tgc: %w", err)
+	}
+
+	return Dir{path: path}, nil
+}
+
+func (d Dir) LoadState() (State, bool, error) {
+	data, err := os.ReadFile(filepath.Join(d.path, stateFile))
+	if errors.Is(err, os.ErrNotExist) {
+		var state State
+
+		state.Projects = map[string]Project{}
+
+		return state, false, nil
+	}
+
+	if err != nil {
+		return State{}, false, fmt.Errorf("read the state: %w", err)
+	}
+
+	var state State
+
+	err = json.Unmarshal(data, &state)
+	if err != nil {
+		return State{}, false, fmt.Errorf("parse the state: %w", err)
+	}
+
+	if state.Version != stateVersion {
+		return State{}, false, fmt.Errorf("%w: %d", errUnknownVersion, state.Version)
+	}
+
+	if state.Projects == nil {
+		state.Projects = map[string]Project{}
+	}
+
+	return state, true, nil
+}
+
+func (d Dir) SaveState(state State) error {
+	state.Version = stateVersion
+
+	data, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode the state: %w", err)
+	}
+
+	return d.writeAtomic(stateFile, append(data, '\n'))
+}
+
+func (d Dir) LoadSettings() (Settings, error) {
+	settings := Settings{Folders: defaultFolders}
+
+	data, err := os.ReadFile(filepath.Join(d.path, settingsFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return settings, nil
+	}
+
+	if err != nil {
+		return Settings{}, fmt.Errorf("read the settings: %w", err)
+	}
+
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		name, value, found := strings.Cut(line, ":")
+		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
+
+		if !found || name != foldersName {
+			return Settings{}, fmt.Errorf("%w: unknown line %q", errSetting, line)
+		}
+
+		folders, convErr := strconv.Atoi(value)
+		if convErr != nil || folders < minFolders || folders > maxFolders {
+			return Settings{}, fmt.Errorf(
+				"%w: %s must be a whole number from %d to %d, not %q",
+				errSetting, foldersName, minFolders, maxFolders, value,
+			)
+		}
+
+		settings.Folders = folders
+	}
+
+	return settings, nil
+}
+
+func (d Dir) EnsureSettings() error {
+	_, err := os.Stat(filepath.Join(d.path, settingsFile))
+	if err == nil {
+		return nil
+	}
+
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("check the settings: %w", err)
+	}
+
+	return d.writeAtomic(settingsFile, []byte(foldersName+": "+strconv.Itoa(defaultFolders)+"\n"))
+}
+
+func (d Dir) Lock() (*Lock, error) {
+	file, err := os.OpenFile(filepath.Join(d.path, lockFile), os.O_CREATE|os.O_RDWR, fileMode)
+	if err != nil {
+		return nil, fmt.Errorf("open the lock file: %w", err)
+	}
+
+	err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if err != nil {
+		_ = file.Close()
+
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, ErrLocked
+		}
+
+		return nil, fmt.Errorf("lock the lock file: %w", err)
+	}
+
+	return &Lock{file: file}, nil
+}
+
+func (l *Lock) Release() error {
+	err := l.file.Close()
+	if err != nil {
+		return fmt.Errorf("release the lock: %w", err)
+	}
+
+	return nil
+}
+
+func (d Dir) writeAtomic(name string, data []byte) error {
+	temp, err := os.CreateTemp(d.path, name+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("make a temporary file: %w", err)
+	}
+
+	_, err = temp.Write(data)
+	if err == nil {
+		err = temp.Sync()
+	}
+
+	closeErr := temp.Close()
+	if err == nil {
+		err = closeErr
+	}
+
+	if err == nil {
+		err = os.Rename(temp.Name(), filepath.Join(d.path, name))
+	}
+
+	if err != nil {
+		_ = os.Remove(temp.Name())
+
+		return fmt.Errorf("write %s: %w", name, err)
+	}
+
+	return nil
+}

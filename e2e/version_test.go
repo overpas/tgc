@@ -10,7 +10,7 @@ import (
 func TestBinaryPrintsVersionLine(t *testing.T) {
 	t.Parallel()
 
-	output, err := exec.CommandContext(t.Context(), "go", "run", "../cmd/tgc").Output()
+	output, err := exec.CommandContext(t.Context(), "go", "run", "../cmd/tgc", "version").Output()
 	if err != nil {
 		t.Fatalf("tgc failed: %v", err)
 	}
