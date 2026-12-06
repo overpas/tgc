@@ -1,47 +1,47 @@
-package reconcile
+package bot
 
 import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf16"
-
-	"github.com/overpas/tgc/internal/bot"
-	"github.com/overpas/tgc/internal/session/owned"
 )
+
+type Step struct {
+	Tool   string
+	Detail string
+}
 
 const (
 	latestSteps    = 8
 	noteLimit      = 300
 	lineLimit      = 80
-	messageUnits   = 4096
 	earlierReserve = 40
 	secondsInMin   = 60
 	ellipsis       = "…"
 )
 
-type progressState int
+type ProgressState int
 
 const (
-	stateWorking progressState = iota
-	stateDone
-	stateStopped
+	ProgressWorking ProgressState = iota
+	ProgressDone
+	ProgressStopped
 )
 
-func (s progressState) label() string {
+func (s ProgressState) label() string {
 	switch s {
-	case stateDone:
+	case ProgressDone:
 		return "Done"
-	case stateStopped:
+	case ProgressStopped:
 		return "Stopped"
-	case stateWorking:
+	case ProgressWorking:
 	}
 
 	return "Working"
 }
 
-func progressText(
-	state progressState, steps []owned.Step, note string, elapsed time.Duration,
+func ProgressMarkup(
+	state ProgressState, steps []Step, note string, elapsed time.Duration,
 ) string {
 	count := fmt.Sprintf("%d steps", len(steps))
 	if len(steps) == 1 {
@@ -51,22 +51,22 @@ func progressText(
 	seconds := int(elapsed.Seconds())
 	plainHeader := fmt.Sprintf("%s · %s · %d:%02d", state.label(), count, seconds/secondsInMin,
 		seconds%secondsInMin)
-	header := "<b>" + bot.EscapeHTML(plainHeader) + "</b>"
+	header := "<b>" + escapeHTML(plainHeader) + "</b>"
 
-	if state == stateWorking {
+	if state == ProgressWorking {
 		return workingText(header, steps, note)
 	}
 
 	return foldedText(header, plainHeader, steps)
 }
 
-func workingText(header string, steps []owned.Step, note string) string {
+func workingText(header string, steps []Step, note string) string {
 	var out strings.Builder
 
 	out.WriteString(header)
 
 	if text := cutText(strings.Join(strings.Fields(note), " "), noteLimit); text != "" {
-		out.WriteString("\n<blockquote>" + bot.EscapeHTML(text) + "</blockquote>")
+		out.WriteString("\n<blockquote>" + escapeHTML(text) + "</blockquote>")
 	}
 
 	shown := steps[max(len(steps)-latestSteps, 0):]
@@ -82,21 +82,21 @@ func workingText(header string, steps []owned.Step, note string) string {
 	return out.String()
 }
 
-func foldedText(header, plainHeader string, steps []owned.Step) string {
+func foldedText(header, plainHeader string, steps []Step) string {
 	lines := make([]string, len(steps))
 	sizes := make([]int, len(steps))
-	total := unitsOf(plainHeader) + 1
+	total := utf16Units(plainHeader) + 1
 
 	for index, folded := range steps {
 		lines[index] = stepLine(folded)
-		sizes[index] = unitsOf(stepPlain(folded)) + 1
+		sizes[index] = utf16Units(stepPlain(folded)) + 1
 		total += sizes[index]
 	}
 
 	first := 0
 
-	if total > messageUnits {
-		budget := messageUnits - unitsOf(plainHeader) - 1 - earlierReserve
+	if total > messageLimit {
+		budget := messageLimit - utf16Units(plainHeader) - 1 - earlierReserve
 		first = len(steps)
 
 		for first > 0 && budget >= sizes[first-1] {
@@ -126,12 +126,12 @@ func earlierText(hidden int) string {
 	return fmt.Sprintf("%d earlier steps", hidden)
 }
 
-func stepPlain(shown owned.Step) string {
+func stepPlain(shown Step) string {
 	return cutText(strings.Join(strings.Fields(shown.Tool+" "+shown.Detail), " "), lineLimit)
 }
 
-func stepLine(shown owned.Step) string {
-	return "<code>" + bot.EscapeHTML(stepPlain(shown)) + "</code>"
+func stepLine(shown Step) string {
+	return "<code>" + escapeHTML(stepPlain(shown)) + "</code>"
 }
 
 func cutText(text string, limit int) string {
@@ -141,14 +141,4 @@ func cutText(text string, limit int) string {
 	}
 
 	return string(runes[:limit-1]) + ellipsis
-}
-
-func unitsOf(text string) int {
-	units := 0
-
-	for _, char := range text {
-		units += utf16.RuneLen(char)
-	}
-
-	return units
 }

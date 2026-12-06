@@ -1,8 +1,8 @@
 package bot
 
 import (
+	"slices"
 	"strings"
-	"unicode/utf16"
 )
 
 const blockGap = 2
@@ -23,7 +23,9 @@ func markdownParts(text string) []string {
 
 	pack.flush()
 
-	return pack.parts
+	return slices.DeleteFunc(pack.parts, func(part string) bool {
+		return strings.TrimSpace(visibleText(part)) == ""
+	})
 }
 
 func (p *packer) flush() {
@@ -100,9 +102,9 @@ func cutLine(line string, limit int) []string {
 	var piece strings.Builder
 
 	for _, char := range visibleText(line) {
-		width := utf16.RuneLen(char)
+		width := unitWidth(char)
 		if units+width > limit {
-			pieces = append(pieces, EscapeHTML(piece.String()))
+			pieces = append(pieces, escapeHTML(piece.String()))
 			piece.Reset()
 
 			units = 0
@@ -113,5 +115,5 @@ func cutLine(line string, limit int) []string {
 		units += width
 	}
 
-	return append(pieces, EscapeHTML(piece.String()))
+	return append(pieces, escapeHTML(piece.String()))
 }

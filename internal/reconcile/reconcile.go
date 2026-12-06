@@ -38,14 +38,6 @@ type topicKey struct {
 	threadID int64
 }
 
-type turn struct {
-	started     time.Time
-	steps       []owned.Step
-	pendingText string
-	note        string
-	progress    *bot.Progress
-}
-
 type liveSession struct {
 	key     topicKey
 	folder  string
@@ -60,7 +52,7 @@ type liveSession struct {
 type pendingRequest struct {
 	live      *liveSession
 	requestID string
-	messageID int64
+	receipt   *bot.Receipt
 	text      string
 }
 
@@ -78,7 +70,8 @@ type loop struct {
 	inbox       chan sessionEvent
 	quit        chan struct{}
 	forwarders  sync.WaitGroup
-	messenger   *bot.Messenger
+	queue       *bot.SendQueue
+	reporting   sync.Mutex
 	senders     sync.WaitGroup
 	stopSending context.CancelFunc
 }
@@ -93,17 +86,22 @@ func Run(ctx context.Context, options Options) error {
 		inbox:       make(chan sessionEvent, inboxSize),
 		quit:        make(chan struct{}),
 		forwarders:  sync.WaitGroup{},
-		messenger:   bot.NewMessenger(options.Bot),
+		queue:       nil,
+		reporting:   sync.Mutex{},
 		senders:     sync.WaitGroup{},
 		stopSending: nil,
 	}
+
+	current.queue = bot.NewSendQueue(options.Bot, func(err error) {
+		current.reportf("Cannot send a message: %v", err)
+	})
 
 	sendCtx, stopSending := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopSending()
 
 	current.stopSending = stopSending
 
-	current.senders.Go(func() { current.messenger.Run(sendCtx) })
+	current.senders.Go(func() { current.queue.Run(sendCtx) })
 
 	current.setCommands(ctx)
 
@@ -181,11 +179,14 @@ func (l *loop) shutdown(ctx context.Context) {
 	stopWaiting := context.AfterFunc(stopCtx, l.stopSending)
 	defer stopWaiting()
 
-	l.messenger.Close()
+	l.queue.Close()
 	l.senders.Wait()
 }
 
 func (l *loop) reportf(format string, args ...any) {
+	l.reporting.Lock()
+	defer l.reporting.Unlock()
+
 	_, _ = fmt.Fprintf(l.options.Out, format+"\n", args...)
 }
 

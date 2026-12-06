@@ -3,9 +3,9 @@ package bot
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -25,7 +25,8 @@ const (
 
 var (
 	errQueueClosed = errors.New("tgc stops and sends no more messages")
-	errEmptyText   = errors.New("the message has no text")
+	errNotSent     = errors.New("the message to change was not sent")
+	ErrNoText      = errors.New("the message has no text")
 )
 
 type clock interface {
@@ -47,9 +48,12 @@ type sender interface {
 	deliver(ctx context.Context, item delivery, policy retryPolicy) (int64, error)
 }
 
-type outcome struct {
-	messageID int64
-	err       error
+type Receipt struct {
+	id atomic.Int64
+}
+
+func (r *Receipt) ID() int64 {
+	return r.id.Load()
 }
 
 type item struct {
@@ -63,13 +67,14 @@ type item struct {
 	progress  *Progress
 	next      int
 	sending   bool
-	result    chan outcome
+	receipt   *Receipt
+	editOf    *Receipt
 }
 
 func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, messageID: 0, parts: parts, formatted: false,
-		rows: nil, level: level, progress: nil, next: 0, sending: false, result: nil,
+		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
 	}
 }
 
@@ -126,12 +131,8 @@ func (c *chatQueue) windowReady(limit int, now time.Time) time.Time {
 	return c.calls[len(c.calls)-limit].Add(windowSpan)
 }
 
-func (c *chatQueue) readyAt(next *item, now time.Time, flushing bool) time.Time {
+func (c *chatQueue) readyAt(next *item, now time.Time) time.Time {
 	ready := c.pausedUntil
-
-	if flushing {
-		return ready
-	}
 
 	limit := windowSize
 	if next.level == levelProgress {
@@ -156,7 +157,7 @@ func later(first, second time.Time) time.Time {
 	return first
 }
 
-type Messenger struct {
+type SendQueue struct {
 	sender    sender
 	clock     clock
 	mutex     sync.Mutex
@@ -166,17 +167,18 @@ type Messenger struct {
 	wake      chan struct{}
 	closing   chan struct{}
 	closeOnce sync.Once
+	report    func(error)
 }
 
-func NewMessenger(client *Client) *Messenger {
-	return newMessenger(client, systemClock{})
+func NewSendQueue(client *Client, report func(error)) *SendQueue {
+	return newSendQueue(client, systemClock{}, report)
 }
 
-func newMessenger(send sender, timeSource clock) *Messenger {
-	return &Messenger{
+func newSendQueue(send sender, timeSource clock, report func(error)) *SendQueue {
+	return &SendQueue{
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
-		closeOnce: sync.Once{},
+		closeOnce: sync.Once{}, report: report,
 	}
 }
 
@@ -189,7 +191,7 @@ type Outgoing struct {
 	Rows     [][]Button
 }
 
-func (m *Messenger) Send(ctx context.Context, message Outgoing) (int64, error) {
+func (m *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	level := levelMessage
 	if message.Urgent {
 		level = levelPermission
@@ -201,26 +203,25 @@ func (m *Messenger) Send(ctx context.Context, message Outgoing) (int64, error) {
 	}
 
 	if len(parts) == 0 {
-		return 0, errEmptyText
+		return nil, ErrNoText
 	}
 
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
 	queued.formatted = message.Markdown
 	queued.rows = message.Rows
+	queued.receipt = &Receipt{id: atomic.Int64{}}
 
-	return m.await(ctx, queued)
+	return queued.receipt, m.enqueue(queued)
 }
 
-func (m *Messenger) Edit(ctx context.Context, chatID, messageID int64, text string) error {
+func (m *SendQueue) Edit(chatID int64, target *Receipt, text string) error {
 	queued := newItem(chatID, 0, []string{text}, levelMessage)
-	queued.messageID = messageID
+	queued.editOf = target
 
-	_, err := m.await(ctx, queued)
-
-	return err
+	return m.enqueue(queued)
 }
 
-func (m *Messenger) Update(progress *Progress, markup string, final bool) {
+func (m *SendQueue) Update(progress *Progress, markup string, final bool) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
@@ -255,7 +256,7 @@ func (m *Messenger) Update(progress *Progress, markup string, final bool) {
 	m.add(queued)
 }
 
-func (m *Messenger) Close() {
+func (m *SendQueue) Close() {
 	m.mutex.Lock()
 	m.closed = true
 	m.mutex.Unlock()
@@ -263,9 +264,9 @@ func (m *Messenger) Close() {
 	m.closeOnce.Do(func() { close(m.closing) })
 }
 
-func (m *Messenger) Run(ctx context.Context) {
+func (m *SendQueue) Run(ctx context.Context) {
 	for {
-		wait := m.process(ctx, false)
+		wait := m.process(ctx)
 
 		var timer <-chan time.Time
 		if wait > 0 {
@@ -287,23 +288,7 @@ func (m *Messenger) Run(ctx context.Context) {
 	}
 }
 
-func (m *Messenger) await(ctx context.Context, queued *item) (int64, error) {
-	queued.result = make(chan outcome, 1)
-
-	err := m.enqueue(queued)
-	if err != nil {
-		return 0, err
-	}
-
-	select {
-	case done := <-queued.result:
-		return done.messageID, done.err
-	case <-ctx.Done():
-		return 0, fmt.Errorf("wait to send a message: %w", ctx.Err())
-	}
-}
-
-func (m *Messenger) enqueue(queued *item) error {
+func (m *SendQueue) enqueue(queued *item) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
@@ -316,7 +301,7 @@ func (m *Messenger) enqueue(queued *item) error {
 	return nil
 }
 
-func (m *Messenger) add(queued *item) {
+func (m *SendQueue) add(queued *item) {
 	chat, found := m.chats[queued.chatID]
 	if !found {
 		chat = &chatQueue{calls: nil, pausedUntil: time.Time{}, lists: [levelCount][]*item{}}
@@ -332,7 +317,7 @@ func (m *Messenger) add(queued *item) {
 	}
 }
 
-func (m *Messenger) flush(ctx context.Context) {
+func (m *SendQueue) flush(ctx context.Context) {
 	m.mutex.Lock()
 
 	for _, chat := range m.chats {
@@ -346,7 +331,7 @@ func (m *Messenger) flush(ctx context.Context) {
 	m.mutex.Unlock()
 
 	for {
-		wait := m.process(ctx, true)
+		wait := m.process(ctx)
 		if wait <= 0 {
 			return
 		}
@@ -361,7 +346,7 @@ func (m *Messenger) flush(ctx context.Context) {
 	}
 }
 
-func (m *Messenger) abort(err error) {
+func (m *SendQueue) abort(err error) {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
 
@@ -374,17 +359,28 @@ func (m *Messenger) abort(err error) {
 	}
 }
 
-func (m *Messenger) process(ctx context.Context, flushing bool) time.Duration {
+func (m *SendQueue) process(ctx context.Context) time.Duration {
 	for {
 		now := m.clock.Now()
 
 		m.mutex.Lock()
-		chat, next, wait := m.pick(now, flushing)
+		chat, next, wait := m.pick(now)
 
 		if next == nil {
 			m.mutex.Unlock()
 
 			return wait
+		}
+
+		if next.editOf != nil {
+			next.messageID = next.editOf.ID()
+
+			if next.messageID == 0 {
+				m.finish(chat, next, 0, errNotSent)
+				m.mutex.Unlock()
+
+				continue
+			}
 		}
 
 		next.sending = true
@@ -404,7 +400,7 @@ func (m *Messenger) process(ctx context.Context, flushing bool) time.Duration {
 	}
 }
 
-func (m *Messenger) pick(now time.Time, flushing bool) (*chatQueue, *item, time.Duration) {
+func (m *SendQueue) pick(now time.Time) (*chatQueue, *item, time.Duration) {
 	var bestChat *chatQueue
 
 	var best *item
@@ -427,7 +423,7 @@ func (m *Messenger) pick(now time.Time, flushing bool) (*chatQueue, *item, time.
 					continue
 				}
 
-				ready := chat.readyAt(queued, now, flushing)
+				ready := chat.readyAt(queued, now)
 
 				switch {
 				case !ready.After(now):
@@ -448,7 +444,7 @@ func (m *Messenger) pick(now time.Time, flushing bool) (*chatQueue, *item, time.
 	return nil, nil, soonest.Sub(now)
 }
 
-func (m *Messenger) settle(
+func (m *SendQueue) settle(
 	chat *chatQueue, done *item, messageID int64, err error, now time.Time,
 ) {
 	done.sending = false
@@ -492,10 +488,16 @@ func (m *Messenger) settle(
 	}
 }
 
-func (m *Messenger) finish(chat *chatQueue, done *item, messageID int64, err error) {
+func (m *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err error) {
 	chat.remove(done)
 
-	if done.result != nil {
-		done.result <- outcome{messageID: messageID, err: err}
+	if err != nil {
+		m.report(err)
+
+		return
+	}
+
+	if done.receipt != nil {
+		done.receipt.id.Store(messageID)
 	}
 }

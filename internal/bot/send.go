@@ -3,7 +3,6 @@ package bot
 import (
 	"context"
 	"slices"
-	"unicode/utf16"
 )
 
 const (
@@ -45,7 +44,7 @@ func fit(text []rune, limit int) int {
 	units := 0
 
 	for index, r := range text {
-		units += utf16.RuneLen(r)
+		units += unitWidth(r)
 		if units > limit {
 			return index
 		}
@@ -77,45 +76,6 @@ func keyboard(rows [][]Button) map[string]any {
 	}
 
 	return map[string]any{"inline_keyboard": lines}
-}
-
-func (c *Client) Send(
-	ctx context.Context, chatID, threadID int64, text string, rows [][]Button,
-) (int64, error) {
-	var last int64
-
-	parts := split(text)
-
-	for index, part := range parts {
-		item := delivery{
-			chatID: chatID, threadID: threadID, messageID: 0, text: part,
-			formatted: false, silent: false, rows: nil,
-		}
-
-		if index == len(parts)-1 {
-			item.rows = rows
-		}
-
-		id, err := c.deliver(ctx, item, retryTransient)
-		if err != nil {
-			return 0, err
-		}
-
-		last = id
-	}
-
-	return last, nil
-}
-
-func (c *Client) Edit(
-	ctx context.Context, chatID, messageID int64, text string, rows [][]Button,
-) error {
-	_, err := c.deliver(ctx, delivery{
-		chatID: chatID, threadID: 0, messageID: messageID, text: text,
-		formatted: false, silent: false, rows: rows,
-	}, retryTransient)
-
-	return err
 }
 
 func (c *Client) Answer(ctx context.Context, callbackID, text string) error {

@@ -17,105 +17,7 @@ import (
 
 const greeting = "hello"
 
-func TestSendCarriesThreadAndKeyboard(t *testing.T) {
-	t.Parallel()
-
-	var mutex sync.Mutex
-
-	var path string
-
-	var body map[string]any
-
-	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
-		data, _ := io.ReadAll(req.Body)
-
-		mutex.Lock()
-		defer mutex.Unlock()
-
-		path = req.URL.Path
-		_ = json.Unmarshal(data, &body)
-
-		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":42}}`)
-	}))
-	defer server.Close()
-
-	client := bot.New(server.URL, "123:tok", 7, nil)
-	rows := [][]bot.Button{{{Text: "Allow", Data: "a:1"}, {Text: "Refuse", Data: "r:1"}}}
-
-	messageID, err := client.Send(t.Context(), -1001, 55, greeting, rows)
-
-	mutex.Lock()
-	defer mutex.Unlock()
-
-	if err != nil || messageID != 42 {
-		t.Fatalf("Send() = %d, %v", messageID, err)
-	}
-
-	if path != "/bot123:tok/sendMessage" {
-		t.Fatalf("path = %q", path)
-	}
-
-	if body["chat_id"] != float64(-1001) || body["message_thread_id"] != float64(55) ||
-		body["text"] != greeting {
-		t.Fatalf("body = %v", body)
-	}
-
-	markup, marshalErr := json.Marshal(body["reply_markup"])
-	if marshalErr != nil {
-		t.Fatal(marshalErr)
-	}
-
-	want := `{"inline_keyboard":[[{"callback_data":"a:1","text":"Allow"},` +
-		`{"callback_data":"r:1","text":"Refuse"}]]}`
-
-	if string(markup) != want {
-		t.Fatalf("reply_markup = %s, want %s", markup, want)
-	}
-}
-
-func TestSendSplitsLongTextAtLineBreak(t *testing.T) {
-	t.Parallel()
-
-	var mutex sync.Mutex
-
-	var texts []string
-
-	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
-		data, _ := io.ReadAll(req.Body)
-
-		var body map[string]any
-
-		_ = json.Unmarshal(data, &body)
-
-		mutex.Lock()
-		defer mutex.Unlock()
-
-		text, _ := body["text"].(string)
-		texts = append(texts, text)
-
-		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":1}}`)
-	}))
-	defer server.Close()
-
-	client := bot.New(server.URL, "123:tok", 7, nil)
-	first := strings.Repeat("a", 4000)
-	second := strings.Repeat("b", 3000)
-
-	_, err := client.Send(t.Context(), -1001, 0, first+"\n"+second, nil)
-
-	mutex.Lock()
-	defer mutex.Unlock()
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(texts) != 2 || texts[0] != first || texts[1] != second {
-		t.Fatalf("texts = %d parts, want 2 split at the line break", len(texts))
-	}
-}
-
-func TestSendRetriesAfterTransportError(t *testing.T) {
+func TestCallRetriesAfterTransportError(t *testing.T) {
 	t.Parallel()
 
 	var mutex sync.Mutex
@@ -147,13 +49,13 @@ func TestSendRetriesAfterTransportError(t *testing.T) {
 	note := func(message string) { notes = append(notes, message) }
 	client := bot.New(server.URL, "123:tok", 7, note)
 
-	messageID, err := client.Send(t.Context(), -1001, 0, "hi", nil)
+	err := client.Answer(t.Context(), "cb", "hi")
 
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	if err != nil || messageID != 8 || calls != 2 {
-		t.Fatalf("Send() = %d, %v after %d calls", messageID, err, calls)
+	if err != nil || calls != 2 {
+		t.Fatalf("Answer() = %v after %d calls", err, calls)
 	}
 
 	if len(notes) != 1 || !strings.Contains(notes[0], "Telegram cannot be reached") {
@@ -161,7 +63,7 @@ func TestSendRetriesAfterTransportError(t *testing.T) {
 	}
 }
 
-func TestSendRetriesAfterServerError(t *testing.T) {
+func TestCallRetriesAfterServerError(t *testing.T) {
 	t.Parallel()
 
 	var mutex sync.Mutex
@@ -186,13 +88,13 @@ func TestSendRetriesAfterServerError(t *testing.T) {
 
 	client := bot.New(server.URL, "123:tok", 7, nil)
 
-	messageID, err := client.Send(t.Context(), -1001, 0, "hi", nil)
+	err := client.Answer(t.Context(), "cb", "hi")
 
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	if err != nil || messageID != 6 || calls != 2 {
-		t.Fatalf("Send() = %d, %v after %d calls", messageID, err, calls)
+	if err != nil || calls != 2 {
+		t.Fatalf("Answer() = %v after %d calls", err, calls)
 	}
 }
 
@@ -223,17 +125,17 @@ func TestCallWaitsRetryAfterOnTooManyRequests(t *testing.T) {
 	client := bot.New(server.URL, "123:tok", 7, nil)
 	start := time.Now()
 
-	messageID, err := client.Send(t.Context(), -1001, 0, "hi", nil)
+	err := client.Answer(t.Context(), "cb", "hi")
 
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	if err != nil || messageID != 9 || calls != 2 {
-		t.Fatalf("Send() = %d, %v after %d calls", messageID, err, calls)
+	if err != nil || calls != 2 {
+		t.Fatalf("Answer() = %v after %d calls", err, calls)
 	}
 
 	if elapsed := time.Since(start); elapsed < time.Second {
-		t.Fatalf("Send() came back after %v, want the wait of retry_after", elapsed)
+		t.Fatalf("Answer() came back after %v, want the wait of retry_after", elapsed)
 	}
 }
 

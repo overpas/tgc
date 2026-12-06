@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
-	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
@@ -17,23 +16,23 @@ import (
 func (l *loop) startSession(ctx context.Context, hash string) {
 	mainChat := l.mainChat()
 
-	folder, found := l.findFolder(ctx, hash)
+	folder, found := l.findFolder(hash)
 	if !found {
 		return
 	}
 
 	chatID, threadID, err := l.newTopic(ctx, folder)
 	if err != nil {
-		l.send(ctx, mainChat, 0, "Cannot make the topic: "+err.Error())
+		l.send(mainChat, 0, "Cannot make the topic: "+err.Error())
 
 		return
 	}
 
 	started, err := owned.Start(ctx, folder)
 	if err != nil {
-		l.send(ctx, chatID, threadID, "Cannot start the session: "+err.Error())
+		l.send(chatID, threadID, "Cannot start the session: "+err.Error())
 		l.closeTopic(ctx, chatID, threadID)
-		l.send(ctx, mainChat, 0, "Cannot start the session: "+err.Error())
+		l.send(mainChat, 0, "Cannot start the session: "+err.Error())
 
 		return
 	}
@@ -53,13 +52,13 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 	l.forwarders.Go(func() { l.forward(live) })
 
 	l.send(
-		ctx, chatID, threadID,
+		chatID, threadID,
 		"Session in "+folder+".\nWrite a message here to talk to the session.",
 	)
-	l.send(ctx, mainChat, 0, "Session started: "+topicLink(chatID, threadID))
+	l.send(mainChat, 0, "Session started: "+topicLink(chatID, threadID))
 }
 
-func (l *loop) findFolder(ctx context.Context, hash string) (string, bool) {
+func (l *loop) findFolder(hash string) (string, bool) {
 	mainChat := l.mainChat()
 
 	folder, err := owned.FindFolder(l.options.Home, func(folder string) bool {
@@ -68,11 +67,11 @@ func (l *loop) findFolder(ctx context.Context, hash string) (string, bool) {
 
 	switch {
 	case errors.Is(err, owned.ErrFolderGone):
-		l.send(ctx, mainChat, 0, "The folder "+folder+" no longer exists.")
+		l.send(mainChat, 0, "The folder "+folder+" no longer exists.")
 	case errors.Is(err, owned.ErrFolderUnknown):
-		l.send(ctx, mainChat, 0, "This project is not in the recent list. Send /new again.")
+		l.send(mainChat, 0, "This project is not in the recent list. Send /new again.")
 	case err != nil:
-		l.send(ctx, mainChat, 0, "Cannot read the recent projects: "+err.Error())
+		l.send(mainChat, 0, "Cannot read the recent projects: "+err.Error())
 	default:
 		return folder, true
 	}
@@ -177,43 +176,38 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 
 	switch item.event.Kind {
 	case owned.EventResult:
-		l.finishTurn(ctx, live, item.event)
+		l.finishTurn(live, item.event)
 	case owned.EventPermission:
-		l.askPermission(ctx, live, item.event.Request)
+		l.askPermission(live, item.event.Request)
 	case owned.EventEnded:
 		l.closeSession(ctx, live, "Session stopped.")
 	case owned.EventText:
 		if live.turn != nil {
-			live.turn.pendingText = item.event.Text
+			live.turn.addText(item.event.Text)
 		}
 	case owned.EventStep:
-		l.addStep(live, item.event.Step)
+		if live.turn != nil {
+			live.turn.addStep(item.event.Step)
+			l.showProgress(live.turn, live.key, bot.ProgressWorking, false)
+		}
 	}
 }
 
-func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.Event) {
+func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	live.busy = false
 
-	if result.Failed || result.Text == "" {
-		text := "Error: " + result.Text
-		if !result.Failed {
-			text = "The session sent no text."
-		}
-
-		l.send(ctx, live.key.chatID, live.key.threadID, text)
-	} else {
-		_, err := l.messenger.Send(ctx, bot.Outgoing{
-			ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: result.Text,
-			Markdown: true, Urgent: false, Rows: nil,
-		})
-		if err != nil {
-			l.reportf("Cannot send a message: %v", err)
-		}
+	switch {
+	case result.Failed:
+		l.send(live.key.chatID, live.key.threadID, "Error: "+result.Text)
+	case result.Text == "":
+		l.send(live.key.chatID, live.key.threadID, noTextNote)
+	default:
+		l.sendAnswer(live, result.Text)
 	}
 
-	state := stateDone
+	state := bot.ProgressDone
 	if result.Failed {
-		state = stateStopped
+		state = bot.ProgressStopped
 	}
 
 	l.endProgress(live, state)
@@ -221,33 +215,33 @@ func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.E
 	if len(live.queue) > 0 {
 		next := live.queue[0]
 		live.queue = live.queue[1:]
-		l.deliver(ctx, live, next)
+		l.deliver(live, next)
 	}
 }
 
-func (l *loop) addStep(live *liveSession, step owned.Step) {
-	current := live.turn
-	if current == nil {
-		return
+func (l *loop) sendAnswer(live *liveSession, text string) {
+	_, err := l.queue.Send(bot.Outgoing{
+		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
+		Markdown: true, Urgent: false, Rows: nil,
+	})
+
+	switch {
+	case errors.Is(err, bot.ErrNoText):
+		l.send(live.key.chatID, live.key.threadID, noTextNote)
+	case err != nil:
+		l.reportf("Cannot send a message: %v", err)
 	}
+}
 
-	if current.pendingText != "" {
-		current.note = current.pendingText
-		current.pendingText = ""
-	}
-
-	current.steps = append(current.steps, step)
-
+func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState, final bool) {
 	if current.progress == nil {
-		current.progress = bot.NewProgress(live.key.chatID, live.key.threadID)
+		current.progress = bot.NewProgress(key.chatID, key.threadID)
 	}
 
-	l.messenger.Update(current.progress, progressText(
-		stateWorking, current.steps, current.note, time.Since(current.started),
-	), false)
+	l.queue.Update(current.progress, current.markup(state), final)
 }
 
-func (l *loop) endProgress(live *liveSession, state progressState) {
+func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 	current := live.turn
 	live.turn = nil
 
@@ -255,12 +249,10 @@ func (l *loop) endProgress(live *liveSession, state progressState) {
 		return
 	}
 
-	l.messenger.Update(current.progress, progressText(
-		state, current.steps, "", time.Since(current.started),
-	), true)
+	l.showProgress(current, live.key, state, true)
 }
 
-func (l *loop) askPermission(ctx context.Context, live *liveSession, request owned.Request) {
+func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	l.nextRequest++
 	key := strconv.Itoa(l.nextRequest)
 	text := "The session asks to use " + request.Tool + ":\n" + request.Summary
@@ -270,7 +262,7 @@ func (l *loop) askPermission(ctx context.Context, live *liveSession, request own
 		{Text: "Refuse", Data: refusePrefix + key},
 	}}
 
-	messageID, err := l.messenger.Send(ctx, bot.Outgoing{
+	receipt, err := l.queue.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
 		Markdown: false, Urgent: true, Rows: rows,
 	})
@@ -281,7 +273,7 @@ func (l *loop) askPermission(ctx context.Context, live *liveSession, request own
 	}
 
 	l.pending[key] = &pendingRequest{
-		live: live, requestID: request.ID, messageID: messageID, text: text,
+		live: live, requestID: request.ID, receipt: receipt, text: text,
 	}
 }
 
@@ -295,8 +287,8 @@ func (l *loop) closeSession(ctx context.Context, live *liveSession, reason strin
 func (l *loop) finishSession(ctx context.Context, live *liveSession, reason string) {
 	delete(l.live, live.key)
 
-	l.endProgress(live, stateStopped)
-	l.send(ctx, live.key.chatID, live.key.threadID, resumeNote(reason, live))
+	l.endProgress(live, bot.ProgressStopped)
+	l.send(live.key.chatID, live.key.threadID, resumeNote(reason, live))
 	l.closeTopic(ctx, live.key.chatID, live.key.threadID)
 }
 

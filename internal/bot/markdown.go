@@ -13,8 +13,8 @@ const (
 	emphasisBold    = 2
 	emphasisBoth    = 3
 	indentUnit      = "  "
-	nonEmpty        = 1
-	maxRuleChars    = 3
+	oneLine         = 1
+	minRuleChars    = 3
 	ruleChars       = "-*_"
 )
 
@@ -102,7 +102,7 @@ func startsBlock(line string, rest []string, parsers []blockParser) bool {
 
 func parseParagraph(lines []string, parsers []blockParser) (block, int) {
 	found := block{open: "", close: "", lines: []string{renderInline(lines[0])}}
-	used := nonEmpty
+	used := oneLine
 
 	for used < len(lines) && !startsBlock(lines[used], lines[used:], parsers) {
 		found.lines = append(found.lines, renderInline(lines[used]))
@@ -120,7 +120,7 @@ func parseFence(lines []string) (block, int, bool) {
 
 	fence := match[1]
 	body := make([]string, 0)
-	used := nonEmpty
+	used := oneLine
 
 	for used < len(lines) {
 		line := lines[used]
@@ -131,7 +131,7 @@ func parseFence(lines []string) (block, int, bool) {
 			break
 		}
 
-		body = append(body, EscapeHTML(line))
+		body = append(body, escapeHTML(line))
 	}
 
 	opening, closing := "<pre>", "</pre>"
@@ -151,17 +151,17 @@ func parseHeading(lines []string) (block, int, bool) {
 
 	return block{
 		open: "", close: "", lines: []string{"<b>" + renderInline(match[1]) + "</b>"},
-	}, nonEmpty, true
+	}, oneLine, true
 }
 
 func parseRule(lines []string) (block, int, bool) {
 	trimmed := strings.ReplaceAll(strings.TrimSpace(lines[0]), " ", "")
-	if len(trimmed) < maxRuleChars || strings.Trim(trimmed, trimmed[:1]) != "" ||
+	if len(trimmed) < minRuleChars || strings.Trim(trimmed, trimmed[:1]) != "" ||
 		!strings.Contains(ruleChars, trimmed[:1]) {
 		return blank(), 0, false
 	}
 
-	return block{open: "", close: "", lines: []string{ruleText}}, nonEmpty, true
+	return block{open: "", close: "", lines: []string{ruleText}}, oneLine, true
 }
 
 func parseQuote(lines []string) (block, int, bool) {
@@ -232,7 +232,7 @@ func indentOf(space string) string {
 
 func parseTable(lines []string) (block, int, bool) {
 	if len(lines) < 2 || !strings.Contains(lines[0], "|") || !separatorPattern.MatchString(lines[1]) ||
-		!strings.Contains(lines[1], "-") {
+		!strings.Contains(lines[1], "|") {
 		return blank(), 0, false
 	}
 
@@ -279,7 +279,7 @@ func alignRows(rows [][]string) []string {
 	lines := make([]string, 0, len(rows)+1)
 
 	for index, row := range rows {
-		lines = append(lines, EscapeHTML(formatRow(row, widths)))
+		lines = append(lines, escapeHTML(formatRow(row, widths)))
 
 		if index == 0 {
 			dashes := make([]string, len(widths))

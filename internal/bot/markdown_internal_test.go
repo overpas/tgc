@@ -53,6 +53,10 @@ func TestMarkdownRendersTelegramHTML(t *testing.T) {
 			"| name | n |\n|---|---|\n| a | 100 |\n| `longer` | 2 |",
 			"<pre>name   | n\n-------+----\na      | 100\nlonger | 2</pre>",
 		},
+		{
+			"a pipe line before a rule is no table", "a | b\n---\nc",
+			"a | b\n\n────────────────\n\nc",
+		},
 	}
 
 	for _, test := range cases {
@@ -140,5 +144,28 @@ func TestMarkdownPartsCountVisibleUTF16Units(t *testing.T) {
 
 	if strings.Count(visibleText(parts[0])+visibleText(parts[1]), "😀") != 2100 {
 		t.Fatal("the parts lose text")
+	}
+}
+
+func TestMarkdownPartsDropPartsWithNoVisibleText(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{"```\n```", "```go\n```", "", "  \n\n "} {
+		if parts := markdownParts(text); len(parts) != 0 {
+			t.Fatalf("markdownParts(%q) = %q, want no part", text, parts)
+		}
+	}
+}
+
+func TestMarkdownPartsCutALineLongerThanOnePartIntoPlainText(t *testing.T) {
+	t.Parallel()
+
+	text := "**" + strings.Repeat("a", 5000) + "** and [docs](https://x.org)"
+
+	parts := markdownParts(text)
+
+	if len(parts) != 2 || strings.Contains(parts[0]+parts[1], "<") ||
+		!strings.Contains(parts[1], "docs (https://x.org)") {
+		t.Fatalf("parts = %q, want plain text parts (the formatting of such a line is lost)", parts)
 	}
 }

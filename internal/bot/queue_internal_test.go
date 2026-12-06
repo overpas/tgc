@@ -9,6 +9,7 @@ import (
 )
 
 const (
+	textAnswer     = "answer"
 	textMessage    = "message"
 	textPermission = "permission"
 )
@@ -27,8 +28,13 @@ func (f *fakeClock) Now() time.Time {
 	return f.now
 }
 
-func (f *fakeClock) After(time.Duration) <-chan time.Time {
-	return make(chan time.Time)
+func (f *fakeClock) After(wait time.Duration) <-chan time.Time {
+	f.Advance(wait)
+
+	fired := make(chan time.Time, 1)
+	fired <- f.Now()
+
+	return fired
 }
 
 func (f *fakeClock) Advance(wait time.Duration) {
@@ -74,27 +80,22 @@ func (f *fakeSender) texts() []string {
 	return texts
 }
 
-func newFakes() (*fakeSender, *fakeClock, *Messenger) {
-	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
-	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-
-	return sent, timeSource, newMessenger(sent, timeSource)
-}
-
 func TestQueueSendsAtMostTwentyCallsPerMinuteForEachChat(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 
 	for range 25 {
-		_ = messenger.enqueue(newItem(1, 0, []string{"a"}, levelMessage))
+		_ = queue.enqueue(newItem(1, 0, []string{"a"}, levelMessage))
 	}
 
 	for range 3 {
-		_ = messenger.enqueue(newItem(2, 0, []string{"b"}, levelMessage))
+		_ = queue.enqueue(newItem(2, 0, []string{"b"}, levelMessage))
 	}
 
-	wait := messenger.process(t.Context(), false)
+	wait := queue.process(t.Context())
 
 	if got := len(sent.texts()); got != 23 || wait != time.Minute {
 		t.Fatalf("sent %d calls and waits %v, want 23 (20 + 3) and a wait of 1m", got, wait)
@@ -102,7 +103,7 @@ func TestQueueSendsAtMostTwentyCallsPerMinuteForEachChat(t *testing.T) {
 
 	timeSource.Advance(time.Minute)
 
-	wait = messenger.process(t.Context(), false)
+	wait = queue.process(t.Context())
 
 	if got := len(sent.texts()); got != 28 || wait != 0 {
 		t.Fatalf("sent %d calls and waits %v, want all 28 sent", got, wait)
@@ -112,24 +113,26 @@ func TestQueueSendsAtMostTwentyCallsPerMinuteForEachChat(t *testing.T) {
 func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	messenger.chats[1] = &chatQueue{
+	queue.chats[1] = &chatQueue{
 		calls: nil, pausedUntil: timeSource.Now().Add(time.Second), lists: [levelCount][]*item{},
 	}
-	messenger.order = []int64{1}
+	queue.order = []int64{1}
 
-	messenger.Update(progress, "progress", false)
-	_ = messenger.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
-	_ = messenger.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
+	queue.Update(progress, "progress", false)
+	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
+	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
 
-	first := messenger.process(t.Context(), false)
+	first := queue.process(t.Context())
 
 	timeSource.Advance(time.Second)
 
-	messenger.process(t.Context(), false)
+	queue.process(t.Context())
 
 	texts := sent.texts()
 
@@ -142,14 +145,16 @@ func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 func TestQueueKeepsOnlyTheLatestTextOfAProgressChange(t *testing.T) {
 	t.Parallel()
 
-	sent, _, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	messenger.Update(progress, "one", false)
-	messenger.Update(progress, "two", false)
-	messenger.Update(progress, "three", false)
-	messenger.process(t.Context(), false)
+	queue.Update(progress, "one", false)
+	queue.Update(progress, "two", false)
+	queue.Update(progress, "three", false)
+	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 1 || texts[0] != "three" {
 		t.Fatalf("sent %q, want only the latest text", texts)
@@ -159,7 +164,9 @@ func TestQueueKeepsOnlyTheLatestTextOfAProgressChange(t *testing.T) {
 func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
@@ -168,22 +175,22 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 		used[index] = timeSource.Now()
 	}
 
-	messenger.chats[1] = &chatQueue{
+	queue.chats[1] = &chatQueue{
 		calls: used, pausedUntil: time.Time{}, lists: [levelCount][]*item{},
 	}
-	messenger.order = []int64{1}
+	queue.order = []int64{1}
 
-	messenger.Update(progress, "progress", false)
-	_ = messenger.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
+	queue.Update(progress, "progress", false)
+	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 
-	wait := messenger.process(t.Context(), false)
+	wait := queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 1 || texts[0] != textMessage || wait != time.Minute {
 		t.Fatalf("sent %q and waits %v, want only the message and a wait of 1m", texts, wait)
 	}
 
 	timeSource.Advance(time.Minute)
-	messenger.process(t.Context(), false)
+	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "progress" {
 		t.Fatalf("sent %q, want the progress change after the window moves", texts)
@@ -193,22 +200,24 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	messenger.Update(progress, "one", false)
-	messenger.process(t.Context(), false)
-	messenger.Update(progress, "two", false)
+	queue.Update(progress, "one", false)
+	queue.process(t.Context())
+	queue.Update(progress, "two", false)
 
-	wait := messenger.process(t.Context(), false)
+	wait := queue.process(t.Context())
 
 	if len(sent.texts()) != 1 || wait != 3*time.Second {
 		t.Fatalf("sent %q and waits %v, want one call and a wait of 3s", sent.texts(), wait)
 	}
 
 	timeSource.Advance(3 * time.Second)
-	messenger.process(t.Context(), false)
+	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "two" {
 		t.Fatalf("sent %q, want the second change after 3s", texts)
@@ -218,15 +227,17 @@ func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) 
 func TestQueueSendsAFinalStateAtOnceAndInPlaceOfAWaitingChange(t *testing.T) {
 	t.Parallel()
 
-	sent, _, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	messenger.Update(progress, "one", false)
-	messenger.process(t.Context(), false)
-	messenger.Update(progress, "two", false)
-	messenger.Update(progress, "done", true)
-	messenger.process(t.Context(), false)
+	queue.Update(progress, "one", false)
+	queue.process(t.Context())
+	queue.Update(progress, "two", false)
+	queue.Update(progress, "done", true)
+	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "done" {
 		t.Fatalf("sent %q, want the final state at once, with no change before it", texts)
@@ -236,18 +247,20 @@ func TestQueueSendsAFinalStateAtOnceAndInPlaceOfAWaitingChange(t *testing.T) {
 func TestQueueSendsAProgressMessageOnceWithTheLatestTextWhileItWaits(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	progress := NewProgress(1, 0)
 
-	messenger.chats[1] = &chatQueue{
+	queue.chats[1] = &chatQueue{
 		calls: nil, pausedUntil: timeSource.Now().Add(time.Second), lists: [levelCount][]*item{},
 	}
-	messenger.order = []int64{1}
+	queue.order = []int64{1}
 
-	messenger.Update(progress, "first", false)
-	messenger.Update(progress, "second", false)
+	queue.Update(progress, "first", false)
+	queue.Update(progress, "second", false)
 	timeSource.Advance(time.Second)
-	messenger.process(t.Context(), false)
+	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 1 || texts[0] != "second" || progress.messageID == 0 {
 		t.Fatalf("sent %q with message id %d, want one send with the latest text",
@@ -258,26 +271,28 @@ func TestQueueSendsAProgressMessageOnceWithTheLatestTextWhileItWaits(t *testing.
 func TestQueuePausesTheChatOnTooManyRequestsThenSendsTheHighestPriority(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
 
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	messenger.Update(progress, "change", false)
-	messenger.process(t.Context(), false)
+	queue.Update(progress, "change", false)
+	queue.process(t.Context())
 
-	_ = messenger.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
-	_ = messenger.enqueue(newItem(2, 0, []string{"other chat"}, levelMessage))
+	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
+	_ = queue.enqueue(newItem(2, 0, []string{"other chat"}, levelMessage))
 
-	wait := messenger.process(t.Context(), false)
+	wait := queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "other chat" || wait != 2*time.Second {
 		t.Fatalf("sent %q and waits %v, want the other chat only and a wait of 2s", texts, wait)
 	}
 
 	timeSource.Advance(2 * time.Second)
-	messenger.process(t.Context(), false)
+	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 4 || texts[2] != textPermission || texts[3] != "change" {
 		t.Fatalf("sent %q, want the permission before the change that waited", texts)
@@ -287,27 +302,31 @@ func TestQueuePausesTheChatOnTooManyRequestsThenSendsTheHighestPriority(t *testi
 func TestQueueStopsChangesOfAProgressMessageTelegramRefuses(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	sent.failures[0] = errRefused
 
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	messenger.Update(progress, "one", false)
-	messenger.process(t.Context(), false)
-	messenger.Update(progress, "two", true)
+	queue.Update(progress, "one", false)
+	queue.process(t.Context())
+	queue.Update(progress, "two", true)
 	timeSource.Advance(time.Minute)
-	messenger.process(t.Context(), false)
+	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 1 {
 		t.Fatalf("sent %q, want no call after the refused one", texts)
 	}
 }
 
-func TestQueueFlushesMessagesAndDropsProgressChangesWhenClosed(t *testing.T) {
+func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *testing.T) {
 	t.Parallel()
 
-	sent, timeSource, messenger := newFakes()
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
@@ -316,54 +335,137 @@ func TestQueueFlushesMessagesAndDropsProgressChangesWhenClosed(t *testing.T) {
 		used[index] = timeSource.Now()
 	}
 
-	messenger.chats[1] = &chatQueue{
+	queue.chats[1] = &chatQueue{
 		calls: used, pausedUntil: time.Time{}, lists: [levelCount][]*item{},
 	}
-	messenger.order = []int64{1}
+	queue.order = []int64{1}
 
-	messenger.Update(progress, "change", false)
+	queue.Update(progress, "change", false)
 
-	var running sync.WaitGroup
-
-	running.Go(func() { messenger.Run(t.Context()) })
-
-	answered := make(chan error, 1)
-
-	go func() {
-		_, err := messenger.Send(t.Context(), Outgoing{
-			ChatID: 1, ThreadID: 0, Text: "answer", Markdown: false, Urgent: false, Rows: nil,
-		})
-		answered <- err
-	}()
-
-	for {
-		messenger.mutex.Lock()
-		queued := len(messenger.chats[1].lists[levelMessage])
-		messenger.mutex.Unlock()
-
-		if queued == 1 {
-			break
-		}
-
-		time.Sleep(time.Millisecond)
-	}
-
-	messenger.Close()
-	running.Wait()
-
-	err := <-answered
+	_, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false, Rows: nil,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if texts := sent.texts(); len(texts) != 1 || texts[0] != "answer" {
+	queue.Close()
+	queue.flush(t.Context())
+
+	if texts := sent.texts(); len(texts) != 1 || texts[0] != textAnswer {
 		t.Fatalf("sent %q, want the answer only", texts)
 	}
 
-	_, err = messenger.Send(t.Context(), Outgoing{
+	if waited := timeSource.Now().Sub(time.Unix(1000, 0)); waited != time.Minute {
+		t.Fatalf("the flush waited %v, want the window of 1m to keep the limit", waited)
+	}
+
+	_, err = queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: "late", Markdown: false, Urgent: false, Rows: nil,
 	})
 	if !errors.Is(err, errQueueClosed) {
 		t.Fatalf("Send() after Close() = %v, want errQueueClosed", err)
+	}
+}
+
+func TestQueueSendsAPermissionRequestBeforeAnAnswerThatWaitsForTheWindow(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+
+	used := make([]time.Time, windowSize)
+	for index := range used {
+		used[index] = timeSource.Now()
+	}
+
+	queue.chats[1] = &chatQueue{
+		calls: used, pausedUntil: time.Time{}, lists: [levelCount][]*item{},
+	}
+	queue.order = []int64{1}
+
+	answer, answerErr := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false, Rows: nil,
+	})
+	request, requestErr := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true, Rows: nil,
+	})
+
+	wait := queue.process(t.Context())
+
+	if answerErr != nil || requestErr != nil || wait != time.Minute || len(sent.texts()) != 0 ||
+		answer.ID() != 0 || request.ID() != 0 {
+		t.Fatalf("Send() waited for the window: sent %q, wait %v", sent.texts(), wait)
+	}
+
+	timeSource.Advance(time.Minute)
+	queue.process(t.Context())
+
+	texts := sent.texts()
+
+	if len(texts) != 2 || texts[0] != textPermission || texts[1] != textAnswer ||
+		request.ID() != 101 || answer.ID() != 102 {
+		t.Fatalf("sent %q with ids %d and %d, want the request first", texts, request.ID(), answer.ID())
+	}
+}
+
+func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	err = queue.Edit(1, receipt, "decided")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	if len(sent.calls) != 2 || sent.calls[1].messageID != 101 || sent.calls[1].text != "decided" {
+		t.Fatalf("calls = %+v, want an edit of message 101", sent.calls)
+	}
+}
+
+func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{
+		mutex: sync.Mutex{}, calls: nil, failures: map[int]error{0: errRefused}, nextID: 0,
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+
+	var reported []error
+
+	queue := newSendQueue(sent, timeSource, func(err error) { reported = append(reported, err) })
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = queue.Edit(1, receipt, "decided")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	if len(sent.texts()) != 1 || len(reported) != 2 || !errors.Is(reported[0], errRefused) ||
+		!errors.Is(reported[1], errNotSent) {
+		t.Fatalf("sent %q and reported %v, want the refusal and no edit", sent.texts(), reported)
 	}
 }
