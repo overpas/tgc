@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import math
 import posixpath
@@ -196,8 +197,13 @@ def tree(repo: Path, rev: str) -> set[str]:
     return {n for n in git(repo, "ls-tree", "-r", "--full-tree", "--name-only", "-z", rev).split("\0") if n}
 
 
+def is_marker(name: str, rules: Rules) -> bool:
+    base = posixpath.basename(name)
+    return any(fnmatch.fnmatchcase(base, marker) for marker in rules.markers)
+
+
 def build_dirs(names: set[str], rules: Rules) -> list[str]:
-    return sorted(posixpath.dirname(n) for n in names if posixpath.basename(n) in rules.markers)
+    return sorted({posixpath.dirname(n) for n in names if is_marker(n, rules)})
 
 
 def module_dirs(dirs: list[str], rules: Rules) -> list[str]:

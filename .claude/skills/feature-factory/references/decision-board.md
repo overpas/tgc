@@ -70,8 +70,8 @@ Each option has `key`, `label`, `summary`, `pros[]`, `cons[]`, and the content t
 ## Card rules
 
 - Put a decision on the board only when the code cannot answer it and the answer changes the
-  result. When the user does not take part in the planning, a `tech` decision goes on the board
-  only when it is a trigger of step 4. Write each other decision in `assumed/`.
+  result. When the user does not take part in the planning, no `tech` decision goes on the board:
+  write each one in `assumed/` and start no round for it.
 - Research before each card. Use real strings, real file paths and real code from the repository.
 - Add a decision to the board only when no open decision can change it.
 - `ui`: every option shows the same data, so that the only difference is the option. Show each state

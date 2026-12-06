@@ -7,8 +7,9 @@ disable-model-invocation: true
 
 # Feature factory
 
-Take a feature intent to a reviewed, committed branch and a local demo. Steps 1 to 4 need the user.
-After the hand-off in step 5, no step asks the user anything.
+Take a feature intent to a reviewed, committed branch and a local demo. Steps 1 and 2 need the user.
+Steps 3 and 4 need the user only when the user takes part in the planning. After the hand-off in
+step 5, no step asks the user anything.
 
 ## Terms
 
@@ -24,6 +25,8 @@ After the hand-off in step 5, no step asks the user anything.
 - Each decision of the user goes on the board with its context, the real options and a
   recommendation. The user picks an option or writes feedback, and the rounds continue until every
   decision is settled.
+- When the user does not take part in the planning, no technical decision is a decision of the
+  user. Step 3 tells how to take them.
 - Use AskUserQuestion only for a one-line process question that needs no context.
 
 ## 0. Set up
@@ -60,10 +63,11 @@ After the hand-off in step 5, no step asks the user anything.
   - Yes: explore and settle the open decisions on the board with `phase: tech`. Then call
     EnterPlanMode and get approval with ExitPlanMode. Plan mode blocks the board, so a decision that
     comes up in plan mode goes in the plan as `Open: <decision>`. Settle it after ExitPlanMode.
-  - No: plan without plan mode. For each open decision, take the recommended option, add it to
-    `assumed/` on the board and write it in the plan as `Assumed: <decision>`. Put on the board only
-    the trigger decisions of step 4, all in the first round. In later rounds add no new cards,
-    except when the user answers an `assumed/` card.
+  - No: the user delegates each technical decision, so that the factory continues to the hand-off
+    with no more input. Plan without plan mode. Ask no technical question, add no card and start
+    no round. For each open decision, also a trigger of step 4, take the recommended option, add
+    it to `assumed/` on the board and write it in the plan as `Assumed: <decision>`. Continue to
+    step 5 in the same turn. Step 6 reports the `Assumed:` decisions to the user.
 - Explore with CodeGraph and the code-conventions references. Read the records in `docs/decisions/`
   that concern the feature.
 - Write the plan with the sections of the plan template, also when plan mode is off.
@@ -79,14 +83,16 @@ After the hand-off in step 5, no step asks the user anything.
 - Triggers: a new library or build plugin, a new architecture approach or a deviation from the
   architecture reference, a new module, a schema change or a migration, a security or crypto
   change, a root navigation or DI graph change.
-- Always do this step with the user, also when the user does not take part in the planning. Settle
-  on the board, with `phase: tech`, only the decision that is the trigger, such as which library or
-  which module split, with diagrams and code snippets of the options. The decisions inside it, such
-  as names, call shapes and file layout, are plan detail. When the user does not take part in the
-  planning, they go to `assumed/`.
+- When the user takes part in the planning, settle on the board, with `phase: tech`, only the
+  decision that is the trigger, such as which library or which module split, with diagrams and code
+  snippets of the options. The decisions inside it, such as names, call shapes and file layout, are
+  plan detail.
+- When the user does not take part in the planning, take the trigger decision as step 3 tells for
+  each open decision.
 - Record each decision as an ADR in `docs/decisions/NNNN-<title>.md` with the next free number, and
-  the feature design in `<feature dir>/tech-design.md`, from the templates. In plan mode, draft
-  them in the plan file and write them after ExitPlanMode.
+  the feature design in `<feature dir>/tech-design.md`, from the templates. An ADR of an assumed
+  decision has the status `proposed`, because an assumption binds nothing until the user confirms
+  it. In plan mode, draft them in the plan file and write them after ExitPlanMode.
 - Go back to step 3 with the decisions.
 
 ## 5. Hand-off
