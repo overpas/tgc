@@ -137,9 +137,13 @@ func (s *Session) ProcessID() int {
 }
 
 func (s *Session) ResumeCommand() string {
-	quoted := "'" + strings.ReplaceAll(s.folder, "'", `'\''`) + "'"
+	return ResumeCommand(s.folder, s.id)
+}
 
-	return "cd " + quoted + " && claude --resume " + s.id
+func ResumeCommand(folder, sessionID string) string {
+	quoted := "'" + strings.ReplaceAll(folder, "'", `'\''`) + "'"
+
+	return "cd " + quoted + " && claude --resume " + sessionID
 }
 
 func (s *Session) Events() <-chan Event {

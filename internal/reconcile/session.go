@@ -252,7 +252,7 @@ func (l *loop) sendAnswer(live *liveSession, text string) {
 
 func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState) {
 	if current.progress == nil {
-		current.progress = bot.NewProgress(key.chatID, key.threadID)
+		current.progress = bot.NewProgress(key.chatID, key.threadID, nil)
 	}
 
 	var rows [][]bot.Button

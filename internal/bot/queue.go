@@ -47,6 +47,7 @@ func (systemClock) After(wait time.Duration) <-chan time.Time {
 type sender interface {
 	deliver(ctx context.Context, item delivery) (int64, error)
 	closeTopic(ctx context.Context, chatID, threadID int64) error
+	deleteTopic(ctx context.Context, chatID, threadID int64) error
 }
 
 type itemKind int
@@ -54,6 +55,7 @@ type itemKind int
 const (
 	kindMessage itemKind = iota
 	kindCloseTopic
+	kindDeleteTopic
 )
 
 type Receipt struct {
@@ -85,13 +87,18 @@ type item struct {
 	receipt   *Receipt
 	editOf    *Receipt
 	kind      itemKind
+	finished  func(error)
+}
+
+func (i *item) topicOperation() bool {
+	return i.kind == kindCloseTopic || i.kind == kindDeleteTopic
 }
 
 func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
-		kind: kindMessage,
+		kind: kindMessage, finished: nil,
 	}
 }
 
@@ -132,12 +139,13 @@ type Progress struct {
 	sending   bool
 	lastCall  time.Time
 	pending   *item
+	onSent    func(messageID int64)
 }
 
-func NewProgress(chatID, threadID int64) *Progress {
+func NewProgress(chatID, threadID int64, onSent func(messageID int64)) *Progress {
 	return &Progress{
 		chatID: chatID, threadID: threadID, messageID: 0, failed: false, sending: false,
-		lastCall: time.Time{}, pending: nil,
+		lastCall: time.Time{}, pending: nil, onSent: onSent,
 	}
 }
 
@@ -163,7 +171,7 @@ func (c *chatQueue) eligible(next *item) bool {
 	switch {
 	case next.sending:
 		return false
-	case next.kind == kindCloseTopic:
+	case next.topicOperation():
 		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
 	}
 
@@ -173,7 +181,7 @@ func (c *chatQueue) eligible(next *item) bool {
 func (c *chatQueue) readyAt(next *item, now time.Time) time.Time {
 	ready := c.pausedUntil
 
-	if next.kind == kindCloseTopic {
+	if next.topicOperation() {
 		return ready
 	}
 
@@ -229,6 +237,7 @@ type SendQueue struct {
 	closing   chan struct{}
 	closeOnce sync.Once
 	report    func(error)
+	after     []func()
 }
 
 func NewSendQueue(client *Client, report func(error)) *SendQueue {
@@ -239,7 +248,7 @@ func newSendQueue(send sender, timeSource clock, report func(error)) *SendQueue 
 	return &SendQueue{
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
-		closeOnce: sync.Once{}, report: report,
+		closeOnce: sync.Once{}, report: report, after: nil,
 	}
 }
 
@@ -289,6 +298,18 @@ func (q *SendQueue) Note(target *Receipt, note string) error {
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) EditMessage(chatID, messageID int64, text string) error {
+	target := &Receipt{
+		chatID: chatID, id: atomic.Int64{}, lastPart: "", lastBlocks: nil, formatted: false,
+	}
+	target.id.Store(messageID)
+
+	queued := newItem(chatID, 0, []string{text}, levelMessage)
+	queued.editOf = target
+
+	return q.enqueue(queued)
+}
+
 type Revision struct {
 	Text string
 	Rows [][]Button
@@ -305,6 +326,14 @@ func (q *SendQueue) Revise(target *Receipt, revision Revision) error {
 func (q *SendQueue) CloseTopic(chatID, threadID int64) error {
 	queued := newItem(chatID, threadID, nil, levelMessage)
 	queued.kind = kindCloseTopic
+
+	return q.enqueue(queued)
+}
+
+func (q *SendQueue) DeleteTopic(chatID, threadID int64, done func(error)) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.kind = kindDeleteTopic
+	queued.finished = done
 
 	return q.enqueue(queued)
 }
@@ -440,7 +469,6 @@ func (q *SendQueue) flush(ctx context.Context) {
 
 func (q *SendQueue) abort(err error) {
 	q.mutex.Lock()
-	defer q.mutex.Unlock()
 
 	for _, chat := range q.chats {
 		for level := range chat.lists {
@@ -448,6 +476,19 @@ func (q *SendQueue) abort(err error) {
 				q.finish(chat, queued, 0, err)
 			}
 		}
+	}
+
+	q.unlockAndNotify()
+}
+
+func (q *SendQueue) unlockAndNotify() {
+	notices := q.after
+	q.after = nil
+
+	q.mutex.Unlock()
+
+	for _, notice := range notices {
+		notice()
 	}
 }
 
@@ -459,14 +500,14 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 		chat, next, wait := q.pick(now)
 
 		if next == nil {
-			q.mutex.Unlock()
+			q.unlockAndNotify()
 
 			return wait
 		}
 
 		if next.editOf != nil && next.target() == 0 {
 			q.finish(chat, next, 0, errNotSent)
-			q.mutex.Unlock()
+			q.unlockAndNotify()
 
 			continue
 		}
@@ -489,7 +530,7 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 
 		q.mutex.Lock()
 		q.settle(chat, next, messageID, err, now)
-		q.mutex.Unlock()
+		q.unlockAndNotify()
 	}
 }
 
@@ -499,6 +540,14 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 
 		return func(ctx context.Context) (int64, error) {
 			return 0, q.sender.closeTopic(ctx, chatID, threadID)
+		}
+	}
+
+	if next.kind == kindDeleteTopic {
+		chatID, threadID := next.chatID, next.threadID
+
+		return func(ctx context.Context) (int64, error) {
+			return 0, q.sender.deleteTopic(ctx, chatID, threadID)
 		}
 	}
 
@@ -562,7 +611,7 @@ func (q *SendQueue) settle(
 		return
 	}
 
-	if done.kind != kindCloseTopic {
+	if !done.topicOperation() {
 		chat.calls = append(chat.calls, now)
 	}
 
@@ -590,9 +639,13 @@ func (q *SendQueue) settle(
 
 	if done.progress != nil && done.progress.messageID == 0 {
 		done.progress.messageID = messageID
+
+		if done.progress.onSent != nil {
+			q.after = append(q.after, func() { done.progress.onSent(messageID) })
+		}
 	}
 
-	if done.kind == kindCloseTopic || done.next == len(done.parts) {
+	if done.topicOperation() || done.next == len(done.parts) {
 		q.finish(chat, done, messageID, nil)
 	}
 }
@@ -600,8 +653,14 @@ func (q *SendQueue) settle(
 func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err error) {
 	chat.remove(done)
 
+	if done.finished != nil {
+		q.after = append(q.after, func() { done.finished(err) })
+	}
+
 	if err != nil {
-		q.report(err)
+		if done.finished == nil || !errors.Is(err, ErrTopicGone) {
+			q.report(err)
+		}
 
 		return
 	}
