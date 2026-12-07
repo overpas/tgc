@@ -65,6 +65,13 @@ func Start(ctx context.Context, folder string) (*Session, error) {
 		return nil, err
 	}
 
+	err = session.awaitStart()
+	if err != nil {
+		session.Stop()
+
+		return nil, fmt.Errorf("start the session: %w", err)
+	}
+
 	return session, nil
 }
 
