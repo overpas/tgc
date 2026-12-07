@@ -113,7 +113,7 @@ func main() {
 	go instance.read(bufio.NewReader(os.Stdin))
 
 	for index, arg := range os.Args {
-		if arg == "--session-id" && index+1 < len(os.Args) {
+		if (arg == "--session-id" || arg == "--resume") && index+1 < len(os.Args) {
 			instance.sessionID = os.Args[index+1]
 		}
 	}

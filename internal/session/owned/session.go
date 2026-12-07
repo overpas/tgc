@@ -81,6 +81,7 @@ var ErrUnknownRequest = errors.New("no such waiting request")
 type Session struct {
 	id          string
 	folder      string
+	pid         int
 	stdin       io.WriteCloser
 	queue       *eventQueue
 	quit        chan struct{}
@@ -102,6 +103,7 @@ func newSession(
 	session := &Session{
 		id:      id,
 		folder:  folder,
+		pid:     0,
 		stdin:   stdin,
 		queue:   nil,
 		quit:    make(chan struct{}),
@@ -124,6 +126,14 @@ func newSession(
 	go session.read(stdout, wait)
 
 	return session
+}
+
+func (s *Session) ID() string {
+	return s.id
+}
+
+func (s *Session) ProcessID() int {
+	return s.pid
 }
 
 func (s *Session) ResumeCommand() string {
