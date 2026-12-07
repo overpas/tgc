@@ -37,20 +37,6 @@ func (s sessionLine) latest() time.Time {
 	return slices.MaxFunc([]time.Time{s.changed, s.started, s.ended}, time.Time.Compare)
 }
 
-func escapeMarkdown(text string) string {
-	var out strings.Builder
-
-	for _, char := range text {
-		if strings.ContainsRune("\\`*_~[]", char) {
-			out.WriteRune('\\')
-		}
-
-		out.WriteRune(char)
-	}
-
-	return out.String()
-}
-
 func ageText(age time.Duration) string {
 	minutes := max(int(age.Minutes()), 0)
 
@@ -65,14 +51,15 @@ func ageText(age time.Duration) string {
 }
 
 func (s sessionLine) text(now time.Time, keepDays int) string {
-	line := "[" + escapeMarkdown(s.name) + "](" + s.link + ")" + separator + s.state
+	line := "[" + bot.EscapeMarkdown(s.name) + "](" + s.link + ")" + separator + s.state
 
 	switch s.state {
 	case stateWorking, stateReady:
 		line += separator + ageText(now.Sub(s.changed))
 	case stateEnded:
-		if keepDays > 0 {
-			line += separator + "deleted on " + deletionTime(s.ended, keepDays).Format(dayFormat)
+		day, scheduled := deletionDay(s.ended, keepDays)
+		if scheduled {
+			line += separator + "deleted on " + day.Format(dayFormat)
 		}
 	}
 
@@ -128,7 +115,7 @@ func listText(lines []sessionLine, now time.Time, keepDays int, withProjects boo
 
 		texts := make([]string, 0, len(group)+1)
 		if withProjects {
-			texts = append(texts, "**"+escapeMarkdown(filepath.Base(folder))+"**")
+			texts = append(texts, "**"+bot.EscapeMarkdown(filepath.Base(folder))+"**")
 		}
 
 		for _, line := range group {
@@ -204,22 +191,5 @@ func (l *loop) showList(reply replyTarget, folder string) {
 		})
 	}
 
-	text := listText(lines, time.Now(), l.options.Settings.KeepDays, folder == "")
-	if len(lines) == 0 {
-		l.send(reply.chatID, reply.threadID, text)
-
-		return
-	}
-
-	l.sendAnswerText(reply, text)
-}
-
-func (l *loop) sendAnswerText(reply replyTarget, text string) {
-	_, err := l.sends.Send(bot.Outgoing{
-		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text, Markdown: true, Urgent: false,
-		Rows: nil,
-	})
-	if err != nil {
-		l.reportf("Cannot send a message: %v", err)
-	}
+	l.sendMarkdown(reply, listText(lines, time.Now(), l.options.Settings.KeepDays, folder == ""))
 }

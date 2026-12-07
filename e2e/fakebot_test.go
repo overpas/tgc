@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -16,20 +15,21 @@ import (
 )
 
 const (
-	keyMessageID = "message_id"
-	keyChatID    = "chat_id"
-	keyText      = "text"
-	keyThread    = "message_thread_id"
-	ownerID      = 4242
-	strangerID   = 9999
-	mainChat     = ownerID
-	methodSend   = "sendMessage"
-	methodEdit   = "editMessageText"
-	modeHTML     = "HTML"
-	textStopped  = "Stopped."
-	textModePlan = "Mode: Plan."
-	textPaused   = "tgc stopped. Write here to continue this session."
-	textHello    = "You said: hello"
+	keyMessageID   = "message_id"
+	keyChatID      = "chat_id"
+	keyText        = "text"
+	keyThread      = "message_thread_id"
+	ownerID        = 4242
+	strangerID     = 9999
+	mainChat       = ownerID
+	methodSend     = "sendMessage"
+	methodEdit     = "editMessageText"
+	modeHTML       = "HTML"
+	textStopped    = "Stopped."
+	textModePlan   = "Mode: Plan."
+	textPaused     = "tgc stopped. Write here to continue this session."
+	textHello      = "You said: hello"
+	textNoSessions = "No sessions. Send /new to start one."
 )
 
 type fakeCall struct {
@@ -194,6 +194,16 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 
 		f.nextThread++
 		result = map[string]any{"message_thread_id": f.nextThread, "name": params["name"]}
+	case "editForumTopic":
+		if thread, _ := params[keyThread].(float64); f.deleted[int(thread)] {
+			f.mutex.Unlock()
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = res.Write([]byte(
+				`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
+			))
+
+			return
+		}
 	case "deleteForumTopic":
 		thread, _ := params[keyThread].(float64)
 		if f.deleted[int(thread)] || int(thread) <= 500 || int(thread) > f.nextThread {
@@ -310,43 +320,6 @@ func (f *fakeBotAPI) WaitCall(
 	t.Fatalf("no %s call matched; calls so far: %+v", method, f.Calls(method))
 
 	return fakeCall{Method: "", Params: nil}
-}
-
-func (f *fakeBotAPI) WaitSent(t *testing.T, thread int, text string) fakeCall {
-	t.Helper()
-
-	return f.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == thread && call.Text() == text
-	})
-}
-
-func (f *fakeBotAPI) WaitSentWith(t *testing.T, thread int, fragment string) fakeCall {
-	t.Helper()
-
-	return f.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == thread && strings.Contains(call.Text(), fragment)
-	})
-}
-
-func (f *fakeBotAPI) WaitThreadCall(t *testing.T, method string, thread int) fakeCall {
-	t.Helper()
-
-	return f.WaitCall(t, method, func(call fakeCall) bool { return call.Thread() == thread })
-}
-
-func (f *fakeBotAPI) WaitPicker(t *testing.T) fakeCall {
-	t.Helper()
-
-	return f.WaitCall(t, methodSend, func(call fakeCall) bool { return len(call.Buttons()) > 0 })
-}
-
-func (f *fakeBotAPI) WaitStarted(t *testing.T, thread int) {
-	t.Helper()
-
-	f.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/") &&
-			strings.HasSuffix(call.Text(), "/"+strconv.Itoa(thread))
-	})
 }
 
 func (f *fakeBotAPI) serveUpdates(res http.ResponseWriter, params map[string]any) {

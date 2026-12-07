@@ -16,7 +16,7 @@ func TestAPIErrorMatchesSentinels(t *testing.T) {
 	}{
 		{
 			name:   "chat not found",
-			err:    &apiError{code: 400, description: "Bad Request: chat not found"},
+			err:    &apiError{code: 400, description: textChatGone},
 			target: ErrChatGone,
 			want:   true,
 		},
@@ -70,7 +70,7 @@ func TestAPIErrorMatchesSentinels(t *testing.T) {
 		},
 		{
 			name:   "chat not found is not a gone topic",
-			err:    &apiError{code: 400, description: "Bad Request: chat not found"},
+			err:    &apiError{code: 400, description: textChatGone},
 			target: ErrTopicGone,
 			want:   false,
 		},

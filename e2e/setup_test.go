@@ -18,6 +18,7 @@ const (
 	accountPath     = ".tgc-standin/account.json"
 	botKeychainPath = ".tgc-standin/keychain/bot-token"
 	settingsPath    = "Library/Application Support/tgc/settings"
+	statePath       = "Library/Application Support/tgc/state.json"
 	completeLine    = "Setup is complete."
 	twoStepOn       = `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` +
 		botLogin + `"}`

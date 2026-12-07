@@ -68,3 +68,29 @@ func TestMarkdownRendersTelegramHTML(t *testing.T) {
 		})
 	}
 }
+
+func TestEscapeMarkdownKeepsTextLiteral(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		text string
+	}{
+		{"marks", "a *b* _c_ ~d~ `e`"},
+		{"link brackets", "[name](https://x.y)"},
+		{"backslash", `a\b`},
+		{"plain", "plain words"},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := renderInline(EscapeMarkdown(test.text))
+
+			if want := escapeHTML(test.text); got != want {
+				t.Fatalf("renderInline(EscapeMarkdown(%q)) = %q, want %q", test.text, got, want)
+			}
+		})
+	}
+}

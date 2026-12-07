@@ -84,24 +84,36 @@ func TestListShowsSessionsWithTheirState(t *testing.T) {
 	}()
 
 	bot.Say(mainChat, 0, ownerID, "/list")
-	bot.WaitSent(t, 0, "No sessions. Send /new to start one.")
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 0 && call.Text() == textNoSessions
+	})
 
 	bot.Say(mainChat, 0, ownerID, "/new")
 
-	picker := bot.WaitPicker(t)
+	picker := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return len(call.Buttons()) > 0
+	})
 	mine := picker.ButtonData(filepath.Base(project))
 	theirs := picker.ButtonData(filepath.Base(other))
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
-	bot.WaitStarted(t, 501)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501")
+	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
-	bot.WaitStarted(t, 502)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/502")
+	})
 
 	bot.Say(group, 502, ownerID, "/close")
-	bot.WaitThreadCall(t, "closeForumTopic", 502)
+	bot.WaitCall(t, "closeForumTopic", func(call fakeCall) bool {
+		return call.Thread() == 502
+	})
 
 	stopErr := tgc.Process.Signal(os.Interrupt)
 	waitErr := tgc.Wait()
@@ -124,24 +136,39 @@ func TestListShowsSessionsWithTheirState(t *testing.T) {
 	}()
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
-	bot.WaitStarted(t, 503)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/503")
+	})
 
 	bot.Say(group, 503, ownerID, "hello")
-	bot.WaitSent(t, 503, textHello)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 503 && call.Text() == textHello
+	})
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
-	bot.WaitStarted(t, 504)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/504")
+	})
 
 	bot.Say(group, 504, ownerID, "run bash")
-	bot.WaitSentWith(t, 504, "touch /tmp/fakeclaude-file-1")
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 504 && strings.Contains(call.Text(), "touch /tmp/fakeclaude-file-1")
+	})
 
 	bot.Tap(mainChat, 0, ownerID, 1, theirs)
-	bot.WaitStarted(t, 505)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/505")
+	})
 
 	otherGroup := bot.Calls("createForumTopic")[4].Chat()
 
 	bot.Say(otherGroup, 505, ownerID, "work until stopped")
-	bot.WaitSentWith(t, 505, "Working")
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 505 && strings.Contains(call.Text(), "Working")
+	})
 
 	bot.Say(mainChat, 0, ownerID, "/list")
 

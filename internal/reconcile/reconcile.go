@@ -24,7 +24,7 @@ const (
 	deleteCheck     = time.Minute
 	pausedText      = "tgc stopped. Write here to continue this session."
 	tgcStoppedText  = "Not answered: tgc stopped."
-	crashedProgress = "Stopped: tgc stopped."
+	crashedProgress = "Stopped: tgc ended unexpectedly."
 )
 
 type projectAccount interface {
@@ -100,6 +100,9 @@ type loop struct {
 	deletions     chan deletion
 	goneTopics    chan topicKey
 	deleting      map[string]bool
+	deleteRetry   map[string]time.Time
+	notes         []pauseNote
+	probeNext     int
 	quit          chan struct{}
 	forwarders    sync.WaitGroup
 	sends         *bot.SendQueue
@@ -129,6 +132,9 @@ func newLoop(options Options) *loop {
 		deletions:     make(chan deletion, inboxSize),
 		goneTopics:    make(chan topicKey, inboxSize),
 		deleting:      map[string]bool{},
+		deleteRetry:   map[string]time.Time{},
+		notes:         nil,
+		probeNext:     0,
 		quit:          make(chan struct{}),
 		forwarders:    sync.WaitGroup{},
 		sends:         nil,
@@ -140,16 +146,7 @@ func newLoop(options Options) *loop {
 func Run(ctx context.Context, options Options) error {
 	current := newLoop(options)
 
-	current.sends = bot.NewSendQueue(options.Bot, func(err error) {
-		current.reportf("Cannot send a message: %v", err)
-	})
-
-	current.sends.OnTopicGone(func(chatID, threadID int64) {
-		select {
-		case current.goneTopics <- topicKey{chatID: chatID, threadID: threadID}:
-		case <-current.quit:
-		}
-	})
+	current.openQueue()
 
 	sendCtx, stopSending := context.WithCancel(context.WithoutCancel(ctx))
 	defer stopSending()
@@ -186,6 +183,7 @@ func Run(ctx context.Context, options Options) error {
 			current.dropTopic(key)
 		case <-ticker.C:
 			current.deleteDue()
+			current.probePaused(ctx)
 		case err := <-fatal:
 			current.shutdown(ctx, stopSending)
 			pollers.Wait()
@@ -198,6 +196,19 @@ func Run(ctx context.Context, options Options) error {
 			return nil
 		}
 	}
+}
+
+func (l *loop) openQueue() {
+	l.sends = bot.NewSendQueue(
+		l.options.Bot,
+		func(err error) { l.reportf("Cannot send a message: %v", err) },
+		func(chatID, threadID int64) {
+			select {
+			case l.goneTopics <- topicKey{chatID: chatID, threadID: threadID}:
+			case <-l.quit:
+			}
+		},
+	)
 }
 
 func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update, fatal chan<- error) {
@@ -247,6 +258,8 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 
 	l.sends.Close()
 	l.sending.Wait()
+
+	l.confirmPauses()
 }
 
 func (l *loop) reportf(format string, args ...any) {

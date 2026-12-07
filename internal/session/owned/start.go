@@ -16,12 +16,7 @@ const (
 	variantBits = 0x80
 )
 
-func Start(ctx context.Context, folder string) (*Session, error) {
-	sessionID, err := newID()
-	if err != nil {
-		return nil, err
-	}
-
+func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
 	return launch(ctx, folder, false, sessionID)
 }
 
@@ -85,7 +80,7 @@ func launch(ctx context.Context, folder string, resume bool, sessionID string) (
 	return session, nil
 }
 
-func newID() (string, error) {
+func NewID() (string, error) {
 	var raw [16]byte
 
 	_, err := rand.Read(raw[:])

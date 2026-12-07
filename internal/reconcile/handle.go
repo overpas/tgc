@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,36 +57,38 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 }
 
 func (l *loop) send(chatID, threadID int64, text string) {
-	_, err := l.sends.Send(bot.Outgoing{
+	l.sendReceipt(chatID, threadID, text)
+}
+
+func (l *loop) sendReceipt(chatID, threadID int64, text string) *bot.Receipt {
+	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: chatID, ThreadID: threadID, Text: text, Markdown: false, Urgent: false, Rows: nil,
 	})
 	if err != nil {
 		l.reportf("Cannot send a message: %v", err)
+
+		return nil
 	}
+
+	return receipt
 }
 
 func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
-
-	if message.ChatID == l.mainChat() {
-		switch {
-		case command == commandNew:
-			l.showFolders(replyTarget{chatID: message.ChatID, threadID: 0})
-		case command == commandList:
-			l.showList(replyTarget{chatID: message.ChatID, threadID: 0}, "")
-		case isTopicCommand(command):
-			l.send(message.ChatID, 0, onlyTopicText(command))
-		default:
-			l.send(message.ChatID, 0, helpText)
-		}
-
-		return
-	}
-
 	reply := replyTarget{chatID: message.ChatID, threadID: message.ThreadID}
 
 	if isCommand && (command == commandNew || command == commandList) &&
 		l.handleListOrNew(ctx, command, reply) {
+		return
+	}
+
+	if message.ChatID == l.mainChat() {
+		if isTopicCommand(command) {
+			l.send(message.ChatID, message.ThreadID, onlyTopicText(command))
+		} else {
+			l.send(message.ChatID, message.ThreadID, helpText)
+		}
+
 		return
 	}
 
@@ -99,38 +102,39 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	l.handleTopicMessage(ctx, live, message, command, isCommand)
 }
 
+func (l *loop) isGeneralChat(chatID int64) bool {
+	return chatID == l.mainChat() ||
+		l.state.Group.ChannelID != 0 && chatID == provision.BotChatID(l.state.Group.ChannelID)
+}
+
 func (l *loop) handleListOrNew(ctx context.Context, command string, reply replyTarget) bool {
-	if l.state.Group.ChannelID != 0 && reply.chatID == provision.BotChatID(l.state.Group.ChannelID) {
-		if command == commandNew {
-			l.showFolders(reply)
-		} else {
-			l.showList(reply, "")
+	folder, scoped := l.projectFolder(reply.chatID)
+
+	switch {
+	case !scoped && !l.isGeneralChat(reply.chatID):
+		return false
+	case !scoped && command == commandNew:
+		l.showFolders(reply)
+	case !scoped:
+		l.showList(reply, "")
+	case command == commandList:
+		l.showList(reply, folder)
+	default:
+		_, err := os.Stat(folder)
+		if err != nil {
+			l.send(reply.chatID, reply.threadID, folderGoneText(folder))
+
+			return true
 		}
 
-		return true
+		l.startSession(ctx, folder, reply)
 	}
-
-	folder, found := l.projectFolder(reply.chatID)
-	if !found {
-		return false
-	}
-
-	if command == commandList {
-		l.showList(reply, folder)
-
-		return true
-	}
-
-	_, err := os.Stat(folder)
-	if err != nil {
-		l.send(reply.chatID, reply.threadID, "The folder "+folder+" no longer exists.")
-
-		return true
-	}
-
-	l.startSession(ctx, folder, reply)
 
 	return true
+}
+
+func folderGoneText(folder string) string {
+	return "The folder " + folder + " no longer exists."
 }
 
 func (l *loop) projectFolder(chatID int64) (string, bool) {
@@ -212,66 +216,12 @@ func (l *loop) handlePausedMessage(
 	case message.Text == "":
 		l.send(message.ChatID, message.ThreadID, onlyTextText)
 	case isCommand && command == commandClose:
-		l.endPaused(paused)
+		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, "Session ended.")
 	case isCommand:
 		l.send(message.ChatID, message.ThreadID, pausedCommandText)
 	default:
 		l.continueSession(ctx, paused, message.Text)
 	}
-}
-
-func (l *loop) endPaused(paused store.Session) {
-	l.setStatus(paused.ID, store.StatusEnded)
-
-	found := l.record(paused.ID)
-	if found != nil {
-		l.send(paused.ChatID, paused.ThreadID, l.endNote("Session ended.", *found))
-	}
-
-	l.closeTopic(paused.ChatID, paused.ThreadID)
-}
-
-func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
-	_, statErr := os.Stat(paused.Folder)
-	if statErr != nil {
-		l.send(
-			paused.ChatID, paused.ThreadID,
-			"Cannot continue this session: the folder "+paused.Folder+" no longer exists. "+
-				"The session stays paused.",
-		)
-
-		return
-	}
-
-	if owned.OpenElsewhere(l.options.Home, paused.ID) {
-		l.send(paused.ChatID, paused.ThreadID, deskText)
-
-		return
-	}
-
-	resumed, err := owned.Resume(ctx, paused.Folder, paused.ID)
-	if err != nil {
-		l.send(
-			paused.ChatID, paused.ThreadID,
-			"Cannot continue this session: "+err.Error()+" The session stays paused.",
-		)
-
-		return
-	}
-
-	live := l.adopt(
-		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, paused.Folder, resumed, true,
-	)
-
-	found := l.record(paused.ID)
-	if found != nil {
-		found.Status = store.StatusOpen
-		found.ProcessID = resumed.ProcessID()
-
-		l.saveState()
-	}
-
-	l.prompt(ctx, live, text)
 }
 
 func groupCommands() [][2]string {
@@ -369,7 +319,7 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 	case strings.HasPrefix(callback.Data, folderPrefix):
 		l.answer(ctx, callback.ID, "")
 
-		reply := replyTarget{chatID: callback.ChatID, threadID: 0}
+		reply := replyTarget{chatID: callback.ChatID, threadID: callback.ThreadID}
 
 		folder, found := l.findFolder(strings.TrimPrefix(callback.Data, folderPrefix), reply)
 		if found {
@@ -438,6 +388,10 @@ func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
 		live.named = true
 
 		l.renameTopic(ctx, live, text)
+
+		if l.live[live.key] != live {
+			return
+		}
 	}
 
 	if live.busy {
@@ -456,6 +410,12 @@ func (l *loop) renameTopic(ctx context.Context, live *liveSession, text string) 
 	}
 
 	err := l.options.Bot.RenameTopic(ctx, live.key.chatID, live.key.threadID, name)
+	if errors.Is(err, bot.ErrTopicGone) {
+		l.dropTopic(live.key)
+
+		return
+	}
+
 	if err != nil {
 		l.reportf("Cannot rename the topic: %v", err)
 

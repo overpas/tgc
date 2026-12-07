@@ -66,6 +66,10 @@ type Receipt struct {
 	formatted  bool
 }
 
+func (r *Receipt) Sent() bool {
+	return r.messageID() != 0
+}
+
 func (r *Receipt) noted(note string) string {
 	return fitWithNote(r.lastPart, r.lastBlocks, note, r.formatted)
 }
@@ -237,20 +241,24 @@ type SendQueue struct {
 	closing   chan struct{}
 	closeOnce sync.Once
 	report    func(error)
-	after     []func()
+	notices   []func()
 	gone      func(chatID, threadID int64)
 }
 
-func NewSendQueue(client *Client, report func(error)) *SendQueue {
-	return newSendQueue(client, systemClock{}, report)
+func NewSendQueue(
+	client *Client, report func(error), gone func(chatID, threadID int64),
+) *SendQueue {
+	return newSendQueue(client, systemClock{}, report, gone)
 }
 
-func newSendQueue(send sender, timeSource clock, report func(error)) *SendQueue {
+func newSendQueue(
+	send sender, timeSource clock, report func(error), gone func(chatID, threadID int64),
+) *SendQueue {
 	return &SendQueue{
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
-		closeOnce: sync.Once{}, report: report, after: nil,
-		gone: nil,
+		closeOnce: sync.Once{}, report: report, notices: nil,
+		gone: gone,
 	}
 }
 
@@ -379,10 +387,6 @@ func (q *SendQueue) Update(
 	q.add(queued)
 }
 
-func (q *SendQueue) OnTopicGone(gone func(chatID, threadID int64)) {
-	q.gone = gone
-}
-
 func (q *SendQueue) Close() {
 	q.mutex.Lock()
 	q.closed = true
@@ -488,8 +492,8 @@ func (q *SendQueue) abort(err error) {
 }
 
 func (q *SendQueue) unlockAndNotify() {
-	notices := q.after
-	q.after = nil
+	notices := q.notices
+	q.notices = nil
 
 	q.mutex.Unlock()
 
@@ -647,7 +651,7 @@ func (q *SendQueue) settle(
 		done.progress.messageID = messageID
 
 		if done.progress.onSent != nil {
-			q.after = append(q.after, func() { done.progress.onSent(messageID) })
+			q.notices = append(q.notices, func() { done.progress.onSent(messageID) })
 		}
 	}
 
@@ -657,15 +661,16 @@ func (q *SendQueue) settle(
 }
 
 func (q *SendQueue) reportFailure(done *item, err error) {
+	topicGone := errors.Is(err, ErrTopicGone)
+
 	switch {
-	case !errors.Is(err, ErrTopicGone):
-		q.report(err)
-	case done.finished == nil && q.gone != nil:
+	case done.finished != nil && (topicGone || errors.Is(err, ErrChatGone)):
+	case topicGone && q.gone != nil:
 		chatID, threadID := done.chatID, done.threadID
 
-		q.after = append(q.after, func() { q.gone(chatID, threadID) })
-	case done.finished == nil:
-		q.report(err)
+		q.notices = append(q.notices, func() { q.gone(chatID, threadID) })
+	default:
+		q.notices = append(q.notices, func() { q.report(err) })
 	}
 }
 
@@ -673,7 +678,7 @@ func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err err
 	chat.remove(done)
 
 	if done.finished != nil {
-		q.after = append(q.after, func() { done.finished(err) })
+		q.notices = append(q.notices, func() { done.finished(err) })
 	}
 
 	if err != nil {

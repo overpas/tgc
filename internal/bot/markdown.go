@@ -27,6 +27,20 @@ var (
 	languagePattern  = regexp.MustCompile(`^[A-Za-z0-9_+#.-]+$`)
 )
 
+func EscapeMarkdown(text string) string {
+	var out strings.Builder
+
+	for _, char := range text {
+		if strings.ContainsRune("\\`*_~[]", char) {
+			out.WriteRune('\\')
+		}
+
+		out.WriteRune(char)
+	}
+
+	return out.String()
+}
+
 type block struct {
 	open  string
 	close string

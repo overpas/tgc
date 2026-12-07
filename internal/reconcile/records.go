@@ -1,18 +1,12 @@
 package reconcile
 
 import (
-	"context"
-	"errors"
 	"maps"
 	"slices"
 	"time"
 
-	"github.com/overpas/tgc/internal/bot"
-	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
-
-const dayFormat = "2 Jan"
 
 func (l *loop) record(id string) *store.Session {
 	for index := range l.state.Sessions {
@@ -50,19 +44,48 @@ func (l *loop) forget(id string) {
 	l.saveState()
 }
 
+func (l *loop) forgetChat(chatID int64) {
+	for key, live := range maps.All(l.live) {
+		if key.chatID == chatID {
+			l.dropLive(live)
+		}
+	}
+
+	l.state.Sessions = slices.DeleteFunc(l.state.Sessions, func(other store.Session) bool {
+		return other.ChatID == chatID
+	})
+
+	l.saveState()
+}
+
+func applyStatus(found *store.Session, status store.SessionStatus, processID int) {
+	found.Status = status
+	found.ProcessID = processID
+	found.ProgressMessageID = 0
+
+	if status == store.StatusEnded {
+		found.EndedAt = time.Now()
+	}
+}
+
 func (l *loop) setStatus(id string, status store.SessionStatus) {
 	found := l.record(id)
 	if found == nil {
 		return
 	}
 
-	found.Status = status
-	found.ProcessID = 0
-	found.ProgressMessageID = 0
+	applyStatus(found, status, 0)
 
-	if status == store.StatusEnded {
-		found.EndedAt = time.Now()
+	l.saveState()
+}
+
+func (l *loop) reopen(id string, processID int) {
+	found := l.record(id)
+	if found == nil {
+		return
 	}
+
+	applyStatus(found, store.StatusOpen, processID)
 
 	l.saveState()
 }
@@ -94,113 +117,11 @@ func (l *loop) clearProgress(id string) {
 	l.saveState()
 }
 
-func deletionTime(ended time.Time, keepDays int) time.Time {
-	return ended.AddDate(0, 0, keepDays)
-}
-
-func dueForDeletion(found store.Session, now time.Time, keepDays int) bool {
-	return keepDays > 0 && found.Status == store.StatusEnded &&
-		!now.Before(deletionTime(found.EndedAt, keepDays))
-}
-
-func deletionSentence(found store.Session, keepDays int) string {
-	if keepDays == 0 {
-		return ""
-	}
-
-	return " This topic will be deleted on " +
-		deletionTime(found.EndedAt, keepDays).Format(dayFormat) + "."
-}
-
-func (l *loop) endNote(reason string, found store.Session) string {
-	return resumeNote(
-		reason+deletionSentence(found, l.options.Settings.KeepDays), found.Folder, found.ID,
-	)
-}
-
-func (l *loop) pauseSession(live *liveSession) {
-	delete(l.live, live.key)
-
-	l.closeRequests(live, tgcStoppedText)
-	l.endProgress(live, bot.ProgressStopped)
-	l.send(
-		live.key.chatID, live.key.threadID, pausedText+droppedText(live.dropped+len(live.queue)),
-	)
-	l.setStatus(live.id, store.StatusPaused)
-}
-
-func (l *loop) recoverSessions(ctx context.Context) {
-	for index := range l.state.Sessions {
-		found := &l.state.Sessions[index]
-		if found.Status != store.StatusOpen {
-			continue
-		}
-
-		if found.ProcessID != 0 {
-			owned.StopLeftover(ctx, found.ProcessID, found.ID)
-		}
-
-		if found.ProgressMessageID != 0 {
-			err := l.sends.EditMessage(found.ChatID, found.ProgressMessageID, crashedProgress)
-			if err != nil {
-				l.reportf("Cannot edit the progress message: %v", err)
-			}
-		}
-
-		l.send(found.ChatID, found.ThreadID, pausedText)
-
-		found.Status = store.StatusPaused
-		found.ProcessID = 0
-		found.ProgressMessageID = 0
-	}
-
-	l.saveState()
-}
-
-func (l *loop) deleteDue() {
-	keep := l.options.Settings.KeepDays
-	now := time.Now()
-
-	for _, found := range slices.Clone(l.state.Sessions) {
-		if !dueForDeletion(found, now, keep) || l.deleting[found.ID] {
-			continue
-		}
-
-		l.deleting[found.ID] = true
-
-		sessionID := found.ID
-
-		err := l.sends.DeleteTopic(found.ChatID, found.ThreadID, func(err error) {
-			select {
-			case l.deletions <- deletion{id: sessionID, err: err}:
-			case <-l.quit:
-			}
-		})
-		if err != nil {
-			delete(l.deleting, sessionID)
-			l.reportf("Cannot delete the topic: %v", err)
-		}
-	}
-}
-
-func (l *loop) finishDeletion(done deletion) {
-	delete(l.deleting, done.id)
-
-	if done.err == nil || errors.Is(done.err, bot.ErrTopicGone) ||
-		errors.Is(done.err, bot.ErrChatGone) {
-		l.forget(done.id)
-	}
-}
-
 func (l *loop) dropTopic(key topicKey) {
 	live := l.live[key]
 
 	if live != nil {
-		live.closing = true
-		live.session.Stop()
-
-		delete(l.live, key)
-		l.discardRequests(live)
+		l.dropLive(live)
 		l.forget(live.id)
 
 		return
@@ -210,6 +131,14 @@ func (l *loop) dropTopic(key topicKey) {
 	if found != nil {
 		l.forget(found.ID)
 	}
+}
+
+func (l *loop) dropLive(live *liveSession) {
+	live.closing = true
+	live.session.Stop()
+
+	delete(l.live, live.key)
+	l.discardRequests(live)
 }
 
 func (l *loop) discardRequests(live *liveSession) {

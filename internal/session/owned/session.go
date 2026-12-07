@@ -136,10 +136,6 @@ func (s *Session) ProcessID() int {
 	return s.pid
 }
 
-func (s *Session) ResumeCommand() string {
-	return ResumeCommand(s.folder, s.id)
-}
-
 func ResumeCommand(folder, sessionID string) string {
 	quoted := "'" + strings.ReplaceAll(folder, "'", `'\''`) + "'"
 

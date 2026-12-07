@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestKilledTgcPausesOpenSessionsAtNextStart(t *testing.T) {
@@ -79,23 +80,41 @@ func TestKilledTgcPausesOpenSessionsAtNextStart(t *testing.T) {
 		_ = tgc.Wait()
 	}()
 
-	states := stateFile{root: root}
-
 	bot.Say(mainChat, 0, ownerID, "/new")
 
-	picker := bot.WaitPicker(t)
+	picker := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return len(call.Buttons()) > 0
+	})
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
-	bot.WaitStarted(t, 501)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501")
+	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
 
 	bot.Say(group, 501, ownerID, "keep working")
-	bot.WaitSentWith(t, 501, "Working")
-
-	states.WaitUntil(t, func(state string) bool {
-		return regexp.MustCompile(`"progressMessageId": [1-9]`).MatchString(state)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 501 && strings.Contains(call.Text(), "Working")
 	})
+
+	progressSaved := false
+
+	for range 500 {
+		data, readErr := root.ReadFile(statePath)
+		if readErr == nil && regexp.MustCompile(`"progressMessageId": [1-9]`).Match(data) {
+			progressSaved = true
+
+			break
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	if !progressSaved {
+		t.Fatal("the state file never held the progress message")
+	}
 
 	killErr := tgc.Process.Kill()
 	_ = tgc.Wait()
@@ -124,16 +143,30 @@ func TestKilledTgcPausesOpenSessionsAtNextStart(t *testing.T) {
 		_ = second.Wait()
 	}()
 
-	bot.WaitSent(t, 501, textPaused)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 501 && call.Text() == textPaused
+	})
 
 	edit := bot.WaitCall(t, methodEdit, func(call fakeCall) bool {
 		return strings.HasPrefix(call.Text(), "Stopped")
 	})
 
-	ended := processID(leftover).WaitEnded()
+	ended := false
+
+	for range 500 {
+		if errors.Is(syscall.Kill(leftover, 0), syscall.ESRCH) {
+			ended = true
+
+			break
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
 
 	bot.Say(group, 501, ownerID, "after the crash")
-	bot.WaitSent(t, 501, "You said: after the crash")
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 501 && call.Text() == "You said: after the crash"
+	})
 
 	got := []any{
 		killErr, logErr, convErr, running, ended, edit.Chat() == group, len(edit.Buttons()),

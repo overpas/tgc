@@ -77,18 +77,29 @@ func TestNewInProjectGroupStartsSessionInItsProject(t *testing.T) {
 
 	bot.Say(mainChat, 0, ownerID, "/new")
 
-	picker := bot.WaitPicker(t)
+	picker := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return len(call.Buttons()) > 0
+	})
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
-	bot.WaitStarted(t, 501)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501")
+	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
 
 	bot.Say(group, 0, ownerID, "/new")
-	bot.WaitStarted(t, 502)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/502")
+	})
 
 	bot.Say(group, 501, ownerID, "/new")
-	bot.WaitStarted(t, 503)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: ") &&
+			strings.HasSuffix(call.Text(), "/503")
+	})
 
 	fromTopic := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Thread() == 501 && strings.HasSuffix(call.Text(), "/503")

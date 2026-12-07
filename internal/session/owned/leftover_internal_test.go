@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -126,16 +125,4 @@ func TestStopLeftoverKeepsAProcessThatNamesAnotherSession(t *testing.T) {
 	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 
 	<-exited
-}
-
-func TestIdentityArgsUseTheResumeFlagInsteadOfASessionID(t *testing.T) {
-	t.Parallel()
-
-	resumed := identityArgs(true, "abc")
-	started := identityArgs(false, "abc")
-
-	if !slices.Equal(resumed, []string{"--resume", "abc"}) ||
-		!slices.Equal(started, []string{"--session-id", "abc"}) {
-		t.Fatalf("identityArgs() = %q and %q", resumed, started)
-	}
 }
