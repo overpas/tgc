@@ -16,6 +16,8 @@ import (
 
 const (
 	threadBase     = 500
+	methodDelete   = "deleteForumTopic"
+	methodAction   = "sendChatAction"
 	keyMessageID   = "message_id"
 	keyChatID      = "chat_id"
 	keyText        = "text"
@@ -156,18 +158,27 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 
 	var result any = true
 
+	thread, _ := params[keyThread].(float64)
+	threadGone := f.deleted[int(thread)]
+
+	if method == methodDelete {
+		threadGone = threadGone || int(thread) <= threadBase || int(thread) > f.nextThread
+	}
+
+	threadCall := method == methodSend || method == methodAction || method == methodDelete
+
+	if threadGone && threadCall {
+		f.mutex.Unlock()
+		res.WriteHeader(http.StatusBadRequest)
+		_, _ = res.Write([]byte(
+			`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
+		))
+
+		return
+	}
+
 	switch method {
 	case methodSend:
-		if thread, _ := params[keyThread].(float64); f.deleted[int(thread)] {
-			f.mutex.Unlock()
-			res.WriteHeader(http.StatusBadRequest)
-			_, _ = res.Write([]byte(
-				`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
-			))
-
-			return
-		}
-
 		f.nextMessage++
 		result = map[string]any{keyMessageID: f.nextMessage}
 	case methodEdit:
@@ -195,28 +206,7 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 
 		f.nextThread++
 		result = map[string]any{"message_thread_id": f.nextThread, "name": params["name"]}
-	case "sendChatAction", "editForumTopic":
-		if thread, _ := params[keyThread].(float64); f.deleted[int(thread)] {
-			f.mutex.Unlock()
-			res.WriteHeader(http.StatusBadRequest)
-			_, _ = res.Write([]byte(
-				`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
-			))
-
-			return
-		}
-	case "deleteForumTopic":
-		thread, _ := params[keyThread].(float64)
-		if f.deleted[int(thread)] || int(thread) <= threadBase || int(thread) > f.nextThread {
-			f.mutex.Unlock()
-			res.WriteHeader(http.StatusBadRequest)
-			_, _ = res.Write([]byte(
-				`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
-			))
-
-			return
-		}
-
+	case methodDelete:
 		f.deleted[int(thread)] = true
 	case "getMe":
 		result = map[string]any{"id": 1, "username": "tgc_bot"}

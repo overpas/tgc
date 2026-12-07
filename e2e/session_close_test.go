@@ -123,7 +123,7 @@ func TestCloseAndStopEndEachOpenSession(t *testing.T) {
 	waitErr := tgc.Wait()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return call.Text() == "tgc stopped. Write here to continue this session." &&
+		return call.Text() == textPaused &&
 			call.Thread() == 502
 	})
 

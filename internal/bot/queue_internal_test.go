@@ -1209,7 +1209,7 @@ func TestQueueReportsAGoneChatToTheCallerOfADeletionOnly(t *testing.T) {
 	}
 }
 
-func TestQueueSendsALongSessionListAsMoreThanOneMessage(t *testing.T) {
+func TestQueueSplitsALongMarkdownTextWithLinksAndKeepsEachLink(t *testing.T) {
 	t.Parallel()
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
@@ -1219,7 +1219,7 @@ func TestQueueSendsALongSessionListAsMoreThanOneMessage(t *testing.T) {
 	lines := make([]string, 0, 200)
 	for index := range 200 {
 		lines = append(lines, fmt.Sprintf(
-			"[Session number %d](https://t.me/c/1/%d) · Ready · 3 min", index, index,
+			"[Item number %d](https://t.me/c/1/%d) and some words", index, index,
 		))
 	}
 
