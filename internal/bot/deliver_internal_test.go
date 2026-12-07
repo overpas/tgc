@@ -145,3 +145,63 @@ func TestRequestReturnsTheWaitOfTooManyRequestsWhenQueued(t *testing.T) {
 		t.Fatalf("deliver() error = %v, want a wait of 4s", err)
 	}
 }
+
+const answerSent = "sent"
+
+func TestProbeTopicRepliesToAMissingMessageAndReadsEachAnswer(t *testing.T) {
+	t.Parallel()
+
+	answers := map[string]string{
+		"live": `{"ok":false,"error_code":400,` +
+			`"description":"Bad Request: message to be replied not found"}`,
+		"gone": `{"ok":false,"error_code":400,` +
+			`"description":"Bad Request: message thread not found"}`,
+		answerSent: `{"ok":true,"result":{"message_id":7}}`,
+	}
+
+	var mutex sync.Mutex
+
+	var body map[string]any
+
+	answer := "live"
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		_ = json.Unmarshal(data, &body)
+
+		if answer != answerSent {
+			res.WriteHeader(http.StatusBadRequest)
+		}
+
+		_, _ = io.WriteString(res, answers[answer])
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	live := client.probeTopic(t.Context(), -1001, 5)
+
+	mutex.Lock()
+	reply, _ := body["reply_parameters"].(map[string]any)
+	sentBody := body
+	answer = "gone"
+	mutex.Unlock()
+
+	gone := client.probeTopic(t.Context(), -1001, 5)
+
+	mutex.Lock()
+	answer = answerSent
+	mutex.Unlock()
+
+	posted := client.probeTopic(t.Context(), -1001, 5)
+
+	if live != nil || !errors.Is(gone, ErrTopicGone) || !errors.Is(posted, ErrProbePosted) ||
+		reply["message_id"] != float64(probeReplyID) || reply["allow_sending_without_reply"] != false ||
+		sentBody["disable_notification"] != true || sentBody["message_thread_id"] != float64(5) {
+		t.Fatalf("probes = %v, %v, %v with body %v", live, gone, posted, sentBody)
+	}
+}

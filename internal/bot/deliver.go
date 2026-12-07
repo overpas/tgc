@@ -12,7 +12,8 @@ const (
 	methodEdit        = "editMessageText"
 	methodClose       = "closeForumTopic"
 	methodDelete      = "deleteForumTopic"
-	methodAction      = "sendChatAction"
+	repliedMissing    = "message to be replied not found"
+	probeReplyID      = 2147480000
 	parseFailure      = "can't parse entities"
 	notModifiedAnswer = "message is not modified"
 )
@@ -42,8 +43,25 @@ func (c *Client) deleteTopic(ctx context.Context, chatID, threadID int64) error 
 }
 
 func (c *Client) probeTopic(ctx context.Context, chatID, threadID int64) error {
-	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, "action": "typing"}
-	_, err := c.request(ctx, methodAction, params, callTimeout, retryQueued)
+	params := map[string]any{
+		keyChatID:              chatID,
+		keyThreadID:            threadID,
+		keyText:                "probe",
+		"disable_notification": true,
+		"reply_parameters": map[string]any{
+			"message_id":                  probeReplyID,
+			"allow_sending_without_reply": false,
+		},
+	}
+
+	_, err := c.request(ctx, methodSend, params, callTimeout, retryQueued)
+
+	switch {
+	case err == nil:
+		return ErrProbePosted
+	case refusedWith(err, repliedMissing):
+		return nil
+	}
 
 	return err
 }

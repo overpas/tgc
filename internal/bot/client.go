@@ -27,6 +27,7 @@ const (
 var (
 	ErrChatGone     = errors.New("the chat of the topic is gone or the bot is not in it")
 	ErrTopicGone    = errors.New("the topic is gone")
+	ErrProbePosted  = errors.New("the probe of a topic posted a message")
 	ErrTokenRefused = errors.New("telegram refuses the bot token")
 	ErrUpdatesTaken = errors.New("another client reads the updates of this bot")
 )

@@ -98,7 +98,7 @@ type item struct {
 }
 
 func (i *item) outsideWindow() bool {
-	return i.kind == kindCloseTopic || i.kind == kindDeleteTopic
+	return i.kind == kindCloseTopic || i.kind == kindDeleteTopic || i.kind == kindProbeTopic
 }
 
 func (i *item) singleCall() bool {
@@ -182,10 +182,10 @@ func (c *chatQueue) eligible(next *item) bool {
 	switch {
 	case next.sending:
 		return false
-	case next.outsideWindow():
-		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
 	case next.level == levelProbe:
 		return c.noneWaiting(levelPermission, levelMessage, levelProgress)
+	case next.outsideWindow():
+		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
 	}
 
 	return true
@@ -206,12 +206,9 @@ func (c *chatQueue) readyAt(next *item, now time.Time) time.Time {
 
 	limit := windowSize
 
-	switch next.level {
-	case levelProgress:
+	if next.level == levelProgress {
 		limit -= progressReserve
 		ready = later(ready, next.progress.lastCall.Add(progressGap))
-	case levelProbe:
-		limit -= progressReserve
 	}
 
 	return later(ready, c.windowReady(limit, now))

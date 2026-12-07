@@ -120,6 +120,10 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 		l.forget(id)
 	case errors.Is(err, bot.ErrChatGone):
 		l.dropChat(chatID)
+	case errors.Is(err, bot.ErrProbePosted) && !l.probePosted:
+		l.probePosted = true
+
+		l.reportf("The probe of a paused topic posted a message: %v", err)
 	}
 }
 

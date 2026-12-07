@@ -991,7 +991,7 @@ func TestQueueDeletesTopicsBehindMessagesAndWaitsButNotBehindTheWindow(t *testin
 	}
 }
 
-func TestQueueCountsTopicProbesInTheWindowAndHoldsThemForATelegramWait(t *testing.T) {
+func TestQueueKeepsTopicProbesOutsideTheWindowAndHoldsThemForATelegramWait(t *testing.T) {
 	t.Parallel()
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
@@ -1009,20 +1009,13 @@ func TestQueueCountsTopicProbesInTheWindowAndHoldsThemForATelegramWait(t *testin
 	first := queue.process(t.Context())
 	afterWait := len(sent.texts())
 
-	timeSource.Advance(time.Minute)
+	timeSource.Advance(2 * time.Second)
 
 	second := queue.process(t.Context())
-	inWindow := len(sent.texts())
 
-	timeSource.Advance(time.Minute)
-
-	third := queue.process(t.Context())
-
-	if first != 2*time.Second || afterWait != 1 || second != time.Minute || inWindow != 16 ||
-		third != 0 || len(sent.texts()) != 26 {
-		t.Fatalf("waits %v, %v, %v and calls %d, %d, %d, want a Telegram wait after the first call, "+
-			"15 calls in the window, a wait of 1m and the last 10",
-			first, second, third, afterWait, inWindow, len(sent.texts()))
+	if first != 2*time.Second || afterWait != 1 || second != 0 || len(sent.texts()) != 26 {
+		t.Fatalf("waits %v, %v and calls %d, %d, want a Telegram wait after the first call and "+
+			"then all probes with no window wait", first, second, afterWait, len(sent.texts()))
 	}
 }
 
@@ -1051,8 +1044,8 @@ func TestQueueSendsAMessageBeforeTheProbesQueuedAheadOfIt(t *testing.T) {
 
 	texts := sent.texts()
 
-	if len(texts) != 15 || texts[0] != textMessage || texts[1] != textProbe {
-		t.Fatalf("sent %q, want the message first and then 14 probes", texts)
+	if len(texts) != 31 || texts[0] != textMessage || texts[1] != textProbe {
+		t.Fatalf("sent %q, want the message first and then 30 probes", texts)
 	}
 }
 

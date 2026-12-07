@@ -17,7 +17,6 @@ import (
 const (
 	threadBase     = 500
 	methodDelete   = "deleteForumTopic"
-	methodAction   = "sendChatAction"
 	keyMessageID   = "message_id"
 	keyChatID      = "chat_id"
 	keyText        = "text"
@@ -165,9 +164,7 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		threadGone = threadGone || int(thread) <= threadBase || int(thread) > f.nextThread
 	}
 
-	threadCall := method == methodSend || method == methodAction || method == methodDelete
-
-	if threadGone && threadCall {
+	if threadGone && (method == methodSend || method == methodDelete) {
 		f.mutex.Unlock()
 		res.WriteHeader(http.StatusBadRequest)
 		_, _ = res.Write([]byte(
@@ -179,6 +176,16 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 
 	switch method {
 	case methodSend:
+		if f.unknownReply(params) {
+			f.mutex.Unlock()
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = res.Write([]byte(
+				`{"ok":false,"error_code":400,"description":"Bad Request: message to be replied not found"}`,
+			))
+
+			return
+		}
+
 		f.nextMessage++
 		result = map[string]any{keyMessageID: f.nextMessage}
 	case methodEdit:
@@ -311,6 +318,14 @@ func (f *fakeBotAPI) WaitCall(
 	t.Fatalf("no %s call matched; calls so far: %+v", method, f.Calls(method))
 
 	return fakeCall{Method: "", Params: nil}
+}
+
+func (f *fakeBotAPI) unknownReply(params map[string]any) bool {
+	reply, _ := params["reply_parameters"].(map[string]any)
+	replyID, _ := reply[keyMessageID].(float64)
+	allowed, _ := reply["allow_sending_without_reply"].(bool)
+
+	return reply != nil && replyID != 0 && int(replyID) > f.nextMessage && !allowed
 }
 
 func (f *fakeBotAPI) serveUpdates(res http.ResponseWriter, params map[string]any) {

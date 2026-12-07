@@ -87,6 +87,7 @@ type loop struct {
 	unconfirmed   []pendingPause
 	probing       map[string]bool
 	probeNext     int
+	probePosted   bool
 	quit          chan struct{}
 	forwarders    sync.WaitGroup
 	sends         *bot.SendQueue
@@ -118,6 +119,7 @@ func newLoop(options Options) *loop {
 		unconfirmed:   nil,
 		probing:       map[string]bool{},
 		probeNext:     0,
+		probePosted:   false,
 		quit:          make(chan struct{}),
 		forwarders:    sync.WaitGroup{},
 		sends:         nil,
