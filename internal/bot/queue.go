@@ -238,6 +238,7 @@ type SendQueue struct {
 	closeOnce sync.Once
 	report    func(error)
 	after     []func()
+	gone      func(chatID, threadID int64)
 }
 
 func NewSendQueue(client *Client, report func(error)) *SendQueue {
@@ -249,6 +250,7 @@ func newSendQueue(send sender, timeSource clock, report func(error)) *SendQueue 
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
 		closeOnce: sync.Once{}, report: report, after: nil,
+		gone: nil,
 	}
 }
 
@@ -375,6 +377,10 @@ func (q *SendQueue) Update(
 	progress.pending = queued
 
 	q.add(queued)
+}
+
+func (q *SendQueue) OnTopicGone(gone func(chatID, threadID int64)) {
+	q.gone = gone
 }
 
 func (q *SendQueue) Close() {
@@ -650,6 +656,19 @@ func (q *SendQueue) settle(
 	}
 }
 
+func (q *SendQueue) reportFailure(done *item, err error) {
+	switch {
+	case !errors.Is(err, ErrTopicGone):
+		q.report(err)
+	case done.finished == nil && q.gone != nil:
+		chatID, threadID := done.chatID, done.threadID
+
+		q.after = append(q.after, func() { q.gone(chatID, threadID) })
+	case done.finished == nil:
+		q.report(err)
+	}
+}
+
 func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err error) {
 	chat.remove(done)
 
@@ -658,9 +677,7 @@ func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err err
 	}
 
 	if err != nil {
-		if done.finished == nil || !errors.Is(err, ErrTopicGone) {
-			q.report(err)
-		}
+		q.reportFailure(done, err)
 
 		return
 	}

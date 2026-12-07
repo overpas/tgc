@@ -116,16 +116,16 @@ func TestCloseAndStopEndEachOpenSession(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "hello again")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.Contains(call.Text(), "not running") && strings.Contains(call.Text(), "/new")
+		return strings.Contains(call.Text(), "ended") && strings.Contains(call.Text(), "/new")
 	})
 
 	err = tgc.Process.Signal(os.Interrupt)
 	waitErr := tgc.Wait()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.Contains(call.Text(), "claude --resume") && call.Thread() == 502
+		return call.Text() == "tgc stopped. Write here to continue this session." &&
+			call.Thread() == 502
 	})
-	bot.WaitCall(t, "closeForumTopic", func(call fakeCall) bool { return call.Thread() == 502 })
 
 	sessionID := regexp.MustCompile(`--resume ([0-9a-f-]{36})`).FindStringSubmatch(note.Text())
 	logData, logErr := root.ReadFile("claude.log")
@@ -139,8 +139,8 @@ func TestCloseAndStopEndEachOpenSession(t *testing.T) {
 	if !strings.Contains(note.Text(), "cd '"+project+"'") || waitErr != nil ||
 		!strings.Contains(string(output), "tgc runs.") ||
 		!strings.Contains(string(output), "Main chat: https://t.me/tgc_") ||
-		!strings.Contains(string(output), "tgc stopped.") || len(bot.Calls("closeForumTopic")) != 2 {
-		t.Fatalf("tgc ended with %v after %d closes:\n%s",
+		!strings.Contains(string(output), "tgc stopped.") || len(bot.Calls("closeForumTopic")) != 1 {
+		t.Fatalf("tgc ended with %v after %d closes, want only the close of the ended session:\n%s",
 			waitErr, len(bot.Calls("closeForumTopic")), output)
 	}
 }

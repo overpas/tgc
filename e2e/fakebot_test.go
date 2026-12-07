@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +28,8 @@ const (
 	modeHTML     = "HTML"
 	textStopped  = "Stopped."
 	textModePlan = "Mode: Plan."
+	textPaused   = "tgc stopped. Write here to continue this session."
+	textHello    = "You said: hello"
 )
 
 type fakeCall struct {
@@ -42,6 +46,16 @@ func (c fakeCall) Text() string {
 	text, _ := c.Params[keyText].(string)
 
 	return text
+}
+
+func (c fakeCall) ButtonData(text string) string {
+	for _, row := range c.Buttons() {
+		if row[0].Text == text {
+			return row[0].Data
+		}
+	}
+
+	return ""
 }
 
 func (c fakeCall) Thread() int {
@@ -86,6 +100,7 @@ type fakeBotAPI struct {
 	nextUpdate  int
 	nextMessage int
 	nextThread  int
+	deleted     map[int]bool
 
 	refuseToken bool
 	goneChat    int
@@ -101,6 +116,7 @@ func newFakeBotAPI() *fakeBotAPI {
 		nextUpdate:  1,
 		nextMessage: 100,
 		nextThread:  500,
+		deleted:     map[int]bool{},
 
 		refuseToken: false,
 		goneChat:    0,
@@ -141,6 +157,16 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 
 	switch method {
 	case methodSend:
+		if thread, _ := params[keyThread].(float64); f.deleted[int(thread)] {
+			f.mutex.Unlock()
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = res.Write([]byte(
+				`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
+			))
+
+			return
+		}
+
 		f.nextMessage++
 		result = map[string]any{keyMessageID: f.nextMessage}
 	case methodEdit:
@@ -168,6 +194,19 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 
 		f.nextThread++
 		result = map[string]any{"message_thread_id": f.nextThread, "name": params["name"]}
+	case "deleteForumTopic":
+		thread, _ := params[keyThread].(float64)
+		if f.deleted[int(thread)] || int(thread) <= 500 || int(thread) > f.nextThread {
+			f.mutex.Unlock()
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = res.Write([]byte(
+				`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
+			))
+
+			return
+		}
+
+		f.deleted[int(thread)] = true
 	case "getMe":
 		result = map[string]any{"id": 1, "username": "tgc_bot"}
 	}
@@ -192,6 +231,13 @@ func (f *fakeBotAPI) Sequence() []fakeCall {
 	defer f.mutex.Unlock()
 
 	return append([]fakeCall(nil), f.calls...)
+}
+
+func (f *fakeBotAPI) ForgetTopic(threadID int) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.deleted[threadID] = true
 }
 
 func (f *fakeBotAPI) DeleteChat(chatID int) {
@@ -266,6 +312,43 @@ func (f *fakeBotAPI) WaitCall(
 	return fakeCall{Method: "", Params: nil}
 }
 
+func (f *fakeBotAPI) WaitSent(t *testing.T, thread int, text string) fakeCall {
+	t.Helper()
+
+	return f.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == thread && call.Text() == text
+	})
+}
+
+func (f *fakeBotAPI) WaitSentWith(t *testing.T, thread int, fragment string) fakeCall {
+	t.Helper()
+
+	return f.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == thread && strings.Contains(call.Text(), fragment)
+	})
+}
+
+func (f *fakeBotAPI) WaitThreadCall(t *testing.T, method string, thread int) fakeCall {
+	t.Helper()
+
+	return f.WaitCall(t, method, func(call fakeCall) bool { return call.Thread() == thread })
+}
+
+func (f *fakeBotAPI) WaitPicker(t *testing.T) fakeCall {
+	t.Helper()
+
+	return f.WaitCall(t, methodSend, func(call fakeCall) bool { return len(call.Buttons()) > 0 })
+}
+
+func (f *fakeBotAPI) WaitStarted(t *testing.T, thread int) {
+	t.Helper()
+
+	f.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/") &&
+			strings.HasSuffix(call.Text(), "/"+strconv.Itoa(thread))
+	})
+}
+
 func (f *fakeBotAPI) serveUpdates(res http.ResponseWriter, params map[string]any) {
 	if f.refuseToken {
 		res.WriteHeader(http.StatusUnauthorized)
@@ -281,6 +364,12 @@ func (f *fakeBotAPI) serveUpdates(res http.ResponseWriter, params map[string]any
 		f.mutex.Lock()
 
 		var ready []map[string]any
+
+		f.updates = slices.DeleteFunc(f.updates, func(update map[string]any) bool {
+			id, _ := update["update_id"].(int)
+
+			return float64(id) < offset
+		})
 
 		for _, update := range f.updates {
 			if id, _ := update["update_id"].(int); float64(id) >= offset {

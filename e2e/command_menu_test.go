@@ -129,8 +129,9 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 		return call.Chat() == group && call.Text() == "/mode works only in a session topic."
 	})
 
-	if !reflect.DeepEqual(names, []string{"stop", "mode", "model", "effort", "close"}) ||
-		general.Thread() != 0 {
-		t.Fatalf("menu = %v, want the four new commands next to close", names)
+	want := []string{"stop", "mode", "model", "effort", "close", "new", "list"}
+
+	if !reflect.DeepEqual(names, want) || general.Thread() != 0 {
+		t.Fatalf("menu = %v, want the commands of a topic, then new and list", names)
 	}
 }

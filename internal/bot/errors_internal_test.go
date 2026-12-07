@@ -58,7 +58,7 @@ func TestAPIErrorMatchesSentinels(t *testing.T) {
 		},
 		{
 			name:   "message thread not found",
-			err:    &apiError{code: 400, description: "Bad Request: message thread not found"},
+			err:    &apiError{code: 400, description: textThreadGone},
 			target: ErrTopicGone,
 			want:   true,
 		},

@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -19,6 +21,10 @@ const (
 	shutdownTimeout = 30 * time.Second
 	inboxSize       = 64
 	keyTokenLength  = 6
+	deleteCheck     = time.Minute
+	pausedText      = "tgc stopped. Write here to continue this session."
+	tgcStoppedText  = "Not answered: tgc stopped."
+	crashedProgress = "Stopped: tgc stopped."
 )
 
 type projectAccount interface {
@@ -43,7 +49,9 @@ type topicKey struct {
 
 type liveSession struct {
 	key     topicKey
+	id      string
 	folder  string
+	changed time.Time
 	session *owned.Session
 	named   bool
 	busy    bool
@@ -66,6 +74,17 @@ type sessionEvent struct {
 	event owned.Event
 }
 
+type progressSent struct {
+	key       topicKey
+	turn      *turn
+	messageID int64
+}
+
+type deletion struct {
+	id  string
+	err error
+}
+
 type loop struct {
 	options       Options
 	state         store.State
@@ -77,6 +96,10 @@ type loop struct {
 	lastButtonKey int
 	keyToken      string
 	inbox         chan sessionEvent
+	progressIDs   chan progressSent
+	deletions     chan deletion
+	goneTopics    chan topicKey
+	deleting      map[string]bool
 	quit          chan struct{}
 	forwarders    sync.WaitGroup
 	sends         *bot.SendQueue
@@ -90,8 +113,8 @@ func (l *loop) newButtonKey() (string, int) {
 	return l.keyToken + strconv.Itoa(l.lastButtonKey), l.lastButtonKey
 }
 
-func Run(ctx context.Context, options Options) error {
-	current := &loop{
+func newLoop(options Options) *loop {
+	return &loop{
 		options:       options,
 		state:         options.State,
 		live:          map[topicKey]*liveSession{},
@@ -102,15 +125,30 @@ func Run(ctx context.Context, options Options) error {
 		lastButtonKey: 0,
 		keyToken:      rand.Text()[:keyTokenLength],
 		inbox:         make(chan sessionEvent, inboxSize),
+		progressIDs:   make(chan progressSent, inboxSize),
+		deletions:     make(chan deletion, inboxSize),
+		goneTopics:    make(chan topicKey, inboxSize),
+		deleting:      map[string]bool{},
 		quit:          make(chan struct{}),
 		forwarders:    sync.WaitGroup{},
 		sends:         nil,
 		reporting:     sync.Mutex{},
 		sending:       sync.WaitGroup{},
 	}
+}
+
+func Run(ctx context.Context, options Options) error {
+	current := newLoop(options)
 
 	current.sends = bot.NewSendQueue(options.Bot, func(err error) {
 		current.reportf("Cannot send a message: %v", err)
+	})
+
+	current.sends.OnTopicGone(func(chatID, threadID int64) {
+		select {
+		case current.goneTopics <- topicKey{chatID: chatID, threadID: threadID}:
+		case <-current.quit:
+		}
 	})
 
 	sendCtx, stopSending := context.WithCancel(context.WithoutCancel(ctx))
@@ -119,6 +157,11 @@ func Run(ctx context.Context, options Options) error {
 	current.sending.Go(func() { current.sends.Run(sendCtx) })
 
 	current.setCommands(ctx)
+	current.recoverSessions(ctx)
+	current.deleteDue()
+
+	ticker := time.NewTicker(deleteCheck)
+	defer ticker.Stop()
 
 	updates := make(chan []bot.Update)
 	fatal := make(chan error, 1)
@@ -135,6 +178,14 @@ func Run(ctx context.Context, options Options) error {
 			}
 		case event := <-current.inbox:
 			current.handleSessionEvent(event)
+		case sent := <-current.progressIDs:
+			current.recordProgress(sent)
+		case done := <-current.deletions:
+			current.finishDeletion(done)
+		case key := <-current.goneTopics:
+			current.dropTopic(key)
+		case <-ticker.C:
+			current.deleteDue()
 		case err := <-fatal:
 			current.shutdown(ctx, stopSending)
 			pollers.Wait()
@@ -184,8 +235,8 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 
 	stopping.Wait()
 
-	for _, live := range l.live {
-		l.finishSession(live, "Session ended.")
+	for _, live := range slices.Collect(maps.Values(l.live)) {
+		l.pauseSession(live)
 	}
 
 	close(l.quit)
@@ -207,13 +258,14 @@ func (l *loop) reportf(format string, args ...any) {
 
 func (l *loop) setCommands(ctx context.Context) {
 	err := l.options.Bot.SetCommands(ctx, "all_private_chats", [][2]string{
-		{"new", "Start a session in a recent project"},
+		{commandNew, "Start a session in a recent project"},
+		{commandList, "List the sessions with their state"},
 	})
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)
 	}
 
-	err = l.options.Bot.SetCommands(ctx, "all_group_chats", topicCommands())
+	err = l.options.Bot.SetCommands(ctx, "all_group_chats", groupCommands())
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)
 	}

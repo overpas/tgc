@@ -14,6 +14,7 @@ const (
 	slowDelay    = 1500 * time.Millisecond
 	gapDelay     = 3200 * time.Millisecond
 	shortDelay   = 300 * time.Millisecond
+	leftoverWait = time.Minute
 	longLines    = 300
 	logMode      = 0o600
 	exitEarly    = 3
@@ -119,7 +120,9 @@ func main() {
 	}
 
 	folder, _ := os.Getwd()
-	instance.record(map[string]any{keyEvent: "args", "args": os.Args[1:], "cwd": folder})
+	instance.record(map[string]any{
+		keyEvent: "args", "args": os.Args[1:], "cwd": folder, "pid": os.Getpid(),
+	})
 
 	os.Exit(instance.serve())
 }
@@ -262,8 +265,9 @@ func (f *fake) run(text string) outcome {
 
 		result, interrupted = f.askBash()
 	case strings.Contains(text, "steps and pause"):
-		f.step("Read", map[string]any{keyFilePath: f.mainFile()})
-		time.Sleep(slowDelay)
+		f.stepAndWait(slowDelay)
+	case strings.Contains(text, "keep working"):
+		f.stepAndWait(leftoverWait)
 	case strings.Contains(text, "block the default mode"):
 		f.blockDefault = true
 	case strings.Contains(text, "ask one question"):
@@ -279,6 +283,11 @@ func (f *fake) run(text string) outcome {
 	}
 
 	return outcome{result: result, failed: failed, interrupted: interrupted, exit: false}
+}
+
+func (f *fake) stepAndWait(wait time.Duration) {
+	f.step("Read", map[string]any{keyFilePath: f.mainFile()})
+	time.Sleep(wait)
 }
 
 func (f *fake) finish(result string, failed, interrupted bool) {

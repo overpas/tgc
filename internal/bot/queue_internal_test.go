@@ -22,6 +22,7 @@ const (
 	textDelete     = "delete the topic"
 	textTwo        = "two"
 	textProgress   = "progress"
+	textThreadGone = "Bad Request: message thread not found"
 )
 
 var errRefused = errors.New("refused")
@@ -982,7 +983,7 @@ func TestQueueReportsAGoneTopicToTheCallerAndNotToTheErrorReport(t *testing.T) {
 	var reported []error
 
 	queue := newSendQueue(sent, timeSource, func(err error) { reported = append(reported, err) })
-	sent.failures[0] = &apiError{code: 400, description: "Bad Request: message thread not found"}
+	sent.failures[0] = &apiError{code: 400, description: textThreadGone}
 	sent.failures[1] = &apiError{code: 400, description: "Bad Request: not enough rights"}
 
 	var outcomes []error
@@ -1043,5 +1044,28 @@ func TestQueueEditsAMessageByItsID(t *testing.T) {
 	if len(sent.calls) != 1 || sent.calls[0].messageID != 77 || sent.calls[0].text != "Stopped" ||
 		sent.calls[0].chatID != 1 {
 		t.Fatalf("calls = %+v, want one edit of message 77", sent.calls)
+	}
+}
+
+func TestQueueTellsWhenAMessageGoesToATopicThatIsGone(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+
+	var reported []error
+
+	queue := newSendQueue(sent, timeSource, func(err error) { reported = append(reported, err) })
+	sent.failures[0] = &apiError{code: 400, description: textThreadGone}
+
+	var gone [][2]int64
+
+	queue.OnTopicGone(func(chatID, threadID int64) { gone = append(gone, [2]int64{chatID, threadID}) })
+
+	_ = queue.enqueue(newItem(5, 9, []string{textMessage}, levelMessage))
+	queue.process(t.Context())
+
+	if len(gone) != 1 || gone[0] != [2]int64{5, 9} || len(reported) != 0 {
+		t.Fatalf("gone topics = %v and reports = %v, want the topic once and no report", gone, reported)
 	}
 }
