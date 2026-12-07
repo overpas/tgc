@@ -34,11 +34,11 @@ type pendingQuestion struct {
 }
 
 func newPendingQuestion(
-	live *liveSession, key, requestID string, questions []owned.Question,
+	live *liveSession, key string, number int, requestID string, questions []owned.Question,
 ) *pendingQuestion {
 	asked := &pendingQuestion{
 		live: live, requestID: requestID, key: key, receipt: nil, questions: questions,
-		given: make([][]string, len(questions)), marked: nil, index: 0, number: 0,
+		given: make([][]string, len(questions)), marked: nil, index: 0, number: number,
 	}
 	asked.resetMarks()
 
@@ -60,9 +60,7 @@ func (q *pendingQuestion) text(outcome string) string {
 }
 
 func (q *pendingQuestion) textAt(outcome string, shown int) string {
-	text := q.render(outcome, shown, func(description string) string {
-		return bot.Shorten(description, len(description))
-	})
+	text := q.render(outcome, shown, bot.FoldSpace)
 	if bot.FitsOneMessage(text) {
 		return text
 	}
@@ -176,8 +174,8 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 		return
 	}
 
-	asked := newPendingQuestion(live, l.newButtonKey(), event.Request.ID, event.Questions)
-	asked.number = l.nextRequest
+	key, number := l.newButtonKey()
+	asked := newPendingQuestion(live, key, number, event.Request.ID, event.Questions)
 
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: asked.text(""),
@@ -231,7 +229,7 @@ func (l *loop) tapQuestion(ctx context.Context, callback bot.Callback) {
 	parts := strings.Split(strings.TrimPrefix(callback.Data, questionPrefix), ":")
 
 	asked, found := l.questions[parts[0]]
-	if !found || len(parts) != questionFields {
+	if !found || len(parts) != questionFields || asked.live.key.chatID != callback.ChatID {
 		l.answer(ctx, callback.ID, questionClosed)
 
 		return
@@ -275,10 +273,6 @@ func (l *loop) tapQuestion(ctx context.Context, callback bot.Callback) {
 
 	asked.marked[option] = !asked.marked[option]
 	l.showQuestion(asked, "")
-}
-
-func (l *loop) answerQuestionText(asked *pendingQuestion, text string) {
-	l.commitAnswer(asked, []string{text})
 }
 
 func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {

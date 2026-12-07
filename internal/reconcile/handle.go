@@ -101,12 +101,12 @@ func (l *loop) handleTopicMessage(
 
 func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text string) {
 	if asked := oldestQuestion(l.questions, live); asked != nil {
-		l.answerQuestionText(asked, text)
+		l.commitAnswer(asked, []string{text})
 
 		return
 	}
 
-	if asked := l.oldestPlan(live); asked != nil {
+	if asked := oldestPlan(l.plans, live); asked != nil {
 		l.revisePlan(asked, text, notApproved)
 
 		return

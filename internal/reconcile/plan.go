@@ -27,20 +27,19 @@ type pendingPlan struct {
 	requestID string
 	key       string
 	receipt   *bot.Receipt
-	modeLabel string
 	number    int
 }
 
-func (p *pendingPlan) approvedNote() string {
-	if p.modeLabel == "" {
+func approvedNote(modeLabel string) string {
+	if modeLabel == "" {
 		return approvedPrefix
 	}
 
-	return approvedPrefix + " Mode: " + p.modeLabel + "."
+	return approvedPrefix + " Mode: " + modeLabel + "."
 }
 
 func (l *loop) askPlan(live *liveSession, event owned.Event) {
-	key := l.newButtonKey()
+	key, number := l.newButtonKey()
 
 	rows := [][]bot.Button{{
 		{Text: approveButton, Data: planPrefix + key + ":" + approveData},
@@ -59,14 +58,14 @@ func (l *loop) askPlan(live *liveSession, event owned.Event) {
 
 	l.plans[key] = &pendingPlan{
 		live: live, requestID: event.Request.ID, key: key, receipt: receipt,
-		modeLabel: event.ModeLabel, number: l.nextRequest,
+		number: number,
 	}
 }
 
-func (l *loop) oldestPlan(live *liveSession) *pendingPlan {
+func oldestPlan(plans map[string]*pendingPlan, live *liveSession) *pendingPlan {
 	var oldest *pendingPlan
 
-	for _, asked := range l.plans {
+	for _, asked := range plans {
 		if asked.live == live && (oldest == nil || asked.number < oldest.number) {
 			oldest = asked
 		}
@@ -88,7 +87,7 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 	key, choice, _ := strings.Cut(strings.TrimPrefix(callback.Data, planPrefix), ":")
 
 	asked, found := l.plans[key]
-	if !found {
+	if !found || asked.live.key.chatID != callback.ChatID {
 		l.answer(ctx, callback.ID, planClosed)
 
 		return
@@ -120,11 +119,7 @@ func (l *loop) approvePlan(asked *pendingPlan) bool {
 		return false
 	}
 
-	if label != "" {
-		asked.modeLabel = label
-	}
-
-	l.settlePlan(asked, asked.approvedNote())
+	l.settlePlan(asked, approvedNote(label))
 
 	return true
 }

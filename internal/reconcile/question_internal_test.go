@@ -18,7 +18,7 @@ const (
 func TestQuestionTextShowsTheNumberTheOptionsAndTheAnsweredLines(t *testing.T) {
 	t.Parallel()
 
-	asked := newPendingQuestion(nil, "7", "r1", []owned.Question{
+	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{
 		{
 			Header: "Color", Text: "Which color?", Multi: false,
 			Options: []owned.Option{{Label: optionRed, Description: "Warm"}},
@@ -57,7 +57,7 @@ func TestQuestionTextShowsTheNumberTheOptionsAndTheAnsweredLines(t *testing.T) {
 func TestQuestionTextOfASingleQuestionHasNoNumber(t *testing.T) {
 	t.Parallel()
 
-	asked := newPendingQuestion(nil, "7", "r1", []owned.Question{{
+	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{{
 		Header: "Color", Text: "Which color?", Multi: false,
 		Options: []owned.Option{{Label: optionRed, Description: "Warm"}},
 	}})
@@ -77,7 +77,7 @@ func TestQuestionTextCutsLongDescriptionsToFitOneMessage(t *testing.T) {
 		})
 	}
 
-	asked := newPendingQuestion(nil, "7", "r1", []owned.Question{{
+	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{{
 		Header: "Choice", Text: "Which?", Multi: false, Options: options,
 	}})
 
@@ -92,7 +92,7 @@ func TestQuestionTextCutsLongDescriptionsToFitOneMessage(t *testing.T) {
 func TestQuestionRowsMarkTheChosenOptionsAndAddDoneForMoreThanOneChoice(t *testing.T) {
 	t.Parallel()
 
-	asked := newPendingQuestion(nil, "7", "r1", []owned.Question{{
+	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{{
 		Header: "Fruit", Text: "Which fruits?", Multi: true,
 		Options: []owned.Option{
 			{Label: optionApple, Description: ""}, {Label: optionPlum, Description: ""},
@@ -117,10 +117,9 @@ func TestOldestQuestionOfASessionStaysWhenANewerOneCloses(t *testing.T) {
 
 	first := new(liveSession)
 	other := new(liveSession)
-	older := newPendingQuestion(first, "3", "r3", nil)
-	newer := newPendingQuestion(first, "5", "r5", nil)
-	foreign := newPendingQuestion(other, "1", "r1", nil)
-	older.number, newer.number, foreign.number = 3, 5, 1
+	older := newPendingQuestion(first, "3", 3, "r3", nil)
+	newer := newPendingQuestion(first, "5", 5, "r5", nil)
+	foreign := newPendingQuestion(other, "1", 1, "r1", nil)
 	questions := map[string]*pendingQuestion{"3": older, "5": newer, "1": foreign}
 
 	before := oldestQuestion(questions, first)

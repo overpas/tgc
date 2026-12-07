@@ -15,6 +15,7 @@ const (
 	modeRowSize        = 2
 	choiceRowSize      = 3
 	pickerGoneText     = "The session is not running."
+	pickerUsedText     = "This choice is no longer open."
 	commandMode        = "mode"
 	commandModel       = "model"
 	commandEffort      = "effort"
@@ -26,6 +27,7 @@ type picker struct {
 	setting owned.Setting
 	keys    []string
 	receipt *bot.Receipt
+	used    bool
 }
 
 func settingOf(command string) (owned.Setting, bool) {
@@ -89,7 +91,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 		return
 	}
 
-	key := l.newButtonKey()
+	key, _ := l.newButtonKey()
 	text, rows, keys := pickerMarkup(setting, key, state)
 
 	receipt, err := l.sends.Send(bot.Outgoing{
@@ -102,7 +104,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 		return
 	}
 
-	l.pickers[key] = &picker{live: live, setting: setting, keys: keys, receipt: receipt}
+	l.pickers[key] = &picker{live: live, setting: setting, keys: keys, receipt: receipt, used: false}
 }
 
 func pickerMarkup(
@@ -156,8 +158,14 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	fields := strings.Split(strings.TrimPrefix(callback.Data, pickerPrefix), ":")
 
 	chosen, found := l.pickers[fields[0]]
-	if !found || len(fields) != pickerFields {
+	if !found || len(fields) != pickerFields || chosen.live.key.chatID != callback.ChatID {
 		l.answer(ctx, callback.ID, pickerGoneText)
+
+		return
+	}
+
+	if chosen.used {
+		l.answer(ctx, callback.ID, pickerUsedText)
 
 		return
 	}
@@ -170,7 +178,8 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	}
 
 	l.answer(ctx, callback.ID, "")
-	delete(l.pickers, fields[0])
+
+	chosen.used = true
 
 	text := applyChoice(chosen.live.session, chosen.setting, chosen.keys[index])
 

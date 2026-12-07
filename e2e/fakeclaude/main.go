@@ -64,6 +64,8 @@ type fake struct {
 	effort    string
 	inTurn    bool
 
+	blockDefault bool
+
 	initialized bool
 }
 
@@ -104,7 +106,8 @@ func main() {
 		effort:    "",
 		inTurn:    false,
 
-		initialized: false,
+		blockDefault: false,
+		initialized:  false,
 	}
 
 	go instance.read(bufio.NewReader(os.Stdin))
@@ -261,8 +264,8 @@ func (f *fake) run(text string) outcome {
 	case strings.Contains(text, "steps and pause"):
 		f.step("Read", map[string]any{keyFilePath: f.mainFile()})
 		time.Sleep(slowDelay)
-	case strings.Contains(text, "ask no question"):
-		result, interrupted = f.askQuestions(nil)
+	case strings.Contains(text, "block the default mode"):
+		f.blockDefault = true
 	case strings.Contains(text, "ask one question"):
 		result, interrupted = f.askQuestions(oneQuestion())
 	case strings.Contains(text, "ask two questions"):
@@ -627,9 +630,13 @@ func (f *fake) setMode(requestID any, request map[string]any) {
 	})
 
 	switch mode {
-	case modeDefault:
-		f.refuse(requestID, "The default mode is blocked in this session.", "mode_blocked")
-	case "acceptEdits", modePlan, modeAuto, "dontAsk":
+	case modeDefault, "acceptEdits", modePlan, modeAuto, "dontAsk":
+		if mode == modeDefault && f.blockDefault {
+			f.refuse(requestID, "The default mode is blocked in this session.", "invalid_mode")
+
+			return
+		}
+
 		if mode == modePlan && f.mode != modePlan {
 			f.prePlan = f.mode
 		}

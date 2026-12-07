@@ -882,3 +882,43 @@ func TestNoteCutsALongLastPartSoThatItFitsWithTheNote(t *testing.T) {
 			visibleUnits(last.text))
 	}
 }
+
+func TestNoteKeepsTheLastSentPartWhenAnEmptyFenceFollowsIt(t *testing.T) {
+	t.Parallel()
+
+	lines := make([]string, 0, 79)
+	for range 78 {
+		lines = append(lines, strings.Repeat("x", 49))
+	}
+
+	lines = append(lines, strings.Repeat("x", 118))
+
+	text := strings.Join(lines, "\n\n") + "\n\n```\n```"
+	note := "Approved. Mode: Auto."
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	err = queue.Note(receipt, note)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	last := sent.calls[len(sent.calls)-1]
+	if !strings.HasSuffix(last.text, "\n\n"+note) || visibleUnits(last.text) > messageLimit ||
+		!strings.HasPrefix(last.text, "xxxx") {
+		t.Fatalf("text = %.80q, want the cut last sent part with the note", last.text)
+	}
+}

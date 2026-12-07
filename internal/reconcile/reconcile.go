@@ -64,44 +64,44 @@ type sessionEvent struct {
 }
 
 type loop struct {
-	options     Options
-	state       store.State
-	live        map[topicKey]*liveSession
-	pending     map[string]*pendingRequest
-	questions   map[string]*pendingQuestion
-	plans       map[string]*pendingPlan
-	pickers     map[string]*picker
-	nextRequest int
-	inbox       chan sessionEvent
-	quit        chan struct{}
-	forwarders  sync.WaitGroup
-	sends       *bot.SendQueue
-	reporting   sync.Mutex
-	sending     sync.WaitGroup
+	options       Options
+	state         store.State
+	live          map[topicKey]*liveSession
+	pending       map[string]*pendingRequest
+	questions     map[string]*pendingQuestion
+	plans         map[string]*pendingPlan
+	pickers       map[string]*picker
+	lastButtonKey int
+	inbox         chan sessionEvent
+	quit          chan struct{}
+	forwarders    sync.WaitGroup
+	sends         *bot.SendQueue
+	reporting     sync.Mutex
+	sending       sync.WaitGroup
 }
 
-func (l *loop) newButtonKey() string {
-	l.nextRequest++
+func (l *loop) newButtonKey() (string, int) {
+	l.lastButtonKey++
 
-	return strconv.Itoa(l.nextRequest)
+	return strconv.Itoa(l.lastButtonKey), l.lastButtonKey
 }
 
 func Run(ctx context.Context, options Options) error {
 	current := &loop{
-		options:     options,
-		state:       options.State,
-		live:        map[topicKey]*liveSession{},
-		pending:     map[string]*pendingRequest{},
-		questions:   map[string]*pendingQuestion{},
-		plans:       map[string]*pendingPlan{},
-		pickers:     map[string]*picker{},
-		nextRequest: 0,
-		inbox:       make(chan sessionEvent, inboxSize),
-		quit:        make(chan struct{}),
-		forwarders:  sync.WaitGroup{},
-		sends:       nil,
-		reporting:   sync.Mutex{},
-		sending:     sync.WaitGroup{},
+		options:       options,
+		state:         options.State,
+		live:          map[topicKey]*liveSession{},
+		pending:       map[string]*pendingRequest{},
+		questions:     map[string]*pendingQuestion{},
+		plans:         map[string]*pendingPlan{},
+		pickers:       map[string]*picker{},
+		lastButtonKey: 0,
+		inbox:         make(chan sessionEvent, inboxSize),
+		quit:          make(chan struct{}),
+		forwarders:    sync.WaitGroup{},
+		sends:         nil,
+		reporting:     sync.Mutex{},
+		sending:       sync.WaitGroup{},
 	}
 
 	current.sends = bot.NewSendQueue(options.Bot, func(err error) {

@@ -103,6 +103,12 @@ func TestModeCommandShowsTheRefusalOfClaudeAndKeepsTheMode(t *testing.T) {
 		return call.Thread() == 501 && strings.HasSuffix(call.Text(), "Mode: Auto · Model: Opus 5.5")
 	})
 
+	bot.Say(group, 501, ownerID, "block the default mode")
+
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Text() == "You said: block the default mode"
+	})
+
 	bot.Say(group, 501, ownerID, "/mode")
 
 	picker := bot.WaitCall(t, methodSend, func(call fakeCall) bool {

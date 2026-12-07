@@ -17,12 +17,12 @@ type packer struct {
 	current strings.Builder
 	used    int
 	members []block
-	last    []block
+	groups  [][]block
 }
 
 func newPacker(limit int) *packer {
 	return &packer{
-		limit: limit, parts: nil, current: strings.Builder{}, used: 0, members: nil, last: nil,
+		limit: limit, parts: nil, current: strings.Builder{}, used: 0, members: nil, groups: nil,
 	}
 }
 
@@ -35,15 +35,27 @@ func markdownMessage(text string) ([]string, []block) {
 
 	pack.flush()
 
-	return slices.DeleteFunc(pack.parts, func(part string) bool {
-		return strings.TrimSpace(visibleText(part)) == ""
-	}), pack.last
+	parts := make([]string, 0, len(pack.parts))
+	groups := make([][]block, 0, len(pack.parts))
+
+	for index, part := range pack.parts {
+		if strings.TrimSpace(visibleText(part)) != "" {
+			parts = append(parts, part)
+			groups = append(groups, pack.groups[index])
+		}
+	}
+
+	if len(groups) == 0 {
+		return parts, nil
+	}
+
+	return parts, groups[len(groups)-1]
 }
 
 func (p *packer) flush() {
 	if p.used > 0 || p.current.Len() > 0 {
 		p.parts = append(p.parts, p.current.String())
-		p.last = p.members
+		p.groups = append(p.groups, p.members)
 	}
 
 	p.members = nil
@@ -198,8 +210,12 @@ func CutToOneMessage(text string) string {
 	return string(runes[:cut]) + ellipsis
 }
 
+func FoldSpace(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}
+
 func Shorten(text string, limit int) string {
-	return cutText(strings.Join(strings.Fields(text), " "), limit)
+	return cutText(FoldSpace(text), limit)
 }
 
 func fitWithNote(part string, blocks []block, note string, formatted bool) string {

@@ -275,7 +275,7 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 }
 
 func (l *loop) askPermission(live *liveSession, request owned.Request) {
-	key := l.newButtonKey()
+	key, _ := l.newButtonKey()
 	text := "The session asks to use " + request.Tool + ":\n" + request.Summary
 
 	rows := [][]bot.Button{{
