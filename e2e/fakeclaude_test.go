@@ -11,4 +11,8 @@ type claudeEntry struct {
 	Behavior     string   `json:"behavior"`
 	Message      string   `json:"message"`
 	UpdatedInput string   `json:"updatedInput"`
+	Subtype      string   `json:"subtype"`
+	Mode         string   `json:"mode"`
+	Model        string   `json:"model"`
+	Effort       string   `json:"effort"`
 }
