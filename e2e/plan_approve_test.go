@@ -103,7 +103,7 @@ func TestPlanApprovalReturnsToTheModeBeforePlan(t *testing.T) {
 	bot.Say(group, 501, ownerID, "/mode plan")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Mode: Plan."
+		return call.Text() == textModePlan
 	})
 
 	bot.Say(group, 501, ownerID, "make a plan")

@@ -15,14 +15,15 @@ const (
 	nothingRunsText  = "Nothing runs in this session."
 	turnEndedText    = "This turn already ended."
 	stoppedText      = "Stopped."
-	stopFields       = 2
+	stopFields       = 3
 	oneWaitingText   = " 1 waiting message was not sent."
 	manyWaitingText  = " waiting messages were not sent."
 	stopRequestError = "Cannot stop the turn: "
 )
 
-func stopRows(live *liveSession, number int) [][]bot.Button {
-	data := stopPrefix + strconv.Itoa(live.number) + ":" + strconv.Itoa(number)
+func stopRows(key topicKey, number int) [][]bot.Button {
+	data := stopPrefix + strconv.FormatInt(key.chatID, 10) + ":" +
+		strconv.FormatInt(key.threadID, 10) + ":" + strconv.Itoa(number)
 
 	return [][]bot.Button{{{Text: stopButton, Data: data}}}
 }
@@ -64,20 +65,17 @@ func (l *loop) tapStop(ctx context.Context, callback bot.Callback) {
 		return
 	}
 
-	for _, live := range l.live {
-		if strconv.Itoa(live.number) != fields[0] {
-			continue
-		}
+	chatID, chatErr := strconv.ParseInt(fields[0], 10, 64)
+	threadID, threadErr := strconv.ParseInt(fields[1], 10, 64)
+	live, found := l.live[topicKey{chatID: chatID, threadID: threadID}]
 
-		if !live.busy || live.turn == nil || strconv.Itoa(live.turn.number) != fields[1] {
-			break
-		}
-
-		l.answer(ctx, callback.ID, "")
-		l.stopTurn(live)
+	if chatErr != nil || threadErr != nil || !found || callback.ChatID != chatID ||
+		!live.busy || live.turn == nil || strconv.Itoa(live.turn.number) != fields[2] {
+		l.answer(ctx, callback.ID, turnEndedText)
 
 		return
 	}
 
-	l.answer(ctx, callback.ID, turnEndedText)
+	l.answer(ctx, callback.ID, "")
+	l.stopTurn(live)
 }

@@ -57,10 +57,10 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 
 	if message.ChatID == l.mainChat() {
-		switch command {
-		case "new":
+		switch {
+		case command == "new":
 			l.showFolders(message.ChatID)
-		case commandClose, commandStop, commandMode, commandModel, commandEffort:
+		case isTopicCommand(command):
 			l.send(message.ChatID, 0, onlyTopicText(command))
 		default:
 			l.send(message.ChatID, 0, helpText)
@@ -96,7 +96,7 @@ func (l *loop) handleTopicMessage(
 	case live.question != nil:
 		l.answerQuestionText(live.question, message.Text)
 	case live.plan != nil:
-		l.revisePlan(ctx, live.plan, message.Text, notApproved, "")
+		l.revisePlan(live.plan, message.Text, notApproved)
 	default:
 		l.prompt(ctx, live, message.Text)
 	}
@@ -120,10 +120,21 @@ func (l *loop) handleOutsideSession(
 	l.send(message.ChatID, message.ThreadID, notRunningText)
 }
 
+func topicCommands() [][2]string {
+	return [][2]string{
+		{commandStop, "Stop the running turn"},
+		{commandMode, "Change the mode of this session"},
+		{commandModel, "Change the model of this session"},
+		{commandEffort, "Change the effort of this session"},
+		{commandClose, "End the session of this topic"},
+	}
+}
+
 func isTopicCommand(command string) bool {
-	switch command {
-	case commandClose, commandStop, commandMode, commandModel, commandEffort:
-		return true
+	for _, entry := range topicCommands() {
+		if entry[0] == command {
+			return true
+		}
 	}
 
 	return false
@@ -287,7 +298,7 @@ func (l *loop) deliver(live *liveSession, text string) {
 
 	live.busy = true
 	live.turns++
-	live.turn = newTurn(live.turns, stopRows(live, live.turns))
+	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
 }
 
 func truncate(text string, limit int) string {

@@ -212,24 +212,31 @@ func (f *fake) turn(message map[string]any) bool {
 	f.inTurn = true
 	defer func() { f.inTurn = false }()
 
-	result, failed, interrupted, exit := f.run(text)
-	if exit {
+	outcome := f.run(text)
+	if outcome.exit {
 		return true
 	}
 
-	f.finish(result, failed, interrupted)
+	f.finish(outcome.result, outcome.failed, outcome.interrupted)
 
 	return false
 }
 
-func (f *fake) run(text string) (string, bool, bool, bool) {
+type outcome struct {
+	result      string
+	failed      bool
+	interrupted bool
+	exit        bool
+}
+
+func (f *fake) run(text string) outcome {
 	result := "You said: " + text
 	failed := false
 	interrupted := false
 
 	switch {
 	case strings.Contains(text, "exit now"):
-		return "", false, false, true
+		return outcome{result: "", failed: false, interrupted: false, exit: true}
 	case strings.Contains(text, "slow"):
 		time.Sleep(slowDelay)
 	case strings.Contains(text, "fail turn"):
@@ -264,7 +271,7 @@ func (f *fake) run(text string) (string, bool, bool, bool) {
 		interrupted = f.waitForInterrupt()
 	}
 
-	return result, failed, interrupted, false
+	return outcome{result: result, failed: failed, interrupted: interrupted, exit: false}
 }
 
 func (f *fake) finish(result string, failed, interrupted bool) {

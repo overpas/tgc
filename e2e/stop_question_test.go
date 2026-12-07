@@ -113,7 +113,7 @@ func TestStopCommandEndsAWaitingQuestion(t *testing.T) {
 	})
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Stopped."
+		return call.Text() == textStopped
 	})
 
 	if len(edit.Buttons()) != 0 {

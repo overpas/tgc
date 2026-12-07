@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/owned"
@@ -15,13 +14,11 @@ const (
 	doneData        = "d"
 	doneText        = "Done"
 	checkMark       = "✓ "
-	messageUnits    = 4000
 	questionClosed  = "This question is no longer open."
 	nothingMarked   = "Mark at least one option first."
 	askedHeader     = "Claude asked"
 	askingHeader    = "Claude asks"
 	turnStoppedText = "Not answered: the turn stopped."
-	cutMark         = "…"
 	questionFields  = 3
 	wholeText       = 1 << 20
 )
@@ -60,20 +57,24 @@ func (q *pendingQuestion) answerLine(index int) string {
 }
 
 func (q *pendingQuestion) text(outcome string) string {
+	return q.textAt(outcome, q.index)
+}
+
+func (q *pendingQuestion) textAt(outcome string, shown int) string {
 	for _, limit := range []int{wholeText, 400, 120, 40, 0} {
-		text := q.render(outcome, limit)
-		if utf16Units(text) <= messageUnits {
+		text := q.render(outcome, limit, shown)
+		if bot.FitsOneMessage(text) {
 			return text
 		}
 	}
 
-	return cutUnits(q.render(outcome, 0), messageUnits)
+	return bot.CutToOneMessage(q.render(outcome, 0, shown))
 }
 
-func (q *pendingQuestion) render(outcome string, descriptionLimit int) string {
+func (q *pendingQuestion) render(outcome string, descriptionLimit, shown int) string {
 	lines := make([]string, 0)
 
-	if q.index >= len(q.questions) {
+	if shown >= len(q.questions) {
 		lines = append(lines, askedHeader, "")
 
 		for index := range q.questions {
@@ -85,26 +86,26 @@ func (q *pendingQuestion) render(outcome string, descriptionLimit int) string {
 
 	header := askingHeader
 	if len(q.questions) > 1 {
-		header += " · " + strconv.Itoa(q.index+1) + " of " + strconv.Itoa(len(q.questions))
+		header += " · " + strconv.Itoa(shown+1) + " of " + strconv.Itoa(len(q.questions))
 	}
 
 	lines = append(lines, header, "")
 
-	for index := range q.index {
+	for index := range shown {
 		lines = append(lines, q.answerLine(index))
 	}
 
-	if q.index > 0 {
+	if shown > 0 {
 		lines = append(lines, "")
 	}
 
-	current := q.questions[q.index]
+	current := q.questions[shown]
 	lines = append(lines, current.Header, current.Text)
 
 	for _, option := range current.Options {
 		line := "• " + option.Label
 
-		if description := cutRunes(option.Description, descriptionLimit); description != "" {
+		if description := bot.Shorten(option.Description, descriptionLimit); description != "" {
 			line += ": " + description
 		}
 
@@ -179,14 +180,14 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 
 func (l *loop) showQuestion(asked *pendingQuestion, outcome string) {
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.text(outcome), Rows: asked.rows(), Formatted: false, Urgent: true,
+		Text: asked.text(outcome), Rows: asked.rows(), Urgent: true,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)
 	}
 }
 
-func (l *loop) settleQuestion(asked *pendingQuestion, outcome string) {
+func (l *loop) closeQuestion(asked *pendingQuestion, outcome string, shown int) {
 	delete(l.questions, asked.key)
 
 	if asked.live.question == asked {
@@ -194,7 +195,7 @@ func (l *loop) settleQuestion(asked *pendingQuestion, outcome string) {
 	}
 
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.text(outcome), Rows: nil, Formatted: false, Urgent: true,
+		Text: asked.textAt(outcome, shown), Rows: nil, Urgent: true,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)
@@ -268,57 +269,10 @@ func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {
 
 	err := asked.live.session.AnswerQuestion(asked.requestID, asked.given)
 	if err != nil {
-		asked.index = len(asked.questions) - 1
-		asked.given[asked.index] = nil
-		asked.resetMarks()
-
-		l.settleQuestion(asked, sessionEndedOutcome)
+		l.closeQuestion(asked, sessionEndedOutcome, len(asked.questions)-1)
 
 		return
 	}
 
-	delete(l.questions, asked.key)
-
-	if asked.live.question == asked {
-		asked.live.question = nil
-	}
-
-	l.showQuestion(asked, "")
-}
-
-func cutRunes(text string, limit int) string {
-	if limit <= 0 {
-		return ""
-	}
-
-	runes := []rune(strings.Join(strings.Fields(text), " "))
-
-	if len(runes) <= limit {
-		return string(runes)
-	}
-
-	return string(runes[:limit-1]) + cutMark
-}
-
-func utf16Units(text string) int {
-	units := 0
-
-	for _, r := range text {
-		units += utf16.RuneLen(r)
-	}
-
-	return units
-}
-
-func cutUnits(text string, limit int) string {
-	units := 0
-
-	for index, r := range text {
-		units += utf16.RuneLen(r)
-		if units > limit-1 {
-			return text[:index] + cutMark
-		}
-	}
-
-	return text
+	l.closeQuestion(asked, "", len(asked.questions))
 }

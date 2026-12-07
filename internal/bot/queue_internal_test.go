@@ -156,7 +156,7 @@ func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, textProgress, ProgressWorking)
+	queue.Update(progress, textProgress, ProgressWorking, nil)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
 
@@ -183,9 +183,9 @@ func TestQueueKeepsOnlyTheLatestTextOfAProgressChange(t *testing.T) {
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", ProgressWorking)
-	queue.Update(progress, textTwo, ProgressWorking)
-	queue.Update(progress, "three", ProgressWorking)
+	queue.Update(progress, "one", ProgressWorking, nil)
+	queue.Update(progress, textTwo, ProgressWorking, nil)
+	queue.Update(progress, "three", ProgressWorking, nil)
 	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 1 || texts[0] != "three" {
@@ -212,7 +212,7 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, textProgress, ProgressWorking)
+	queue.Update(progress, textProgress, ProgressWorking, nil)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 
 	wait := queue.process(t.Context())
@@ -238,9 +238,9 @@ func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) 
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", ProgressWorking)
+	queue.Update(progress, "one", ProgressWorking, nil)
 	queue.process(t.Context())
-	queue.Update(progress, textTwo, ProgressWorking)
+	queue.Update(progress, textTwo, ProgressWorking, nil)
 
 	wait := queue.process(t.Context())
 
@@ -266,12 +266,12 @@ func TestQueueKeepsAChangeAtProgressPriorityWhileTheFirstSendIsInFlight(t *testi
 	queue := newSendQueue(updating, timeSource, func(error) {})
 
 	updating.during = func() {
-		queue.Update(progress, textTwo, ProgressWorking)
+		queue.Update(progress, textTwo, ProgressWorking, nil)
 
 		updating.during = func() {}
 	}
 
-	queue.Update(progress, "one", ProgressWorking)
+	queue.Update(progress, "one", ProgressWorking, nil)
 
 	wait := queue.process(t.Context())
 
@@ -300,13 +300,13 @@ func TestQueueKeepsMessagePriorityForTheFirstSendThatTelegramLimitsWhileAChangeW
 	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
 
 	updating.during = func() {
-		queue.Update(progress, textTwo, ProgressWorking)
+		queue.Update(progress, textTwo, ProgressWorking, nil)
 
 		updating.during = func() {}
 	}
 
-	queue.Update(progress, "one", ProgressWorking)
-	queue.Update(other, "other", ProgressWorking)
+	queue.Update(progress, "one", ProgressWorking, nil)
+	queue.Update(other, "other", ProgressWorking, nil)
 	queue.process(t.Context())
 
 	timeSource.Advance(2 * time.Second)
@@ -341,12 +341,12 @@ func TestQueueSendsTheLimitedFirstProgressSendBeforeAnAnswerThatCameDuringIt(t *
 
 			updating.during = func() {
 				_ = queue.enqueue(newItem(1, 0, []string{"answer"}, levelMessage))
-				queue.Update(progress, textTwo, test.state)
+				queue.Update(progress, textTwo, test.state, nil)
 
 				updating.during = func() {}
 			}
 
-			queue.Update(progress, "one", ProgressWorking)
+			queue.Update(progress, "one", ProgressWorking, nil)
 			queue.process(t.Context())
 			timeSource.Advance(2 * time.Second)
 			queue.process(t.Context())
@@ -367,10 +367,10 @@ func TestQueueSendsAFinalStateAtOnceAndInPlaceOfAWaitingChange(t *testing.T) {
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", ProgressWorking)
+	queue.Update(progress, "one", ProgressWorking, nil)
 	queue.process(t.Context())
-	queue.Update(progress, textTwo, ProgressWorking)
-	queue.Update(progress, "done", ProgressDone)
+	queue.Update(progress, textTwo, ProgressWorking, nil)
+	queue.Update(progress, "done", ProgressDone, nil)
 	queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "done" {
@@ -391,8 +391,8 @@ func TestQueueSendsAProgressMessageOnceWithTheLatestTextWhileItWaits(t *testing.
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "first", ProgressWorking)
-	queue.Update(progress, "second", ProgressWorking)
+	queue.Update(progress, "first", ProgressWorking, nil)
+	queue.Update(progress, "second", ProgressWorking, nil)
 	timeSource.Advance(time.Second)
 	queue.process(t.Context())
 
@@ -413,7 +413,7 @@ func TestQueuePausesTheChatOnTooManyRequestsThenSendsTheHighestPriority(t *testi
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "change", ProgressWorking)
+	queue.Update(progress, "change", ProgressWorking, nil)
 	queue.process(t.Context())
 
 	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
@@ -444,9 +444,9 @@ func TestQueueStopsChangesOfAProgressMessageTelegramRefuses(t *testing.T) {
 	progress := NewProgress(1, 0)
 	progress.messageID = 50
 
-	queue.Update(progress, "one", ProgressWorking)
+	queue.Update(progress, "one", ProgressWorking, nil)
 	queue.process(t.Context())
-	queue.Update(progress, textTwo, ProgressDone)
+	queue.Update(progress, textTwo, ProgressDone, nil)
 	timeSource.Advance(time.Minute)
 	queue.process(t.Context())
 
@@ -474,7 +474,7 @@ func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "change", ProgressWorking)
+	queue.Update(progress, "change", ProgressWorking, nil)
 
 	_, err := queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false, Rows: nil,
@@ -770,11 +770,11 @@ func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testin
 
 	queue.process(t.Context())
 
-	queue.Update(progress, textProgress, ProgressWorking)
+	queue.Update(progress, textProgress, ProgressWorking, nil)
 
 	rows := [][]Button{{{Text: "Blue", Data: "q:1:0:1"}}}
 
-	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows, Formatted: false, Urgent: true})
+	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows, Urgent: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -797,13 +797,13 @@ func TestQueueCarriesButtonsOnEachWorkingChangeAndNoneOnTheFinalState(t *testing
 	progress := NewProgress(1, 0)
 	rows := [][]Button{{{Text: "Stop", Data: "x:1:1"}}}
 
-	queue.UpdateWithButtons(progress, "one", ProgressWorking, rows)
+	queue.Update(progress, "one", ProgressWorking, rows)
 	queue.process(t.Context())
 	timeSource.Advance(progressGap)
-	queue.UpdateWithButtons(progress, textTwo, ProgressWorking, rows)
+	queue.Update(progress, textTwo, ProgressWorking, rows)
 	queue.process(t.Context())
 	timeSource.Advance(progressGap)
-	queue.UpdateWithButtons(progress, "stopped", ProgressStopped, nil)
+	queue.Update(progress, "stopped", ProgressStopped, nil)
 	queue.process(t.Context())
 
 	if len(sent.calls) != 3 || len(sent.calls[0].rows) != 1 || len(sent.calls[1].rows) != 1 ||
@@ -813,7 +813,7 @@ func TestQueueCarriesButtonsOnEachWorkingChangeAndNoneOnTheFinalState(t *testing
 	}
 }
 
-func TestReceiptNotedKeepsTheLastPartAndAddsTheNote(t *testing.T) {
+func TestNoteEditsTheLastPartWithTheNoteAndNoButtons(t *testing.T) {
 	t.Parallel()
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
@@ -827,9 +827,57 @@ func TestReceiptNotedKeepsTheLastPartAndAddsTheNote(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := receipt.Noted("Approved. Mode: Auto.")
+	queue.process(t.Context())
 
-	if got != "<b>Plan</b> &lt;b&gt;\n\nApproved. Mode: Auto." {
-		t.Fatalf("Noted() = %q, want the formatted last part and the note", got)
+	err = queue.Note(receipt, "Approved. Mode: Auto.")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	last := sent.calls[len(sent.calls)-1]
+	if last.text != "<b>Plan</b> &lt;b&gt;\n\nApproved. Mode: Auto." || !last.formatted ||
+		len(last.rows) != 0 {
+		t.Fatalf("call = %+v, want the formatted last part, the note and no buttons", last)
+	}
+}
+
+func TestNoteCutsALongLastPartSoThatItFitsWithTheNote(t *testing.T) {
+	t.Parallel()
+
+	lines := make([]string, 0, 80)
+	for range 80 {
+		lines = append(lines, strings.Repeat("x", 49))
+	}
+
+	text := strings.Join(lines, "\n\n")
+	note := "Approved. Mode: Auto."
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	err = queue.Note(receipt, note)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	last := sent.calls[len(sent.calls)-1]
+	if !strings.HasSuffix(last.text, "\n\n"+note) || visibleUnits(last.text) > messageLimit ||
+		!strings.HasPrefix(last.text, "xxxx") || len(last.text) < 3000 {
+		t.Fatalf("text has %d units, want the cut last part with the note within the limit",
+			visibleUnits(last.text))
 	}
 }

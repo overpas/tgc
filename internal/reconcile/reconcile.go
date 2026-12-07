@@ -47,7 +47,6 @@ type liveSession struct {
 	closing  bool
 	queue    []string
 	turn     *turn
-	number   int
 	turns    int
 	dropped  int
 	question *pendingQuestion
@@ -58,7 +57,6 @@ type pendingRequest struct {
 	live      *liveSession
 	requestID string
 	receipt   *bot.Receipt
-	text      string
 }
 
 type sessionEvent struct {
@@ -75,7 +73,6 @@ type loop struct {
 	plans       map[string]*pendingPlan
 	pickers     map[string]*picker
 	nextRequest int
-	nextNumber  int
 	inbox       chan sessionEvent
 	quit        chan struct{}
 	forwarders  sync.WaitGroup
@@ -94,7 +91,6 @@ func Run(ctx context.Context, options Options) error {
 		plans:       map[string]*pendingPlan{},
 		pickers:     map[string]*picker{},
 		nextRequest: 0,
-		nextNumber:  0,
 		inbox:       make(chan sessionEvent, inboxSize),
 		quit:        make(chan struct{}),
 		forwarders:  sync.WaitGroup{},
@@ -207,13 +203,7 @@ func (l *loop) setCommands(ctx context.Context) {
 		l.reportf("Cannot set the command menu: %v", err)
 	}
 
-	err = l.options.Bot.SetCommands(ctx, "all_group_chats", [][2]string{
-		{commandStop, "Stop the running turn"},
-		{commandMode, "Change the mode of this session"},
-		{commandModel, "Change the model of this session"},
-		{commandEffort, "Change the effort of this session"},
-		{commandClose, "End the session of this topic"},
-	})
+	err = l.options.Bot.SetCommands(ctx, "all_group_chats", topicCommands())
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)
 	}

@@ -59,7 +59,7 @@ func (l *loop) askPlan(live *liveSession, event owned.Event) {
 	}
 
 	asked := &pendingPlan{
-		live: live, requestID: event.Request.ID, key: key, receipt: receipt, mode: event.Mode,
+		live: live, requestID: event.Request.ID, key: key, receipt: receipt, mode: event.ModeLabel,
 	}
 	l.plans[key] = asked
 	live.plan = asked
@@ -72,9 +72,7 @@ func (l *loop) settlePlan(asked *pendingPlan, outcome string) {
 		asked.live.plan = nil
 	}
 
-	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.receipt.Noted(outcome), Rows: nil, Formatted: true, Urgent: true,
-	})
+	err := l.sends.Note(asked.receipt, outcome)
 	if err != nil {
 		l.reportf("Cannot edit the plan message: %v", err)
 	}
@@ -90,41 +88,46 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 		return
 	}
 
-	if choice == approveData {
-		err := asked.live.session.ApprovePlan(asked.requestID)
-		if err != nil {
-			l.answer(ctx, callback.ID, planClosed)
-			l.settlePlan(asked, sessionEndedOutcome)
+	var taken bool
 
-			return
-		}
+	switch choice {
+	case approveData:
+		taken = l.approvePlan(asked)
+	default:
+		taken = l.revisePlan(asked, keepMessage, keptOutcome)
+	}
 
-		l.answer(ctx, callback.ID, "")
-		l.settlePlan(asked, asked.approvedNote())
+	if !taken {
+		l.answer(ctx, callback.ID, planClosed)
 
 		return
 	}
 
-	l.revisePlan(ctx, asked, keepMessage, keptOutcome, callback.ID)
+	l.answer(ctx, callback.ID, "")
 }
 
-func (l *loop) revisePlan(
-	ctx context.Context, asked *pendingPlan, message, outcome, callbackID string,
-) {
-	err := asked.live.session.RevisePlan(asked.requestID, message)
+func (l *loop) approvePlan(asked *pendingPlan) bool {
+	err := asked.live.session.ApprovePlan(asked.requestID)
 	if err != nil {
-		if callbackID != "" {
-			l.answer(ctx, callbackID, planClosed)
-		}
-
 		l.settlePlan(asked, sessionEndedOutcome)
 
-		return
+		return false
 	}
 
-	if callbackID != "" {
-		l.answer(ctx, callbackID, "")
+	l.settlePlan(asked, asked.approvedNote())
+
+	return true
+}
+
+func (l *loop) revisePlan(asked *pendingPlan, message, outcome string) bool {
+	err := asked.live.session.RevisePlan(asked.requestID, message)
+	if err != nil {
+		l.settlePlan(asked, sessionEndedOutcome)
+
+		return false
 	}
 
 	l.settlePlan(asked, outcome)
+
+	return true
 }

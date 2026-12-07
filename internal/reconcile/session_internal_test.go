@@ -70,7 +70,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	}
 	current := &loop{
 		options: options, state: state, live: nil, pending: nil, questions: nil, plans: nil,
-		pickers: nil, nextRequest: 0, nextNumber: 0, inbox: nil,
+		pickers: nil, nextRequest: 0, inbox: nil,
 		quit: nil, forwarders: sync.WaitGroup{}, sends: nil, reporting: sync.Mutex{},
 		sending: sync.WaitGroup{},
 	}

@@ -8,7 +8,6 @@ import (
 	"io"
 	"maps"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -68,7 +67,7 @@ type Event struct {
 	Request   Request
 	Step      Step
 	Questions []Question
-	Mode      string
+	ModeLabel string
 }
 
 type waiter struct {
@@ -76,7 +75,7 @@ type waiter struct {
 	questions []string
 }
 
-var errUnknownRequest = errors.New("no such permission request")
+var errUnknownRequest = errors.New("no such waiting request")
 
 type Session struct {
 	id      string
@@ -90,7 +89,11 @@ type Session struct {
 	waiting map[string]waiter
 	stopped sync.Once
 
-	replies     map[string]chan reply
+	queueMutex  sync.Mutex
+	queued      []Event
+	finished    bool
+	wake        chan struct{}
+	replies     map[string]pending
 	start       chan reply
 	calls       int
 	interrupted bool
@@ -112,23 +115,28 @@ func newSession(
 		waiting: map[string]waiter{},
 		stopped: sync.Once{},
 
-		replies:     map[string]chan reply{},
+		queueMutex:  sync.Mutex{},
+		queued:      nil,
+		finished:    false,
+		wake:        make(chan struct{}, 1),
+		replies:     map[string]pending{},
 		start:       make(chan reply, 1),
 		calls:       0,
 		interrupted: false,
 		catalog:     catalog{models: nil, mode: "", prePlan: "", modelKey: "", effort: ""},
 	}
-	session.replies[startID] = session.start
+	session.replies[startID] = pending{answer: session.start, apply: nil}
 
 	err := session.write(map[string]any{
 		typeKey:      typeControl,
-		"request_id": "req_init",
-		"request":    map[string]any{"subtype": "initialize", "hooks": nil},
+		keyRequestID: startID,
+		keyRequest:   map[string]any{keySubtype: "initialize", "hooks": nil},
 	})
 	if err != nil {
 		return nil, err
 	}
 
+	go session.pump()
 	go session.read(stdout, wait)
 
 	return session, nil
@@ -203,12 +211,10 @@ func (s *Session) AnswerQuestion(requestID string, answers [][]string) error {
 func (s *Session) Interrupt() error {
 	s.mutex.Lock()
 	s.interrupted = true
-	s.calls++
-	callID := "req_" + strconv.Itoa(s.calls)
 	s.mutex.Unlock()
 
 	return s.write(map[string]any{
-		typeKey: typeControl, keyRequestI: callID,
+		typeKey: typeControl, keyRequestID: s.nextCallID(),
 		keyRequest: map[string]any{keySubtype: "interrupt"},
 	})
 }
@@ -252,9 +258,9 @@ func (s *Session) respond(requestID string, body map[string]any) error {
 	return s.write(map[string]any{
 		typeKey: "control_response",
 		keyResponse: map[string]any{
-			keySubtype:  "success",
-			keyRequestI: requestID,
-			keyResponse: body,
+			keySubtype:   "success",
+			keyRequestID: requestID,
+			keyResponse:  body,
 		},
 	})
 }
@@ -278,7 +284,7 @@ func (s *Session) write(message map[string]any) error {
 
 func (s *Session) read(stdout io.Reader, wait func() error) {
 	defer close(s.done)
-	defer close(s.events)
+	defer s.finish()
 
 	reader := bufio.NewReader(stdout)
 
@@ -324,7 +330,7 @@ func (s *Session) handle(line []byte) {
 	case "control_request":
 		s.handleRequest(node)
 	case "control_cancel_request":
-		requestID := node.Key(keyRequestI).Text()
+		requestID := node.Key(keyRequestID).Text()
 
 		s.mutex.Lock()
 		delete(s.waiting, requestID)
@@ -353,7 +359,7 @@ func (s *Session) handleRequest(node wire.Node) {
 		return
 	}
 
-	requestID := node.Key(keyRequestI).Text()
+	requestID := node.Key(keyRequestID).Text()
 	input := request.Key("input")
 	tool := request.Key("tool_name").Text()
 
@@ -373,7 +379,7 @@ func (s *Session) handleRequest(node wire.Node) {
 		event.Text = input.Key("plan").Text()
 
 		s.mutex.Lock()
-		event.Mode = modeLabel(s.catalog.prePlan)
+		event.ModeLabel = modeLabel(s.catalog.prePlan)
 		s.mutex.Unlock()
 	default:
 		event.Request = Request{ID: "", Tool: tool, Summary: summarize(request)}
@@ -464,9 +470,59 @@ func (s *Session) relative(text string) string {
 }
 
 func (s *Session) emit(event Event) {
+	s.queueMutex.Lock()
+	s.queued = append(s.queued, event)
+	s.queueMutex.Unlock()
+
+	s.wakePump()
+}
+
+func (s *Session) finish() {
+	s.queueMutex.Lock()
+	s.finished = true
+	s.queueMutex.Unlock()
+
+	s.wakePump()
+}
+
+func (s *Session) wakePump() {
 	select {
-	case s.events <- event:
-	case <-s.quit:
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Session) pump() {
+	defer close(s.events)
+
+	for {
+		s.queueMutex.Lock()
+		batch := s.queued
+		s.queued = nil
+		finished := s.finished
+		s.queueMutex.Unlock()
+
+		for _, event := range batch {
+			select {
+			case s.events <- event:
+			case <-s.quit:
+				return
+			}
+		}
+
+		if len(batch) > 0 {
+			continue
+		}
+
+		if finished {
+			return
+		}
+
+		select {
+		case <-s.wake:
+		case <-s.quit:
+			return
+		}
 	}
 }
 
@@ -498,7 +554,7 @@ func newEvent(kind EventKind) Event {
 	return Event{
 		Kind: kind, Text: "", Failed: false, Stopped: false,
 		Request: Request{ID: "", Tool: "", Summary: ""}, Step: Step{Tool: "", Detail: ""},
-		Questions: nil, Mode: "",
+		Questions: nil, ModeLabel: "",
 	}
 }
 

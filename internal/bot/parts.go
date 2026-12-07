@@ -16,10 +16,24 @@ type packer struct {
 	parts   []string
 	current strings.Builder
 	used    int
+	members []block
+	last    []block
+}
+
+func newPacker(limit int) *packer {
+	return &packer{
+		limit: limit, parts: nil, current: strings.Builder{}, used: 0, members: nil, last: nil,
+	}
 }
 
 func markdownParts(text string) []string {
-	pack := &packer{limit: messageLimit, parts: nil, current: strings.Builder{}, used: 0}
+	parts, _ := markdownMessage(text)
+
+	return parts
+}
+
+func markdownMessage(text string) ([]string, []block) {
+	pack := newPacker(messageLimit)
 
 	for _, found := range parseBlocks(text) {
 		pack.add(found)
@@ -29,13 +43,16 @@ func markdownParts(text string) []string {
 
 	return slices.DeleteFunc(pack.parts, func(part string) bool {
 		return strings.TrimSpace(visibleText(part)) == ""
-	})
+	}), pack.last
 }
 
 func (p *packer) flush() {
 	if p.used > 0 || p.current.Len() > 0 {
 		p.parts = append(p.parts, p.current.String())
+		p.last = p.members
 	}
+
+	p.members = nil
 
 	p.current.Reset()
 
@@ -49,11 +66,14 @@ func (p *packer) add(found block) {
 	case p.current.Len() > 0 && p.used+blockGap+size <= p.limit:
 		p.current.WriteString("\n\n" + found.html())
 
+		p.members = append(p.members, found)
+
 		p.used += blockGap + size
 	case size <= p.limit:
 		p.flush()
 		p.current.WriteString(found.html())
 
+		p.members = append(p.members, found)
 		p.used = size
 	default:
 		p.flush()
@@ -62,6 +82,7 @@ func (p *packer) add(found block) {
 			p.flush()
 			p.current.WriteString(piece.html())
 
+			p.members = append(p.members, piece)
 			p.used = piece.units()
 		}
 	}
@@ -166,4 +187,29 @@ func lastLineBreak(text []rune) int {
 	}
 
 	return -1
+}
+
+func FitsOneMessage(text string) bool {
+	return utf16Units(text) <= messageLimit
+}
+
+func CutToOneMessage(text string) string {
+	units := 0
+
+	for index, r := range text {
+		units += utf16.RuneLen(r)
+		if units > messageLimit-1 {
+			return text[:index] + ellipsis
+		}
+	}
+
+	return text
+}
+
+func Shorten(text string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+
+	return cutText(strings.Join(strings.Fields(text), " "), limit)
 }

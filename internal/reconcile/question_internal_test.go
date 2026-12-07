@@ -83,9 +83,9 @@ func TestQuestionTextCutsLongDescriptionsToFitOneMessage(t *testing.T) {
 
 	got := asked.text("")
 
-	if utf16Units(got) > messageUnits || !strings.Contains(got, "Choice\nWhich?\n• Option: long") ||
-		!strings.Contains(got, cutMark) {
-		t.Fatalf("text has %d units, want a cut text within one message", utf16Units(got))
+	if !bot.FitsOneMessage(got) || !strings.Contains(got, "Choice\nWhich?\n• Option: long") ||
+		!strings.Contains(got, "…") {
+		t.Fatalf("text = %d bytes, want a cut text within one message", len(got))
 	}
 }
 
@@ -109,43 +109,5 @@ func TestQuestionRowsMarkTheChosenOptionsAndAddDoneForMoreThanOneChoice(t *testi
 
 	if got := asked.rows(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("rows = %v, want %v", got, want)
-	}
-}
-
-func TestPickerMarkupChecksTheCurrentChoiceAndPutsTwoModesInARow(t *testing.T) {
-	t.Parallel()
-
-	options := owned.Options{
-		Current: "Auto", Model: "",
-		Choices: []owned.Choice{
-			{Key: "default", Label: "Default", Line: "Default: asks", Current: false},
-			{Key: "acceptEdits", Label: "Accept edits", Line: "Accept edits: edits", Current: false},
-			{Key: "plan", Label: "Plan", Line: "Plan: plans", Current: false},
-			{Key: "auto", Label: "Auto", Line: "Auto: decides", Current: true},
-		},
-	}
-
-	text, rows, keys := pickerMarkup(owned.SettingMode, "3", options)
-
-	wantText := "Mode: Auto\nDefault: asks\nAccept edits: edits\nPlan: plans\nAuto: decides"
-	wantRows := [][]bot.Button{
-		{{Text: "Default", Data: "m:3:0"}, {Text: "Accept edits", Data: "m:3:1"}},
-		{{Text: "Plan", Data: "m:3:2"}, {Text: "✓ Auto", Data: "m:3:3"}},
-	}
-
-	if text != wantText || !reflect.DeepEqual(rows, wantRows) ||
-		!reflect.DeepEqual(keys, []string{"default", "acceptEdits", "plan", "auto"}) {
-		t.Fatalf("picker = %q, %v, %v", text, rows, keys)
-	}
-}
-
-func TestDroppedTextNamesTheCountOfWaitingMessages(t *testing.T) {
-	t.Parallel()
-
-	got := []string{droppedText(0), droppedText(1), droppedText(3)}
-	want := []string{"", " 1 waiting message was not sent.", " 3 waiting messages were not sent."}
-
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("texts = %q, want %q", got, want)
 	}
 }

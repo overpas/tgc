@@ -24,6 +24,8 @@ const (
 	methodSend   = "sendMessage"
 	methodEdit   = "editMessageText"
 	modeHTML     = "HTML"
+	textStopped  = "Stopped."
+	textModePlan = "Mode: Plan."
 )
 
 type fakeCall struct {

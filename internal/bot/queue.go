@@ -57,18 +57,61 @@ const (
 )
 
 type Receipt struct {
-	chatID   int64
-	id       atomic.Int64
-	lastPart string
+	chatID     int64
+	id         atomic.Int64
+	lastPart   string
+	lastBlocks []block
+	formatted  bool
 }
 
-func (r *Receipt) Noted(note string) string {
-	text := r.lastPart + "\n\n" + escapeHTML(note)
-	if visibleUnits(text) > messageLimit {
-		return escapeHTML(note)
+func (r *Receipt) noted(note string) string {
+	if !r.formatted {
+		return r.plainNoted(note)
 	}
 
-	return text
+	suffix := "\n\n" + escapeHTML(note)
+	text := r.lastPart
+
+	if visibleUnits(text)+visibleUnits(suffix) > messageLimit {
+		budget := messageLimit - visibleUnits(suffix)
+		if budget < 1 {
+			return escapeHTML(note)
+		}
+
+		pack := newPacker(budget)
+		for _, found := range r.lastBlocks {
+			pack.add(found)
+		}
+
+		pack.flush()
+
+		if len(pack.parts) > 0 {
+			text = pack.parts[0]
+		}
+	}
+
+	return text + suffix
+}
+
+func (r *Receipt) plainNoted(note string) string {
+	suffix := "\n\n" + note
+	if utf16Units(r.lastPart)+utf16Units(suffix) <= messageLimit {
+		return r.lastPart + suffix
+	}
+
+	budget := messageLimit - utf16Units(suffix)
+	if budget < 1 {
+		return note
+	}
+
+	runes := []rune(r.lastPart)
+	cut := fit(runes, budget)
+
+	if index := lastLineBreak(runes[:cut]); index > 0 {
+		cut = index
+	}
+
+	return string(runes[:cut]) + suffix
 }
 
 func (r *Receipt) messageID() int64 {
@@ -262,8 +305,11 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	}
 
 	parts := split(message.Text)
+
+	var blocks []block
+
 	if message.Markdown {
-		parts = markdownParts(message.Text)
+		parts, blocks = markdownMessage(message.Text)
 	}
 
 	if len(parts) == 0 {
@@ -275,6 +321,7 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	queued.rows = message.Rows
 	queued.receipt = &Receipt{
 		chatID: message.ChatID, id: atomic.Int64{}, lastPart: parts[len(parts)-1],
+		lastBlocks: blocks, formatted: message.Markdown,
 	}
 
 	return queued.receipt, q.enqueue(queued)
@@ -287,11 +334,18 @@ func (q *SendQueue) Edit(target *Receipt, text string) error {
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) Note(target *Receipt, note string) error {
+	queued := newItem(target.chatID, 0, []string{target.noted(note)}, levelPermission)
+	queued.editOf = target
+	queued.formatted = target.formatted
+
+	return q.enqueue(queued)
+}
+
 type Revision struct {
-	Text      string
-	Rows      [][]Button
-	Formatted bool
-	Urgent    bool
+	Text   string
+	Rows   [][]Button
+	Urgent bool
 }
 
 func (q *SendQueue) Revise(target *Receipt, revision Revision) error {
@@ -302,7 +356,6 @@ func (q *SendQueue) Revise(target *Receipt, revision Revision) error {
 
 	queued := newItem(target.chatID, 0, []string{revision.Text}, level)
 	queued.editOf = target
-	queued.formatted = revision.Formatted
 	queued.rows = revision.Rows
 
 	return q.enqueue(queued)
@@ -315,11 +368,7 @@ func (q *SendQueue) CloseTopic(chatID, threadID int64) error {
 	return q.enqueue(queued)
 }
 
-func (q *SendQueue) Update(progress *Progress, markup string, state ProgressState) {
-	q.UpdateWithButtons(progress, markup, state, nil)
-}
-
-func (q *SendQueue) UpdateWithButtons(
+func (q *SendQueue) Update(
 	progress *Progress, markup string, state ProgressState, rows [][]Button,
 ) {
 	q.mutex.Lock()

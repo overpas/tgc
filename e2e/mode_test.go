@@ -128,7 +128,7 @@ func TestModeCommandChangesTheModeByTapOrByName(t *testing.T) {
 	bot.Tap(group, 501, ownerID, 1, picker.Buttons()[1][0].Data)
 
 	changed := bot.WaitCall(t, methodEdit, func(call fakeCall) bool {
-		return call.Text() == "Mode: Plan."
+		return call.Text() == textModePlan
 	})
 
 	bot.Say(group, 501, ownerID, "/mode ACCEPT edits")

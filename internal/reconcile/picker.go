@@ -10,18 +10,15 @@ import (
 )
 
 const (
-	pickerPrefix    = "m:"
-	pickerFields    = 2
-	modeRowSize     = 2
-	choiceRowSize   = 3
-	pickerGoneText  = "The session is not running."
-	commandMode     = "mode"
-	commandModel    = "model"
-	commandEffort   = "effort"
-	modeSubject     = "mode"
-	modelSubject    = "model"
-	effortSubject   = "effort"
-	cannotChangeFmt = "Cannot change the "
+	pickerPrefix       = "m:"
+	pickerFields       = 2
+	modeRowSize        = 2
+	choiceRowSize      = 3
+	pickerGoneText     = "The session is not running."
+	commandMode        = "mode"
+	commandModel       = "model"
+	commandEffort      = "effort"
+	cannotChangePrefix = "Cannot change the "
 )
 
 type picker struct {
@@ -47,13 +44,14 @@ func settingOf(command string) (owned.Setting, bool) {
 func subjectOf(setting owned.Setting) string {
 	switch setting {
 	case owned.SettingMode:
-		return modeSubject
+		return commandMode
 	case owned.SettingModel:
-		return modelSubject
+		return commandModel
 	case owned.SettingEffort:
+		return commandEffort
 	}
 
-	return effortSubject
+	return ""
 }
 
 func titled(subject string) string {
@@ -72,7 +70,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 	if args != "" {
 		key, found := live.session.Match(setting, args)
 		if found {
-			l.send(live.key.chatID, live.key.threadID, l.applyChoice(live.session, setting, key))
+			l.send(live.key.chatID, live.key.threadID, applyChoice(live.session, setting, key))
 
 			return
 		}
@@ -86,7 +84,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 	}
 
 	if setting == owned.SettingEffort && len(options.Choices) == 0 {
-		l.send(live.key.chatID, live.key.threadID, options.Model+" has no effort setting.")
+		l.send(live.key.chatID, live.key.threadID, options.ModelLabel+" has no effort setting.")
 
 		return
 	}
@@ -109,7 +107,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 }
 
 func pickerMarkup(
-	setting owned.Setting, key string, options owned.Options,
+	setting owned.Setting, key string, options owned.SettingState,
 ) (string, [][]bot.Button, []string) {
 	lines := []string{titled(subjectOf(setting)) + ": " + options.Current}
 	keys := make([]string, 0, len(options.Choices))
@@ -146,10 +144,10 @@ func pickerMarkup(
 	return strings.Join(lines, "\n"), rows, keys
 }
 
-func (l *loop) applyChoice(session *owned.Session, setting owned.Setting, key string) string {
+func applyChoice(session *owned.Session, setting owned.Setting, key string) string {
 	label, err := session.Change(setting, key)
 	if err != nil {
-		return cannotChangeFmt + subjectOf(setting) + ": " + err.Error()
+		return cannotChangePrefix + subjectOf(setting) + ": " + err.Error()
 	}
 
 	return titled(subjectOf(setting)) + ": " + label + "."
@@ -159,7 +157,7 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	fields := strings.Split(strings.TrimPrefix(callback.Data, pickerPrefix), ":")
 
 	chosen, found := l.pickers[fields[0]]
-	if !found || len(fields) != pickerFields || l.live[chosen.live.key] != chosen.live {
+	if !found || len(fields) != pickerFields {
 		l.answer(ctx, callback.ID, pickerGoneText)
 
 		return
@@ -173,11 +171,12 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	}
 
 	l.answer(ctx, callback.ID, "")
+	delete(l.pickers, fields[0])
 
-	text := l.applyChoice(chosen.live.session, chosen.setting, chosen.keys[index])
+	text := applyChoice(chosen.live.session, chosen.setting, chosen.keys[index])
 
 	err = l.sends.Revise(chosen.receipt, bot.Revision{
-		Text: text, Rows: nil, Formatted: false, Urgent: true,
+		Text: text, Rows: nil, Urgent: true,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the choice message: %v", err)

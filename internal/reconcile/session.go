@@ -29,8 +29,6 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 		return
 	}
 
-	l.nextNumber++
-
 	started, err := owned.Start(ctx, folder)
 	if err != nil {
 		l.send(chatID, threadID, "Cannot start the session: "+err.Error())
@@ -49,7 +47,6 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 		closing:  false,
 		queue:    nil,
 		turn:     nil,
-		number:   l.nextNumber,
 		turns:    0,
 		dropped:  0,
 		question: nil,
@@ -62,7 +59,7 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 	l.send(
 		chatID, threadID,
 		"Session in "+folder+".\nWrite a message here to talk to the session.\n"+
-			l.settingsLine(started),
+			settingsLine(started),
 	)
 	l.send(mainChat, 0, "Session started: "+topicLink(chatID, threadID))
 }
@@ -266,7 +263,7 @@ func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState
 		rows = current.rows
 	}
 
-	l.sends.UpdateWithButtons(current.progress, current.markup(state), state, rows)
+	l.sends.Update(current.progress, current.markup(state), state, rows)
 }
 
 func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
@@ -301,7 +298,7 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	}
 
 	l.pending[key] = &pendingRequest{
-		live: live, requestID: request.ID, receipt: receipt, text: text,
+		live: live, requestID: request.ID, receipt: receipt,
 	}
 }
 
@@ -344,7 +341,7 @@ func (l *loop) settleOpen(live *liveSession, outcome string) {
 
 	for _, asked := range l.questions {
 		if asked.live == live {
-			l.settleQuestion(asked, outcome)
+			l.closeQuestion(asked, outcome, asked.index)
 		}
 	}
 
@@ -368,7 +365,7 @@ func (l *loop) cancelRequest(live *liveSession, requestID string) {
 
 	for _, asked := range l.questions {
 		if asked.live == live && asked.requestID == requestID {
-			l.settleQuestion(asked, turnStoppedText)
+			l.closeQuestion(asked, turnStoppedText, asked.index)
 
 			return
 		}
@@ -383,7 +380,7 @@ func (l *loop) cancelRequest(live *liveSession, requestID string) {
 	}
 }
 
-func (l *loop) settingsLine(started *owned.Session) string {
+func settingsLine(started *owned.Session) string {
 	mode, _ := started.Options(owned.SettingMode)
 	model, _ := started.Options(owned.SettingModel)
 
@@ -391,7 +388,7 @@ func (l *loop) settingsLine(started *owned.Session) string {
 }
 
 func (l *loop) settleRequest(request *pendingRequest, outcome string) {
-	err := l.sends.Edit(request.receipt, request.text+"\n\n"+outcome)
+	err := l.sends.Note(request.receipt, outcome)
 	if err != nil {
 		l.reportf("Cannot edit the request message: %v", err)
 	}
