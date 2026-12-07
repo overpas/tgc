@@ -97,11 +97,7 @@ type item struct {
 	finished  func(error)
 }
 
-func (i *item) outsideWindow() bool {
-	return i.kind == kindCloseTopic || i.kind == kindDeleteTopic || i.kind == kindProbeTopic
-}
-
-func (i *item) singleCall() bool {
+func (i *item) topicCall() bool {
 	return i.kind != kindMessage
 }
 
@@ -182,9 +178,9 @@ func (c *chatQueue) eligible(next *item) bool {
 	switch {
 	case next.sending:
 		return false
-	case next.level == levelProbe:
+	case next.kind == kindProbeTopic:
 		return c.noneWaiting(levelPermission, levelMessage, levelProgress)
-	case next.outsideWindow():
+	case next.topicCall():
 		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
 	}
 
@@ -200,7 +196,7 @@ func (c *chatQueue) noneWaiting(levels ...int) bool {
 func (c *chatQueue) readyAt(next *item, now time.Time) time.Time {
 	ready := c.pausedUntil
 
-	if next.outsideWindow() {
+	if next.topicCall() {
 		return ready
 	}
 
@@ -650,7 +646,7 @@ func (q *SendQueue) settle(
 		return
 	}
 
-	if !done.outsideWindow() {
+	if !done.topicCall() {
 		chat.calls = append(chat.calls, now)
 	}
 
@@ -684,7 +680,7 @@ func (q *SendQueue) settle(
 		}
 	}
 
-	if done.singleCall() || done.next == len(done.parts) {
+	if done.topicCall() || done.next == len(done.parts) {
 		q.finish(chat, done, messageID, nil)
 	}
 }
@@ -695,7 +691,7 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 	switch {
 	case done.kind == kindProbeTopic:
 	case done.finished != nil && (topicGone || errors.Is(err, ErrChatGone)):
-	case topicGone && q.gone != nil:
+	case topicGone:
 		chatID, threadID := done.chatID, done.threadID
 
 		q.notices = append(q.notices, func() { q.gone(chatID, threadID) })

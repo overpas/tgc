@@ -158,13 +158,8 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	var result any = true
 
 	thread, _ := params[keyThread].(float64)
-	threadGone := f.deleted[int(thread)]
 
-	if method == methodDelete {
-		threadGone = threadGone || int(thread) <= threadBase || int(thread) > f.nextThread
-	}
-
-	if threadGone && (method == methodSend || method == methodDelete) {
+	if (method == methodSend || method == methodDelete) && f.threadGone(method, int(thread)) {
 		f.mutex.Unlock()
 		res.WriteHeader(http.StatusBadRequest)
 		_, _ = res.Write([]byte(
@@ -241,7 +236,7 @@ func (f *fakeBotAPI) Sequence() []fakeCall {
 	return append([]fakeCall(nil), f.calls...)
 }
 
-func (f *fakeBotAPI) ForgetTopic(threadID int) {
+func (f *fakeBotAPI) DeleteTopicByHand(threadID int) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
@@ -318,6 +313,12 @@ func (f *fakeBotAPI) WaitCall(
 	t.Fatalf("no %s call matched; calls so far: %+v", method, f.Calls(method))
 
 	return fakeCall{Method: "", Params: nil}
+}
+
+func (f *fakeBotAPI) threadGone(method string, thread int) bool {
+	unknown := thread <= threadBase || thread > f.nextThread
+
+	return f.deleted[thread] || unknown && (method == methodDelete || thread != 0)
 }
 
 func (f *fakeBotAPI) unknownReply(params map[string]any) bool {

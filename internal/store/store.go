@@ -82,8 +82,17 @@ type State struct {
 }
 
 type Settings struct {
-	Folders  int
-	KeepDays int
+	Folders     int
+	KeepDays    int
+	KeepForever bool
+}
+
+func (s *Settings) DeletionDay(ended time.Time) (time.Time, bool) {
+	if s.KeepForever {
+		return time.Time{}, false
+	}
+
+	return ended.AddDate(0, 0, s.KeepDays), true
 }
 
 type Dir struct {
@@ -156,7 +165,7 @@ func (d Dir) SaveState(state State) error {
 }
 
 func (d Dir) LoadSettings() (Settings, error) {
-	settings := Settings{Folders: defaultFolders, KeepDays: defaultKeep}
+	settings := Settings{Folders: defaultFolders, KeepDays: defaultKeep, KeepForever: false}
 
 	data, err := os.ReadFile(filepath.Join(d.path, settingsFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -203,7 +212,7 @@ func (s *Settings) apply(name, value string) error {
 		s.Folders = folders
 	case keepDaysName:
 		if value == keepNever {
-			s.KeepDays = 0
+			s.KeepForever = true
 
 			return nil
 		}
@@ -217,6 +226,7 @@ func (s *Settings) apply(name, value string) error {
 		}
 
 		s.KeepDays = days
+		s.KeepForever = false
 	default:
 		return fmt.Errorf("%w: unknown line %q", errSetting, name+": "+value)
 	}

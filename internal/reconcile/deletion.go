@@ -14,22 +14,23 @@ const (
 	deleteRetryWait = time.Hour
 )
 
-func deletionDay(ended time.Time, keepDays int) (time.Time, bool) {
-	if keepDays == 0 {
-		return time.Time{}, false
-	}
-
-	return ended.AddDate(0, 0, keepDays), true
+type deletionTracker struct {
+	inProgress map[string]bool
+	retryAt    map[string]time.Time
 }
 
-func dueForDeletion(found store.Session, now time.Time, keepDays int) bool {
-	day, scheduled := deletionDay(found.EndedAt, keepDays)
+func newDeletionTracker() deletionTracker {
+	return deletionTracker{inProgress: map[string]bool{}, retryAt: map[string]time.Time{}}
+}
+
+func dueForDeletion(found store.Session, now time.Time, settings store.Settings) bool {
+	day, scheduled := settings.DeletionDay(found.EndedAt)
 
 	return scheduled && found.Status == store.StatusEnded && !now.Before(day)
 }
 
-func deletionSentence(found store.Session, keepDays int) string {
-	day, scheduled := deletionDay(found.EndedAt, keepDays)
+func deletionSentence(found store.Session, settings store.Settings) string {
+	day, scheduled := settings.DeletionDay(found.EndedAt)
 	if !scheduled {
 		return ""
 	}
@@ -39,21 +40,21 @@ func deletionSentence(found store.Session, keepDays int) string {
 
 func (l *loop) endNote(reason string, found store.Session) string {
 	return resumeNote(
-		reason+deletionSentence(found, l.options.Settings.KeepDays), found.Folder, found.ID,
+		reason+deletionSentence(found, l.options.Settings), found.Folder, found.ID,
 	)
 }
 
 func (l *loop) deleteDue() {
-	keep := l.options.Settings.KeepDays
+	settings := l.options.Settings
 	now := time.Now()
 
 	for _, found := range slices.Clone(l.state.Sessions) {
-		if !dueForDeletion(found, now, keep) || l.deleting[found.ID] ||
-			now.Before(l.deleteRetry[found.ID]) {
+		if !dueForDeletion(found, now, settings) || l.deletions.inProgress[found.ID] ||
+			now.Before(l.deletions.retryAt[found.ID]) {
 			continue
 		}
 
-		l.deleting[found.ID] = true
+		l.deletions.inProgress[found.ID] = true
 
 		sessionID, chatID := found.ID, found.ChatID
 
@@ -61,23 +62,23 @@ func (l *loop) deleteDue() {
 			l.post(func() { l.finishDeletion(sessionID, chatID, err) })
 		})
 		if err != nil {
-			delete(l.deleting, sessionID)
+			delete(l.deletions.inProgress, sessionID)
 			l.reportf("Cannot delete the topic: %v", err)
 		}
 	}
 }
 
 func (l *loop) finishDeletion(sessionID string, chatID int64, err error) {
-	delete(l.deleting, sessionID)
+	delete(l.deletions.inProgress, sessionID)
 
 	switch {
 	case errors.Is(err, bot.ErrChatGone):
-		delete(l.deleteRetry, sessionID)
+		delete(l.deletions.retryAt, sessionID)
 		l.dropChat(chatID)
 	case err == nil || errors.Is(err, bot.ErrTopicGone):
-		delete(l.deleteRetry, sessionID)
+		delete(l.deletions.retryAt, sessionID)
 		l.forget(sessionID)
 	default:
-		l.deleteRetry[sessionID] = time.Now().Add(deleteRetryWait)
+		l.deletions.retryAt[sessionID] = time.Now().Add(deleteRetryWait)
 	}
 }

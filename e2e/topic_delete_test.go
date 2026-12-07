@@ -262,7 +262,7 @@ func TestTopicDeletedByHandIsForgotten(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bot.ForgetTopic(501)
+	bot.DeleteTopicByHand(501)
 
 	secondOut, secondOutErr := root.Create("out2.txt")
 	second := new(exec.Cmd)
@@ -391,7 +391,7 @@ func TestTopicDeletedByHandStopsItsRunningSession(t *testing.T) {
 
 	group := bot.Calls("createForumTopic")[0].Chat()
 
-	bot.ForgetTopic(501)
+	bot.DeleteTopicByHand(501)
 	bot.Say(group, 501, ownerID, "hello")
 
 	forgotten := false
@@ -514,7 +514,7 @@ func TestPausedTopicDeletedByHandIsForgottenAtStart(t *testing.T) {
 		return call.Thread() == 501 && call.Text() == textPaused
 	})
 
-	bot.ForgetTopic(501)
+	bot.DeleteTopicByHand(501)
 
 	secondOut, secondOutErr := root.Create("out2.txt")
 	second := new(exec.Cmd)

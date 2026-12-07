@@ -65,7 +65,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	}
 	options := Options{
 		Bot: nil, Account: account, SaveState: save, State: state,
-		Settings: store.Settings{Folders: 0, KeepDays: 0}, Home: "", Out: nil,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
 	}
 	current := newLoop(options)
 

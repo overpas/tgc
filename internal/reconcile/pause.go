@@ -24,27 +24,36 @@ type pendingPause struct {
 	receipt *bot.Receipt
 }
 
+type pauseTracker struct {
+	unconfirmed []pendingPause
+	probing     map[string]bool
+	probeNext   int
+	probePosted bool
+}
+
+func newPauseTracker() pauseTracker {
+	return pauseTracker{unconfirmed: nil, probing: map[string]bool{}, probeNext: 0, probePosted: false}
+}
+
 func (l *loop) pauseSession(live *liveSession) {
 	delete(l.live, live.key)
 
 	l.closeRequests(live, tgcStoppedText)
 	l.endProgress(live, bot.ProgressStopped)
 
-	receipt := l.sendReceipt(
-		live.key.chatID, live.key.threadID, pausedText+droppedText(live.dropped+len(live.queue)),
-	)
+	receipt := l.sendReceipt(live.key, pausedText+droppedText(live.dropped+len(live.queue)))
 
-	l.unconfirmed = append(l.unconfirmed, pendingPause{id: live.id, receipt: receipt})
+	l.pauses.unconfirmed = append(l.pauses.unconfirmed, pendingPause{id: live.id, receipt: receipt})
 }
 
 func (l *loop) confirmPauses() {
-	for _, pending := range l.unconfirmed {
+	for _, pending := range l.pauses.unconfirmed {
 		if pending.receipt != nil && pending.receipt.Sent() {
 			l.setStatus(pending.id, store.StatusPaused)
 		}
 	}
 
-	l.unconfirmed = nil
+	l.pauses.unconfirmed = nil
 }
 
 func (l *loop) recoverSessions(ctx context.Context) {
@@ -65,7 +74,7 @@ func (l *loop) recoverSessions(ctx context.Context) {
 			}
 		}
 
-		l.send(found.ChatID, found.ThreadID, pausedText)
+		l.send(topicKey{chatID: found.ChatID, threadID: found.ThreadID}, pausedText)
 
 		applyStatus(found, store.StatusPaused, 0)
 	}
@@ -89,18 +98,18 @@ func (l *loop) probeNextPaused() {
 		return
 	}
 
-	l.probeNext %= len(paused)
-	l.probeTopic(paused[l.probeNext])
+	l.pauses.probeNext %= len(paused)
+	l.probeTopic(paused[l.pauses.probeNext])
 
-	l.probeNext++
+	l.pauses.probeNext++
 }
 
 func (l *loop) probeTopic(found store.Session) {
-	if l.probing[found.ID] {
+	if l.pauses.probePosted || l.pauses.probing[found.ID] {
 		return
 	}
 
-	l.probing[found.ID] = true
+	l.pauses.probing[found.ID] = true
 
 	sessionID, chatID := found.ID, found.ChatID
 
@@ -108,20 +117,20 @@ func (l *loop) probeTopic(found store.Session) {
 		l.post(func() { l.finishProbe(sessionID, chatID, err) })
 	})
 	if err != nil {
-		delete(l.probing, sessionID)
+		delete(l.pauses.probing, sessionID)
 	}
 }
 
 func (l *loop) finishProbe(id string, chatID int64, err error) {
-	delete(l.probing, id)
+	delete(l.pauses.probing, id)
 
 	switch {
 	case errors.Is(err, bot.ErrTopicGone):
 		l.forget(id)
 	case errors.Is(err, bot.ErrChatGone):
 		l.dropChat(chatID)
-	case errors.Is(err, bot.ErrProbePosted) && !l.probePosted:
-		l.probePosted = true
+	case errors.Is(err, bot.ErrProbePosted) && !l.pauses.probePosted:
+		l.pauses.probePosted = true
 
 		l.reportf("The probe of a paused topic posted a message: %v", err)
 	}
@@ -131,7 +140,7 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 	_, statErr := os.Stat(paused.Folder)
 	if statErr != nil {
 		l.send(
-			paused.ChatID, paused.ThreadID,
+			topicKey{chatID: paused.ChatID, threadID: paused.ThreadID},
 			"Cannot continue this session. "+folderGoneText(paused.Folder)+
 				" The session stays paused.",
 		)
@@ -140,7 +149,7 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 	}
 
 	if owned.OpenElsewhere(l.options.Home, paused.ID) {
-		l.send(paused.ChatID, paused.ThreadID, deskText)
+		l.send(topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, deskText)
 
 		return
 	}
@@ -148,7 +157,7 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 	resumed, err := owned.Continue(ctx, paused.Folder, paused.ID, paused.Prompted)
 	if err != nil {
 		l.send(
-			paused.ChatID, paused.ThreadID,
+			topicKey{chatID: paused.ChatID, threadID: paused.ThreadID},
 			"Cannot continue this session: "+err.Error()+". The session stays paused.",
 		)
 

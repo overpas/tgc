@@ -52,14 +52,14 @@ func outcomeOf(err error) string {
 
 func (l *loop) stopTurn(live *liveSession) {
 	if !live.busy {
-		l.send(live.key.chatID, live.key.threadID, nothingRunsText)
+		l.send(live.key, nothingRunsText)
 
 		return
 	}
 
 	err := live.session.Interrupt()
 	if err != nil {
-		l.send(live.key.chatID, live.key.threadID, stopRequestError+err.Error())
+		l.send(live.key, stopRequestError+err.Error())
 
 		return
 	}

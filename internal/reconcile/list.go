@@ -50,14 +50,14 @@ func ageText(age time.Duration) string {
 	return strconv.Itoa(minutes/(minutesPerHour*hoursPerDay)) + " d"
 }
 
-func (s sessionLine) text(now time.Time, keepDays int) string {
+func (s sessionLine) text(now time.Time, settings store.Settings) string {
 	line := "[" + bot.EscapeMarkdown(s.name) + "](" + s.link + ")" + separator + s.state
 
 	switch s.state {
 	case stateWorking, stateReady:
 		line += separator + ageText(now.Sub(s.changed))
 	case stateEnded:
-		day, scheduled := deletionDay(s.ended, keepDays)
+		day, scheduled := settings.DeletionDay(s.ended)
 		if scheduled {
 			line += separator + "deleted on " + day.Format(dayFormat)
 		}
@@ -83,7 +83,9 @@ func orderLines(lines []sessionLine) {
 	})
 }
 
-func listText(lines []sessionLine, now time.Time, keepDays int, withProjects bool) string {
+func listText(
+	lines []sessionLine, now time.Time, settings store.Settings, withProjects bool,
+) string {
 	if len(lines) == 0 {
 		return noSessionsText
 	}
@@ -119,7 +121,7 @@ func listText(lines []sessionLine, now time.Time, keepDays int, withProjects boo
 		}
 
 		for _, line := range group {
-			texts = append(texts, line.text(now, keepDays))
+			texts = append(texts, line.text(now, settings))
 		}
 
 		blocks = append(blocks, strings.Join(texts, "\n"))
@@ -154,28 +156,10 @@ func (l *loop) stateOf(found store.Session) (string, time.Time) {
 }
 
 func (l *loop) waitsFor(live *liveSession) bool {
-	for _, request := range l.pending {
-		if request.live == live {
-			return true
-		}
-	}
-
-	for _, asked := range l.questions {
-		if asked.live == live {
-			return true
-		}
-	}
-
-	for _, asked := range l.plans {
-		if asked.live == live {
-			return true
-		}
-	}
-
-	return false
+	return len(l.waitingRequests(live)) > 0
 }
 
-func (l *loop) showList(reply replyTarget, folder string) {
+func (l *loop) showList(reply topicKey, folder string) {
 	lines := make([]sessionLine, 0, len(l.state.Sessions))
 
 	for _, found := range l.state.Sessions {
@@ -191,5 +175,5 @@ func (l *loop) showList(reply replyTarget, folder string) {
 		})
 	}
 
-	l.sendMarkdown(reply, listText(lines, time.Now(), l.options.Settings.KeepDays, folder == ""))
+	l.sendMarkdown(reply, listText(lines, time.Now(), l.options.Settings, folder == ""))
 }

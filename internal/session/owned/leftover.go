@@ -2,22 +2,11 @@ package owned
 
 import (
 	"context"
-	"errors"
 	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
 )
-
-func processAlive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-
-	err := syscall.Kill(pid, 0)
-
-	return err == nil || errors.Is(err, syscall.EPERM)
-}
 
 func commandLineOf(ctx context.Context, pid int) string {
 	out, err := exec.CommandContext(ctx, "ps", "-ax", "-o", "pid=,args=").Output()

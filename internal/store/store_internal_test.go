@@ -240,14 +240,15 @@ func TestLoadSettingsKeepDays(t *testing.T) {
 		name    string
 		content *string
 		want    int
+		forever bool
 		wantErr bool
 	}{
-		{name: "no line gives 14 days", content: new("folders: 5\n"), want: 14, wantErr: false},
-		{name: "value 30", content: new("keep days: 30\n"), want: 30, wantErr: false},
-		{name: "never gives no deletion", content: new("keep days: never\n"), want: 0, wantErr: false},
-		{name: "value 0", content: new("keep days: 0\n"), want: 0, wantErr: true},
-		{name: "value 366", content: new("keep days: 366\n"), want: 0, wantErr: true},
-		{name: "value x", content: new("keep days: x\n"), want: 0, wantErr: true},
+		{"no line gives 14 days", new("folders: 5\n"), 14, false, false},
+		{"value 30", new("keep days: 30\n"), 30, false, false},
+		{"never gives no deletion", new("keep days: never\n"), 14, true, false},
+		{"value 0", new("keep days: 0\n"), 0, false, true},
+		{"value 366", new("keep days: 366\n"), 0, false, true},
+		{"value x", new("keep days: x\n"), 0, false, true},
 	}
 
 	for _, test := range tests {
@@ -276,8 +277,11 @@ func TestLoadSettingsKeepDays(t *testing.T) {
 				return
 			}
 
-			if loadErr != nil || got.KeepDays != test.want {
-				t.Fatalf("LoadSettings() = %d, %v, want %d", got.KeepDays, loadErr, test.want)
+			if loadErr != nil || got.KeepDays != test.want || got.KeepForever != test.forever {
+				t.Fatalf(
+					"LoadSettings() = %d, %v, %v, want %d, %v",
+					got.KeepDays, got.KeepForever, loadErr, test.want, test.forever,
+				)
 			}
 		})
 	}

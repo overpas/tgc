@@ -82,12 +82,8 @@ type loop struct {
 	keyToken      string
 	inbox         chan sessionEvent
 	calls         chan func()
-	deleting      map[string]bool
-	deleteRetry   map[string]time.Time
-	unconfirmed   []pendingPause
-	probing       map[string]bool
-	probeNext     int
-	probePosted   bool
+	deletions     deletionTracker
+	pauses        pauseTracker
 	quit          chan struct{}
 	forwarders    sync.WaitGroup
 	sends         *bot.SendQueue
@@ -114,12 +110,8 @@ func newLoop(options Options) *loop {
 		keyToken:      rand.Text()[:keyTokenLength],
 		inbox:         make(chan sessionEvent, inboxSize),
 		calls:         make(chan func(), inboxSize),
-		deleting:      map[string]bool{},
-		deleteRetry:   map[string]time.Time{},
-		unconfirmed:   nil,
-		probing:       map[string]bool{},
-		probeNext:     0,
-		probePosted:   false,
+		deletions:     newDeletionTracker(),
+		pauses:        newPauseTracker(),
 		quit:          make(chan struct{}),
 		forwarders:    sync.WaitGroup{},
 		sends:         nil,
