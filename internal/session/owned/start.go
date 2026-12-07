@@ -56,16 +56,9 @@ func Start(ctx context.Context, folder string) (*Session, error) {
 
 	kill := func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 
-	session, err := newSession(sessionID, folder, stdin, stdout, cmd.Wait, kill)
-	if err != nil {
-		kill()
+	session := newSession(sessionID, folder, stdin, stdout, cmd.Wait, kill)
 
-		_ = cmd.Wait()
-
-		return nil, err
-	}
-
-	err = session.awaitStart()
+	err = session.initialize()
 	if err != nil {
 		session.Stop()
 

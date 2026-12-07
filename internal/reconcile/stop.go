@@ -2,10 +2,12 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/session/owned"
 )
 
 const (
@@ -15,6 +17,7 @@ const (
 	nothingRunsText  = "Nothing runs in this session."
 	turnEndedText    = "This turn already ended."
 	stoppedText      = "Stopped."
+	turnStoppedText  = "Not answered: the turn stopped."
 	stopFields       = 3
 	oneWaitingText   = " 1 waiting message was not sent."
 	manyWaitingText  = " waiting messages were not sent."
@@ -37,6 +40,14 @@ func droppedText(count int) string {
 	}
 
 	return " " + strconv.Itoa(count) + manyWaitingText
+}
+
+func outcomeOf(err error) string {
+	if errors.Is(err, owned.ErrUnknownRequest) {
+		return turnStoppedText
+	}
+
+	return sessionEndedOutcome
 }
 
 func (l *loop) stopTurn(live *liveSession) {

@@ -65,53 +65,7 @@ type Receipt struct {
 }
 
 func (r *Receipt) noted(note string) string {
-	if !r.formatted {
-		return r.plainNoted(note)
-	}
-
-	suffix := "\n\n" + escapeHTML(note)
-	text := r.lastPart
-
-	if visibleUnits(text)+visibleUnits(suffix) > messageLimit {
-		budget := messageLimit - visibleUnits(suffix)
-		if budget < 1 {
-			return escapeHTML(note)
-		}
-
-		pack := newPacker(budget)
-		for _, found := range r.lastBlocks {
-			pack.add(found)
-		}
-
-		pack.flush()
-
-		if len(pack.parts) > 0 {
-			text = pack.parts[0]
-		}
-	}
-
-	return text + suffix
-}
-
-func (r *Receipt) plainNoted(note string) string {
-	suffix := "\n\n" + note
-	if utf16Units(r.lastPart)+utf16Units(suffix) <= messageLimit {
-		return r.lastPart + suffix
-	}
-
-	budget := messageLimit - utf16Units(suffix)
-	if budget < 1 {
-		return note
-	}
-
-	runes := []rune(r.lastPart)
-	cut := fit(runes, budget)
-
-	if index := lastLineBreak(runes[:cut]); index > 0 {
-		cut = index
-	}
-
-	return string(runes[:cut]) + suffix
+	return fitWithNote(r.lastPart, r.lastBlocks, note, r.formatted)
 }
 
 func (r *Receipt) messageID() int64 {
@@ -327,13 +281,6 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	return queued.receipt, q.enqueue(queued)
 }
 
-func (q *SendQueue) Edit(target *Receipt, text string) error {
-	queued := newItem(target.chatID, 0, []string{text}, levelMessage)
-	queued.editOf = target
-
-	return q.enqueue(queued)
-}
-
 func (q *SendQueue) Note(target *Receipt, note string) error {
 	queued := newItem(target.chatID, 0, []string{target.noted(note)}, levelPermission)
 	queued.editOf = target
@@ -343,18 +290,12 @@ func (q *SendQueue) Note(target *Receipt, note string) error {
 }
 
 type Revision struct {
-	Text   string
-	Rows   [][]Button
-	Urgent bool
+	Text string
+	Rows [][]Button
 }
 
 func (q *SendQueue) Revise(target *Receipt, revision Revision) error {
-	level := levelMessage
-	if revision.Urgent {
-		level = levelPermission
-	}
-
-	queued := newItem(target.chatID, 0, []string{revision.Text}, level)
+	queued := newItem(target.chatID, 0, []string{revision.Text}, levelPermission)
 	queued.editOf = target
 	queued.rows = revision.Rows
 

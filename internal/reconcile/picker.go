@@ -76,22 +76,21 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 		}
 	}
 
-	options, err := live.session.Options(setting)
+	state, err := live.session.Setting(setting)
 	if err != nil {
 		l.send(live.key.chatID, live.key.threadID, "Cannot read the "+subject+": "+err.Error())
 
 		return
 	}
 
-	if setting == owned.SettingEffort && len(options.Choices) == 0 {
-		l.send(live.key.chatID, live.key.threadID, options.ModelLabel+" has no effort setting.")
+	if setting == owned.SettingEffort && len(state.Choices) == 0 {
+		l.send(live.key.chatID, live.key.threadID, state.ModelLabel+" has no effort setting.")
 
 		return
 	}
 
-	l.nextRequest++
-	key := strconv.Itoa(l.nextRequest)
-	text, rows, keys := pickerMarkup(setting, key, options)
+	key := l.newButtonKey()
+	text, rows, keys := pickerMarkup(setting, key, state)
 
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
@@ -107,10 +106,10 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 }
 
 func pickerMarkup(
-	setting owned.Setting, key string, options owned.SettingState,
+	setting owned.Setting, key string, state owned.SettingState,
 ) (string, [][]bot.Button, []string) {
-	lines := []string{titled(subjectOf(setting)) + ": " + options.Current}
-	keys := make([]string, 0, len(options.Choices))
+	lines := []string{titled(subjectOf(setting)) + ": " + state.Current}
+	keys := make([]string, 0, len(state.Choices))
 	rowSize := choiceRowSize
 
 	if setting == owned.SettingMode {
@@ -119,7 +118,7 @@ func pickerMarkup(
 
 	rows := make([][]bot.Button, 0)
 
-	for index, choice := range options.Choices {
+	for index, choice := range state.Choices {
 		if choice.Line != "" {
 			lines = append(lines, choice.Line)
 		}
@@ -176,7 +175,7 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	text := applyChoice(chosen.live.session, chosen.setting, chosen.keys[index])
 
 	err = l.sends.Revise(chosen.receipt, bot.Revision{
-		Text: text, Rows: nil, Urgent: true,
+		Text: text, Rows: nil,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the choice message: %v", err)

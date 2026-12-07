@@ -129,29 +129,19 @@ func (s *Session) refreshSettings() error {
 		return nil
 	}
 
-	current := applied.Key(keyModel).Text()
-
-	for _, entry := range s.catalog.models {
-		if entry.value == current || (entry.resolved != "" && entry.resolved == current) {
-			s.catalog.modelKey = entry.value
-
-			return nil
-		}
-	}
-
-	s.catalog.modelKey = current
+	s.catalog.modelKey = s.catalog.valueOf(applied.Key(keyModel).Text())
 
 	return nil
 }
 
-func (s *Session) Options(setting Setting) (SettingState, error) {
+func (s *Session) Setting(setting Setting) (SettingState, error) {
 	switch setting {
 	case SettingMode:
-		return s.modeOptions(), nil
+		return s.modeState(), nil
 	case SettingModel:
-		return s.modelOptions(), nil
+		return s.modelState(), nil
 	case SettingEffort:
-		return s.effortOptions()
+		return s.effortState()
 	}
 
 	return SettingState{Current: "", ModelLabel: "", Choices: nil}, unknownSetting(setting)
@@ -161,7 +151,7 @@ func unknownSetting(setting Setting) error {
 	return fmt.Errorf("%w: %d", errUnknownSetting, setting)
 }
 
-func (s *Session) modeOptions() SettingState {
+func (s *Session) modeState() SettingState {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
@@ -177,11 +167,11 @@ func (s *Session) modeOptions() SettingState {
 	return SettingState{Current: modeLabel(s.catalog.mode), ModelLabel: "", Choices: choices}
 }
 
-func (s *Session) modelOptions() SettingState {
+func (s *Session) modelState() SettingState {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	current, _ := s.currentEntry()
+	current, _ := s.catalog.currentEntry()
 	choices := make([]Choice, 0)
 
 	for _, entry := range s.catalog.models {
@@ -196,10 +186,10 @@ func (s *Session) modelOptions() SettingState {
 		})
 	}
 
-	return SettingState{Current: s.modelLabel(), ModelLabel: "", Choices: choices}
+	return SettingState{Current: s.catalog.modelLabel(), ModelLabel: "", Choices: choices}
 }
 
-func (s *Session) effortOptions() (SettingState, error) {
+func (s *Session) effortState() (SettingState, error) {
 	err := s.refreshSettings()
 	if err != nil {
 		return SettingState{Current: "", ModelLabel: "", Choices: nil}, err
@@ -208,9 +198,9 @@ func (s *Session) effortOptions() (SettingState, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	state := SettingState{Current: "", ModelLabel: s.modelLabel(), Choices: nil}
+	state := SettingState{Current: "", ModelLabel: s.catalog.modelLabel(), Choices: nil}
 
-	entry, found := s.currentEntry()
+	entry, found := s.catalog.currentEntry()
 	if !found || !entry.effort {
 		return state, nil
 	}
@@ -256,7 +246,7 @@ func (s *Session) Match(setting Setting, name string) (string, bool) {
 			}
 		}
 	case SettingEffort:
-		entry, found := s.currentEntry()
+		entry, found := s.catalog.currentEntry()
 		if !found {
 			return "", false
 		}
@@ -291,7 +281,7 @@ func (s *Session) changeMode(key string) (string, error) {
 			s.mutex.Lock()
 			defer s.mutex.Unlock()
 
-			s.setMode(key)
+			s.catalog.setMode(key)
 		},
 	)
 	if err != nil {
@@ -318,7 +308,7 @@ func (s *Session) changeModel(key string) (string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	return s.modelLabel(), nil
+	return s.catalog.modelLabel(), nil
 }
 
 func (s *Session) changeEffort(key string) (string, error) {
@@ -340,17 +330,17 @@ func (s *Session) changeEffort(key string) (string, error) {
 	return key, nil
 }
 
-func (s *Session) setMode(mode string) {
-	if mode == modePlan && s.catalog.mode != modePlan {
-		s.catalog.prePlan = s.catalog.mode
+func (c *catalog) setMode(mode string) {
+	if mode == modePlan && c.mode != modePlan {
+		c.prePlan = c.mode
 	}
 
-	s.catalog.mode = mode
+	c.mode = mode
 }
 
-func (s *Session) currentEntry() (modelEntry, bool) {
-	for _, entry := range s.catalog.models {
-		if entry.value == s.catalog.modelKey {
+func (c *catalog) currentEntry() (modelEntry, bool) {
+	for _, entry := range c.models {
+		if entry.value == c.modelKey {
 			return entry, true
 		}
 	}
@@ -360,10 +350,10 @@ func (s *Session) currentEntry() (modelEntry, bool) {
 	}, false
 }
 
-func (s *Session) modelLabel() string {
-	entry, found := s.currentEntry()
+func (c *catalog) modelLabel() string {
+	entry, found := c.currentEntry()
 	if !found {
-		return s.catalog.modelKey
+		return c.modelKey
 	}
 
 	if entry.value == modelDefault {
@@ -373,6 +363,30 @@ func (s *Session) modelLabel() string {
 	}
 
 	return entry.display
+}
+
+func (c *catalog) valueOf(reported string) string {
+	resolved := ""
+
+	for _, entry := range c.models {
+		if entry.value == reported {
+			return entry.value
+		}
+
+		if entry.resolved == "" || entry.resolved != reported {
+			continue
+		}
+
+		if resolved == "" || resolved == modelDefault {
+			resolved = entry.value
+		}
+	}
+
+	if resolved == "" {
+		return reported
+	}
+
+	return resolved
 }
 
 func buttonLabel(entry modelEntry) string {

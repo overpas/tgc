@@ -19,6 +19,7 @@ import (
 const (
 	typeKey      = "type"
 	stopWait     = 5 * time.Second
+	planWait     = 2 * time.Second
 	eventBuffer  = 64
 	summaryLimit = 500
 )
@@ -75,7 +76,7 @@ type waiter struct {
 	questions []string
 }
 
-var errUnknownRequest = errors.New("no such waiting request")
+var ErrUnknownRequest = errors.New("no such waiting request")
 
 type Session struct {
 	id      string
@@ -94,7 +95,7 @@ type Session struct {
 	finished    bool
 	wake        chan struct{}
 	replies     map[string]pending
-	start       chan reply
+	planExit    chan string
 	calls       int
 	interrupted bool
 	catalog     catalog
@@ -102,7 +103,7 @@ type Session struct {
 
 func newSession(
 	id, folder string, stdin io.WriteCloser, stdout io.Reader, wait func() error, kill func(),
-) (*Session, error) {
+) *Session {
 	session := &Session{
 		id:      id,
 		folder:  folder,
@@ -120,26 +121,16 @@ func newSession(
 		finished:    false,
 		wake:        make(chan struct{}, 1),
 		replies:     map[string]pending{},
-		start:       make(chan reply, 1),
+		planExit:    nil,
 		calls:       0,
 		interrupted: false,
 		catalog:     catalog{models: nil, mode: "", prePlan: "", modelKey: "", effort: ""},
-	}
-	session.replies[startID] = pending{answer: session.start, apply: nil}
-
-	err := session.write(map[string]any{
-		typeKey:      typeControl,
-		keyRequestID: startID,
-		keyRequest:   map[string]any{keySubtype: "initialize", "hooks": nil},
-	})
-	if err != nil {
-		return nil, err
 	}
 
 	go session.pump()
 	go session.read(stdout, wait)
 
-	return session, nil
+	return session
 }
 
 func (s *Session) ResumeCommand() string {
@@ -171,8 +162,30 @@ func (s *Session) Refuse(requestID, message string) error {
 	return s.answer(requestID, false, message)
 }
 
-func (s *Session) ApprovePlan(requestID string) error {
-	return s.answer(requestID, true, "")
+func (s *Session) ApprovePlan(requestID string) (string, error) {
+	exit := make(chan string, 1)
+
+	s.mutex.Lock()
+	s.planExit = exit
+	s.mutex.Unlock()
+
+	err := s.answer(requestID, true, "")
+	if err != nil {
+		s.forgetPlanExit()
+
+		return "", err
+	}
+
+	select {
+	case label := <-exit:
+		return label, nil
+	case <-time.After(planWait):
+	case <-s.done:
+	}
+
+	s.forgetPlanExit()
+
+	return "", nil
 }
 
 func (s *Session) RevisePlan(requestID, text string) error {
@@ -186,7 +199,7 @@ func (s *Session) AnswerQuestion(requestID string, answers [][]string) error {
 	s.mutex.Unlock()
 
 	if !ok {
-		return fmt.Errorf("%w: %s", errUnknownRequest, requestID)
+		return fmt.Errorf("%w: %s", ErrUnknownRequest, requestID)
 	}
 
 	updated := map[string]any{}
@@ -236,6 +249,12 @@ func (s *Session) Stop() {
 	})
 }
 
+func (s *Session) forgetPlanExit() {
+	s.mutex.Lock()
+	s.planExit = nil
+	s.mutex.Unlock()
+}
+
 func (s *Session) answer(requestID string, allow bool, message string) error {
 	s.mutex.Lock()
 	found, ok := s.waiting[requestID]
@@ -243,7 +262,7 @@ func (s *Session) answer(requestID string, allow bool, message string) error {
 	s.mutex.Unlock()
 
 	if !ok {
-		return fmt.Errorf("%w: %s", errUnknownRequest, requestID)
+		return fmt.Errorf("%w: %s", ErrUnknownRequest, requestID)
 	}
 
 	body := map[string]any{behaviorKey: "deny", "message": message}
@@ -346,7 +365,14 @@ func (s *Session) handle(line []byte) {
 		if node.Key(keySubtype).Text() == "status" {
 			if mode := node.Key("permissionMode").Text(); mode != "" {
 				s.mutex.Lock()
-				s.setMode(mode)
+				s.catalog.setMode(mode)
+
+				if s.planExit != nil && mode != modePlan {
+					s.planExit <- modeLabel(mode)
+
+					s.planExit = nil
+				}
+
 				s.mutex.Unlock()
 			}
 		}

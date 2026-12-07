@@ -43,6 +43,8 @@ const (
 	noAnswer     = "no answer"
 	modeAuto     = "auto"
 	modelDefault = "default"
+	modeDefault  = "default"
+	modePlan     = "plan"
 	keyRequestID = "request_id"
 	keyResponse  = "response"
 	keyMode      = "mode"
@@ -259,6 +261,8 @@ func (f *fake) run(text string) outcome {
 	case strings.Contains(text, "steps and pause"):
 		f.step("Read", map[string]any{keyFilePath: f.mainFile()})
 		time.Sleep(slowDelay)
+	case strings.Contains(text, "ask no question"):
+		result, interrupted = f.askQuestions(nil)
 	case strings.Contains(text, "ask one question"):
 		result, interrupted = f.askQuestions(oneQuestion())
 	case strings.Contains(text, "ask two questions"):
@@ -336,6 +340,12 @@ func (f *fake) askQuestions(questions []map[string]any) (string, bool) {
 	)
 	if interrupted || decision == nil {
 		return noAnswer, interrupted
+	}
+
+	if decision["behavior"] == "deny" {
+		reason, _ := decision[keyMessage].(string)
+
+		return "Question refused: " + reason, false
 	}
 
 	updated, _ := decision["updatedInput"].(map[string]any)
@@ -485,12 +495,12 @@ func (f *fake) ask(
 }
 
 type modelSpec struct {
-	value       string
-	resolved    string
-	display     string
-	description string
-	levels      []string
-	startsWith  bool
+	value           string
+	resolved        string
+	display         string
+	description     string
+	levels          []string
+	reportsResolved bool
 }
 
 func models() []modelSpec {
@@ -499,23 +509,23 @@ func models() []modelSpec {
 	return []modelSpec{
 		{
 			value: modelDefault, resolved: "claude-opus-5-5", display: "Default (recommended)",
-			description: "Opus 5.5 · Best for everyday, complex tasks", levels: all, startsWith: true,
+			description: "Opus 5.5 · Best for everyday, complex tasks", levels: all, reportsResolved: true,
 		},
 		{
 			value: "opus", resolved: "claude-opus-5-5", display: "Opus 5.5",
-			description: "Most capable", levels: all, startsWith: false,
+			description: "Most capable", levels: all, reportsResolved: false,
 		},
 		{
 			value: "sonnet", resolved: "claude-sonnet-5-5", display: "Sonnet 5.5",
-			description: "Fast and capable", levels: all[:3], startsWith: false,
+			description: "Fast and capable", levels: all[:3], reportsResolved: false,
 		},
 		{
 			value: "haiku", resolved: "claude-haiku-5-5", display: "Haiku 5.5",
-			description: "Quickest", levels: nil, startsWith: false,
+			description: "Quickest", levels: nil, reportsResolved: false,
 		},
 		{
 			value: "claude-opus-4-8", resolved: "claude-opus-4-8", display: "Opus 4.8",
-			description: "Older", levels: all, startsWith: false,
+			description: "Older", levels: all, reportsResolved: false,
 		},
 	}
 }
@@ -540,7 +550,7 @@ func (f *fake) startAnswer() map[string]any {
 			"supportsEffort":        len(spec.levels) > 0,
 			"supportedEffortLevels": append([]string{}, spec.levels...),
 		}
-		if spec.startsWith {
+		if spec.reportsResolved {
 			entry["resolvedModel"] = spec.resolved
 		}
 
@@ -617,8 +627,10 @@ func (f *fake) setMode(requestID any, request map[string]any) {
 	})
 
 	switch mode {
-	case modelDefault, "acceptEdits", keyPlan, modeAuto, "dontAsk":
-		if mode == keyPlan && f.mode != keyPlan {
+	case modeDefault:
+		f.refuse(requestID, "The default mode is blocked in this session.", "mode_blocked")
+	case "acceptEdits", modePlan, modeAuto, "dontAsk":
+		if mode == modePlan && f.mode != modePlan {
 			f.prePlan = f.mode
 		}
 

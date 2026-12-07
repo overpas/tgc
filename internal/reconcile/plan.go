@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/overpas/tgc/internal/bot"
@@ -28,20 +27,20 @@ type pendingPlan struct {
 	requestID string
 	key       string
 	receipt   *bot.Receipt
-	mode      string
+	modeLabel string
+	number    int
 }
 
 func (p *pendingPlan) approvedNote() string {
-	if p.mode == "" {
+	if p.modeLabel == "" {
 		return approvedPrefix
 	}
 
-	return approvedPrefix + " Mode: " + p.mode + "."
+	return approvedPrefix + " Mode: " + p.modeLabel + "."
 }
 
 func (l *loop) askPlan(live *liveSession, event owned.Event) {
-	l.nextRequest++
-	key := strconv.Itoa(l.nextRequest)
+	key := l.newButtonKey()
 
 	rows := [][]bot.Button{{
 		{Text: approveButton, Data: planPrefix + key + ":" + approveData},
@@ -58,19 +57,26 @@ func (l *loop) askPlan(live *liveSession, event owned.Event) {
 		return
 	}
 
-	asked := &pendingPlan{
-		live: live, requestID: event.Request.ID, key: key, receipt: receipt, mode: event.ModeLabel,
+	l.plans[key] = &pendingPlan{
+		live: live, requestID: event.Request.ID, key: key, receipt: receipt,
+		modeLabel: event.ModeLabel, number: l.nextRequest,
 	}
-	l.plans[key] = asked
-	live.plan = asked
+}
+
+func (l *loop) oldestPlan(live *liveSession) *pendingPlan {
+	var oldest *pendingPlan
+
+	for _, asked := range l.plans {
+		if asked.live == live && (oldest == nil || asked.number < oldest.number) {
+			oldest = asked
+		}
+	}
+
+	return oldest
 }
 
 func (l *loop) settlePlan(asked *pendingPlan, outcome string) {
 	delete(l.plans, asked.key)
-
-	if asked.live.plan == asked {
-		asked.live.plan = nil
-	}
 
 	err := l.sends.Note(asked.receipt, outcome)
 	if err != nil {
@@ -107,11 +113,15 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 }
 
 func (l *loop) approvePlan(asked *pendingPlan) bool {
-	err := asked.live.session.ApprovePlan(asked.requestID)
+	label, err := asked.live.session.ApprovePlan(asked.requestID)
 	if err != nil {
-		l.settlePlan(asked, sessionEndedOutcome)
+		l.settlePlan(asked, outcomeOf(err))
 
 		return false
+	}
+
+	if label != "" {
+		asked.modeLabel = label
 	}
 
 	l.settlePlan(asked, asked.approvedNote())
@@ -122,7 +132,7 @@ func (l *loop) approvePlan(asked *pendingPlan) bool {
 func (l *loop) revisePlan(asked *pendingPlan, message, outcome string) bool {
 	err := asked.live.session.RevisePlan(asked.requestID, message)
 	if err != nil {
-		l.settlePlan(asked, sessionEndedOutcome)
+		l.settlePlan(asked, outcomeOf(err))
 
 		return false
 	}

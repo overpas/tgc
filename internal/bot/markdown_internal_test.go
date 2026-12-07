@@ -60,10 +60,10 @@ func TestMarkdownRendersTelegramHTML(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			parts := markdownParts(test.text)
+			parts, _ := markdownMessage(test.text)
 
 			if len(parts) != 1 || parts[0] != test.want {
-				t.Fatalf("markdownParts(%q) = %q, want [%q]", test.text, parts, test.want)
+				t.Fatalf("markdownMessage(%q) = %q, want [%q]", test.text, parts, test.want)
 			}
 		})
 	}

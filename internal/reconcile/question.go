@@ -10,17 +10,15 @@ import (
 )
 
 const (
-	questionPrefix  = "q:"
-	doneData        = "d"
-	doneText        = "Done"
-	checkMark       = "✓ "
-	questionClosed  = "This question is no longer open."
-	nothingMarked   = "Mark at least one option first."
-	askedHeader     = "Claude asked"
-	askingHeader    = "Claude asks"
-	turnStoppedText = "Not answered: the turn stopped."
-	questionFields  = 3
-	wholeText       = 1 << 20
+	questionPrefix = "q:"
+	doneData       = "d"
+	doneText       = "Done"
+	questionClosed = "This question is no longer open."
+	nothingMarked  = "Mark at least one option first."
+	askedHeader    = "Claude asked"
+	askingHeader   = "Claude asks"
+	questionFields = 3
+	noQuestions    = "The question has no choices."
 )
 
 type pendingQuestion struct {
@@ -32,6 +30,7 @@ type pendingQuestion struct {
 	given     [][]string
 	marked    []bool
 	index     int
+	number    int
 }
 
 func newPendingQuestion(
@@ -39,7 +38,7 @@ func newPendingQuestion(
 ) *pendingQuestion {
 	asked := &pendingQuestion{
 		live: live, requestID: requestID, key: key, receipt: nil, questions: questions,
-		given: make([][]string, len(questions)), marked: nil, index: 0,
+		given: make([][]string, len(questions)), marked: nil, index: 0, number: 0,
 	}
 	asked.resetMarks()
 
@@ -61,17 +60,28 @@ func (q *pendingQuestion) text(outcome string) string {
 }
 
 func (q *pendingQuestion) textAt(outcome string, shown int) string {
-	for _, limit := range []int{wholeText, 400, 120, 40, 0} {
-		text := q.render(outcome, limit, shown)
+	text := q.render(outcome, shown, func(description string) string {
+		return bot.Shorten(description, len(description))
+	})
+	if bot.FitsOneMessage(text) {
+		return text
+	}
+
+	for _, limit := range []int{400, 120, 40} {
+		text = q.render(outcome, shown, func(description string) string {
+			return bot.Shorten(description, limit)
+		})
 		if bot.FitsOneMessage(text) {
 			return text
 		}
 	}
 
-	return bot.CutToOneMessage(q.render(outcome, 0, shown))
+	return bot.CutToOneMessage(q.render(outcome, shown, func(string) string { return "" }))
 }
 
-func (q *pendingQuestion) render(outcome string, descriptionLimit, shown int) string {
+func (q *pendingQuestion) render(
+	outcome string, shown int, describe func(string) string,
+) string {
 	lines := make([]string, 0)
 
 	if shown >= len(q.questions) {
@@ -105,7 +115,7 @@ func (q *pendingQuestion) render(outcome string, descriptionLimit, shown int) st
 	for _, option := range current.Options {
 		line := "• " + option.Label
 
-		if description := bot.Shorten(option.Description, descriptionLimit); description != "" {
+		if description := describe(option.Description); description != "" {
 			line += ": " + description
 		}
 
@@ -157,11 +167,17 @@ func (q *pendingQuestion) markedLabels() []string {
 }
 
 func (l *loop) askQuestion(live *liveSession, event owned.Event) {
-	l.nextRequest++
+	if len(event.Questions) == 0 {
+		err := live.session.Refuse(event.Request.ID, noQuestions)
+		if err != nil {
+			l.reportf("Cannot refuse an empty question: %v", err)
+		}
 
-	asked := newPendingQuestion(
-		live, strconv.Itoa(l.nextRequest), event.Request.ID, event.Questions,
-	)
+		return
+	}
+
+	asked := newPendingQuestion(live, l.newButtonKey(), event.Request.ID, event.Questions)
+	asked.number = l.nextRequest
 
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: asked.text(""),
@@ -175,12 +191,25 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 
 	asked.receipt = receipt
 	l.questions[asked.key] = asked
-	live.question = asked
+}
+
+func oldestQuestion(
+	questions map[string]*pendingQuestion, live *liveSession,
+) *pendingQuestion {
+	var oldest *pendingQuestion
+
+	for _, asked := range questions {
+		if asked.live == live && (oldest == nil || asked.number < oldest.number) {
+			oldest = asked
+		}
+	}
+
+	return oldest
 }
 
 func (l *loop) showQuestion(asked *pendingQuestion, outcome string) {
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.text(outcome), Rows: asked.rows(), Urgent: true,
+		Text: asked.text(outcome), Rows: asked.rows(),
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)
@@ -190,12 +219,8 @@ func (l *loop) showQuestion(asked *pendingQuestion, outcome string) {
 func (l *loop) closeQuestion(asked *pendingQuestion, outcome string, shown int) {
 	delete(l.questions, asked.key)
 
-	if asked.live.question == asked {
-		asked.live.question = nil
-	}
-
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.textAt(outcome, shown), Rows: nil, Urgent: true,
+		Text: asked.textAt(outcome, shown), Rows: nil,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)
@@ -269,7 +294,7 @@ func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {
 
 	err := asked.live.session.AnswerQuestion(asked.requestID, asked.given)
 	if err != nil {
-		l.closeQuestion(asked, sessionEndedOutcome, len(asked.questions)-1)
+		l.closeQuestion(asked, outcomeOf(err), len(asked.questions)-1)
 
 		return
 	}

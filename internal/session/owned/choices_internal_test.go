@@ -13,10 +13,13 @@ import (
 const (
 	blue        = "Blue"
 	getSettings = "get_settings"
+	initializer = "initialize"
+	dontAskText = "Don't ask"
+	opusText    = "Opus 5.5"
 )
 
 const startAnswer = `{"type":"control_response","response":{"subtype":"success",` +
-	`"request_id":"req_init","response":{"current_permission_mode":"dontAsk","models":[` +
+	`"request_id":"req_1","response":{"current_permission_mode":"dontAsk","models":[` +
 	`{"value":"default","resolvedModel":"claude-opus-5-5","displayName":"Default (recommended)",` +
 	`"description":"Opus 5.5 · Best for everyday, complex tasks","supportsEffort":true,` +
 	`"supportedEffortLevels":["low","medium","high","xhigh","max"]},` +
@@ -29,6 +32,14 @@ const startAnswer = `{"type":"control_response","response":{"subtype":"success",
 	`{"value":"claude-opus-4-8","displayName":"Opus 4.8","description":"Older",` +
 	`"supportsEffort":false,"supportedEffortLevels":[]}]}}}`
 
+func startReply(node wire.Node) string {
+	if node.Path("request", "subtype").Text() != initializer {
+		return ""
+	}
+
+	return startAnswer + "\n"
+}
+
 func TestSessionReportsChoicesOfTheStartAnswer(t *testing.T) {
 	t.Parallel()
 
@@ -39,6 +50,8 @@ func TestSessionReportsChoicesOfTheStartAnswer(t *testing.T) {
 		scanner := bufio.NewScanner(stdinReader)
 		for scanner.Scan() {
 			node, _ := wire.Parse(scanner.Bytes())
+			_, _ = io.WriteString(stdoutWriter, startReply(node))
+
 			if node.Path("request", "subtype").Text() == getSettings {
 				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
 					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`",`+
@@ -49,22 +62,17 @@ func TestSessionReportsChoicesOfTheStartAnswer(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
+
+	err := session.initialize()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
-
-	err = session.awaitStart()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	modes, _ := session.Options(SettingMode)
-	models, _ := session.Options(SettingModel)
+	modes, _ := session.Setting(SettingMode)
+	models, _ := session.Setting(SettingModel)
 
 	session.Stop()
 
@@ -79,11 +87,11 @@ func TestSessionReportsChoicesOfTheStartAnswer(t *testing.T) {
 	}
 
 	if !reflect.DeepEqual(modeLabels, []string{"Default", "Accept edits", "Plan", "Auto"}) ||
-		modes.Current != "Don't ask" {
+		modes.Current != dontAskText {
 		t.Fatalf("modes = %+v, want four labels and the current mode Don't ask", modes)
 	}
 
-	if models.Current != "Opus 5.5" || len(models.Choices) != 4 ||
+	if models.Current != opusText || len(models.Choices) != 4 ||
 		models.Choices[0].Label != "Default" || !models.Choices[0].Current ||
 		models.Choices[0].Line != "Default (recommended): Opus 5.5 · Best for everyday, complex tasks" ||
 		models.Choices[3].Label != "Haiku" {
@@ -101,6 +109,8 @@ func TestSessionReportsEffortsAndMatchesNamesOfChoices(t *testing.T) {
 		scanner := bufio.NewScanner(stdinReader)
 		for scanner.Scan() {
 			node, _ := wire.Parse(scanner.Bytes())
+			_, _ = io.WriteString(stdoutWriter, startReply(node))
+
 			if node.Path("request", "subtype").Text() == getSettings {
 				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
 					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`",`+
@@ -111,21 +121,16 @@ func TestSessionReportsEffortsAndMatchesNamesOfChoices(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
+
+	err := session.initialize()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
-
-	err = session.awaitStart()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	efforts, _ := session.Options(SettingEffort)
+	efforts, _ := session.Setting(SettingEffort)
 	typed, found := session.Match(SettingModel, "Claude-Opus-4-8")
 	mode, modeFound := session.Match(SettingMode, "accept EDITS")
 	_, unknown := session.Match(SettingEffort, "ultra")
@@ -141,7 +146,7 @@ func TestSessionReportsEffortsAndMatchesNamesOfChoices(t *testing.T) {
 	}
 }
 
-func TestSessionChangesModeModelAndEffortOrReportsTheRefusal(t *testing.T) {
+func TestSessionChangesModeModelAndEffort(t *testing.T) {
 	t.Parallel()
 
 	stdinReader, stdinWriter := io.Pipe()
@@ -156,24 +161,15 @@ func TestSessionChangesModeModelAndEffortOrReportsTheRefusal(t *testing.T) {
 			node, _ := wire.Parse(scanner.Bytes())
 			callID := node.Key("request_id").Text()
 
-			if callID == "req_init" {
-				continue
-			}
-
 			head := `{"type":"control_response","response":{"request_id":"` + callID + `",`
 
 			switch node.Path("request", "subtype").Text() {
+			case initializer:
+				_, _ = io.WriteString(stdoutWriter, startReply(node))
 			case getSettings:
 				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success","response":`+
 					`{"applied":{"model":"claude-opus-5-5","effort":null}}}}`+"\n")
 			case "set_model":
-				if node.Path("request", "model").Text() == "nothing" {
-					_, _ = io.WriteString(stdoutWriter, head+
-						`"subtype":"error","error":"Model not found","error_code":"not_found"}}`+"\n")
-
-					continue
-				}
-
 				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success","response":`+
 					`{"model":"claude-sonnet-5-5"}}}`+"\n")
 			default:
@@ -186,16 +182,11 @@ func TestSessionChangesModeModelAndEffortOrReportsTheRefusal(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
-
-	err = session.awaitStart()
+	err := session.initialize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,18 +205,18 @@ func TestSessionChangesModeModelAndEffortOrReportsTheRefusal(t *testing.T) {
 	var sent []string
 
 	for line := range lines {
-		if !strings.Contains(line, getSettings) && !strings.Contains(line, "initialize") {
+		if !strings.Contains(line, getSettings) && !strings.Contains(line, initializer) {
 			sent = append(sent, line)
 		}
 	}
 
 	want := []string{
 		`{"request":{"mode":"plan","subtype":"set_permission_mode"},` +
-			`"request_id":"req_2","type":"control_request"}`,
-		`{"request":{"model":"sonnet","subtype":"set_model"},` +
 			`"request_id":"req_3","type":"control_request"}`,
-		`{"request":{"settings":{"effortLevel":"max"},"subtype":"apply_flag_settings"},` +
+		`{"request":{"model":"sonnet","subtype":"set_model"},` +
 			`"request_id":"req_4","type":"control_request"}`,
+		`{"request":{"settings":{"effortLevel":"max"},"subtype":"apply_flag_settings"},` +
+			`"request_id":"req_5","type":"control_request"}`,
 	}
 
 	if !reflect.DeepEqual(sent, want) {
@@ -247,6 +238,8 @@ func TestSessionReportsTheRefusalOfAChangeAndKeepsTheValue(t *testing.T) {
 				node.Key("request_id").Text() + `",`
 
 			switch node.Path("request", "subtype").Text() {
+			case initializer:
+				_, _ = io.WriteString(stdoutWriter, startReply(node))
 			case getSettings:
 				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success","response":`+
 					`{"applied":{"model":"claude-opus-5-5"}}}}`+"\n")
@@ -259,26 +252,21 @@ func TestSessionReportsTheRefusalOfAChangeAndKeepsTheValue(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
-	_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
-
-	err = session.awaitStart()
+	err := session.initialize()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	_, refusedErr := session.Change(SettingModel, "nothing")
-	options, _ := session.Options(SettingModel)
+	options, _ := session.Setting(SettingModel)
 
 	session.Stop()
 
-	if refusedErr == nil || refusedErr.Error() != "Model not found" || options.Current != "Opus 5.5" {
+	if refusedErr == nil || refusedErr.Error() != "Model not found" || options.Current != opusText {
 		t.Fatalf("refusal = %v, current %q, want the text of Claude Code and Opus 5.5",
 			refusedErr, options.Current)
 	}

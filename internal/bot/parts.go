@@ -26,12 +26,6 @@ func newPacker(limit int) *packer {
 	}
 }
 
-func markdownParts(text string) []string {
-	parts, _ := markdownMessage(text)
-
-	return parts
-}
-
 func markdownMessage(text string) ([]string, []block) {
 	pack := newPacker(messageLimit)
 
@@ -194,22 +188,67 @@ func FitsOneMessage(text string) bool {
 }
 
 func CutToOneMessage(text string) string {
-	units := 0
+	runes := []rune(text)
+	cut := fit(runes, messageLimit-1)
 
-	for index, r := range text {
-		units += utf16.RuneLen(r)
-		if units > messageLimit-1 {
-			return text[:index] + ellipsis
-		}
+	if cut == len(runes) {
+		return text
 	}
 
-	return text
+	return string(runes[:cut]) + ellipsis
 }
 
 func Shorten(text string, limit int) string {
-	if limit <= 0 {
-		return ""
+	return cutText(strings.Join(strings.Fields(text), " "), limit)
+}
+
+func fitWithNote(part string, blocks []block, note string, formatted bool) string {
+	if !formatted {
+		return fitPlainWithNote(part, note)
 	}
 
-	return cutText(strings.Join(strings.Fields(text), " "), limit)
+	suffix := "\n\n" + escapeHTML(note)
+
+	if visibleUnits(part)+visibleUnits(suffix) <= messageLimit {
+		return part + suffix
+	}
+
+	budget := messageLimit - visibleUnits(suffix)
+	if budget < 1 {
+		return escapeHTML(note)
+	}
+
+	pack := newPacker(budget)
+	for _, found := range blocks {
+		pack.add(found)
+	}
+
+	pack.flush()
+
+	if len(pack.parts) > 0 {
+		part = pack.parts[0]
+	}
+
+	return part + suffix
+}
+
+func fitPlainWithNote(part, note string) string {
+	suffix := "\n\n" + note
+	if utf16Units(part)+utf16Units(suffix) <= messageLimit {
+		return part + suffix
+	}
+
+	budget := messageLimit - utf16Units(suffix)
+	if budget < 1 {
+		return note
+	}
+
+	runes := []rune(part)
+	cut := fit(runes, budget)
+
+	if index := lastLineBreak(runes[:cut]); index > 0 {
+		cut = index
+	}
+
+	return string(runes[:cut]) + suffix
 }

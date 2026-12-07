@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/overpas/tgc/internal/bot"
@@ -39,18 +38,16 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 	}
 
 	live := &liveSession{
-		key:      topicKey{chatID: chatID, threadID: threadID},
-		folder:   folder,
-		session:  started,
-		named:    false,
-		busy:     false,
-		closing:  false,
-		queue:    nil,
-		turn:     nil,
-		turns:    0,
-		dropped:  0,
-		question: nil,
-		plan:     nil,
+		key:     topicKey{chatID: chatID, threadID: threadID},
+		folder:  folder,
+		session: started,
+		named:   false,
+		busy:    false,
+		closing: false,
+		queue:   nil,
+		turn:    nil,
+		turns:   0,
+		dropped: 0,
 	}
 	l.live[live.key] = live
 
@@ -278,8 +275,7 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 }
 
 func (l *loop) askPermission(live *liveSession, request owned.Request) {
-	l.nextRequest++
-	key := strconv.Itoa(l.nextRequest)
+	key := l.newButtonKey()
 	text := "The session asks to use " + request.Tool + ":\n" + request.Summary
 
 	rows := [][]bot.Button{{
@@ -329,60 +325,38 @@ func (l *loop) closeRequests(live *liveSession) {
 }
 
 func (l *loop) settleOpen(live *liveSession, outcome string) {
+	l.settleWaiting(live, outcome, func(string) bool { return true })
+}
+
+func (l *loop) cancelRequest(live *liveSession, requestID string) {
+	l.settleWaiting(live, turnStoppedText, func(id string) bool { return id == requestID })
+}
+
+func (l *loop) settleWaiting(live *liveSession, outcome string, match func(requestID string) bool) {
 	for key, request := range l.pending {
-		if request.live != live {
-			continue
+		if request.live == live && match(request.requestID) {
+			delete(l.pending, key)
+
+			l.settleRequest(request, outcome)
 		}
-
-		delete(l.pending, key)
-
-		l.settleRequest(request, outcome)
 	}
 
 	for _, asked := range l.questions {
-		if asked.live == live {
+		if asked.live == live && match(asked.requestID) {
 			l.closeQuestion(asked, outcome, asked.index)
 		}
 	}
 
 	for _, asked := range l.plans {
-		if asked.live == live {
+		if asked.live == live && match(asked.requestID) {
 			l.settlePlan(asked, outcome)
 		}
 	}
 }
 
-func (l *loop) cancelRequest(live *liveSession, requestID string) {
-	for key, request := range l.pending {
-		if request.live == live && request.requestID == requestID {
-			delete(l.pending, key)
-
-			l.settleRequest(request, turnStoppedText)
-
-			return
-		}
-	}
-
-	for _, asked := range l.questions {
-		if asked.live == live && asked.requestID == requestID {
-			l.closeQuestion(asked, turnStoppedText, asked.index)
-
-			return
-		}
-	}
-
-	for _, asked := range l.plans {
-		if asked.live == live && asked.requestID == requestID {
-			l.settlePlan(asked, turnStoppedText)
-
-			return
-		}
-	}
-}
-
 func settingsLine(started *owned.Session) string {
-	mode, _ := started.Options(owned.SettingMode)
-	model, _ := started.Options(owned.SettingModel)
+	mode, _ := started.Setting(owned.SettingMode)
+	model, _ := started.Setting(owned.SettingModel)
 
 	return "Mode: " + mode.Current + " · Model: " + model.Current
 }

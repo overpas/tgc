@@ -28,6 +28,14 @@ func TestSessionSendsInitializeFirstThenUserMessage(t *testing.T) {
 		scanner := bufio.NewScanner(stdinReader)
 		for scanner.Scan() {
 			lines <- scanner.Text()
+
+			node, _ := wire.Parse(scanner.Bytes())
+			_, _ = io.WriteString(stdoutWriter, startReply(node))
+
+			if node.Path("request", "subtype").Text() == getSettings {
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`"}}`+"\n")
+			}
 		}
 
 		close(lines)
@@ -35,9 +43,11 @@ func TestSessionSendsInitializeFirstThenUserMessage(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
+
+	err := session.initialize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +58,7 @@ func TestSessionSendsInitializeFirstThenUserMessage(t *testing.T) {
 	}
 
 	first := <-lines
+	<-lines
 	second := <-lines
 
 	session.Stop()
@@ -97,12 +108,9 @@ func TestSessionReportsResultAndErrorOfTurns(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	_, _ = io.WriteString(stdoutWriter, success+"\n")
 	_, _ = io.WriteString(stdoutWriter, failure+"\n")
@@ -165,14 +173,9 @@ func TestSessionAnswersPermissionRequests(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	<-lines
 
 	_, _ = io.WriteString(stdoutWriter, request+"\n")
 	event := <-session.Events()
@@ -228,19 +231,16 @@ func TestSessionRejectsAnswerToUnknownRequest(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	answerErr := session.Allow("no-such-id")
 
 	session.Stop()
 
-	if !errors.Is(answerErr, errUnknownRequest) {
-		t.Fatalf("Allow() error = %v, want errUnknownRequest", answerErr)
+	if !errors.Is(answerErr, ErrUnknownRequest) {
+		t.Fatalf("Allow() error = %v, want ErrUnknownRequest", answerErr)
 	}
 }
 
@@ -278,12 +278,9 @@ func TestSessionIgnoresUnknownLines(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	_, _ = io.WriteString(stdoutWriter, limit+"\n")
 	_, _ = io.WriteString(stdoutWriter, `{"type":"something_new","x":1}`+"\n")
@@ -312,11 +309,8 @@ func TestSessionStopClosesInputAndKeepsEndedProcess(t *testing.T) {
 
 	killed := make(chan struct{}, 1)
 
-	session, err := newSession("sid", "/work", stdinWriter, stdoutReader, func() error { return nil },
+	session := newSession("sid", "/work", stdinWriter, stdoutReader, func() error { return nil },
 		func() { killed <- struct{}{} })
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	session.Stop()
 
@@ -359,12 +353,9 @@ func TestSessionGivesResumeCommand(t *testing.T) {
 				_ = stdoutWriter.Close()
 			}()
 
-			session, err := newSession(
+			session := newSession(
 				"sid-1", test.folder, stdinWriter, stdoutReader, func() error { return nil }, func() {},
 			)
-			if err != nil {
-				t.Fatal(err)
-			}
 
 			command := session.ResumeCommand()
 
@@ -432,12 +423,9 @@ func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	lines := []string{
 		`{"type":"assistant","parent_tool_use_id":null,"message":{"content":[` +
@@ -492,14 +480,9 @@ func TestSessionReportsQuestionsAndAnswersThemByQuestionText(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	<-lines
 
 	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"q1","request":{`+
 		`"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[`+
@@ -512,7 +495,7 @@ func TestSessionReportsQuestionsAndAnswersThemByQuestionText(t *testing.T) {
 
 	event := <-session.Events()
 
-	err = session.AnswerQuestion("q1", [][]string{{blue}, {"Apple", "Plum"}})
+	err := session.AnswerQuestion("q1", [][]string{{blue}, {"Apple", "Plum"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -566,8 +549,15 @@ func TestSessionReportsPlansAndAnswersApprovalOrRevision(t *testing.T) {
 			lines <- scanner.Text()
 
 			node, _ := wire.Parse(scanner.Bytes())
+			_, _ = io.WriteString(stdoutWriter, startReply(node))
+
+			if node.Path("response", "request_id").Text() == "p1" {
+				_, _ = io.WriteString(stdoutWriter, `{"type":"system","subtype":"status",`+
+					`"status":null,"permissionMode":"dontAsk"}`+"\n")
+			}
+
 			if node.Key("type").Text() != "control_request" ||
-				node.Key("request_id").Text() == "req_init" {
+				node.Path("request", "subtype").Text() == initializer {
 				continue
 			}
 
@@ -580,22 +570,16 @@ func TestSessionReportsPlansAndAnswersApprovalOrRevision(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
+
+	err := session.initialize()
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	<-lines
-
-	_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
-
-	err = session.awaitStart()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	<-lines
 
 	_, modeErr := session.Change(SettingMode, "plan")
@@ -611,7 +595,7 @@ func TestSessionReportsPlansAndAnswersApprovalOrRevision(t *testing.T) {
 	first := <-session.Events()
 	second := <-session.Events()
 
-	approveErr := session.ApprovePlan("p1")
+	returned, approveErr := session.ApprovePlan("p1")
 	approved := <-lines
 	reviseErr := session.RevisePlan("p2", "Use less code")
 	revised := <-lines
@@ -619,17 +603,112 @@ func TestSessionReportsPlansAndAnswersApprovalOrRevision(t *testing.T) {
 	session.Stop()
 
 	if modeErr != nil || first.Kind != EventPlan || first.Text != "# Plan\n\nDo it" ||
-		first.Request.ID != "p1" || first.ModeLabel != "Don't ask" || second.Request.ID != "p2" {
+		first.Request.ID != "p1" || first.ModeLabel != dontAskText || second.Request.ID != "p2" {
 		t.Fatalf("plans = %+v, %+v, want plan events that name the mode before Plan", first, second)
 	}
 
-	if approveErr != nil || reviseErr != nil ||
+	if approveErr != nil || reviseErr != nil || returned != dontAskText ||
 		approved != `{"response":{"request_id":"p1","response":{"behavior":"allow","updatedInput":`+
 			`{"plan":"# Plan\n\nDo it","planFilePath":"/x/plan.md"}},"subtype":"success"},`+
 			`"type":"control_response"}` ||
 		revised != `{"response":{"request_id":"p2","response":{"behavior":"deny","message":`+
 			`"Use less code"},"subtype":"success"},"type":"control_response"}` {
 		t.Fatalf("lines = %s, %s", approved, revised)
+	}
+}
+
+func TestSessionNamesTheModeThatClaudeReportsAfterAPlanThatStartedInPlanMode(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			node, _ := wire.Parse(scanner.Bytes())
+
+			switch {
+			case node.Path("request", "subtype").Text() == initializer:
+				_, _ = io.WriteString(stdoutWriter, strings.Replace(
+					startReply(node), "dontAsk", "plan", 1,
+				))
+			case node.Path("request", "subtype").Text() == getSettings:
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`"}}`+"\n")
+			case node.Path("response", "request_id").Text() == "p1":
+				_, _ = io.WriteString(stdoutWriter, `{"type":"system","subtype":"status",`+
+					`"status":null,"permissionMode":"acceptEdits"}`+"\n")
+			}
+		}
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	err := session.initialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"p1","request":{`+
+		`"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"Do it"}}}`+"\n")
+
+	plan := <-session.Events()
+	returned, approveErr := session.ApprovePlan("p1")
+
+	session.Stop()
+
+	if approveErr != nil || plan.Kind != EventPlan || plan.ModeLabel != "" ||
+		returned != "Accept edits" {
+		t.Fatalf("plan = %+v, mode %q, %v, want the mode that Claude Code reports",
+			plan, returned, approveErr)
+	}
+}
+
+func TestSessionPrefersTheExactModelOverTheDefaultThatResolvesToTheSameModel(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			node, _ := wire.Parse(scanner.Bytes())
+			_, _ = io.WriteString(stdoutWriter, strings.Replace(
+				startReply(node), `{"value":"opus","displayName"`,
+				`{"value":"opus","resolvedModel":"claude-opus-5-5","displayName"`, 1,
+			))
+
+			if node.Path("request", "subtype").Text() == getSettings {
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`",`+
+					`"response":{"applied":{"model":"claude-opus-5-5"}}}}`+"\n")
+			}
+		}
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	err := session.initialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	models, _ := session.Setting(SettingModel)
+
+	session.Stop()
+
+	if models.Current != opusText || !models.Choices[1].Current || models.Choices[0].Current {
+		t.Fatalf("models = %+v, want Opus current and not Default", models)
 	}
 }
 
@@ -651,14 +730,9 @@ func TestSessionReportsCancelAndStoppedResultAfterInterrupt(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	<-lines
 
 	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"b1","request":{`+
 		`"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"}}}`+"\n")

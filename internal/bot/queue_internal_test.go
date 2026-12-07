@@ -17,6 +17,7 @@ const (
 	textAnswer     = "answer"
 	textMessage    = "message"
 	textPermission = "permission"
+	textDecided    = "decided"
 	textClose      = "close the topic"
 	textTwo        = "two"
 	textProgress   = "progress"
@@ -563,14 +564,14 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 
 	queue.process(t.Context())
 
-	err = queue.Edit(receipt, "decided")
+	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	queue.process(t.Context())
 
-	if len(sent.calls) != 2 || sent.calls[1].messageID != 101 || sent.calls[1].text != "decided" {
+	if len(sent.calls) != 2 || sent.calls[1].messageID != 101 || sent.calls[1].text != textDecided {
 		t.Fatalf("calls = %+v, want an edit of message 101", sent.calls)
 	}
 }
@@ -594,7 +595,7 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 		t.Fatal(err)
 	}
 
-	err = queue.Edit(receipt, "decided")
+	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -774,7 +775,7 @@ func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testin
 
 	rows := [][]Button{{{Text: "Blue", Data: "q:1:0:1"}}}
 
-	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows, Urgent: true})
+	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows})
 	if err != nil {
 		t.Fatal(err)
 	}

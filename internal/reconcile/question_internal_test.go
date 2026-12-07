@@ -111,3 +111,28 @@ func TestQuestionRowsMarkTheChosenOptionsAndAddDoneForMoreThanOneChoice(t *testi
 		t.Fatalf("rows = %v, want %v", got, want)
 	}
 }
+
+func TestOldestQuestionOfASessionStaysWhenANewerOneCloses(t *testing.T) {
+	t.Parallel()
+
+	first := new(liveSession)
+	other := new(liveSession)
+	older := newPendingQuestion(first, "3", "r3", nil)
+	newer := newPendingQuestion(first, "5", "r5", nil)
+	foreign := newPendingQuestion(other, "1", "r1", nil)
+	older.number, newer.number, foreign.number = 3, 5, 1
+	questions := map[string]*pendingQuestion{"3": older, "5": newer, "1": foreign}
+
+	before := oldestQuestion(questions, first)
+
+	delete(questions, "3")
+
+	afterOlder := oldestQuestion(questions, first)
+
+	delete(questions, "5")
+
+	if before != older || afterOlder != newer || oldestQuestion(questions, first) != nil ||
+		oldestQuestion(questions, other) != foreign {
+		t.Fatal("oldestQuestion() did not follow the open questions of the session")
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"sync"
 	"time"
 
@@ -39,18 +40,16 @@ type topicKey struct {
 }
 
 type liveSession struct {
-	key      topicKey
-	folder   string
-	session  *owned.Session
-	named    bool
-	busy     bool
-	closing  bool
-	queue    []string
-	turn     *turn
-	turns    int
-	dropped  int
-	question *pendingQuestion
-	plan     *pendingPlan
+	key     topicKey
+	folder  string
+	session *owned.Session
+	named   bool
+	busy    bool
+	closing bool
+	queue   []string
+	turn    *turn
+	turns   int
+	dropped int
 }
 
 type pendingRequest struct {
@@ -79,6 +78,12 @@ type loop struct {
 	sends       *bot.SendQueue
 	reporting   sync.Mutex
 	sending     sync.WaitGroup
+}
+
+func (l *loop) newButtonKey() string {
+	l.nextRequest++
+
+	return strconv.Itoa(l.nextRequest)
 }
 
 func Run(ctx context.Context, options Options) error {

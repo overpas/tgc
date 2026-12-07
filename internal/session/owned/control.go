@@ -11,14 +11,14 @@ import (
 const (
 	startWait    = 30 * time.Second
 	controlWait  = 10 * time.Second
-	startID      = "req_init"
 	typeControl  = "control_request"
 	behaviorKey  = "behavior"
 	keySubtype   = "subtype"
 	keyRequest   = "request"
 	keyResponse  = "response"
 	keyRequestID = "request_id"
-	subtypeErr   = "error"
+	subtypeError = "error"
+	keyError     = "error"
 )
 
 type refusal string
@@ -42,22 +42,13 @@ type pending struct {
 	apply  func(wire.Node)
 }
 
-func (s *Session) awaitStart() error {
-	var answer reply
-
-	select {
-	case answer = <-s.start:
-	case <-time.After(startWait):
-		return errNoAnswer
-	case <-s.done:
-		return errSessionEnded
+func (s *Session) initialize() error {
+	_, err := s.callWithin(
+		map[string]any{keySubtype: "initialize", "hooks": nil}, s.loadStart, startWait,
+	)
+	if err != nil {
+		return err
 	}
-
-	if answer.failure != "" {
-		return refusal(answer.failure)
-	}
-
-	s.loadStart(answer.body)
 
 	_ = s.refreshSettings()
 
@@ -74,6 +65,12 @@ func (s *Session) nextCallID() string {
 }
 
 func (s *Session) call(request map[string]any, apply func(wire.Node)) (wire.Node, error) {
+	return s.callWithin(request, apply, controlWait)
+}
+
+func (s *Session) callWithin(
+	request map[string]any, apply func(wire.Node), wait time.Duration,
+) (wire.Node, error) {
 	answer := make(chan reply, 1)
 	callID := s.nextCallID()
 
@@ -95,7 +92,7 @@ func (s *Session) call(request map[string]any, apply func(wire.Node)) (wire.Node
 		}
 
 		return received.body, nil
-	case <-time.After(controlWait):
+	case <-time.After(wait):
 		return wire.Node{}, errNoAnswer
 	case <-s.done:
 		return wire.Node{}, errSessionEnded
@@ -123,8 +120,8 @@ func (s *Session) handleControlResponse(node wire.Node) {
 
 	received := reply{failure: "", body: response.Key(keyResponse)}
 
-	if response.Key(keySubtype).Text() == subtypeErr {
-		received.failure = response.Key(subtypeErr).Text()
+	if response.Key(keySubtype).Text() == subtypeError {
+		received.failure = response.Key(keyError).Text()
 		if received.failure == "" {
 			received.failure = "Claude Code refused the request."
 		}

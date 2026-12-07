@@ -32,6 +32,7 @@ const (
 	folderPrefix        = "f:"
 	allowPrefix         = "p:a:"
 	refusePrefix        = "p:r:"
+	checkMark           = "✓ "
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -93,13 +94,25 @@ func (l *loop) handleTopicMessage(
 		l.stopTurn(live)
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
-	case live.question != nil:
-		l.answerQuestionText(live.question, message.Text)
-	case live.plan != nil:
-		l.revisePlan(live.plan, message.Text, notApproved)
 	default:
-		l.prompt(ctx, live, message.Text)
+		l.handleFreeText(ctx, live, message.Text)
 	}
+}
+
+func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text string) {
+	if asked := oldestQuestion(l.questions, live); asked != nil {
+		l.answerQuestionText(asked, text)
+
+		return
+	}
+
+	if asked := l.oldestPlan(live); asked != nil {
+		l.revisePlan(asked, text, notApproved)
+
+		return
+	}
+
+	l.prompt(ctx, live, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -256,7 +269,7 @@ func (l *loop) answerRequest(
 	if err != nil {
 		l.answer(ctx, callback.ID, "This request is no longer open.")
 
-		l.settleRequest(request, sessionEndedOutcome)
+		l.settleRequest(request, outcomeOf(err))
 
 		return
 	}
