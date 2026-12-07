@@ -557,7 +557,7 @@ func TestSessionReportsPlansAndAnswersApprovalOrRevision(t *testing.T) {
 
 			if node.Path("response", "request_id").Text() == "p1" {
 				_, _ = io.WriteString(stdoutWriter, `{"type":"system","subtype":"status",`+
-					`"status":null,"permissionMode":"dontAsk"}`+"\n")
+					`"status":null,"permissionMode":"acceptEdits"}`+"\n")
 			}
 
 			if node.Key("type").Text() != "control_request" ||
@@ -608,16 +608,64 @@ func TestSessionReportsPlansAndAnswersApprovalOrRevision(t *testing.T) {
 
 	if modeErr != nil || first.Kind != EventPlan || first.Text != "# Plan\n\nDo it" ||
 		first.Request.ID != "p1" || second.Request.ID != "p2" {
-		t.Fatalf("plans = %+v, %+v, want plan events that name the mode before Plan", first, second)
+		t.Fatalf("plans = %+v, %+v, want plan events and the status line mode", first, second)
 	}
 
-	if approveErr != nil || reviseErr != nil || returned != dontAskText ||
+	if approveErr != nil || reviseErr != nil || returned != acceptEditsText ||
 		approved != `{"response":{"request_id":"p1","response":{"behavior":"allow","updatedInput":`+
 			`{"plan":"# Plan\n\nDo it","planFilePath":"/x/plan.md"}},"subtype":"success"},`+
 			`"type":"control_response"}` ||
 		revised != `{"response":{"request_id":"p2","response":{"behavior":"deny","message":`+
 			`"Use less code"},"subtype":"success"},"type":"control_response"}` {
 		t.Fatalf("lines = %s, %s", approved, revised)
+	}
+}
+
+func TestSessionNamesTheModeBeforePlanWhenNoStatusLineComes(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			node, _ := wire.Parse(scanner.Bytes())
+
+			switch {
+			case node.Path("request", "subtype").Text() == initializer:
+				_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
+			case node.Key("type").Text() == "control_request":
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`"}}`+"\n")
+			}
+		}
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	err := session.initialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, modeErr := session.Change(SettingMode, "plan")
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"p1","request":{`+
+		`"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"Do it"}}}`+"\n")
+
+	plan := <-session.Events()
+	returned, approveErr := session.ApprovePlan("p1")
+
+	session.Stop()
+
+	if modeErr != nil || approveErr != nil || plan.Kind != EventPlan || returned != dontAskText {
+		t.Fatalf("plan = %+v, mode %q, %v, %v, want the mode before Plan",
+			plan, returned, modeErr, approveErr)
 	}
 }
 
@@ -667,7 +715,7 @@ func TestSessionNamesTheModeThatClaudeReportsAfterAPlanThatStartedInPlanMode(t *
 	session.Stop()
 
 	if approveErr != nil || plan.Kind != EventPlan ||
-		returned != "Accept edits" {
+		returned != acceptEditsText {
 		t.Fatalf("plan = %+v, mode %q, %v, want the mode that Claude Code reports",
 			plan, returned, approveErr)
 	}

@@ -31,18 +31,18 @@ func TestQuestionTextShowsTheNumberTheOptionsAndTheAnsweredLines(t *testing.T) {
 		},
 	})
 
-	first := asked.text("")
+	first := asked.text()
 
 	asked.given[0] = []string{optionRed}
 	asked.index = 1
 
-	second := asked.text("")
-	stopped := asked.text(turnStoppedText)
+	second := asked.text()
+	stopped := asked.textAt(turnStoppedText, asked.index)
 
 	asked.given[1] = []string{optionApple, optionPlum}
 	asked.index = 2
 
-	final := asked.text("")
+	final := asked.text()
 
 	wantFirst := "Claude asks · 1 of 2\n\nColor\nWhich color?\n• Red: Warm"
 	wantSecond := "Claude asks · 2 of 2\n\nColor: Red\n\nFruit\nWhich fruits?\n• Apple: Round\n• Plum"
@@ -62,7 +62,7 @@ func TestQuestionTextOfASingleQuestionHasNoNumber(t *testing.T) {
 		Options: []owned.Option{{Label: optionRed, Description: "Warm"}},
 	}})
 
-	if got := asked.text(""); !strings.HasPrefix(got, "Claude asks\n") {
+	if got := asked.text(); !strings.HasPrefix(got, "Claude asks\n") {
 		t.Fatalf("text = %q, want the header with no number", got)
 	}
 }
@@ -81,7 +81,7 @@ func TestQuestionTextCutsLongDescriptionsToFitOneMessage(t *testing.T) {
 		Header: "Choice", Text: "Which?", Multi: false, Options: options,
 	}})
 
-	got := asked.text("")
+	got := asked.text()
 
 	if !bot.FitsOneMessage(got) || !strings.Contains(got, "Choice\nWhich?\n• Option: long") ||
 		!strings.Contains(got, "…") {

@@ -55,8 +55,8 @@ func (q *pendingQuestion) answerLine(index int) string {
 	return q.questions[index].Header + ": " + strings.Join(q.given[index], ", ")
 }
 
-func (q *pendingQuestion) text(outcome string) string {
-	return q.textAt(outcome, q.index)
+func (q *pendingQuestion) text() string {
+	return q.textAt("", q.index)
 }
 
 func (q *pendingQuestion) textAt(outcome string, shown int) string {
@@ -178,7 +178,7 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 	asked := newPendingQuestion(live, key, number, event.Request.ID, event.Questions)
 
 	receipt, err := l.sends.Send(bot.Outgoing{
-		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: asked.text(""),
+		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: asked.text(),
 		Markdown: false, Urgent: true, Rows: asked.rows(),
 	})
 	if err != nil {
@@ -205,9 +205,9 @@ func oldestQuestion(
 	return oldest
 }
 
-func (l *loop) showQuestion(asked *pendingQuestion, outcome string) {
+func (l *loop) showQuestion(asked *pendingQuestion) {
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.text(outcome), Rows: asked.rows(),
+		Text: asked.text(), Rows: asked.rows(),
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)
@@ -272,7 +272,7 @@ func (l *loop) tapQuestion(ctx context.Context, callback bot.Callback) {
 	}
 
 	asked.marked[option] = !asked.marked[option]
-	l.showQuestion(asked, "")
+	l.showQuestion(asked)
 }
 
 func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {
@@ -281,7 +281,7 @@ func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {
 	asked.resetMarks()
 
 	if asked.index < len(asked.questions) {
-		l.showQuestion(asked, "")
+		l.showQuestion(asked)
 
 		return
 	}

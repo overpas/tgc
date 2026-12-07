@@ -12,21 +12,22 @@ const (
 )
 
 type packer struct {
-	limit   int
-	parts   []string
-	current strings.Builder
-	used    int
-	members []block
-	groups  [][]block
+	limit         int
+	parts         []string
+	current       strings.Builder
+	used          int
+	currentBlocks []block
+	partBlocks    [][]block
 }
 
 func newPacker(limit int) *packer {
 	return &packer{
-		limit: limit, parts: nil, current: strings.Builder{}, used: 0, members: nil, groups: nil,
+		limit: limit, parts: nil, current: strings.Builder{}, used: 0,
+		currentBlocks: nil, partBlocks: nil,
 	}
 }
 
-func markdownMessage(text string) ([]string, []block) {
+func markdownPartsAndLastBlocks(text string) ([]string, []block) {
 	pack := newPacker(messageLimit)
 
 	for _, found := range parseBlocks(text) {
@@ -36,29 +37,29 @@ func markdownMessage(text string) ([]string, []block) {
 	pack.flush()
 
 	parts := make([]string, 0, len(pack.parts))
-	groups := make([][]block, 0, len(pack.parts))
+	keptBlocks := make([][]block, 0, len(pack.parts))
 
 	for index, part := range pack.parts {
 		if strings.TrimSpace(visibleText(part)) != "" {
 			parts = append(parts, part)
-			groups = append(groups, pack.groups[index])
+			keptBlocks = append(keptBlocks, pack.partBlocks[index])
 		}
 	}
 
-	if len(groups) == 0 {
+	if len(keptBlocks) == 0 {
 		return parts, nil
 	}
 
-	return parts, groups[len(groups)-1]
+	return parts, keptBlocks[len(keptBlocks)-1]
 }
 
 func (p *packer) flush() {
 	if p.used > 0 || p.current.Len() > 0 {
 		p.parts = append(p.parts, p.current.String())
-		p.groups = append(p.groups, p.members)
+		p.partBlocks = append(p.partBlocks, p.currentBlocks)
 	}
 
-	p.members = nil
+	p.currentBlocks = nil
 
 	p.current.Reset()
 
@@ -72,14 +73,14 @@ func (p *packer) add(found block) {
 	case p.current.Len() > 0 && p.used+blockGap+size <= p.limit:
 		p.current.WriteString("\n\n" + found.html())
 
-		p.members = append(p.members, found)
+		p.currentBlocks = append(p.currentBlocks, found)
 
 		p.used += blockGap + size
 	case size <= p.limit:
 		p.flush()
 		p.current.WriteString(found.html())
 
-		p.members = append(p.members, found)
+		p.currentBlocks = append(p.currentBlocks, found)
 		p.used = size
 	default:
 		p.flush()
@@ -88,7 +89,7 @@ func (p *packer) add(found block) {
 			p.flush()
 			p.current.WriteString(piece.html())
 
-			p.members = append(p.members, piece)
+			p.currentBlocks = append(p.currentBlocks, piece)
 			p.used = piece.units()
 		}
 	}

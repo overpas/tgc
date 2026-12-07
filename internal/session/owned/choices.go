@@ -42,12 +42,12 @@ type SettingState struct {
 }
 
 type modelEntry struct {
-	value       string
-	resolved    string
-	display     string
-	description string
-	levels      []string
-	effort      bool
+	value          string
+	resolved       string
+	display        string
+	description    string
+	levels         []string
+	supportsEffort bool
 }
 
 type catalog struct {
@@ -97,12 +97,12 @@ func (s *Session) loadStart(body wire.Node) {
 		}
 
 		models = append(models, modelEntry{
-			value:       item.Key("value").Text(),
-			resolved:    item.Key("resolvedModel").Text(),
-			display:     item.Key("displayName").Text(),
-			description: item.Key("description").Text(),
-			levels:      levels,
-			effort:      item.Key("supportsEffort").Bool(),
+			value:          item.Key("value").Text(),
+			resolved:       item.Key("resolvedModel").Text(),
+			display:        item.Key("displayName").Text(),
+			description:    item.Key("description").Text(),
+			levels:         levels,
+			supportsEffort: item.Key("supportsEffort").Bool(),
 		})
 	}
 
@@ -201,7 +201,7 @@ func (s *Session) effortState() (SettingState, error) {
 	state := SettingState{Current: "", ModelLabel: s.catalog.modelLabel(), Choices: nil}
 
 	entry, found := s.catalog.currentEntry()
-	if !found || !entry.effort {
+	if !found || !entry.supportsEffort {
 		return state, nil
 	}
 
@@ -346,7 +346,7 @@ func (c *catalog) currentEntry() (modelEntry, bool) {
 	}
 
 	return modelEntry{
-		value: "", resolved: "", display: "", description: "", levels: nil, effort: false,
+		value: "", resolved: "", display: "", description: "", levels: nil, supportsEffort: false,
 	}, false
 }
 

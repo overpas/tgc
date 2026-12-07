@@ -253,8 +253,6 @@ func (l *loop) answerRequest(
 		return
 	}
 
-	delete(l.pending, requestKey)
-
 	verdict := "Refused."
 
 	var err error

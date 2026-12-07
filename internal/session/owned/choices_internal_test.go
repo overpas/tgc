@@ -11,11 +11,12 @@ import (
 )
 
 const (
-	blue        = "Blue"
-	getSettings = "get_settings"
-	initializer = "initialize"
-	dontAskText = "Don't ask"
-	opusText    = "Opus 5.5"
+	blue            = "Blue"
+	getSettings     = "get_settings"
+	initializer     = "initialize"
+	dontAskText     = "Don't ask"
+	acceptEditsText = "Accept edits"
+	opusText        = "Opus 5.5"
 )
 
 const startAnswer = `{"type":"control_response","response":{"subtype":"success",` +
@@ -80,7 +81,7 @@ func TestSessionReportsChoicesOfTheStartAnswer(t *testing.T) {
 		}
 	}
 
-	if !reflect.DeepEqual(modeLabels, []string{"Default", "Accept edits", "Plan", "Auto"}) ||
+	if !reflect.DeepEqual(modeLabels, []string{"Default", acceptEditsText, "Plan", "Auto"}) ||
 		modes.Current != dontAskText {
 		t.Fatalf("modes = %+v, want four labels and the current mode Don't ask", modes)
 	}

@@ -294,7 +294,7 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	}
 
 	l.pending[key] = &pendingRequest{
-		live: live, requestID: request.ID, receipt: receipt,
+		live: live, key: key, requestID: request.ID, receipt: receipt,
 	}
 }
 
@@ -333,10 +333,8 @@ func (l *loop) cancelRequest(live *liveSession, requestID string) {
 }
 
 func (l *loop) settleWaiting(live *liveSession, outcome string, match func(requestID string) bool) {
-	for key, request := range l.pending {
+	for _, request := range l.pending {
 		if request.live == live && match(request.requestID) {
-			delete(l.pending, key)
-
 			l.settleRequest(request, outcome)
 		}
 	}
@@ -362,6 +360,8 @@ func settingsLine(started *owned.Session) string {
 }
 
 func (l *loop) settleRequest(request *pendingRequest, outcome string) {
+	delete(l.pending, request.key)
+
 	err := l.sends.Note(request.receipt, outcome)
 	if err != nil {
 		l.reportf("Cannot edit the request message: %v", err)

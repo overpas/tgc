@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"io"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 const (
 	shutdownTimeout = 30 * time.Second
 	inboxSize       = 64
+	keyTokenLength  = 6
 )
 
 type projectAccount interface {
@@ -54,6 +56,7 @@ type liveSession struct {
 
 type pendingRequest struct {
 	live      *liveSession
+	key       string
 	requestID string
 	receipt   *bot.Receipt
 }
@@ -72,6 +75,7 @@ type loop struct {
 	plans         map[string]*pendingPlan
 	pickers       map[string]*picker
 	lastButtonKey int
+	keyToken      string
 	inbox         chan sessionEvent
 	quit          chan struct{}
 	forwarders    sync.WaitGroup
@@ -83,7 +87,7 @@ type loop struct {
 func (l *loop) newButtonKey() (string, int) {
 	l.lastButtonKey++
 
-	return strconv.Itoa(l.lastButtonKey), l.lastButtonKey
+	return l.keyToken + strconv.Itoa(l.lastButtonKey), l.lastButtonKey
 }
 
 func Run(ctx context.Context, options Options) error {
@@ -96,6 +100,7 @@ func Run(ctx context.Context, options Options) error {
 		plans:         map[string]*pendingPlan{},
 		pickers:       map[string]*picker{},
 		lastButtonKey: 0,
+		keyToken:      rand.Text()[:keyTokenLength],
 		inbox:         make(chan sessionEvent, inboxSize),
 		quit:          make(chan struct{}),
 		forwarders:    sync.WaitGroup{},

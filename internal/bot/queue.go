@@ -263,7 +263,7 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	var blocks []block
 
 	if message.Markdown {
-		parts, blocks = markdownMessage(message.Text)
+		parts, blocks = markdownPartsAndLastBlocks(message.Text)
 	}
 
 	if len(parts) == 0 {
