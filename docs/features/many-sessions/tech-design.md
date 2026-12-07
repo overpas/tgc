@@ -18,6 +18,19 @@
   that topic, and obeys each wait of Telegram; it does not count in the 20 per minute. Why:
   Telegram deleted 28 topics in 33 seconds with no wait. Source: measured: 2026-12-06 (spike e).
   Enforced by: a unit test of the send queue.
+- tgc finds a paused topic that the owner deleted by hand with a probe: a message to the topic
+  that replies to a message id that cannot exist (2147480000), with no permission to send without
+  the reply. A deleted topic answers "message thread not found"; a live topic answers "message to
+  be replied not found" and gets no message. Why: a paused session sends nothing, and Telegram does
+  not tell a bot that a topic is gone. A topic rename with no fields, a chat action and an unpin of
+  all topic messages each answer "ok" for a deleted topic, and a reply to the message id 0 posts
+  the message. Source: measured: 2026-12-07 (the test bot in the group of spike e, a topic that the
+  bot made and deleted). Enforced by: the fake bot of the e2e tests answers "ok" to those three
+  calls for a deleted topic and posts a reply to the message id 0, so the e2e test of a paused
+  topic deleted by hand fails for each other probe.
+- A refused probe does not count in the 20 per minute of a group. Source: measured: 2026-12-07
+  (30 probes in 33 seconds got no wait, and 3 messages right after them were sent). Enforced by:
+  none.
 - A hang-up signal stops tgc as an interrupt does. Why: a closed terminal window must pause the
   sessions. Source: user (decision board, restart). Enforced by: an e2e test that sends the
   hang-up signal.
@@ -69,3 +82,5 @@
   note under the limit of the group; the next start then sends the rest as after a crash.
 - A topic that the owner deleted by hand while its session runs is found only when a send to it
   fails.
+- The probe rests on the order of two checks of the Bot API server; a change of that order would
+  post a message in each paused topic. Only a new measurement finds that.
