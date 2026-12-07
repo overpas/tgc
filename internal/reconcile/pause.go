@@ -11,9 +11,23 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
-type pauseNote struct {
+const (
+	pausedText = "tgc stopped. Write here to continue this session."
+	deskText   = "This session is open at the desk. Close it there first, " +
+		"then write here again."
+	tgcStoppedText  = "Not answered: tgc stopped."
+	crashedProgress = "Stopped: tgc ended unexpectedly."
+)
+
+type pendingPause struct {
 	id      string
 	receipt *bot.Receipt
+}
+
+type probe struct {
+	id     string
+	chatID int64
+	err    error
 }
 
 func (l *loop) pauseSession(live *liveSession) {
@@ -26,17 +40,17 @@ func (l *loop) pauseSession(live *liveSession) {
 		live.key.chatID, live.key.threadID, pausedText+droppedText(live.dropped+len(live.queue)),
 	)
 
-	l.notes = append(l.notes, pauseNote{id: live.id, receipt: receipt})
+	l.unconfirmed = append(l.unconfirmed, pendingPause{id: live.id, receipt: receipt})
 }
 
 func (l *loop) confirmPauses() {
-	for _, note := range l.notes {
-		if note.receipt != nil && note.receipt.Sent() {
-			l.setStatus(note.id, store.StatusPaused)
+	for _, pending := range l.unconfirmed {
+		if pending.receipt != nil && pending.receipt.Sent() {
+			l.setStatus(pending.id, store.StatusPaused)
 		}
 	}
 
-	l.notes = nil
+	l.unconfirmed = nil
 }
 
 func (l *loop) recoverSessions(ctx context.Context) {
@@ -63,15 +77,17 @@ func (l *loop) recoverSessions(ctx context.Context) {
 	}
 
 	l.saveState()
+}
 
+func (l *loop) probeAllPaused() {
 	for _, found := range slices.Clone(l.state.Sessions) {
 		if found.Status == store.StatusPaused {
-			l.probeTopic(ctx, found)
+			l.probeTopic(found)
 		}
 	}
 }
 
-func (l *loop) probePaused(ctx context.Context) {
+func (l *loop) probeNextPaused() {
 	paused := slices.DeleteFunc(slices.Clone(l.state.Sessions), func(found store.Session) bool {
 		return found.Status != store.StatusPaused
 	})
@@ -80,19 +96,39 @@ func (l *loop) probePaused(ctx context.Context) {
 	}
 
 	l.probeNext %= len(paused)
-	l.probeTopic(ctx, paused[l.probeNext])
+	l.probeTopic(paused[l.probeNext])
 
 	l.probeNext++
 }
 
-func (l *loop) probeTopic(ctx context.Context, found store.Session) {
-	err := l.options.Bot.RenameTopic(ctx, found.ChatID, found.ThreadID, found.TopicName)
+func (l *loop) probeTopic(found store.Session) {
+	if l.probing[found.ID] {
+		return
+	}
+
+	l.probing[found.ID] = true
+
+	sessionID, chatID := found.ID, found.ChatID
+
+	err := l.sends.ProbeTopic(found.ChatID, found.ThreadID, func(err error) {
+		select {
+		case l.probes <- probe{id: sessionID, chatID: chatID, err: err}:
+		case <-l.quit:
+		}
+	})
+	if err != nil {
+		delete(l.probing, sessionID)
+	}
+}
+
+func (l *loop) finishProbe(done probe) {
+	delete(l.probing, done.id)
 
 	switch {
-	case errors.Is(err, bot.ErrTopicGone):
-		l.forget(found.ID)
-	case errors.Is(err, bot.ErrChatGone):
-		l.forgetChat(found.ChatID)
+	case errors.Is(done.err, bot.ErrTopicGone):
+		l.forget(done.id)
+	case errors.Is(done.err, bot.ErrChatGone):
+		l.dropChat(done.chatID)
 	}
 }
 
@@ -114,7 +150,16 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 		return
 	}
 
-	resumed, err := owned.Resume(ctx, paused.Folder, paused.ID)
+	var resumed *owned.Session
+
+	var err error
+
+	if paused.Prompted {
+		resumed, err = owned.Resume(ctx, paused.Folder, paused.ID)
+	} else {
+		resumed, err = owned.Start(ctx, paused.Folder, paused.ID)
+	}
+
 	if err != nil {
 		l.send(
 			paused.ChatID, paused.ThreadID,
@@ -125,9 +170,10 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 	}
 
 	live := l.adopt(
-		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, paused.Folder, resumed, true,
+		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, paused.Folder, resumed,
+		paused.Prompted,
 	)
 
-	l.reopen(paused.ID, resumed.ProcessID())
+	l.markRunning(paused.ID, resumed.ProcessID())
 	l.prompt(ctx, live, text)
 }

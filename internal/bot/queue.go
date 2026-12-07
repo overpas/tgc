@@ -48,6 +48,7 @@ type sender interface {
 	deliver(ctx context.Context, item delivery) (int64, error)
 	closeTopic(ctx context.Context, chatID, threadID int64) error
 	deleteTopic(ctx context.Context, chatID, threadID int64) error
+	probeTopic(ctx context.Context, chatID, threadID int64) error
 }
 
 type itemKind int
@@ -56,6 +57,7 @@ const (
 	kindMessage itemKind = iota
 	kindCloseTopic
 	kindDeleteTopic
+	kindProbeTopic
 )
 
 type Receipt struct {
@@ -96,6 +98,10 @@ type item struct {
 
 func (i *item) topicOperation() bool {
 	return i.kind == kindCloseTopic || i.kind == kindDeleteTopic
+}
+
+func (i *item) singleCall() bool {
+	return i.kind != kindMessage
 }
 
 func newItem(chatID, threadID int64, parts []string, level int) *item {
@@ -348,6 +354,14 @@ func (q *SendQueue) DeleteTopic(chatID, threadID int64, done func(error)) error 
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) ProbeTopic(chatID, threadID int64, done func(error)) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.kind = kindProbeTopic
+	queued.finished = done
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) Update(
 	progress *Progress, markup string, state ProgressState, rows [][]Button,
 ) {
@@ -561,6 +575,14 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 		}
 	}
 
+	if next.kind == kindProbeTopic {
+		chatID, threadID := next.chatID, next.threadID
+
+		return func(ctx context.Context) (int64, error) {
+			return 0, q.sender.probeTopic(ctx, chatID, threadID)
+		}
+	}
+
 	request := next.delivery()
 
 	return func(ctx context.Context) (int64, error) {
@@ -655,7 +677,7 @@ func (q *SendQueue) settle(
 		}
 	}
 
-	if done.topicOperation() || done.next == len(done.parts) {
+	if done.singleCall() || done.next == len(done.parts) {
 		q.finish(chat, done, messageID, nil)
 	}
 }
@@ -664,6 +686,7 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 	topicGone := errors.Is(err, ErrTopicGone)
 
 	switch {
+	case done.kind == kindProbeTopic:
 	case done.finished != nil && (topicGone || errors.Is(err, ErrChatGone)):
 	case topicGone && q.gone != nil:
 		chatID, threadID := done.chatID, done.threadID

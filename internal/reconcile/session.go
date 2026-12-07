@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 	"time"
@@ -37,7 +38,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply replyTarge
 	l.state.Sessions = append(l.state.Sessions, store.Session{
 		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
 		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
-		ProcessID: 0, ProgressMessageID: 0,
+		ProcessID: 0, ProgressMessageID: 0, Prompted: false,
 	})
 	l.saveState()
 
@@ -56,7 +57,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply replyTarge
 	}
 
 	l.adopt(topicKey{chatID: chatID, threadID: threadID}, folder, started, false)
-	l.reopen(sessionID, started.ProcessID())
+	l.markRunning(sessionID, started.ProcessID())
 
 	l.send(
 		chatID, threadID,
@@ -129,7 +130,7 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
 
 	if errors.Is(err, bot.ErrChatGone) {
-		l.forgetChat(chatID)
+		l.dropChat(chatID)
 
 		delete(l.state.Projects, folder)
 
@@ -422,4 +423,49 @@ func (l *loop) closeTopic(chatID, threadID int64) {
 	if err != nil {
 		l.reportf("Cannot close the topic: %v", err)
 	}
+}
+
+func (l *loop) dropChat(chatID int64) {
+	for key, live := range maps.All(l.live) {
+		if key.chatID == chatID {
+			l.dropLive(live)
+		}
+	}
+
+	l.forgetChat(chatID)
+}
+
+func (l *loop) dropTopic(key topicKey) {
+	live := l.live[key]
+
+	if live != nil {
+		l.dropLive(live)
+		l.forget(live.id)
+
+		return
+	}
+
+	found := l.recordAt(key)
+	if found != nil {
+		l.forget(found.ID)
+	}
+}
+
+func (l *loop) dropLive(live *liveSession) {
+	live.closing = true
+	live.session.Stop()
+
+	delete(l.live, live.key)
+	l.discardRequests(live)
+}
+
+func (l *loop) discardRequests(live *liveSession) {
+	maps.DeleteFunc(l.pending, func(_ string, request *pendingRequest) bool {
+		return request.live == live
+	})
+	maps.DeleteFunc(l.questions, func(_ string, asked *pendingQuestion) bool {
+		return asked.live == live
+	})
+	maps.DeleteFunc(l.plans, func(_ string, asked *pendingPlan) bool { return asked.live == live })
+	maps.DeleteFunc(l.pickers, func(_ string, chosen *picker) bool { return chosen.live == live })
 }

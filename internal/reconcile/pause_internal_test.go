@@ -26,7 +26,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
-				ProgressMessageID: 0,
+				ProgressMessageID: 0, Prompted: false,
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 0}, Home: "", Out: nil,

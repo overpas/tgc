@@ -26,8 +26,6 @@ const (
 	notRunningText = "This session is not running. Send /new in the Main chat to start a new one."
 	endedTopicText = "This session ended. Send /new in this group to start a new session " +
 		"in this project."
-	deskText = "This session is open at the desk. Close it there first, " +
-		"then write here again."
 	pausedCommandText   = "This session is paused. Write a message here to continue it."
 	commandNew          = "new"
 	commandList         = "list"
@@ -102,7 +100,7 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	l.handleTopicMessage(ctx, live, message, command, isCommand)
 }
 
-func (l *loop) isGeneralChat(chatID int64) bool {
+func (l *loop) listsAllProjects(chatID int64) bool {
 	return chatID == l.mainChat() ||
 		l.state.Group.ChannelID != 0 && chatID == provision.BotChatID(l.state.Group.ChannelID)
 }
@@ -111,7 +109,7 @@ func (l *loop) handleListOrNew(ctx context.Context, command string, reply replyT
 	folder, scoped := l.projectFolder(reply.chatID)
 
 	switch {
-	case !scoped && !l.isGeneralChat(reply.chatID):
+	case !scoped && !l.listsAllProjects(reply.chatID):
 		return false
 	case !scoped && command == commandNew:
 		l.showFolders(reply)
@@ -437,6 +435,8 @@ func (l *loop) deliver(live *liveSession, text string) {
 
 		return
 	}
+
+	l.markPrompted(live.id)
 
 	live.busy = true
 	live.changed = time.Now()

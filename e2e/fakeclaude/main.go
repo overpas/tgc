@@ -55,6 +55,7 @@ const (
 
 type fake struct {
 	logFile   *os.File
+	logRoot   *os.Root
 	sessionID string
 	writer    *bufio.Writer
 	lines     chan map[string]any
@@ -97,6 +98,7 @@ func main() {
 
 	instance := &fake{
 		logFile:   logFile,
+		logRoot:   root,
 		sessionID: "",
 		writer:    bufio.NewWriter(os.Stdout),
 		lines:     make(chan map[string]any, linesBuffer),
@@ -113,18 +115,31 @@ func main() {
 
 	go instance.read(bufio.NewReader(os.Stdin))
 
+	os.Exit(instance.start())
+}
+
+func (f *fake) start() int {
+	resuming := false
+
 	for index, arg := range os.Args {
 		if (arg == "--session-id" || arg == "--resume") && index+1 < len(os.Args) {
-			instance.sessionID = os.Args[index+1]
+			f.sessionID = os.Args[index+1]
+			resuming = arg == "--resume"
 		}
 	}
 
 	folder, _ := os.Getwd()
-	instance.record(map[string]any{
+	f.record(map[string]any{
 		keyEvent: "args", "args": os.Args[1:], "cwd": folder, "pid": os.Getpid(),
 	})
 
-	os.Exit(instance.serve())
+	if resuming && !f.served() {
+		_, _ = fmt.Fprintln(os.Stderr, "No conversation found with session ID: "+f.sessionID)
+
+		return 1
+	}
+
+	return f.serve()
 }
 
 func encode(value any) string {
@@ -209,7 +224,26 @@ func (f *fake) serve() int {
 	}
 }
 
+func (f *fake) servedName() string {
+	return "served-" + filepath.Base(f.sessionID)
+}
+
+func (f *fake) served() bool {
+	_, err := f.logRoot.Stat(f.servedName())
+
+	return err == nil
+}
+
+func (f *fake) markServed() {
+	marker, err := f.logRoot.OpenFile(f.servedName(), os.O_CREATE|os.O_WRONLY, logMode)
+	if err == nil {
+		_ = marker.Close()
+	}
+}
+
 func (f *fake) turn(message map[string]any) bool {
+	f.markServed()
+
 	body, _ := message[keyMessage].(map[string]any)
 	text, _ := body["content"].(string)
 

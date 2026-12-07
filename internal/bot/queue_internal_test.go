@@ -21,6 +21,7 @@ const (
 	textDecided    = "decided"
 	textClose      = "close the topic"
 	textDelete     = "delete the topic"
+	textProbe      = "probe the topic"
 	textTwo        = "two"
 	textProgress   = "progress"
 	textThreadGone = "Bad Request: message thread not found"
@@ -101,6 +102,20 @@ func (f *fakeSender) deleteTopic(_ context.Context, chatID, threadID int64) erro
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textDelete, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	return f.failures[index]
+}
+
+func (f *fakeSender) probeTopic(_ context.Context, chatID, threadID int64) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	index := len(f.calls)
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: threadID, messageID: 0, text: textProbe, formatted: false,
 		silent: false, rows: nil,
 	})
 
@@ -973,6 +988,71 @@ func TestQueueDeletesTopicsBehindMessagesAndWaitsButNotBehindTheWindow(t *testin
 	if first != time.Second || len(texts) != 26 || texts[0] != textMessage || texts[1] != textDelete ||
 		texts[25] != textDelete {
 		t.Fatalf("waited %v and sent %q, want the message and 25 deletions", first, texts)
+	}
+}
+
+func TestQueueCountsTopicProbesInTheWindowAndHoldsThemForATelegramWait(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, nil)
+	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
+
+	for thread := range int64(25) {
+		err := queue.ProbeTopic(1, 100+thread, func(error) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	first := queue.process(t.Context())
+	afterWait := len(sent.texts())
+
+	timeSource.Advance(time.Minute)
+
+	second := queue.process(t.Context())
+	inWindow := len(sent.texts())
+
+	timeSource.Advance(time.Minute)
+
+	third := queue.process(t.Context())
+
+	if first != 2*time.Second || afterWait != 1 || second != time.Minute || inWindow != 21 ||
+		third != 0 || len(sent.texts()) != 26 {
+		t.Fatalf("waits %v, %v, %v and calls %d, %d, %d, want a Telegram wait after the first call, "+
+			"20 calls in the window, a wait of 1m and the last 5",
+			first, second, third, afterWait, inWindow, len(sent.texts()))
+	}
+}
+
+func TestQueueReportsTheOutcomeOfATopicProbeToItsCallerOnly(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+
+	var reported []error
+
+	queue := newSendQueue(sent, timeSource, func(err error) { reported = append(reported, err) }, nil)
+	sent.failures[0] = &apiError{code: 400, description: textThreadGone}
+	sent.failures[1] = &apiError{code: 400, description: "Bad Request: not enough rights"}
+
+	var outcomes []error
+
+	for thread := range int64(2) {
+		err := queue.ProbeTopic(1, 7+thread, func(err error) { outcomes = append(outcomes, err) })
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	queue.process(t.Context())
+
+	if len(outcomes) != 2 || !errors.Is(outcomes[0], ErrTopicGone) || outcomes[1] == nil ||
+		len(reported) != 0 {
+		t.Fatalf("callers heard %v and the report got %v, want both outcomes to the callers only",
+			outcomes, reported)
 	}
 }
 

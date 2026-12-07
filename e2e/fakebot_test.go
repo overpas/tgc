@@ -194,7 +194,7 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 
 		f.nextThread++
 		result = map[string]any{"message_thread_id": f.nextThread, "name": params["name"]}
-	case "editForumTopic":
+	case "sendChatAction", "editForumTopic":
 		if thread, _ := params[keyThread].(float64); f.deleted[int(thread)] {
 			f.mutex.Unlock()
 			res.WriteHeader(http.StatusBadRequest)

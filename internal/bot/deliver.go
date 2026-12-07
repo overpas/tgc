@@ -12,6 +12,7 @@ const (
 	methodEdit        = "editMessageText"
 	methodClose       = "closeForumTopic"
 	methodDelete      = "deleteForumTopic"
+	methodAction      = "sendChatAction"
 	parseFailure      = "can't parse entities"
 	notModifiedAnswer = "message is not modified"
 )
@@ -36,6 +37,13 @@ func (c *Client) closeTopic(ctx context.Context, chatID, threadID int64) error {
 func (c *Client) deleteTopic(ctx context.Context, chatID, threadID int64) error {
 	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
 	_, err := c.request(ctx, methodDelete, params, callTimeout, retryQueued)
+
+	return err
+}
+
+func (c *Client) probeTopic(ctx context.Context, chatID, threadID int64) error {
+	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, "action": "typing"}
+	_, err := c.request(ctx, methodAction, params, callTimeout, retryQueued)
 
 	return err
 }

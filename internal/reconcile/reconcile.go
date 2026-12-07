@@ -22,9 +22,6 @@ const (
 	inboxSize       = 64
 	keyTokenLength  = 6
 	deleteCheck     = time.Minute
-	pausedText      = "tgc stopped. Write here to continue this session."
-	tgcStoppedText  = "Not answered: tgc stopped."
-	crashedProgress = "Stopped: tgc ended unexpectedly."
 )
 
 type projectAccount interface {
@@ -101,7 +98,9 @@ type loop struct {
 	goneTopics    chan topicKey
 	deleting      map[string]bool
 	deleteRetry   map[string]time.Time
-	notes         []pauseNote
+	unconfirmed   []pendingPause
+	probes        chan probe
+	probing       map[string]bool
 	probeNext     int
 	quit          chan struct{}
 	forwarders    sync.WaitGroup
@@ -133,7 +132,9 @@ func newLoop(options Options) *loop {
 		goneTopics:    make(chan topicKey, inboxSize),
 		deleting:      map[string]bool{},
 		deleteRetry:   map[string]time.Time{},
-		notes:         nil,
+		unconfirmed:   nil,
+		probes:        make(chan probe, inboxSize),
+		probing:       map[string]bool{},
 		probeNext:     0,
 		quit:          make(chan struct{}),
 		forwarders:    sync.WaitGroup{},
@@ -155,6 +156,7 @@ func Run(ctx context.Context, options Options) error {
 
 	current.setCommands(ctx)
 	current.recoverSessions(ctx)
+	current.probeAllPaused()
 	current.deleteDue()
 
 	ticker := time.NewTicker(deleteCheck)
@@ -179,11 +181,13 @@ func Run(ctx context.Context, options Options) error {
 			current.recordProgress(sent)
 		case done := <-current.deletions:
 			current.finishDeletion(done)
+		case result := <-current.probes:
+			current.finishProbe(result)
 		case key := <-current.goneTopics:
 			current.dropTopic(key)
 		case <-ticker.C:
 			current.deleteDue()
-			current.probePaused(ctx)
+			current.probeNextPaused()
 		case err := <-fatal:
 			current.shutdown(ctx, stopSending)
 			pollers.Wait()

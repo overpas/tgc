@@ -67,6 +67,7 @@ type Session struct {
 	EndedAt           time.Time     `json:"endedAt"`
 	ProcessID         int           `json:"processId"`
 	ProgressMessageID int64         `json:"progressMessageId"`
+	Prompted          bool          `json:"prompted"`
 }
 
 type State struct {

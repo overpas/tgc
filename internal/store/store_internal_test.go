@@ -326,12 +326,13 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 		{
 			ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Fix it",
 			Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
-			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17,
+			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17, Prompted: true,
 		},
 		{
 			ID: "b", Folder: "/p", ChatID: -100, ThreadID: 4, TopicName: "Old",
 			Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
-			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0, ProgressMessageID: 0,
+			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0,
+			ProgressMessageID: 0, Prompted: false,
 		},
 	}
 
