@@ -39,14 +39,19 @@ type topicKey struct {
 }
 
 type liveSession struct {
-	key     topicKey
-	folder  string
-	session *owned.Session
-	named   bool
-	busy    bool
-	closing bool
-	queue   []string
-	turn    *turn
+	key      topicKey
+	folder   string
+	session  *owned.Session
+	named    bool
+	busy     bool
+	closing  bool
+	queue    []string
+	turn     *turn
+	number   int
+	turns    int
+	dropped  int
+	question *pendingQuestion
+	plan     *pendingPlan
 }
 
 type pendingRequest struct {
@@ -66,7 +71,11 @@ type loop struct {
 	state       store.State
 	live        map[topicKey]*liveSession
 	pending     map[string]*pendingRequest
+	questions   map[string]*pendingQuestion
+	plans       map[string]*pendingPlan
+	pickers     map[string]*picker
 	nextRequest int
+	nextNumber  int
 	inbox       chan sessionEvent
 	quit        chan struct{}
 	forwarders  sync.WaitGroup
@@ -81,7 +90,11 @@ func Run(ctx context.Context, options Options) error {
 		state:       options.State,
 		live:        map[topicKey]*liveSession{},
 		pending:     map[string]*pendingRequest{},
+		questions:   map[string]*pendingQuestion{},
+		plans:       map[string]*pendingPlan{},
+		pickers:     map[string]*picker{},
 		nextRequest: 0,
+		nextNumber:  0,
 		inbox:       make(chan sessionEvent, inboxSize),
 		quit:        make(chan struct{}),
 		forwarders:  sync.WaitGroup{},
@@ -195,6 +208,10 @@ func (l *loop) setCommands(ctx context.Context) {
 	}
 
 	err = l.options.Bot.SetCommands(ctx, "all_group_chats", [][2]string{
+		{commandStop, "Stop the running turn"},
+		{commandMode, "Change the mode of this session"},
+		{commandModel, "Change the model of this session"},
+		{commandEffort, "Change the effort of this session"},
 		{commandClose, "End the session of this topic"},
 	})
 	if err != nil {
