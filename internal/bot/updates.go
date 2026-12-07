@@ -15,9 +15,10 @@ type Message struct {
 }
 
 type Callback struct {
-	ID     string
-	ChatID int64
-	Data   string
+	ID       string
+	ChatID   int64
+	ThreadID int64
+	Data     string
 }
 
 type Update struct {
@@ -77,9 +78,10 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 	return Update{
 		Message: nil,
 		Callback: &Callback{
-			ID:     query.Key("id").Text(),
-			ChatID: query.Path("message", "chat", "id").Int(),
-			Data:   query.Key("data").Text(),
+			ID:       query.Key("id").Text(),
+			ChatID:   query.Path("message", "chat", "id").Int(),
+			ThreadID: query.Path("message", "message_thread_id").Int(),
+			Data:     query.Key("data").Text(),
 		},
 	}, true
 }

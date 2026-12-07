@@ -16,15 +16,26 @@ const (
 	variantBits = 0x80
 )
 
-func Start(ctx context.Context, folder string) (*Session, error) {
+func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
+	return launch(ctx, folder, false, sessionID)
+}
+
+func Continue(ctx context.Context, folder, sessionID string, prompted bool) (*Session, error) {
+	return launch(ctx, folder, prompted, sessionID)
+}
+
+func identityArgs(resume bool, sessionID string) []string {
+	if resume {
+		return []string{"--resume", sessionID}
+	}
+
+	return []string{"--session-id", sessionID}
+}
+
+func launch(ctx context.Context, folder string, resume bool, sessionID string) (*Session, error) {
 	_, err := exec.LookPath(program)
 	if err != nil {
 		return nil, fmt.Errorf("find claude on the PATH: %w", err)
-	}
-
-	sessionID, err := newID()
-	if err != nil {
-		return nil, err
 	}
 
 	cmd := exec.CommandContext(
@@ -34,7 +45,7 @@ func Start(ctx context.Context, folder string) (*Session, error) {
 		"--verbose",
 		"--permission-prompt-tool", "stdio",
 	)
-	cmd.Args = append(cmd.Args, "--session-id", sessionID)
+	cmd.Args = append(cmd.Args, identityArgs(resume, sessionID)...)
 	cmd.Dir = folder
 	cmd.SysProcAttr = new(syscall.SysProcAttr)
 	cmd.SysProcAttr.Setpgid = true
@@ -57,6 +68,7 @@ func Start(ctx context.Context, folder string) (*Session, error) {
 	kill := func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 
 	session := newSession(sessionID, folder, stdin, stdout, cmd.Wait, kill)
+	session.pid = cmd.Process.Pid
 
 	err = session.initialize()
 	if err != nil {
@@ -68,7 +80,7 @@ func Start(ctx context.Context, folder string) (*Session, error) {
 	return session, nil
 }
 
-func newID() (string, error) {
+func NewID() (string, error) {
 	var raw [16]byte
 
 	_, err := rand.Read(raw[:])

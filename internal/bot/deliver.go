@@ -11,6 +11,9 @@ const (
 	methodSend        = "sendMessage"
 	methodEdit        = "editMessageText"
 	methodClose       = "closeForumTopic"
+	methodDelete      = "deleteForumTopic"
+	repliedMissing    = "message to be replied not found"
+	probeReplyID      = 2147480000
 	parseFailure      = "can't parse entities"
 	notModifiedAnswer = "message is not modified"
 )
@@ -28,6 +31,37 @@ type delivery struct {
 func (c *Client) closeTopic(ctx context.Context, chatID, threadID int64) error {
 	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
 	_, err := c.request(ctx, methodClose, params, callTimeout, retryQueued)
+
+	return err
+}
+
+func (c *Client) deleteTopic(ctx context.Context, chatID, threadID int64) error {
+	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
+	_, err := c.request(ctx, methodDelete, params, callTimeout, retryQueued)
+
+	return err
+}
+
+func (c *Client) probeTopic(ctx context.Context, chatID, threadID int64) error {
+	params := map[string]any{
+		keyChatID:              chatID,
+		keyThreadID:            threadID,
+		keyText:                "probe",
+		"disable_notification": true,
+		"reply_parameters": map[string]any{
+			"message_id":                  probeReplyID,
+			"allow_sending_without_reply": false,
+		},
+	}
+
+	_, err := c.request(ctx, methodSend, params, callTimeout, retryQueued)
+
+	switch {
+	case err == nil:
+		return ErrProbePosted
+	case refusedWith(err, repliedMissing):
+		return nil
+	}
 
 	return err
 }

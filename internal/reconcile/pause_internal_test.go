@@ -1,0 +1,148 @@
+package reconcile
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/store"
+)
+
+var errNoRights = errors.New("not enough rights")
+
+func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
+	t.Parallel()
+
+	var saved store.State
+
+	options := Options{
+		Bot: nil, Account: nil, SaveState: func(state store.State) error {
+			saved = state
+
+			return nil
+		},
+		State: store.State{
+			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
+				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+				ProgressMessageID: 0, Prompted: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+	}
+	current := newLoop(options)
+	current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {})
+
+	live := &liveSession{
+		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
+		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		dropped: 0,
+	}
+	current.live[live.key] = live
+
+	current.pauseSession(live)
+	current.confirmPauses()
+
+	if got := saved.Sessions; len(got) != 0 {
+		t.Fatalf("saved sessions = %+v, want no save before the note is sent", got)
+	}
+
+	if status := current.record("a").Status; status != store.StatusOpen {
+		t.Fatalf("status = %v, want open so that the next start posts the note", status)
+	}
+}
+
+func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
+	t.Parallel()
+
+	var out strings.Builder
+
+	options := Options{
+		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
+				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+				ProgressMessageID: 0, Prompted: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: &out,
+	}
+	current := newLoop(options)
+	current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {})
+
+	current.finishProbe("a", 1, bot.ErrProbePosted)
+	current.finishProbe("a", 1, bot.ErrProbePosted)
+	current.probeTopic(current.state.Sessions[0])
+
+	if lines := strings.Count(out.String(), "\n"); lines != 1 || current.pauses.probing["a"] {
+		t.Fatalf("report %q and probing %v, want one report line and no new probe",
+			out.String(), current.pauses.probing)
+	}
+}
+
+func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
+	t.Parallel()
+
+	saves := 0
+
+	options := Options{
+		Bot: nil, Account: nil, SaveState: func(store.State) error {
+			saves++
+
+			return nil
+		},
+		State: store.State{
+			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
+				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+				ProgressMessageID: 0, Prompted: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+	}
+	current := newLoop(options)
+
+	current.finishProbe("a", 1, errNoRights)
+
+	if got := len(current.state.Sessions); got != 1 || saves != 0 {
+		t.Fatalf("sessions %d and saves %d, want the record kept and no save", got, saves)
+	}
+}
+
+func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
+	t.Parallel()
+
+	options := Options{
+		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
+				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+				ProgressMessageID: 0, Prompted: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+	}
+	current := newLoop(options)
+
+	current.finishProbe("a", 1, bot.ErrTopicGone)
+
+	if got := len(current.state.Sessions); got != 0 {
+		t.Fatalf("sessions = %d, want the session forgotten", got)
+	}
+}

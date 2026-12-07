@@ -327,7 +327,7 @@ func TestSessionStopClosesInputAndKeepsEndedProcess(t *testing.T) {
 	}
 }
 
-func TestSessionGivesResumeCommand(t *testing.T) {
+func TestResumeCommandQuotesTheFolder(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -347,21 +347,7 @@ func TestSessionGivesResumeCommand(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			stdinReader, stdinWriter := io.Pipe()
-			stdoutReader, stdoutWriter := io.Pipe()
-
-			go func() {
-				_, _ = io.Copy(io.Discard, stdinReader)
-				_ = stdoutWriter.Close()
-			}()
-
-			session := newSession(
-				"sid-1", test.folder, stdinWriter, stdoutReader, func() error { return nil }, func() {},
-			)
-
-			command := session.ResumeCommand()
-
-			session.Stop()
+			command := ResumeCommand(test.folder, "sid-1")
 
 			if command != test.want {
 				t.Fatalf("ResumeCommand() = %q, want %q", command, test.want)

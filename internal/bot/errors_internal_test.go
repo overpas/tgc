@@ -16,7 +16,7 @@ func TestAPIErrorMatchesSentinels(t *testing.T) {
 	}{
 		{
 			name:   "chat not found",
-			err:    &apiError{code: 400, description: "Bad Request: chat not found"},
+			err:    &apiError{code: 400, description: textChatGone},
 			target: ErrChatGone,
 			want:   true,
 		},
@@ -54,6 +54,24 @@ func TestAPIErrorMatchesSentinels(t *testing.T) {
 			name:   "other forbidden",
 			err:    &apiError{code: 403, description: "Forbidden: bot can't initiate conversation"},
 			target: ErrChatGone,
+			want:   false,
+		},
+		{
+			name:   "message thread not found",
+			err:    &apiError{code: 400, description: textThreadGone},
+			target: ErrTopicGone,
+			want:   true,
+		},
+		{
+			name:   "topic id invalid",
+			err:    &apiError{code: 400, description: "Bad Request: TOPIC_ID_INVALID"},
+			target: ErrTopicGone,
+			want:   true,
+		},
+		{
+			name:   "chat not found is not a gone topic",
+			err:    &apiError{code: 400, description: textChatGone},
+			target: ErrTopicGone,
 			want:   false,
 		},
 		{

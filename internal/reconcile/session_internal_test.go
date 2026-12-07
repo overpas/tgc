@@ -3,7 +3,6 @@ package reconcile
 import (
 	"context"
 	"errors"
-	"sync"
 	"testing"
 
 	"github.com/overpas/tgc/internal/provision"
@@ -62,18 +61,13 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	state := store.State{
 		Version: 0, OwnerID: 0, BotUserName: "tgc_x_bot", CommunityChannelID: 7,
 		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-		Projects: map[string]store.Project{},
+		Projects: map[string]store.Project{}, Sessions: nil,
 	}
 	options := Options{
-		Bot: nil, Account: account, SaveState: save, State: state, Settings: store.Settings{Folders: 0},
-		Home: "", Out: nil,
+		Bot: nil, Account: account, SaveState: save, State: state,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
 	}
-	current := &loop{
-		options: options, state: state, live: nil, pending: nil, questions: nil, plans: nil,
-		pickers: nil, lastButtonKey: 0, keyToken: "", inbox: nil,
-		quit: nil, forwarders: sync.WaitGroup{}, sends: nil, reporting: sync.Mutex{},
-		sending: sync.WaitGroup{},
-	}
+	current := newLoop(options)
 
 	_, firstErr := current.groupFor(t.Context(), "/work/alpha")
 

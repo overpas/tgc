@@ -26,6 +26,8 @@ const (
 
 var (
 	ErrChatGone     = errors.New("the chat of the topic is gone or the bot is not in it")
+	ErrTopicGone    = errors.New("the topic is gone")
+	ErrProbePosted  = errors.New("the probe of a topic posted a message")
 	ErrTokenRefused = errors.New("telegram refuses the bot token")
 	ErrUpdatesTaken = errors.New("another client reads the updates of this bot")
 )
@@ -43,6 +45,10 @@ func (e *apiError) Is(target error) bool {
 		return e.code == http.StatusBadRequest && strings.Contains(description, "chat not found") ||
 			e.code == http.StatusForbidden && (strings.Contains(description, "bot was kicked") ||
 				strings.Contains(description, "bot is not a member"))
+	case ErrTopicGone:
+		return e.code == http.StatusBadRequest &&
+			(strings.Contains(description, "message thread not found") ||
+				strings.Contains(description, "topic_id_invalid"))
 	case ErrTokenRefused:
 		return e.code == http.StatusUnauthorized
 	case ErrUpdatesTaken:

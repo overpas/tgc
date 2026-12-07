@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
@@ -13,35 +15,60 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
-func (l *loop) startSession(ctx context.Context, hash string) {
-	mainChat := l.mainChat()
+func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) {
+	sessionID, err := owned.NewID()
+	if err != nil {
+		l.send(reply, "Cannot start the session: "+err.Error())
 
-	folder, found := l.findFolder(hash)
-	if !found {
 		return
 	}
 
 	chatID, threadID, err := l.newTopic(ctx, folder)
 	if err != nil {
-		l.send(mainChat, 0, "Cannot make the topic: "+err.Error())
+		l.send(reply, "Cannot make the topic: "+err.Error())
 
 		return
 	}
 
-	started, err := owned.Start(ctx, folder)
+	l.state.Sessions = append(l.state.Sessions, store.Session{
+		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
+		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
+		ProcessID: 0, ProgressMessageID: 0, Prompted: false,
+	})
+	l.saveState()
+
+	started, err := owned.Start(ctx, folder, sessionID)
 	if err != nil {
-		l.send(chatID, threadID, "Cannot start the session: "+err.Error())
+		if ctx.Err() != nil {
+			return
+		}
+
+		l.forget(sessionID)
+		l.send(topicKey{chatID: chatID, threadID: threadID}, "Cannot start the session: "+err.Error())
 		l.closeTopic(chatID, threadID)
-		l.send(mainChat, 0, "Cannot start the session: "+err.Error())
+		l.send(reply, "Cannot start the session: "+err.Error())
 
 		return
 	}
 
+	l.adopt(topicKey{chatID: chatID, threadID: threadID}, started, false)
+	l.markRunning(sessionID, started.ProcessID())
+
+	l.send(
+		topicKey{chatID: chatID, threadID: threadID},
+		"Session in "+folder+".\nWrite a message here to talk to the session.\n"+
+			settingsLine(started),
+	)
+	l.send(reply, "Session started: "+topicLink(chatID, threadID))
+}
+
+func (l *loop) adopt(key topicKey, started *owned.Session, named bool) *liveSession {
 	live := &liveSession{
-		key:     topicKey{chatID: chatID, threadID: threadID},
-		folder:  folder,
+		key:     key,
+		id:      started.ID(),
+		changed: time.Now(),
 		session: started,
-		named:   false,
+		named:   named,
 		busy:    false,
 		closing: false,
 		queue:   nil,
@@ -49,32 +76,25 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 		turns:   0,
 		dropped: 0,
 	}
-	l.live[live.key] = live
+	l.live[key] = live
 
 	l.forwarders.Go(func() { l.forward(live) })
 
-	l.send(
-		chatID, threadID,
-		"Session in "+folder+".\nWrite a message here to talk to the session.\n"+
-			settingsLine(started),
-	)
-	l.send(mainChat, 0, "Session started: "+topicLink(chatID, threadID))
+	return live
 }
 
-func (l *loop) findFolder(hash string) (string, bool) {
-	mainChat := l.mainChat()
-
+func (l *loop) findFolder(hash string, reply topicKey) (string, bool) {
 	folder, err := owned.FindFolder(l.options.Home, func(folder string) bool {
 		return folderHash(folder) == hash
 	})
 
 	switch {
 	case errors.Is(err, owned.ErrFolderGone):
-		l.send(mainChat, 0, "The folder "+folder+" no longer exists.")
+		l.send(reply, folderGoneText(folder))
 	case errors.Is(err, owned.ErrFolderUnknown):
-		l.send(mainChat, 0, "This project is not in the recent list. Send /new again.")
+		l.send(reply, "This project is not in the recent list. Send /new again.")
 	case err != nil:
-		l.send(mainChat, 0, "Cannot read the recent projects: "+err.Error())
+		l.send(reply, "Cannot read the recent projects: "+err.Error())
 	default:
 		return folder, true
 	}
@@ -100,6 +120,8 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
 
 	if errors.Is(err, bot.ErrChatGone) {
+		l.dropChat(chatID)
+
 		delete(l.state.Projects, folder)
 
 		chatID, err = l.groupFor(ctx, folder)
@@ -204,6 +226,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 
 func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	live.busy = false
+	live.changed = time.Now()
 
 	state := bot.ProgressDone
 	dropped := live.dropped
@@ -212,18 +235,18 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	switch {
 	case result.Stopped:
 		l.settleOpen(live, turnStoppedText)
-		l.send(live.key.chatID, live.key.threadID, stoppedText+droppedText(dropped))
+		l.send(live.key, stoppedText+droppedText(dropped))
 
 		state = bot.ProgressStopped
 	case result.Failed:
-		l.send(live.key.chatID, live.key.threadID, "Error: "+result.Text)
+		l.send(live.key, "Error: "+result.Text)
 
 		state = bot.ProgressStopped
 	default:
-		l.sendAnswer(live, result.Text)
+		l.sendMarkdown(live.key, result.Text)
 
 		if dropped > 0 {
-			l.send(live.key.chatID, live.key.threadID, strings.TrimSpace(droppedText(dropped)))
+			l.send(live.key, strings.TrimSpace(droppedText(dropped)))
 		}
 	}
 
@@ -236,15 +259,15 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	}
 }
 
-func (l *loop) sendAnswer(live *liveSession, text string) {
+func (l *loop) sendMarkdown(reply topicKey, text string) {
 	_, err := l.sends.Send(bot.Outgoing{
-		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
-		Markdown: true, Urgent: false, Rows: nil,
+		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text, Markdown: true, Urgent: false,
+		Rows: nil,
 	})
 
 	switch {
 	case errors.Is(err, bot.ErrNoText):
-		l.send(live.key.chatID, live.key.threadID, noTextNote)
+		l.send(reply, noTextNote)
 	case err != nil:
 		l.reportf("Cannot send a message: %v", err)
 	}
@@ -252,7 +275,9 @@ func (l *loop) sendAnswer(live *liveSession, text string) {
 
 func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState) {
 	if current.progress == nil {
-		current.progress = bot.NewProgress(key.chatID, key.threadID)
+		current.progress = bot.NewProgress(key.chatID, key.threadID, func(messageID int64) {
+			l.post(func() { l.recordProgress(key, current, messageID) })
+		})
 	}
 
 	var rows [][]bot.Button
@@ -266,6 +291,8 @@ func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState
 func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 	current := live.turn
 	live.turn = nil
+
+	l.clearProgress(live.id)
 
 	if current == nil || current.progress == nil {
 		return
@@ -308,14 +335,24 @@ func (l *loop) closeSession(live *liveSession, reason string) {
 func (l *loop) finishSession(live *liveSession, reason string) {
 	delete(l.live, live.key)
 
-	l.closeRequests(live)
+	l.closeRequests(live, sessionEndedOutcome)
 	l.endProgress(live, bot.ProgressStopped)
-	l.send(live.key.chatID, live.key.threadID, resumeNote(reason, live))
-	l.closeTopic(live.key.chatID, live.key.threadID)
+	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason)
 }
 
-func (l *loop) closeRequests(live *liveSession) {
-	l.settleOpen(live, sessionEndedOutcome)
+func (l *loop) endRecorded(chatID, threadID int64, sessionID, reason string) {
+	l.setStatus(sessionID, store.StatusEnded)
+
+	found := l.record(sessionID)
+	if found != nil {
+		l.send(topicKey{chatID: chatID, threadID: threadID}, l.endNote(reason, *found))
+	}
+
+	l.closeTopic(chatID, threadID)
+}
+
+func (l *loop) closeRequests(live *liveSession, outcome string) {
+	l.settleOpen(live, outcome)
 
 	for key, chosen := range l.pickers {
 		if chosen.live == live {
@@ -332,22 +369,52 @@ func (l *loop) cancelRequest(live *liveSession, requestID string) {
 	l.settleWaiting(live, turnStoppedText, func(id string) bool { return id == requestID })
 }
 
-func (l *loop) settleWaiting(live *liveSession, outcome string, match func(requestID string) bool) {
+type waitingRequest struct {
+	id      string
+	settle  func(outcome string)
+	discard func()
+}
+
+func (l *loop) waitingRequests(live *liveSession) []waitingRequest {
+	var waiting []waitingRequest
+
 	for _, request := range l.pending {
-		if request.live == live && match(request.requestID) {
-			l.settleRequest(request, outcome)
+		if request.live == live {
+			waiting = append(waiting, waitingRequest{
+				id:      request.requestID,
+				settle:  func(outcome string) { l.settleRequest(request, outcome) },
+				discard: func() { delete(l.pending, request.key) },
+			})
 		}
 	}
 
 	for _, asked := range l.questions {
-		if asked.live == live && match(asked.requestID) {
-			l.closeQuestion(asked, outcome, asked.index)
+		if asked.live == live {
+			waiting = append(waiting, waitingRequest{
+				id:      asked.requestID,
+				settle:  func(outcome string) { l.closeQuestion(asked, outcome, asked.index) },
+				discard: func() { delete(l.questions, asked.key) },
+			})
 		}
 	}
 
 	for _, asked := range l.plans {
-		if asked.live == live && match(asked.requestID) {
-			l.settlePlan(asked, outcome)
+		if asked.live == live {
+			waiting = append(waiting, waitingRequest{
+				id:      asked.requestID,
+				settle:  func(outcome string) { l.settlePlan(asked, outcome) },
+				discard: func() { delete(l.plans, asked.key) },
+			})
+		}
+	}
+
+	return waiting
+}
+
+func (l *loop) settleWaiting(live *liveSession, outcome string, match func(requestID string) bool) {
+	for _, request := range l.waitingRequests(live) {
+		if match(request.id) {
+			request.settle(outcome)
 		}
 	}
 }
@@ -373,4 +440,46 @@ func (l *loop) closeTopic(chatID, threadID int64) {
 	if err != nil {
 		l.reportf("Cannot close the topic: %v", err)
 	}
+}
+
+func (l *loop) dropChat(chatID int64) {
+	for key, live := range maps.All(l.live) {
+		if key.chatID == chatID {
+			l.dropLive(live)
+		}
+	}
+
+	l.forgetChat(chatID)
+}
+
+func (l *loop) dropTopic(key topicKey) {
+	live := l.live[key]
+
+	if live != nil {
+		l.dropLive(live)
+		l.forget(live.id)
+
+		return
+	}
+
+	found := l.recordAt(key)
+	if found != nil {
+		l.forget(found.ID)
+	}
+}
+
+func (l *loop) dropLive(live *liveSession) {
+	live.closing = true
+	live.session.Stop()
+
+	delete(l.live, live.key)
+	l.discardRequests(live)
+}
+
+func (l *loop) discardRequests(live *liveSession) {
+	for _, request := range l.waitingRequests(live) {
+		request.discard()
+	}
+
+	maps.DeleteFunc(l.pickers, func(_ string, chosen *picker) bool { return chosen.live == live })
 }

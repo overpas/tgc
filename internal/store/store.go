@@ -9,10 +9,12 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 const (
-	stateVersion   = 1
+	stateVersion   = 2
+	firstVersion   = 1
 	stateFile      = "state.json"
 	settingsFile   = "settings"
 	lockFile       = "lock"
@@ -22,6 +24,11 @@ const (
 	maxFolders     = 100
 	defaultFolders = 10
 	foldersName    = "folders"
+	keepDaysName   = "keep days"
+	keepNever      = "never"
+	minKeepDays    = 1
+	maxKeepDays    = 365
+	defaultKeep    = 14
 )
 
 var (
@@ -41,6 +48,28 @@ type Project struct {
 	Linked bool  `json:"linked"`
 }
 
+type SessionStatus string
+
+const (
+	StatusOpen   SessionStatus = "open"
+	StatusPaused SessionStatus = "paused"
+	StatusEnded  SessionStatus = "ended"
+)
+
+type Session struct {
+	ID                string        `json:"id"`
+	Folder            string        `json:"folder"`
+	ChatID            int64         `json:"chatId"`
+	ThreadID          int64         `json:"threadId"`
+	TopicName         string        `json:"topicName"`
+	Status            SessionStatus `json:"status"`
+	StartedAt         time.Time     `json:"startedAt"`
+	EndedAt           time.Time     `json:"endedAt"`
+	ProcessID         int           `json:"processId"`
+	ProgressMessageID int64         `json:"progressMessageId"`
+	Prompted          bool          `json:"prompted"`
+}
+
 type State struct {
 	Version            int                `json:"version"`
 	OwnerID            int64              `json:"ownerId"`
@@ -49,10 +78,21 @@ type State struct {
 	Group              Group              `json:"group"`
 	MainLinked         bool               `json:"mainLinked"`
 	Projects           map[string]Project `json:"projects"`
+	Sessions           []Session          `json:"sessions"`
 }
 
 type Settings struct {
-	Folders int
+	Folders     int
+	KeepDays    int
+	KeepForever bool
+}
+
+func (s *Settings) DeletionDay(ended time.Time) (time.Time, bool) {
+	if s.KeepForever {
+		return time.Time{}, false
+	}
+
+	return ended.AddDate(0, 0, s.KeepDays), true
 }
 
 type Dir struct {
@@ -102,7 +142,7 @@ func (d Dir) LoadState() (State, bool, error) {
 		return State{}, false, fmt.Errorf("parse the state: %w", err)
 	}
 
-	if state.Version != stateVersion {
+	if state.Version != stateVersion && state.Version != firstVersion {
 		return State{}, false, fmt.Errorf("%w: %d", errUnknownVersion, state.Version)
 	}
 
@@ -125,7 +165,7 @@ func (d Dir) SaveState(state State) error {
 }
 
 func (d Dir) LoadSettings() (Settings, error) {
-	settings := Settings{Folders: defaultFolders}
+	settings := Settings{Folders: defaultFolders, KeepDays: defaultKeep, KeepForever: false}
 
 	data, err := os.ReadFile(filepath.Join(d.path, settingsFile))
 	if errors.Is(err, os.ErrNotExist) {
@@ -145,22 +185,53 @@ func (d Dir) LoadSettings() (Settings, error) {
 		name, value, found := strings.Cut(line, ":")
 		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
 
-		if !found || name != foldersName {
+		if !found {
 			return Settings{}, fmt.Errorf("%w: unknown line %q", errSetting, line)
 		}
 
-		folders, convErr := strconv.Atoi(value)
-		if convErr != nil || folders < minFolders || folders > maxFolders {
-			return Settings{}, fmt.Errorf(
+		err = settings.apply(name, value)
+		if err != nil {
+			return Settings{}, err
+		}
+	}
+
+	return settings, nil
+}
+
+func (s *Settings) apply(name, value string) error {
+	switch name {
+	case foldersName:
+		folders, err := strconv.Atoi(value)
+		if err != nil || folders < minFolders || folders > maxFolders {
+			return fmt.Errorf(
 				"%w: %s must be a whole number from %d to %d, not %q",
 				errSetting, foldersName, minFolders, maxFolders, value,
 			)
 		}
 
-		settings.Folders = folders
+		s.Folders = folders
+	case keepDaysName:
+		if value == keepNever {
+			s.KeepForever = true
+
+			return nil
+		}
+
+		days, err := strconv.Atoi(value)
+		if err != nil || days < minKeepDays || days > maxKeepDays {
+			return fmt.Errorf(
+				"%w: %s must be a whole number from %d to %d, or %s, not %q",
+				errSetting, keepDaysName, minKeepDays, maxKeepDays, keepNever, value,
+			)
+		}
+
+		s.KeepDays = days
+		s.KeepForever = false
+	default:
+		return fmt.Errorf("%w: unknown line %q", errSetting, name+": "+value)
 	}
 
-	return settings, nil
+	return nil
 }
 
 func (d Dir) EnsureSettings() error {

@@ -14,6 +14,7 @@ const (
 	slowDelay    = 1500 * time.Millisecond
 	gapDelay     = 3200 * time.Millisecond
 	shortDelay   = 300 * time.Millisecond
+	leftoverWait = time.Minute
 	longLines    = 300
 	logMode      = 0o600
 	exitEarly    = 3
@@ -54,6 +55,7 @@ const (
 
 type fake struct {
 	logFile   *os.File
+	logRoot   *os.Root
 	sessionID string
 	writer    *bufio.Writer
 	lines     chan map[string]any
@@ -96,6 +98,7 @@ func main() {
 
 	instance := &fake{
 		logFile:   logFile,
+		logRoot:   root,
 		sessionID: "",
 		writer:    bufio.NewWriter(os.Stdout),
 		lines:     make(chan map[string]any, linesBuffer),
@@ -112,16 +115,31 @@ func main() {
 
 	go instance.read(bufio.NewReader(os.Stdin))
 
+	os.Exit(instance.start())
+}
+
+func (f *fake) start() int {
+	resuming := false
+
 	for index, arg := range os.Args {
-		if arg == "--session-id" && index+1 < len(os.Args) {
-			instance.sessionID = os.Args[index+1]
+		if (arg == "--session-id" || arg == "--resume") && index+1 < len(os.Args) {
+			f.sessionID = os.Args[index+1]
+			resuming = arg == "--resume"
 		}
 	}
 
 	folder, _ := os.Getwd()
-	instance.record(map[string]any{keyEvent: "args", "args": os.Args[1:], "cwd": folder})
+	f.record(map[string]any{
+		keyEvent: "args", "args": os.Args[1:], "cwd": folder, "pid": os.Getpid(),
+	})
 
-	os.Exit(instance.serve())
+	if resuming && !f.served() {
+		_, _ = fmt.Fprintln(os.Stderr, "No conversation found with session ID: "+f.sessionID)
+
+		return 1
+	}
+
+	return f.serve()
 }
 
 func encode(value any) string {
@@ -206,7 +224,26 @@ func (f *fake) serve() int {
 	}
 }
 
+func (f *fake) servedName() string {
+	return "served-" + filepath.Base(f.sessionID)
+}
+
+func (f *fake) served() bool {
+	_, err := f.logRoot.Stat(f.servedName())
+
+	return err == nil
+}
+
+func (f *fake) markServed() {
+	marker, err := f.logRoot.OpenFile(f.servedName(), os.O_CREATE|os.O_WRONLY, logMode)
+	if err == nil {
+		_ = marker.Close()
+	}
+}
+
 func (f *fake) turn(message map[string]any) bool {
+	f.markServed()
+
 	body, _ := message[keyMessage].(map[string]any)
 	text, _ := body["content"].(string)
 
@@ -262,8 +299,9 @@ func (f *fake) run(text string) outcome {
 
 		result, interrupted = f.askBash()
 	case strings.Contains(text, "steps and pause"):
-		f.step("Read", map[string]any{keyFilePath: f.mainFile()})
-		time.Sleep(slowDelay)
+		f.stepAndWait(slowDelay)
+	case strings.Contains(text, "keep working"):
+		f.stepAndWait(leftoverWait)
 	case strings.Contains(text, "block the default mode"):
 		f.blockDefault = true
 	case strings.Contains(text, "ask one question"):
@@ -279,6 +317,11 @@ func (f *fake) run(text string) outcome {
 	}
 
 	return outcome{result: result, failed: failed, interrupted: interrupted, exit: false}
+}
+
+func (f *fake) stepAndWait(wait time.Duration) {
+	f.step("Read", map[string]any{keyFilePath: f.mainFile()})
+	time.Sleep(wait)
 }
 
 func (f *fake) finish(result string, failed, interrupted bool) {

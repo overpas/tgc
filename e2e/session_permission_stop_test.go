@@ -112,7 +112,7 @@ func TestStopDuringPermissionWaitEndsTheRequest(t *testing.T) {
 
 	edit := bot.WaitCall(t, methodEdit, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "touch /tmp/fakeclaude-file-1") &&
-			strings.HasSuffix(call.Text(), "Not answered: the session ended.")
+			strings.HasSuffix(call.Text(), "Not answered: tgc stopped.")
 	})
 
 	if len(edit.Buttons()) > 0 {

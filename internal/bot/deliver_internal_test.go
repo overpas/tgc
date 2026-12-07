@@ -145,3 +145,83 @@ func TestRequestReturnsTheWaitOfTooManyRequestsWhenQueued(t *testing.T) {
 		t.Fatalf("deliver() error = %v, want a wait of 4s", err)
 	}
 }
+
+func TestProbeTopicRepliesToAMissingMessageAndReadsEachAnswer(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		status int
+		answer string
+		want   error
+	}{
+		{
+			"live topic", http.StatusBadRequest,
+			`{"ok":false,"error_code":400,"description":"Bad Request: message to be replied not found"}`,
+			nil,
+		},
+		{
+			"gone topic", http.StatusBadRequest,
+			`{"ok":false,"error_code":400,"description":"Bad Request: message thread not found"}`,
+			ErrTopicGone,
+		},
+		{"posted probe", http.StatusOK, `{"ok":true,"result":{"message_id":7}}`, ErrProbePosted},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+				_, _ = io.Copy(io.Discard, req.Body)
+
+				res.WriteHeader(test.status)
+				_, _ = io.WriteString(res, test.answer)
+			}))
+			defer server.Close()
+
+			client := New(server.URL, "123:tok", 7, nil)
+
+			got := client.probeTopic(t.Context(), -1001, 5)
+
+			if test.want == nil && got != nil || test.want != nil && !errors.Is(got, test.want) {
+				t.Fatalf("probeTopic() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestProbeTopicRepliesSilentlyToAMissingMessageOfTheTopic(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var body map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		mutex.Lock()
+		_ = json.Unmarshal(data, &body)
+		mutex.Unlock()
+
+		res.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(res, `{"ok":false,"error_code":400,`+
+			`"description":"Bad Request: message to be replied not found"}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	_ = client.probeTopic(t.Context(), -1001, 5)
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	reply, _ := body["reply_parameters"].(map[string]any)
+
+	if reply["message_id"] != float64(probeReplyID) || reply["allow_sending_without_reply"] != false ||
+		body["disable_notification"] != true || body["message_thread_id"] != float64(5) {
+		t.Fatalf("probe body = %v", body)
+	}
+}

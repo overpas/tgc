@@ -106,13 +106,27 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 		return scope["type"] == "all_group_chats"
 	})
 
+	private := bot.WaitCall(t, "setMyCommands", func(call fakeCall) bool {
+		scope, _ := call.Params["scope"].(map[string]any)
+
+		return scope["type"] == "all_private_chats"
+	})
+
 	listed, _ := menu.Params["commands"].([]any)
+	privateListed, _ := private.Params["commands"].([]any)
 	names := make([]string, 0, len(listed))
+	privateNames := make([]string, 0, len(privateListed))
 
 	for _, item := range listed {
 		command, _ := item.(map[string]any)
 		name, _ := command["command"].(string)
 		names = append(names, name)
+	}
+
+	for _, item := range privateListed {
+		command, _ := item.(map[string]any)
+		name, _ := command["command"].(string)
+		privateNames = append(privateNames, name)
 	}
 
 	for _, command := range []string{"stop", "mode", "model", "effort"} {
@@ -129,8 +143,11 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 		return call.Chat() == group && call.Text() == "/mode works only in a session topic."
 	})
 
-	if !reflect.DeepEqual(names, []string{"stop", "mode", "model", "effort", "close"}) ||
-		general.Thread() != 0 {
-		t.Fatalf("menu = %v, want the four new commands next to close", names)
+	want := []string{"stop", "mode", "model", "effort", "close", "new", "list"}
+
+	if !reflect.DeepEqual(names, want) || general.Thread() != 0 ||
+		!reflect.DeepEqual(privateNames, []string{"new", "list"}) {
+		t.Fatalf("menus = %v and %v, want the commands of a topic, then new and list in a group,"+
+			" and new and list in a private chat", names, privateNames)
 	}
 }

@@ -297,6 +297,6 @@ func TestSessionThatEndsByItselfClosesItsTopic(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "hello again")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.Contains(call.Text(), "not running") && call.Thread() == 501
+		return strings.Contains(call.Text(), "ended") && call.Thread() == 501
 	})
 }

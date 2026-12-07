@@ -72,7 +72,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 	if args != "" {
 		key, found := live.session.Match(setting, args)
 		if found {
-			l.send(live.key.chatID, live.key.threadID, applyChoice(live.session, setting, key))
+			l.send(live.key, applyChoice(live.session, setting, key))
 
 			return
 		}
@@ -80,13 +80,13 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 
 	state, err := live.session.Setting(setting)
 	if err != nil {
-		l.send(live.key.chatID, live.key.threadID, "Cannot read the "+subject+": "+err.Error())
+		l.send(live.key, "Cannot read the "+subject+": "+err.Error())
 
 		return
 	}
 
 	if setting == owned.SettingEffort && len(state.Choices) == 0 {
-		l.send(live.key.chatID, live.key.threadID, state.ModelLabel+" has no effort setting.")
+		l.send(live.key, state.ModelLabel+" has no effort setting.")
 
 		return
 	}

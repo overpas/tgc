@@ -4,14 +4,18 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -19,7 +23,12 @@ const (
 		"Send /new to see your recent projects. Tap one to start a session in its own topic."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
-	notRunningText      = "This session is not running. Send /new in the Main chat to start a new one."
+	notRunningText = "This session is not running. Send /new in the Main chat to start a new one."
+	endedTopicText = "This session ended. Send /new in this group to start a new session " +
+		"in this project."
+	pausedCommandText   = "This session is paused. Write a message here to continue it."
+	commandNew          = "new"
+	commandList         = "list"
 	onlyTextText        = "Only text reaches the session."
 	noTextNote          = "The session sent no text."
 	newSessionTitle     = "New session"
@@ -45,39 +54,96 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 	}
 }
 
-func (l *loop) send(chatID, threadID int64, text string) {
-	_, err := l.sends.Send(bot.Outgoing{
-		ChatID: chatID, ThreadID: threadID, Text: text, Markdown: false, Urgent: false, Rows: nil,
+func (l *loop) send(target topicKey, text string) {
+	l.sendReceipt(target, text)
+}
+
+func (l *loop) sendReceipt(target topicKey, text string) *bot.Receipt {
+	receipt, err := l.sends.Send(bot.Outgoing{
+		ChatID: target.chatID, ThreadID: target.threadID, Text: text,
+		Markdown: false, Urgent: false, Rows: nil,
 	})
 	if err != nil {
 		l.reportf("Cannot send a message: %v", err)
+
+		return nil
 	}
+
+	return receipt
 }
 
 func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
+	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+
+	if isCommand && (command == commandNew || command == commandList) &&
+		l.handleListOrNew(ctx, command, reply) {
+		return
+	}
 
 	if message.ChatID == l.mainChat() {
-		switch {
-		case command == "new":
-			l.showFolders(message.ChatID)
-		case isTopicCommand(command):
-			l.send(message.ChatID, 0, onlyTopicText(command))
-		default:
-			l.send(message.ChatID, 0, helpText)
+		if isTopicCommand(command) {
+			l.send(reply, onlyTopicText(command))
+		} else {
+			l.send(reply, helpText)
 		}
 
 		return
 	}
 
-	live, found := l.live[topicKey{chatID: message.ChatID, threadID: message.ThreadID}]
+	live, found := l.live[reply]
 	if !found {
-		l.handleOutsideSession(message, command, isCommand)
+		l.handleOutsideSession(ctx, message, command, isCommand)
 
 		return
 	}
 
 	l.handleTopicMessage(ctx, live, message, command, isCommand)
+}
+
+func (l *loop) listsAllProjects(chatID int64) bool {
+	return chatID == l.mainChat() ||
+		l.state.Group.ChannelID != 0 && chatID == provision.BotChatID(l.state.Group.ChannelID)
+}
+
+func (l *loop) handleListOrNew(ctx context.Context, command string, reply topicKey) bool {
+	folder, scoped := l.projectFolder(reply.chatID)
+
+	switch {
+	case !scoped && !l.listsAllProjects(reply.chatID):
+		return false
+	case !scoped && command == commandNew:
+		l.showFolders(reply)
+	case !scoped:
+		l.showList(reply, "")
+	case command == commandList:
+		l.showList(reply, folder)
+	default:
+		_, err := os.Stat(folder)
+		if err != nil {
+			l.send(reply, folderGoneText(folder))
+
+			return true
+		}
+
+		l.startSession(ctx, folder, reply)
+	}
+
+	return true
+}
+
+func folderGoneText(folder string) string {
+	return "The folder " + folder + " no longer exists."
+}
+
+func (l *loop) projectFolder(chatID int64) (string, bool) {
+	for folder, project := range l.state.Projects {
+		if provision.BotChatID(project.Group.ChannelID) == chatID {
+			return folder, true
+		}
+	}
+
+	return "", false
 }
 
 func (l *loop) handleTopicMessage(
@@ -87,7 +153,7 @@ func (l *loop) handleTopicMessage(
 
 	switch {
 	case message.Text == "":
-		l.send(message.ChatID, message.ThreadID, onlyTextText)
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
 	case isCommand && command == commandClose:
 		l.closeSession(live, "Session ended.")
 	case isCommand && command == commandStop:
@@ -116,7 +182,7 @@ func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text strin
 }
 
 func (l *loop) handleOutsideSession(
-	message bot.Message, command string, isCommand bool,
+	ctx context.Context, message bot.Message, command string, isCommand bool,
 ) {
 	if !slices.Contains(l.groupChats(), message.ChatID) {
 		return
@@ -124,13 +190,45 @@ func (l *loop) handleOutsideSession(
 
 	if message.ThreadID == 0 {
 		if isCommand && isTopicCommand(command) {
-			l.send(message.ChatID, 0, onlyTopicText(command))
+			l.send(topicKey{chatID: message.ChatID, threadID: 0}, onlyTopicText(command))
 		}
 
 		return
 	}
 
-	l.send(message.ChatID, message.ThreadID, notRunningText)
+	found := l.recordAt(topicKey{chatID: message.ChatID, threadID: message.ThreadID})
+
+	switch {
+	case found == nil:
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
+	case found.Status == store.StatusPaused:
+		l.handlePausedMessage(ctx, *found, message, command, isCommand)
+	default:
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, endedTopicText)
+	}
+}
+
+func (l *loop) handlePausedMessage(
+	ctx context.Context, paused store.Session, message bot.Message, command string, isCommand bool,
+) {
+	switch {
+	case message.Text == "":
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
+	case isCommand && command == commandClose:
+		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, "Session ended.")
+	case isCommand:
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
+	default:
+		l.continueSession(ctx, paused, message.Text)
+	}
+}
+
+func groupCommands() [][2]string {
+	return append(
+		topicCommands(),
+		[2]string{commandNew, "Start a session in this project"},
+		[2]string{commandList, "List the sessions with their state"},
+	)
 }
 
 func topicCommands() [][2]string {
@@ -176,16 +274,16 @@ func folderHash(folder string) string {
 	return hex.EncodeToString(sum[:])[:hashLength]
 }
 
-func (l *loop) showFolders(chatID int64) {
+func (l *loop) showFolders(reply topicKey) {
 	folders, err := owned.RecentFolders(l.options.Home, l.options.Settings.Folders)
 	if err != nil {
-		l.send(chatID, 0, "Cannot read the recent projects: "+err.Error())
+		l.send(reply, "Cannot read the recent projects: "+err.Error())
 
 		return
 	}
 
 	if len(folders) == 0 {
-		l.send(chatID, 0, noProjectsText)
+		l.send(reply, noProjectsText)
 
 		return
 	}
@@ -207,7 +305,8 @@ func (l *loop) showFolders(chatID int64) {
 	}
 
 	_, err = l.sends.Send(bot.Outgoing{
-		ChatID: chatID, ThreadID: 0, Text: "Recent projects:", Markdown: false, Urgent: false, Rows: rows,
+		ChatID: reply.chatID, ThreadID: reply.threadID, Text: "Recent projects:", Markdown: false,
+		Urgent: false, Rows: rows,
 	})
 	if err != nil {
 		l.reportf("Cannot send the folder list: %v", err)
@@ -218,7 +317,13 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 	switch {
 	case strings.HasPrefix(callback.Data, folderPrefix):
 		l.answer(ctx, callback.ID, "")
-		l.startSession(ctx, strings.TrimPrefix(callback.Data, folderPrefix))
+
+		reply := topicKey{chatID: callback.ChatID, threadID: callback.ThreadID}
+
+		folder, found := l.findFolder(strings.TrimPrefix(callback.Data, folderPrefix), reply)
+		if found {
+			l.startSession(ctx, folder, reply)
+		}
 	case strings.HasPrefix(callback.Data, allowPrefix):
 		l.answerRequest(ctx, callback, strings.TrimPrefix(callback.Data, allowPrefix), true)
 	case strings.HasPrefix(callback.Data, refusePrefix):
@@ -281,12 +386,10 @@ func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
 	if !live.named {
 		live.named = true
 
-		name := topicName(text)
-		if name != "" {
-			err := l.options.Bot.RenameTopic(ctx, live.key.chatID, live.key.threadID, name)
-			if err != nil {
-				l.reportf("Cannot rename the topic: %v", err)
-			}
+		l.renameTopic(ctx, live, text)
+
+		if l.live[live.key] != live {
+			return
 		}
 	}
 
@@ -299,15 +402,45 @@ func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
 	l.deliver(live, text)
 }
 
-func (l *loop) deliver(live *liveSession, text string) {
-	err := live.session.Send(text)
-	if err != nil {
-		l.send(live.key.chatID, live.key.threadID, "Cannot reach the session: "+err.Error())
+func (l *loop) renameTopic(ctx context.Context, live *liveSession, text string) {
+	name := topicName(text)
+	if name == "" {
+		return
+	}
+
+	err := l.options.Bot.RenameTopic(ctx, live.key.chatID, live.key.threadID, name)
+	if errors.Is(err, bot.ErrTopicGone) {
+		l.dropTopic(live.key)
 
 		return
 	}
 
+	if err != nil {
+		l.reportf("Cannot rename the topic: %v", err)
+
+		return
+	}
+
+	found := l.record(live.id)
+	if found != nil {
+		found.TopicName = name
+
+		l.saveState()
+	}
+}
+
+func (l *loop) deliver(live *liveSession, text string) {
+	err := live.session.Send(text)
+	if err != nil {
+		l.send(live.key, "Cannot reach the session: "+err.Error())
+
+		return
+	}
+
+	l.markPrompted(live.id)
+
 	live.busy = true
+	live.changed = time.Now()
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
 }
@@ -327,8 +460,8 @@ func topicLink(chatID, threadID int64) string {
 		strconv.FormatInt(threadID, 10)
 }
 
-func resumeNote(reason string, live *liveSession) string {
-	return reason + " To continue at the desk: " + live.session.ResumeCommand()
+func resumeNote(reason, folder, sessionID string) string {
+	return reason + " To continue at the desk: " + owned.ResumeCommand(folder, sessionID)
 }
 
 func (l *loop) mainChat() int64 {
