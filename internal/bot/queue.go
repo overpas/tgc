@@ -57,8 +57,18 @@ const (
 )
 
 type Receipt struct {
-	chatID int64
-	id     atomic.Int64
+	chatID   int64
+	id       atomic.Int64
+	lastPart string
+}
+
+func (r *Receipt) Noted(note string) string {
+	text := r.lastPart + "\n\n" + escapeHTML(note)
+	if visibleUnits(text) > messageLimit {
+		return escapeHTML(note)
+	}
+
+	return text
 }
 
 func (r *Receipt) messageID() int64 {
@@ -263,7 +273,9 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
 	queued.formatted = message.Markdown
 	queued.rows = message.Rows
-	queued.receipt = &Receipt{chatID: message.ChatID, id: atomic.Int64{}}
+	queued.receipt = &Receipt{
+		chatID: message.ChatID, id: atomic.Int64{}, lastPart: parts[len(parts)-1],
+	}
 
 	return queued.receipt, q.enqueue(queued)
 }
@@ -271,6 +283,27 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 func (q *SendQueue) Edit(target *Receipt, text string) error {
 	queued := newItem(target.chatID, 0, []string{text}, levelMessage)
 	queued.editOf = target
+
+	return q.enqueue(queued)
+}
+
+type Revision struct {
+	Text      string
+	Rows      [][]Button
+	Formatted bool
+	Urgent    bool
+}
+
+func (q *SendQueue) Revise(target *Receipt, revision Revision) error {
+	level := levelMessage
+	if revision.Urgent {
+		level = levelPermission
+	}
+
+	queued := newItem(target.chatID, 0, []string{revision.Text}, level)
+	queued.editOf = target
+	queued.formatted = revision.Formatted
+	queued.rows = revision.Rows
 
 	return q.enqueue(queued)
 }
@@ -283,6 +316,12 @@ func (q *SendQueue) CloseTopic(chatID, threadID int64) error {
 }
 
 func (q *SendQueue) Update(progress *Progress, markup string, state ProgressState) {
+	q.UpdateWithButtons(progress, markup, state, nil)
+}
+
+func (q *SendQueue) UpdateWithButtons(
+	progress *Progress, markup string, state ProgressState, rows [][]Button,
+) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
@@ -294,6 +333,7 @@ func (q *SendQueue) Update(progress *Progress, markup string, state ProgressStat
 
 	if waiting := progress.pending; waiting != nil {
 		waiting.parts[0] = markup
+		waiting.rows = rows
 
 		if firstOrFinal && waiting.level == levelProgress {
 			q.chats[waiting.chatID].remove(waiting)
@@ -311,6 +351,7 @@ func (q *SendQueue) Update(progress *Progress, markup string, state ProgressStat
 
 	queued := newItem(progress.chatID, progress.threadID, []string{markup}, level)
 	queued.formatted = true
+	queued.rows = rows
 	queued.progress = progress
 	progress.pending = queued
 

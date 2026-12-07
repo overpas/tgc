@@ -19,6 +19,7 @@ const (
 	textPermission = "permission"
 	textClose      = "close the topic"
 	textTwo        = "two"
+	textProgress   = "progress"
 )
 
 var errRefused = errors.New("refused")
@@ -155,7 +156,7 @@ func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "progress", ProgressWorking)
+	queue.Update(progress, textProgress, ProgressWorking)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
 
@@ -168,7 +169,7 @@ func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 	texts := sent.texts()
 
 	if first != time.Second || len(texts) != 3 || texts[0] != textPermission ||
-		texts[1] != textMessage || texts[2] != "progress" {
+		texts[1] != textMessage || texts[2] != textProgress {
 		t.Fatalf("waited %v and sent %q, want permission, message, progress", first, texts)
 	}
 }
@@ -211,7 +212,7 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 	}
 	queue.order = []int64{1}
 
-	queue.Update(progress, "progress", ProgressWorking)
+	queue.Update(progress, textProgress, ProgressWorking)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 
 	wait := queue.process(t.Context())
@@ -223,7 +224,7 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 	timeSource.Advance(time.Minute)
 	queue.process(t.Context())
 
-	if texts := sent.texts(); len(texts) != 2 || texts[1] != "progress" {
+	if texts := sent.texts(); len(texts) != 2 || texts[1] != textProgress {
 		t.Fatalf("sent %q, want the progress change after the window moves", texts)
 	}
 }
@@ -748,5 +749,87 @@ func TestSendQueueSplitsLongTextAtLineBreakWithTheKeyboardOnTheLastPart(t *testi
 	if firstSilent || firstKeyboard || bodies[1]["disable_notification"] != true ||
 		bodies[1]["reply_markup"] == nil || bodies[1]["message_thread_id"] != float64(55) {
 		t.Fatalf("bodies = %v, want the later part silent with the keyboard", bodies)
+	}
+}
+
+func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+	progress := NewProgress(1, 0)
+	progress.messageID = 50
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: "question", Markdown: false, Urgent: true, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	queue.Update(progress, textProgress, ProgressWorking)
+
+	rows := [][]Button{{{Text: "Blue", Data: "q:1:0:1"}}}
+
+	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows, Formatted: false, Urgent: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	if len(sent.calls) != 3 || sent.calls[1].text != "next" || sent.calls[1].messageID != 101 ||
+		len(sent.calls[1].rows) != 1 || sent.calls[1].rows[0][0].Data != "q:1:0:1" ||
+		sent.calls[2].text != textProgress {
+		t.Fatalf("calls = %+v, want the edit with its buttons before the progress change", sent.calls)
+	}
+}
+
+func TestQueueCarriesButtonsOnEachWorkingChangeAndNoneOnTheFinalState(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+	progress := NewProgress(1, 0)
+	rows := [][]Button{{{Text: "Stop", Data: "x:1:1"}}}
+
+	queue.UpdateWithButtons(progress, "one", ProgressWorking, rows)
+	queue.process(t.Context())
+	timeSource.Advance(progressGap)
+	queue.UpdateWithButtons(progress, textTwo, ProgressWorking, rows)
+	queue.process(t.Context())
+	timeSource.Advance(progressGap)
+	queue.UpdateWithButtons(progress, "stopped", ProgressStopped, nil)
+	queue.process(t.Context())
+
+	if len(sent.calls) != 3 || len(sent.calls[0].rows) != 1 || len(sent.calls[1].rows) != 1 ||
+		sent.calls[1].messageID == 0 || len(sent.calls[2].rows) != 0 {
+		t.Fatalf("calls = %+v, want the Stop button on the working changes and none at the end",
+			sent.calls)
+	}
+}
+
+func TestReceiptNotedKeepsTheLastPartAndAddsTheNote(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {})
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: "**Plan** <b>", Markdown: true, Urgent: false, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := receipt.Noted("Approved. Mode: Auto.")
+
+	if got != "<b>Plan</b> &lt;b&gt;\n\nApproved. Mode: Auto." {
+		t.Fatalf("Noted() = %q, want the formatted last part and the note", got)
 	}
 }
