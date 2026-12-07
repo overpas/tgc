@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strconv"
+	"strings"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
@@ -46,6 +46,8 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 		closing: false,
 		queue:   nil,
 		turn:    nil,
+		turns:   0,
+		dropped: 0,
 	}
 	l.live[live.key] = live
 
@@ -53,7 +55,8 @@ func (l *loop) startSession(ctx context.Context, hash string) {
 
 	l.send(
 		chatID, threadID,
-		"Session in "+folder+".\nWrite a message here to talk to the session.",
+		"Session in "+folder+".\nWrite a message here to talk to the session.\n"+
+			settingsLine(started),
 	)
 	l.send(mainChat, 0, "Session started: "+topicLink(chatID, threadID))
 }
@@ -179,6 +182,12 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 		l.finishTurn(live, item.event)
 	case owned.EventPermission:
 		l.askPermission(live, item.event.Request)
+	case owned.EventQuestion:
+		l.askQuestion(live, item.event)
+	case owned.EventPlan:
+		l.askPlan(live, item.event)
+	case owned.EventCancel:
+		l.cancelRequest(live, item.event.Request.ID)
 	case owned.EventEnded:
 		l.closeSession(live, "Session stopped.")
 	case owned.EventText:
@@ -197,13 +206,25 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	live.busy = false
 
 	state := bot.ProgressDone
+	dropped := live.dropped
+	live.dropped = 0
 
-	if result.Failed {
+	switch {
+	case result.Stopped:
+		l.settleOpen(live, turnStoppedText)
+		l.send(live.key.chatID, live.key.threadID, stoppedText+droppedText(dropped))
+
+		state = bot.ProgressStopped
+	case result.Failed:
 		l.send(live.key.chatID, live.key.threadID, "Error: "+result.Text)
 
 		state = bot.ProgressStopped
-	} else {
+	default:
 		l.sendAnswer(live, result.Text)
+
+		if dropped > 0 {
+			l.send(live.key.chatID, live.key.threadID, strings.TrimSpace(droppedText(dropped)))
+		}
 	}
 
 	l.endProgress(live, state)
@@ -234,7 +255,12 @@ func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState
 		current.progress = bot.NewProgress(key.chatID, key.threadID)
 	}
 
-	l.sends.Update(current.progress, current.markup(state), state)
+	var rows [][]bot.Button
+	if state == bot.ProgressWorking {
+		rows = current.rows
+	}
+
+	l.sends.Update(current.progress, current.markup(state), state, rows)
 }
 
 func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
@@ -249,8 +275,7 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 }
 
 func (l *loop) askPermission(live *liveSession, request owned.Request) {
-	l.nextRequest++
-	key := strconv.Itoa(l.nextRequest)
+	key, _ := l.newButtonKey()
 	text := "The session asks to use " + request.Tool + ":\n" + request.Summary
 
 	rows := [][]bot.Button{{
@@ -269,7 +294,7 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	}
 
 	l.pending[key] = &pendingRequest{
-		live: live, requestID: request.ID, receipt: receipt, text: text,
+		live: live, key: key, requestID: request.ID, receipt: receipt,
 	}
 }
 
@@ -290,19 +315,54 @@ func (l *loop) finishSession(live *liveSession, reason string) {
 }
 
 func (l *loop) closeRequests(live *liveSession) {
-	for key, request := range l.pending {
-		if request.live != live {
-			continue
+	l.settleOpen(live, sessionEndedOutcome)
+
+	for key, chosen := range l.pickers {
+		if chosen.live == live {
+			delete(l.pickers, key)
 		}
-
-		delete(l.pending, key)
-
-		l.settleRequest(request, sessionEndedOutcome)
 	}
 }
 
+func (l *loop) settleOpen(live *liveSession, outcome string) {
+	l.settleWaiting(live, outcome, func(string) bool { return true })
+}
+
+func (l *loop) cancelRequest(live *liveSession, requestID string) {
+	l.settleWaiting(live, turnStoppedText, func(id string) bool { return id == requestID })
+}
+
+func (l *loop) settleWaiting(live *liveSession, outcome string, match func(requestID string) bool) {
+	for _, request := range l.pending {
+		if request.live == live && match(request.requestID) {
+			l.settleRequest(request, outcome)
+		}
+	}
+
+	for _, asked := range l.questions {
+		if asked.live == live && match(asked.requestID) {
+			l.closeQuestion(asked, outcome, asked.index)
+		}
+	}
+
+	for _, asked := range l.plans {
+		if asked.live == live && match(asked.requestID) {
+			l.settlePlan(asked, outcome)
+		}
+	}
+}
+
+func settingsLine(started *owned.Session) string {
+	mode, _ := started.Setting(owned.SettingMode)
+	model, _ := started.Setting(owned.SettingModel)
+
+	return "Mode: " + mode.Current + " · Model: " + model.Current
+}
+
 func (l *loop) settleRequest(request *pendingRequest, outcome string) {
-	err := l.sends.Edit(request.receipt, request.text+"\n\n"+outcome)
+	delete(l.pending, request.key)
+
+	err := l.sends.Note(request.receipt, outcome)
 	if err != nil {
 		l.reportf("Cannot edit the request message: %v", err)
 	}

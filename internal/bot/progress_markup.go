@@ -127,7 +127,7 @@ func earlierText(hidden int) string {
 }
 
 func stepPlain(shown Step) string {
-	return cutText(strings.Join(strings.Fields(shown.Tool+" "+shown.Detail), " "), lineLimit)
+	return Shorten(shown.Tool+" "+shown.Detail, lineLimit)
 }
 
 func stepLine(shown Step) string {

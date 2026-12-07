@@ -30,14 +30,43 @@ const (
 	keySubtype   = "subtype"
 	typeResponse = "control_response"
 	typeResult   = "result"
+	linesBuffer  = 64
+	typeSystem   = "system"
+	keyLabel     = "label"
+	typeControl  = "control_request"
+	typeUser     = "user"
+	keyDesc      = "description"
+	keyMessage   = "message"
+	keyPlan      = "plan"
+	keyStatus    = "status"
+	keySession   = "session_id"
+	noAnswer     = "no answer"
+	modeAuto     = "auto"
+	modelDefault = "default"
+	modeDefault  = "default"
+	modePlan     = "plan"
+	keyRequestID = "request_id"
+	keyResponse  = "response"
+	keyMode      = "mode"
+	keyModel     = "model"
+	keyEffort    = "effort"
 )
 
 type fake struct {
 	logFile   *os.File
 	sessionID string
 	writer    *bufio.Writer
-	reader    *bufio.Reader
+	lines     chan map[string]any
 	asked     int
+	mode      string
+	prePlan   string
+	model     string
+	effort    string
+	inTurn    bool
+
+	blockDefault bool
+
+	initialized bool
 }
 
 func main() {
@@ -69,9 +98,19 @@ func main() {
 		logFile:   logFile,
 		sessionID: "",
 		writer:    bufio.NewWriter(os.Stdout),
-		reader:    bufio.NewReader(os.Stdin),
+		lines:     make(chan map[string]any, linesBuffer),
 		asked:     0,
+		mode:      modeAuto,
+		prePlan:   modeAuto,
+		model:     modelDefault,
+		effort:    "",
+		inTurn:    false,
+
+		blockDefault: false,
+		initialized:  false,
 	}
+
+	go instance.read(bufio.NewReader(os.Stdin))
 
 	for index, arg := range os.Args {
 		if arg == "--session-id" && index+1 < len(os.Args) {
@@ -83,6 +122,15 @@ func main() {
 	instance.record(map[string]any{keyEvent: "args", "args": os.Args[1:], "cwd": folder})
 
 	os.Exit(instance.serve())
+}
+
+func encode(value any) string {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return ""
+	}
+
+	return string(data)
 }
 
 func (f *fake) record(entry map[string]any) {
@@ -104,25 +152,31 @@ func (f *fake) emit(message map[string]any) {
 	_ = f.writer.Flush()
 }
 
-func (f *fake) next() (map[string]any, bool) {
+func (f *fake) read(reader *bufio.Reader) {
+	defer close(f.lines)
+
 	for {
-		line, err := f.reader.ReadBytes('\n')
+		line, err := reader.ReadBytes('\n')
 		if len(line) > 0 {
 			var message map[string]any
 			if json.Unmarshal(line, &message) == nil {
-				return message, true
+				f.lines <- message
 			}
 		}
 
 		if err != nil {
-			return nil, false
+			return
 		}
 	}
 }
 
-func (f *fake) serve() int {
-	initialized := false
+func (f *fake) next() (map[string]any, bool) {
+	message, more := <-f.lines
 
+	return message, more
+}
+
+func (f *fake) serve() int {
 	for {
 		message, more := f.next()
 		if !more {
@@ -134,22 +188,10 @@ func (f *fake) serve() int {
 		kind, _ := message[keyType].(string)
 
 		switch kind {
-		case "control_request":
-			request, _ := message["request"].(map[string]any)
-			if request[keySubtype] == "initialize" {
-				initialized = true
-
-				f.record(map[string]any{keyEvent: "in", keyType: "initialize"})
-				f.emit(map[string]any{
-					keyType: typeResponse,
-					"response": map[string]any{
-						keySubtype: "success", "request_id": message["request_id"],
-						"response": map[string]any{},
-					},
-				})
-			}
-		case "user":
-			if !initialized {
+		case typeControl:
+			f.control(message, "")
+		case typeUser:
+			if !f.initialized {
 				_, _ = fmt.Fprintln(os.Stderr, "a user message came before initialize")
 
 				return exitEarly
@@ -165,25 +207,47 @@ func (f *fake) serve() int {
 }
 
 func (f *fake) turn(message map[string]any) bool {
-	body, _ := message["message"].(map[string]any)
+	body, _ := message[keyMessage].(map[string]any)
 	text, _ := body["content"].(string)
 
-	f.record(map[string]any{keyEvent: "in", keyType: "user", keyText: text})
-	f.emit(map[string]any{keyType: "system", keySubtype: "init", "session_id": f.sessionID})
+	f.record(map[string]any{keyEvent: "in", keyType: typeUser, keyText: text})
+	f.emit(map[string]any{keyType: typeSystem, keySubtype: "init", keySession: f.sessionID})
 	f.emit(map[string]any{keyType: "mystery_event", "payload": 1})
 
+	f.inTurn = true
+	defer func() { f.inTurn = false }()
+
+	outcome := f.run(text)
+	if outcome.exit {
+		return true
+	}
+
+	f.finish(outcome.result, outcome.failed, outcome.interrupted)
+
+	return false
+}
+
+type outcome struct {
+	result      string
+	failed      bool
+	interrupted bool
+	exit        bool
+}
+
+func (f *fake) run(text string) outcome {
 	result := "You said: " + text
 	failed := false
+	interrupted := false
 
 	switch {
 	case strings.Contains(text, "exit now"):
-		return true
+		return outcome{result: "", failed: false, interrupted: false, exit: true}
 	case strings.Contains(text, "slow"):
 		time.Sleep(slowDelay)
 	case strings.Contains(text, "fail turn"):
 		result, failed = "Boom", true
 	case strings.Contains(text, "run bash"):
-		result = f.askBash()
+		result, interrupted = f.askBash()
 	case strings.Contains(text, "use tools"):
 		result = f.useTools()
 	case strings.Contains(text, "rich markdown"):
@@ -191,15 +255,41 @@ func (f *fake) turn(message map[string]any) bool {
 	case strings.Contains(text, "long answer"):
 		result = longAnswer()
 	case strings.Contains(text, "steps then ask"):
-		f.step("Read", map[string]any{keyFilePath: f.file("main.go")})
+		f.step("Read", map[string]any{keyFilePath: f.mainFile()})
 		time.Sleep(gapDelay)
 		f.step("Bash", map[string]any{keyCommand: "go test ./..."})
 		time.Sleep(shortDelay)
 
-		result = f.askBash()
+		result, interrupted = f.askBash()
 	case strings.Contains(text, "steps and pause"):
-		f.step("Read", map[string]any{keyFilePath: f.file("main.go")})
+		f.step("Read", map[string]any{keyFilePath: f.mainFile()})
 		time.Sleep(slowDelay)
+	case strings.Contains(text, "block the default mode"):
+		f.blockDefault = true
+	case strings.Contains(text, "ask one question"):
+		result, interrupted = f.askQuestions(oneQuestion())
+	case strings.Contains(text, "ask two questions"):
+		result, interrupted = f.askQuestions(twoQuestions())
+	case strings.Contains(text, "make a plan"):
+		result, interrupted = f.makePlan()
+	case strings.Contains(text, "work until stopped"):
+		f.step("Read", map[string]any{keyFilePath: f.mainFile()})
+
+		interrupted = f.waitForInterrupt()
+	}
+
+	return outcome{result: result, failed: failed, interrupted: interrupted, exit: false}
+}
+
+func (f *fake) finish(result string, failed, interrupted bool) {
+	if interrupted {
+		f.record(map[string]any{keyEvent: "out", keyType: typeResult, keyText: "aborted"})
+		f.emit(map[string]any{
+			keyType: typeResult, keySubtype: "error_during_execution", "is_error": true,
+			"terminal_reason": "aborted_streaming", "errors": []string{}, keySession: f.sessionID,
+		})
+
+		return
 	}
 
 	subtype := "success"
@@ -210,10 +300,85 @@ func (f *fake) turn(message map[string]any) bool {
 	f.record(map[string]any{keyEvent: "out", keyType: typeResult, keyText: result})
 	f.emit(map[string]any{
 		keyType: typeResult, keySubtype: subtype, "is_error": failed, "result": result,
-		"session_id": f.sessionID,
+		keySession: f.sessionID,
+	})
+}
+
+func (f *fake) waitForInterrupt() bool {
+	for {
+		message, more := f.next()
+		if !more {
+			return false
+		}
+
+		if message[keyType] == typeControl && f.control(message, "") {
+			return true
+		}
+	}
+}
+
+func oneQuestion() []map[string]any {
+	return []map[string]any{{
+		"question": "Which color?", "header": "Color", "multiSelect": false,
+		"options": []map[string]any{
+			{keyLabel: "Red", keyDesc: "Warm"}, {keyLabel: "Blue", keyDesc: "Cool"},
+		},
+	}}
+}
+
+func twoQuestions() []map[string]any {
+	return append(oneQuestion(), map[string]any{
+		"question": "Which fruits?", "header": "Fruit", "multiSelect": true,
+		"options": []map[string]any{
+			{keyLabel: "Apple", keyDesc: "Round"},
+			{keyLabel: "Plum", keyDesc: "Purple"},
+			{keyLabel: "Cherry", keyDesc: "Small"},
+		},
+	})
+}
+
+func (f *fake) askQuestions(questions []map[string]any) (string, bool) {
+	decision, interrupted := f.ask(
+		"ask-1", "AskUserQuestion", map[string]any{"questions": questions}, "",
+	)
+	if interrupted || decision == nil {
+		return noAnswer, interrupted
+	}
+
+	if decision["behavior"] == "deny" {
+		reason, _ := decision[keyMessage].(string)
+
+		return "Question refused: " + reason, false
+	}
+
+	updated, _ := decision["updatedInput"].(map[string]any)
+	answers := encode(updated["answers"])
+
+	return "Answers " + answers, false
+}
+
+func (f *fake) makePlan() (string, bool) {
+	input := map[string]any{
+		keyPlan: "# The plan\n\n- step **one**\n- step two", "planFilePath": "/tmp/plan.md",
+	}
+
+	decision, interrupted := f.ask("plan-1", "ExitPlanMode", input, "")
+	if interrupted || decision == nil {
+		return noAnswer, interrupted
+	}
+
+	if decision["behavior"] == "deny" {
+		reason, _ := decision[keyMessage].(string)
+
+		return "Plan not approved: " + reason, false
+	}
+
+	f.mode = f.prePlan
+	f.emit(map[string]any{
+		keyType: typeSystem, keySubtype: keyStatus, keyStatus: nil, "permissionMode": f.mode,
 	})
 
-	return false
+	return "Plan approved", false
 }
 
 const richMarkdown = "**Bold** & <tag>\n\n| name | n |\n|---|---|\n| a | 100 |\n\n" +
@@ -233,16 +398,16 @@ func longAnswer() string {
 	return out.String()
 }
 
-func (f *fake) file(name string) string {
+func (f *fake) mainFile() string {
 	folder, _ := os.Getwd()
 
-	return filepath.Join(folder, name)
+	return filepath.Join(folder, "main.go")
 }
 
 func (f *fake) assistant(parent any, blocks ...map[string]any) {
 	f.emit(map[string]any{
 		keyType: "assistant", "parent_tool_use_id": parent,
-		"message": map[string]any{"role": "assistant", "content": blocks},
+		keyMessage: map[string]any{"role": "assistant", "content": blocks},
 	})
 }
 
@@ -253,7 +418,7 @@ func (f *fake) step(name string, input map[string]any) {
 }
 
 func (f *fake) useTools() string {
-	f.step("Read", map[string]any{keyFilePath: f.file("main.go")})
+	f.step("Read", map[string]any{keyFilePath: f.mainFile()})
 	time.Sleep(gapDelay)
 
 	f.assistant(nil,
@@ -272,47 +437,268 @@ func (f *fake) useTools() string {
 	return "Built it"
 }
 
-func (f *fake) askBash() string {
+func (f *fake) askBash() (string, bool) {
 	f.asked++
 
 	input := map[string]any{
-		keyCommand: fmt.Sprintf("touch /tmp/fakeclaude-file-%d", f.asked), "description": "Make a file",
+		keyCommand: fmt.Sprintf("touch /tmp/fakeclaude-file-%d", f.asked), keyDesc: "Make a file",
 	}
 
-	f.emit(map[string]any{
-		keyType: "control_request", "request_id": "perm-1",
-		"request": map[string]any{
-			keySubtype: "can_use_tool", "tool_name": "Bash", keyInput: input,
-			"description": "Make a file", "tool_use_id": "toolu_1",
-		},
-	})
+	decision, interrupted := f.ask("perm-1", "Bash", input, "Make a file")
+	if interrupted || decision == nil {
+		return noAnswer, interrupted
+	}
+
+	behavior, _ := decision["behavior"].(string)
+	reason, _ := decision[keyMessage].(string)
+	updated := encode(decision["updatedInput"])
+
+	return "Permission " + behavior + " " + reason + updated, false
+}
+
+func (f *fake) ask(
+	requestID, tool string, input map[string]any, description string,
+) (map[string]any, bool) {
+	request := map[string]any{
+		keySubtype: "can_use_tool", "tool_name": tool, keyInput: input, "tool_use_id": "toolu_1",
+	}
+	if description != "" {
+		request[keyDesc] = description
+	}
+
+	f.emit(map[string]any{keyType: typeControl, keyRequestID: requestID, "request": request})
 
 	for {
 		answer, more := f.next()
 		if !more {
-			return "no answer"
+			return nil, false
+		}
+
+		if answer[keyType] == typeControl && f.control(answer, requestID) {
+			return nil, true
 		}
 
 		if answer[keyType] != typeResponse {
 			continue
 		}
 
-		response, _ := answer["response"].(map[string]any)
-		decision, _ := response["response"].(map[string]any)
+		response, _ := answer[keyResponse].(map[string]any)
+		decision, _ := response[keyResponse].(map[string]any)
 		behavior, _ := decision["behavior"].(string)
-
-		updated, marshalErr := json.Marshal(decision["updatedInput"])
-		if marshalErr != nil {
-			return "no answer"
-		}
-
-		reason, _ := decision["message"].(string)
+		updated := encode(decision["updatedInput"])
+		reason, _ := decision[keyMessage].(string)
 
 		f.record(map[string]any{
 			keyEvent: "in", keyType: typeResponse, "behavior": behavior,
-			"updatedInput": string(updated), "message": reason,
+			"updatedInput": updated, keyMessage: reason,
 		})
 
-		return "Permission " + behavior + " " + reason + string(updated)
+		return decision, false
 	}
+}
+
+type modelSpec struct {
+	value           string
+	resolved        string
+	display         string
+	description     string
+	levels          []string
+	reportsResolved bool
+}
+
+func models() []modelSpec {
+	all := []string{"low", "medium", "high", "xhigh", "max"}
+
+	return []modelSpec{
+		{
+			value: modelDefault, resolved: "claude-opus-5-5", display: "Default (recommended)",
+			description: "Opus 5.5 · Best for everyday, complex tasks", levels: all, reportsResolved: true,
+		},
+		{
+			value: "opus", resolved: "claude-opus-5-5", display: "Opus 5.5",
+			description: "Most capable", levels: all, reportsResolved: false,
+		},
+		{
+			value: "sonnet", resolved: "claude-sonnet-5-5", display: "Sonnet 5.5",
+			description: "Fast and capable", levels: all[:3], reportsResolved: false,
+		},
+		{
+			value: "haiku", resolved: "claude-haiku-5-5", display: "Haiku 5.5",
+			description: "Quickest", levels: nil, reportsResolved: false,
+		},
+		{
+			value: "claude-opus-4-8", resolved: "claude-opus-4-8", display: "Opus 4.8",
+			description: "Older", levels: all, reportsResolved: false,
+		},
+	}
+}
+
+func (f *fake) current() modelSpec {
+	for _, spec := range models() {
+		if spec.value == f.model {
+			return spec
+		}
+	}
+
+	return models()[0]
+}
+
+func (f *fake) startAnswer() map[string]any {
+	specs := models()
+	list := make([]map[string]any, 0, len(specs))
+
+	for _, spec := range specs {
+		entry := map[string]any{
+			"value": spec.value, "displayName": spec.display, keyDesc: spec.description,
+			"supportsEffort":        len(spec.levels) > 0,
+			"supportedEffortLevels": append([]string{}, spec.levels...),
+		}
+		if spec.reportsResolved {
+			entry["resolvedModel"] = spec.resolved
+		}
+
+		list = append(list, entry)
+	}
+
+	return map[string]any{"models": list, "current_permission_mode": f.mode}
+}
+
+func (f *fake) respond(requestID any, body any) {
+	response := map[string]any{keySubtype: "success", keyRequestID: requestID}
+	if body != nil {
+		response[keyResponse] = body
+	}
+
+	f.emit(map[string]any{keyType: typeResponse, keyResponse: response})
+}
+
+func (f *fake) refuse(requestID any, text, code string) {
+	f.emit(map[string]any{
+		keyType: typeResponse,
+		keyResponse: map[string]any{
+			keySubtype: "error", keyRequestID: requestID, "error": text, "error_code": code,
+		},
+	})
+}
+
+func (f *fake) control(message map[string]any, waiting string) bool {
+	request, _ := message["request"].(map[string]any)
+	subtype, _ := request[keySubtype].(string)
+	requestID := message[keyRequestID]
+
+	switch subtype {
+	case "initialize":
+		f.initialized = true
+
+		f.record(map[string]any{keyEvent: "in", keyType: "initialize"})
+		f.respond(requestID, f.startAnswer())
+	case "get_settings":
+		var effort any
+		if f.effort != "" {
+			effort = f.effort
+		}
+
+		f.respond(requestID, map[string]any{
+			"applied": map[string]any{keyModel: f.current().resolved, keyEffort: effort},
+		})
+	case "set_permission_mode":
+		f.setMode(requestID, request)
+	case "set_model":
+		f.setModel(requestID, request)
+	case "apply_flag_settings":
+		f.setEffort(requestID, request)
+	case "interrupt":
+		f.record(map[string]any{keyEvent: "in", keyType: typeControl, keySubtype: subtype})
+
+		if waiting != "" {
+			f.emit(map[string]any{keyType: "control_cancel_request", keyRequestID: waiting})
+		}
+
+		f.respond(requestID, map[string]any{"still_queued": []string{}})
+
+		return true
+	}
+
+	return false
+}
+
+func (f *fake) setMode(requestID any, request map[string]any) {
+	mode, _ := request[keyMode].(string)
+
+	f.record(map[string]any{
+		keyEvent: "in", keyType: typeControl, keySubtype: "set_permission_mode", keyMode: mode,
+	})
+
+	switch mode {
+	case modeDefault, "acceptEdits", modePlan, modeAuto, "dontAsk":
+		if mode == modeDefault && f.blockDefault {
+			f.refuse(requestID, "The default mode is blocked in this session.", "invalid_mode")
+
+			return
+		}
+
+		if mode == modePlan && f.mode != modePlan {
+			f.prePlan = f.mode
+		}
+
+		f.mode = mode
+
+		f.respond(requestID, map[string]any{keyMode: mode})
+		f.emit(map[string]any{
+			keyType: typeSystem, keySubtype: keyStatus, keyStatus: nil, "permissionMode": mode,
+		})
+	case "bypassPermissions":
+		f.refuse(requestID, "Bypass permissions was not enabled at the launch.", "bypass_not_launched")
+	default:
+		f.refuse(requestID, "Invalid permission mode: "+mode, "invalid_mode")
+	}
+}
+
+func (f *fake) setModel(requestID any, request map[string]any) {
+	model, _ := request[keyModel].(string)
+
+	f.record(map[string]any{
+		keyEvent: "in", keyType: typeControl, keySubtype: "set_model", keyModel: model,
+	})
+
+	for _, spec := range models() {
+		if spec.value != model {
+			continue
+		}
+
+		f.model = model
+
+		if len(spec.levels) == 0 {
+			f.effort = ""
+		}
+
+		if f.inTurn {
+			f.emit(map[string]any{
+				keyType: typeUser, "isReplay": true,
+				keyMessage: map[string]any{
+					"role": typeUser, "content": "<local-command-stdout>Set model</local-command-stdout>",
+				},
+			})
+		}
+
+		f.respond(requestID, map[string]any{keyModel: spec.resolved})
+
+		return
+	}
+
+	f.refuse(requestID, "Model '"+model+"' not found", "not_found")
+}
+
+func (f *fake) setEffort(requestID any, request map[string]any) {
+	settings, _ := request["settings"].(map[string]any)
+	level, _ := settings["effortLevel"].(string)
+
+	f.record(map[string]any{
+		keyEvent: "in", keyType: typeControl, keySubtype: "apply_flag_settings",
+		keyEffort: level,
+	})
+
+	f.effort = level
+
+	f.respond(requestID, nil)
 }

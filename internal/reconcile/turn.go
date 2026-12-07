@@ -8,6 +8,8 @@ import (
 )
 
 type turn struct {
+	number      int
+	rows        [][]bot.Button
 	started     time.Time
 	steps       []bot.Step
 	pendingText string
@@ -15,8 +17,11 @@ type turn struct {
 	progress    *bot.Progress
 }
 
-func newTurn() *turn {
-	return &turn{started: time.Now(), steps: nil, pendingText: "", note: "", progress: nil}
+func newTurn(number int, rows [][]bot.Button) *turn {
+	return &turn{
+		number: number, rows: rows, started: time.Now(), steps: nil, pendingText: "", note: "",
+		progress: nil,
+	}
 }
 
 func (t *turn) addText(text string) {

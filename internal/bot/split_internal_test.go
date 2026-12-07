@@ -42,7 +42,7 @@ func TestMarkdownPartsCutBetweenBlocks(t *testing.T) {
 	first := strings.Repeat("a", 3000)
 	second := strings.Repeat("b", 3000)
 
-	parts := markdownParts(first + "\n\n" + second)
+	parts, _ := markdownPartsAndLastBlocks(first + "\n\n" + second)
 
 	if len(parts) != 2 || parts[0] != first || parts[1] != second {
 		t.Fatalf("parts = %d, want the two paragraphs apart", len(parts))
@@ -55,7 +55,7 @@ func TestMarkdownPartsCutALongCodeBlockAtLineBreaks(t *testing.T) {
 	line := strings.Repeat("x", 99)
 	code := "```go\n" + strings.Repeat(line+"\n", 100) + "```"
 
-	parts := markdownParts(code)
+	parts, _ := markdownPartsAndLastBlocks(code)
 
 	if len(parts) != 3 {
 		t.Fatalf("parts = %d, want 3", len(parts))
@@ -82,7 +82,7 @@ func TestMarkdownPartsCountVisibleUTF16Units(t *testing.T) {
 
 	text := "**" + strings.Repeat("😀", 2100) + "**"
 
-	parts := markdownParts(text)
+	parts, _ := markdownPartsAndLastBlocks(text)
 
 	if len(parts) != 2 {
 		t.Fatalf("parts = %d, want 2", len(parts))
@@ -103,8 +103,8 @@ func TestMarkdownPartsDropPartsWithNoVisibleText(t *testing.T) {
 	t.Parallel()
 
 	for _, text := range []string{"```\n```", "```go\n```", "", "  \n\n "} {
-		if parts := markdownParts(text); len(parts) != 0 {
-			t.Fatalf("markdownParts(%q) = %q, want no part", text, parts)
+		if parts, _ := markdownPartsAndLastBlocks(text); len(parts) != 0 {
+			t.Fatalf("markdownPartsAndLastBlocks(%q) = %q, want no part", text, parts)
 		}
 	}
 }
@@ -114,7 +114,7 @@ func TestMarkdownPartsCutALineLongerThanOnePartIntoPlainText(t *testing.T) {
 
 	text := "**" + strings.Repeat("a", 5000) + "** and [docs](https://x.org)"
 
-	parts := markdownParts(text)
+	parts, _ := markdownPartsAndLastBlocks(text)
 
 	if len(parts) != 2 || strings.Contains(parts[0]+parts[1], "<") ||
 		!strings.Contains(parts[1], "docs (https://x.org)") {

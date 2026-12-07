@@ -21,7 +21,6 @@ const (
 		"at the desk first, then send /new again."
 	notRunningText      = "This session is not running. Send /new in the Main chat to start a new one."
 	onlyTextText        = "Only text reaches the session."
-	closeOnlyText       = "/close works only in a session topic."
 	noTextNote          = "The session sent no text."
 	newSessionTitle     = "New session"
 	topicNameLimit      = 40
@@ -33,6 +32,7 @@ const (
 	folderPrefix        = "f:"
 	allowPrefix         = "p:a:"
 	refusePrefix        = "p:r:"
+	checkMark           = "✓ "
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -58,11 +58,11 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 
 	if message.ChatID == l.mainChat() {
-		switch command {
-		case "new":
+		switch {
+		case command == "new":
 			l.showFolders(message.ChatID)
-		case commandClose:
-			l.send(message.ChatID, 0, closeOnlyText)
+		case isTopicCommand(command):
+			l.send(message.ChatID, 0, onlyTopicText(command))
 		default:
 			l.send(message.ChatID, 0, helpText)
 		}
@@ -77,14 +77,42 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 		return
 	}
 
+	l.handleTopicMessage(ctx, live, message, command, isCommand)
+}
+
+func (l *loop) handleTopicMessage(
+	ctx context.Context, live *liveSession, message bot.Message, command string, isCommand bool,
+) {
+	setting, isPicker := settingOf(command)
+
 	switch {
 	case message.Text == "":
 		l.send(message.ChatID, message.ThreadID, onlyTextText)
 	case isCommand && command == commandClose:
 		l.closeSession(live, "Session ended.")
+	case isCommand && command == commandStop:
+		l.stopTurn(live)
+	case isCommand && isPicker:
+		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.prompt(ctx, live, message.Text)
+		l.handleFreeText(ctx, live, message.Text)
 	}
+}
+
+func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text string) {
+	if asked := oldestQuestion(l.questions, live); asked != nil {
+		l.commitAnswer(asked, []string{text})
+
+		return
+	}
+
+	if asked := oldestPlan(l.plans, live); asked != nil {
+		l.revisePlan(asked, text, notApproved)
+
+		return
+	}
+
+	l.prompt(ctx, live, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -95,14 +123,38 @@ func (l *loop) handleOutsideSession(
 	}
 
 	if message.ThreadID == 0 {
-		if isCommand && command == commandClose {
-			l.send(message.ChatID, 0, closeOnlyText)
+		if isCommand && isTopicCommand(command) {
+			l.send(message.ChatID, 0, onlyTopicText(command))
 		}
 
 		return
 	}
 
 	l.send(message.ChatID, message.ThreadID, notRunningText)
+}
+
+func topicCommands() [][2]string {
+	return [][2]string{
+		{commandStop, "Stop the running turn"},
+		{commandMode, "Change the mode of this session"},
+		{commandModel, "Change the model of this session"},
+		{commandEffort, "Change the effort of this session"},
+		{commandClose, "End the session of this topic"},
+	}
+}
+
+func isTopicCommand(command string) bool {
+	for _, entry := range topicCommands() {
+		if entry[0] == command {
+			return true
+		}
+	}
+
+	return false
+}
+
+func onlyTopicText(command string) string {
+	return "/" + command + " works only in a session topic."
 }
 
 func (l *loop) groupChats() []int64 {
@@ -171,6 +223,14 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 		l.answerRequest(ctx, callback, strings.TrimPrefix(callback.Data, allowPrefix), true)
 	case strings.HasPrefix(callback.Data, refusePrefix):
 		l.answerRequest(ctx, callback, strings.TrimPrefix(callback.Data, refusePrefix), false)
+	case strings.HasPrefix(callback.Data, questionPrefix):
+		l.tapQuestion(ctx, callback)
+	case strings.HasPrefix(callback.Data, planPrefix):
+		l.tapPlan(ctx, callback)
+	case strings.HasPrefix(callback.Data, stopPrefix):
+		l.tapStop(ctx, callback)
+	case strings.HasPrefix(callback.Data, pickerPrefix):
+		l.tapPicker(ctx, callback)
 	default:
 		l.answer(ctx, callback.ID, "")
 	}
@@ -193,8 +253,6 @@ func (l *loop) answerRequest(
 		return
 	}
 
-	delete(l.pending, requestKey)
-
 	verdict := "Refused."
 
 	var err error
@@ -209,7 +267,7 @@ func (l *loop) answerRequest(
 	if err != nil {
 		l.answer(ctx, callback.ID, "This request is no longer open.")
 
-		l.settleRequest(request, sessionEndedOutcome)
+		l.settleRequest(request, outcomeOf(err))
 
 		return
 	}
@@ -250,7 +308,8 @@ func (l *loop) deliver(live *liveSession, text string) {
 	}
 
 	live.busy = true
-	live.turn = newTurn()
+	live.turns++
+	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
 }
 
 func truncate(text string, limit int) string {

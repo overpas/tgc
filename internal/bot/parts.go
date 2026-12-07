@@ -12,14 +12,23 @@ const (
 )
 
 type packer struct {
-	limit   int
-	parts   []string
-	current strings.Builder
-	used    int
+	limit         int
+	parts         []string
+	current       strings.Builder
+	used          int
+	currentBlocks []block
+	partBlocks    [][]block
 }
 
-func markdownParts(text string) []string {
-	pack := &packer{limit: messageLimit, parts: nil, current: strings.Builder{}, used: 0}
+func newPacker(limit int) *packer {
+	return &packer{
+		limit: limit, parts: nil, current: strings.Builder{}, used: 0,
+		currentBlocks: nil, partBlocks: nil,
+	}
+}
+
+func markdownPartsAndLastBlocks(text string) ([]string, []block) {
+	pack := newPacker(messageLimit)
 
 	for _, found := range parseBlocks(text) {
 		pack.add(found)
@@ -27,15 +36,30 @@ func markdownParts(text string) []string {
 
 	pack.flush()
 
-	return slices.DeleteFunc(pack.parts, func(part string) bool {
-		return strings.TrimSpace(visibleText(part)) == ""
-	})
+	parts := make([]string, 0, len(pack.parts))
+	keptBlocks := make([][]block, 0, len(pack.parts))
+
+	for index, part := range pack.parts {
+		if strings.TrimSpace(visibleText(part)) != "" {
+			parts = append(parts, part)
+			keptBlocks = append(keptBlocks, pack.partBlocks[index])
+		}
+	}
+
+	if len(keptBlocks) == 0 {
+		return parts, nil
+	}
+
+	return parts, keptBlocks[len(keptBlocks)-1]
 }
 
 func (p *packer) flush() {
 	if p.used > 0 || p.current.Len() > 0 {
 		p.parts = append(p.parts, p.current.String())
+		p.partBlocks = append(p.partBlocks, p.currentBlocks)
 	}
+
+	p.currentBlocks = nil
 
 	p.current.Reset()
 
@@ -49,11 +73,14 @@ func (p *packer) add(found block) {
 	case p.current.Len() > 0 && p.used+blockGap+size <= p.limit:
 		p.current.WriteString("\n\n" + found.html())
 
+		p.currentBlocks = append(p.currentBlocks, found)
+
 		p.used += blockGap + size
 	case size <= p.limit:
 		p.flush()
 		p.current.WriteString(found.html())
 
+		p.currentBlocks = append(p.currentBlocks, found)
 		p.used = size
 	default:
 		p.flush()
@@ -62,6 +89,7 @@ func (p *packer) add(found block) {
 			p.flush()
 			p.current.WriteString(piece.html())
 
+			p.currentBlocks = append(p.currentBlocks, piece)
 			p.used = piece.units()
 		}
 	}
@@ -166,4 +194,78 @@ func lastLineBreak(text []rune) int {
 	}
 
 	return -1
+}
+
+func FitsOneMessage(text string) bool {
+	return utf16Units(text) <= messageLimit
+}
+
+func CutToOneMessage(text string) string {
+	runes := []rune(text)
+	cut := fit(runes, messageLimit-1)
+
+	if cut == len(runes) {
+		return text
+	}
+
+	return string(runes[:cut]) + ellipsis
+}
+
+func FoldSpace(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}
+
+func Shorten(text string, limit int) string {
+	return cutText(FoldSpace(text), limit)
+}
+
+func fitWithNote(part string, blocks []block, note string, formatted bool) string {
+	if !formatted {
+		return fitPlainWithNote(part, note)
+	}
+
+	suffix := "\n\n" + escapeHTML(note)
+
+	if visibleUnits(part)+visibleUnits(suffix) <= messageLimit {
+		return part + suffix
+	}
+
+	budget := messageLimit - visibleUnits(suffix)
+	if budget < 1 {
+		return escapeHTML(note)
+	}
+
+	pack := newPacker(budget)
+	for _, found := range blocks {
+		pack.add(found)
+	}
+
+	pack.flush()
+
+	if len(pack.parts) > 0 {
+		part = pack.parts[0]
+	}
+
+	return part + suffix
+}
+
+func fitPlainWithNote(part, note string) string {
+	suffix := "\n\n" + note
+	if utf16Units(part)+utf16Units(suffix) <= messageLimit {
+		return part + suffix
+	}
+
+	budget := messageLimit - utf16Units(suffix)
+	if budget < 1 {
+		return note
+	}
+
+	runes := []rune(part)
+	cut := fit(runes, budget)
+
+	if index := lastLineBreak(runes[:cut]); index > 0 {
+		cut = index
+	}
+
+	return string(runes[:cut]) + suffix
 }

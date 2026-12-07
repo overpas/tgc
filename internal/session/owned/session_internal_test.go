@@ -28,6 +28,16 @@ func TestSessionSendsInitializeFirstThenUserMessage(t *testing.T) {
 		scanner := bufio.NewScanner(stdinReader)
 		for scanner.Scan() {
 			lines <- scanner.Text()
+
+			node, _ := wire.Parse(scanner.Bytes())
+			if node.Path("request", "subtype").Text() == initializer {
+				_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
+			}
+
+			if node.Path("request", "subtype").Text() == getSettings {
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`"}}`+"\n")
+			}
 		}
 
 		close(lines)
@@ -35,9 +45,11 @@ func TestSessionSendsInitializeFirstThenUserMessage(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
+
+	err := session.initialize()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +60,7 @@ func TestSessionSendsInitializeFirstThenUserMessage(t *testing.T) {
 	}
 
 	first := <-lines
+	<-lines
 	second := <-lines
 
 	session.Stop()
@@ -97,12 +110,9 @@ func TestSessionReportsResultAndErrorOfTurns(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	_, _ = io.WriteString(stdoutWriter, success+"\n")
 	_, _ = io.WriteString(stdoutWriter, failure+"\n")
@@ -165,14 +175,9 @@ func TestSessionAnswersPermissionRequests(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	<-lines
 
 	_, _ = io.WriteString(stdoutWriter, request+"\n")
 	event := <-session.Events()
@@ -228,19 +233,16 @@ func TestSessionRejectsAnswerToUnknownRequest(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	answerErr := session.Allow("no-such-id")
 
 	session.Stop()
 
-	if !errors.Is(answerErr, errUnknownRequest) {
-		t.Fatalf("Allow() error = %v, want errUnknownRequest", answerErr)
+	if !errors.Is(answerErr, ErrUnknownRequest) {
+		t.Fatalf("Allow() error = %v, want ErrUnknownRequest", answerErr)
 	}
 }
 
@@ -278,12 +280,9 @@ func TestSessionIgnoresUnknownLines(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	_, _ = io.WriteString(stdoutWriter, limit+"\n")
 	_, _ = io.WriteString(stdoutWriter, `{"type":"something_new","x":1}`+"\n")
@@ -312,11 +311,8 @@ func TestSessionStopClosesInputAndKeepsEndedProcess(t *testing.T) {
 
 	killed := make(chan struct{}, 1)
 
-	session, err := newSession("sid", "/work", stdinWriter, stdoutReader, func() error { return nil },
+	session := newSession("sid", "/work", stdinWriter, stdoutReader, func() error { return nil },
 		func() { killed <- struct{}{} })
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	session.Stop()
 
@@ -359,12 +355,9 @@ func TestSessionGivesResumeCommand(t *testing.T) {
 				_ = stdoutWriter.Close()
 			}()
 
-			session, err := newSession(
+			session := newSession(
 				"sid-1", test.folder, stdinWriter, stdoutReader, func() error { return nil }, func() {},
 			)
-			if err != nil {
-				t.Fatal(err)
-			}
 
 			command := session.ResumeCommand()
 
@@ -432,12 +425,9 @@ func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
 		_ = stdoutWriter.Close()
 	}()
 
-	session, err := newSession(
+	session := newSession(
 		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	lines := []string{
 		`{"type":"assistant","parent_tool_use_id":null,"message":{"content":[` +
@@ -471,5 +461,321 @@ func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
 		got[4].Kind != EventStep || got[4].Step != (Step{Tool: "TodoWrite", Detail: ""}) ||
 		got[5].Kind != EventResult {
 		t.Fatalf("events = %+v, want a text, four steps of the main agent and the result", got)
+	}
+}
+
+func TestSessionReportsQuestionsAndAnswersThemByQuestionText(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+	lines := make(chan string, 8)
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+		}
+
+		close(lines)
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"q1","request":{`+
+		`"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[`+
+		`{"question":"Which color?","header":"Color","options":[`+
+		`{"label":"Red","description":"Warm"},{"label":"Blue","description":"Cool"}],`+
+		`"multiSelect":false},`+
+		`{"question":"Which fruits?","header":"Fruit","options":[`+
+		`{"label":"Apple","description":"Round"},{"label":"Plum","description":"Purple"}],`+
+		`"multiSelect":true}]},"tool_use_id":"toolu_1","requires_user_interaction":true}}`+"\n")
+
+	event := <-session.Events()
+
+	err := session.AnswerQuestion("q1", [][]string{{blue}, {"Apple", "Plum"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	answered := <-lines
+	repeat := session.AnswerQuestion("q1", [][]string{{blue}})
+
+	session.Stop()
+
+	wantQuestions := []Question{
+		{
+			Header: "Color", Text: "Which color?", Multi: false,
+			Options: []Option{{Label: "Red", Description: "Warm"}, {Label: blue, Description: "Cool"}},
+		},
+		{
+			Header: "Fruit", Text: "Which fruits?", Multi: true,
+			Options: []Option{
+				{Label: "Apple", Description: "Round"}, {Label: "Plum", Description: "Purple"},
+			},
+		},
+	}
+
+	if event.Kind != EventQuestion || event.Request.ID != "q1" ||
+		!reflect.DeepEqual(event.Questions, wantQuestions) {
+		t.Fatalf("event = %+v, want a question event with both questions", event)
+	}
+
+	wantLine := `{"response":{"request_id":"q1","response":{"behavior":"allow","updatedInput":` +
+		`{"answers":{"Which color?":"Blue","Which fruits?":"Apple, Plum"},"questions":[` +
+		`{"header":"Color","multiSelect":false,"options":[{"description":"Warm","label":"Red"},` +
+		`{"description":"Cool","label":"Blue"}],"question":"Which color?"},` +
+		`{"header":"Fruit","multiSelect":true,"options":[{"description":"Round","label":"Apple"},` +
+		`{"description":"Purple","label":"Plum"}],"question":"Which fruits?"}]}},` +
+		`"subtype":"success"},"type":"control_response"}`
+
+	if answered != wantLine || repeat == nil {
+		t.Fatalf("answer line = %s, repeat = %v, want\n%s and a failure", answered, repeat, wantLine)
+	}
+}
+
+func TestSessionReportsPlansAndAnswersApprovalOrRevision(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+	lines := make(chan string, 8)
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+
+			node, _ := wire.Parse(scanner.Bytes())
+			if node.Path("request", "subtype").Text() == initializer {
+				_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
+			}
+
+			if node.Path("response", "request_id").Text() == "p1" {
+				_, _ = io.WriteString(stdoutWriter, `{"type":"system","subtype":"status",`+
+					`"status":null,"permissionMode":"acceptEdits"}`+"\n")
+			}
+
+			if node.Key("type").Text() != "control_request" ||
+				node.Path("request", "subtype").Text() == initializer {
+				continue
+			}
+
+			_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+				`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`"}}`+"\n")
+		}
+
+		close(lines)
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	err := session.initialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	<-lines
+	<-lines
+
+	_, modeErr := session.Change(SettingMode, "plan")
+
+	<-lines
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"p1","request":{`+
+		`"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"# Plan\n\nDo it",`+
+		`"planFilePath":"/x/plan.md"},"tool_use_id":"toolu_2"}}`+"\n")
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"p2","request":{`+
+		`"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"Again"}}}`+"\n")
+
+	first := <-session.Events()
+	second := <-session.Events()
+
+	returned, approveErr := session.ApprovePlan("p1")
+	approved := <-lines
+	reviseErr := session.RevisePlan("p2", "Use less code")
+	revised := <-lines
+
+	session.Stop()
+
+	if modeErr != nil || first.Kind != EventPlan || first.Text != "# Plan\n\nDo it" ||
+		first.Request.ID != "p1" || second.Request.ID != "p2" {
+		t.Fatalf("plans = %+v, %+v, want plan events and the status line mode", first, second)
+	}
+
+	if approveErr != nil || reviseErr != nil || returned != acceptEditsText ||
+		approved != `{"response":{"request_id":"p1","response":{"behavior":"allow","updatedInput":`+
+			`{"plan":"# Plan\n\nDo it","planFilePath":"/x/plan.md"}},"subtype":"success"},`+
+			`"type":"control_response"}` ||
+		revised != `{"response":{"request_id":"p2","response":{"behavior":"deny","message":`+
+			`"Use less code"},"subtype":"success"},"type":"control_response"}` {
+		t.Fatalf("lines = %s, %s", approved, revised)
+	}
+}
+
+func TestSessionNamesTheModeBeforePlanWhenNoStatusLineComes(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			node, _ := wire.Parse(scanner.Bytes())
+
+			switch {
+			case node.Path("request", "subtype").Text() == initializer:
+				_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
+			case node.Key("type").Text() == "control_request":
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`"}}`+"\n")
+			}
+		}
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	err := session.initialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, modeErr := session.Change(SettingMode, "plan")
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"p1","request":{`+
+		`"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"Do it"}}}`+"\n")
+
+	plan := <-session.Events()
+	returned, approveErr := session.ApprovePlan("p1")
+
+	session.Stop()
+
+	if modeErr != nil || approveErr != nil || plan.Kind != EventPlan || returned != dontAskText {
+		t.Fatalf("plan = %+v, mode %q, %v, %v, want the mode before Plan",
+			plan, returned, modeErr, approveErr)
+	}
+}
+
+func TestSessionNamesTheModeThatClaudeReportsAfterAPlanThatStartedInPlanMode(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			node, _ := wire.Parse(scanner.Bytes())
+
+			switch {
+			case node.Path("request", "subtype").Text() == initializer:
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"req_1","response":{`+
+					`"current_permission_mode":"plan","models":[]}}}`+"\n")
+			case node.Path("request", "subtype").Text() == getSettings:
+				_, _ = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+					`"subtype":"success","request_id":"`+node.Key("request_id").Text()+`"}}`+"\n")
+			case node.Path("response", "request_id").Text() == "p1":
+				_, _ = io.WriteString(stdoutWriter, `{"type":"system","subtype":"status",`+
+					`"status":null,"permissionMode":"acceptEdits"}`+"\n")
+			}
+		}
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	err := session.initialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"p1","request":{`+
+		`"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"Do it"}}}`+"\n")
+
+	plan := <-session.Events()
+	returned, approveErr := session.ApprovePlan("p1")
+
+	session.Stop()
+
+	if approveErr != nil || plan.Kind != EventPlan ||
+		returned != acceptEditsText {
+		t.Fatalf("plan = %+v, mode %q, %v, want the mode that Claude Code reports",
+			plan, returned, approveErr)
+	}
+}
+
+func TestSessionReportsCancelAndStoppedResultAfterInterrupt(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+	lines := make(chan string, 8)
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+		}
+
+		close(lines)
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"b1","request":{`+
+		`"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"}}}`+"\n")
+
+	<-session.Events()
+
+	interruptErr := session.Interrupt()
+	interrupt := <-lines
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_cancel_request","request_id":"b1"}`+"\n")
+	_, _ = io.WriteString(stdoutWriter, `{"type":"user","isReplay":true,"message":{"role":"user",`+
+		`"content":"<local-command-stdout>Set model</local-command-stdout>"}}`+"\n")
+	_, _ = io.WriteString(stdoutWriter, `{"type":"result","subtype":"error_during_execution",`+
+		`"is_error":true,"terminal_reason":"aborted_streaming","errors":[]}`+"\n")
+	_, _ = io.WriteString(stdoutWriter, `{"type":"result","subtype":"error_during_execution",`+
+		`"is_error":true,"result":"Boom"}`+"\n")
+
+	cancel := <-session.Events()
+	stopped := <-session.Events()
+	failed := <-session.Events()
+	allowErr := session.Allow("b1")
+
+	session.Stop()
+
+	if interruptErr != nil || !strings.Contains(interrupt, `"request":{"subtype":"interrupt"}`) {
+		t.Fatalf("interrupt = %v, %s, want the interrupt request", interruptErr, interrupt)
+	}
+
+	if cancel.Kind != EventCancel || cancel.Request.ID != "b1" || allowErr == nil {
+		t.Fatalf("cancel = %+v, %v, want a cancel event and a forgotten request", cancel, allowErr)
+	}
+
+	if stopped.Kind != EventResult || !stopped.Stopped || failed.Kind != EventResult ||
+		failed.Stopped || !failed.Failed {
+		t.Fatalf("results = %+v, %+v, want a stopped one, then a failed one", stopped, failed)
 	}
 }

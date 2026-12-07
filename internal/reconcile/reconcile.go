@@ -2,8 +2,10 @@ package reconcile
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"io"
+	"strconv"
 	"sync"
 	"time"
 
@@ -16,6 +18,7 @@ import (
 const (
 	shutdownTimeout = 30 * time.Second
 	inboxSize       = 64
+	keyTokenLength  = 6
 )
 
 type projectAccount interface {
@@ -47,13 +50,15 @@ type liveSession struct {
 	closing bool
 	queue   []string
 	turn    *turn
+	turns   int
+	dropped int
 }
 
 type pendingRequest struct {
 	live      *liveSession
+	key       string
 	requestID string
 	receipt   *bot.Receipt
-	text      string
 }
 
 type sessionEvent struct {
@@ -62,32 +67,46 @@ type sessionEvent struct {
 }
 
 type loop struct {
-	options     Options
-	state       store.State
-	live        map[topicKey]*liveSession
-	pending     map[string]*pendingRequest
-	nextRequest int
-	inbox       chan sessionEvent
-	quit        chan struct{}
-	forwarders  sync.WaitGroup
-	sends       *bot.SendQueue
-	reporting   sync.Mutex
-	sending     sync.WaitGroup
+	options       Options
+	state         store.State
+	live          map[topicKey]*liveSession
+	pending       map[string]*pendingRequest
+	questions     map[string]*pendingQuestion
+	plans         map[string]*pendingPlan
+	pickers       map[string]*picker
+	lastButtonKey int
+	keyToken      string
+	inbox         chan sessionEvent
+	quit          chan struct{}
+	forwarders    sync.WaitGroup
+	sends         *bot.SendQueue
+	reporting     sync.Mutex
+	sending       sync.WaitGroup
+}
+
+func (l *loop) newButtonKey() (string, int) {
+	l.lastButtonKey++
+
+	return l.keyToken + strconv.Itoa(l.lastButtonKey), l.lastButtonKey
 }
 
 func Run(ctx context.Context, options Options) error {
 	current := &loop{
-		options:     options,
-		state:       options.State,
-		live:        map[topicKey]*liveSession{},
-		pending:     map[string]*pendingRequest{},
-		nextRequest: 0,
-		inbox:       make(chan sessionEvent, inboxSize),
-		quit:        make(chan struct{}),
-		forwarders:  sync.WaitGroup{},
-		sends:       nil,
-		reporting:   sync.Mutex{},
-		sending:     sync.WaitGroup{},
+		options:       options,
+		state:         options.State,
+		live:          map[topicKey]*liveSession{},
+		pending:       map[string]*pendingRequest{},
+		questions:     map[string]*pendingQuestion{},
+		plans:         map[string]*pendingPlan{},
+		pickers:       map[string]*picker{},
+		lastButtonKey: 0,
+		keyToken:      rand.Text()[:keyTokenLength],
+		inbox:         make(chan sessionEvent, inboxSize),
+		quit:          make(chan struct{}),
+		forwarders:    sync.WaitGroup{},
+		sends:         nil,
+		reporting:     sync.Mutex{},
+		sending:       sync.WaitGroup{},
 	}
 
 	current.sends = bot.NewSendQueue(options.Bot, func(err error) {
@@ -194,9 +213,7 @@ func (l *loop) setCommands(ctx context.Context) {
 		l.reportf("Cannot set the command menu: %v", err)
 	}
 
-	err = l.options.Bot.SetCommands(ctx, "all_group_chats", [][2]string{
-		{commandClose, "End the session of this topic"},
-	})
+	err = l.options.Bot.SetCommands(ctx, "all_group_chats", topicCommands())
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)
 	}
