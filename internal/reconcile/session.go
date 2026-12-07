@@ -56,7 +56,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply replyTarge
 		return
 	}
 
-	l.adopt(topicKey{chatID: chatID, threadID: threadID}, folder, started, false)
+	l.adopt(topicKey{chatID: chatID, threadID: threadID}, started, false)
 	l.markRunning(sessionID, started.ProcessID())
 
 	l.send(
@@ -67,13 +67,10 @@ func (l *loop) startSession(ctx context.Context, folder string, reply replyTarge
 	l.send(reply.chatID, reply.threadID, "Session started: "+topicLink(chatID, threadID))
 }
 
-func (l *loop) adopt(
-	key topicKey, folder string, started *owned.Session, named bool,
-) *liveSession {
+func (l *loop) adopt(key topicKey, started *owned.Session, named bool) *liveSession {
 	live := &liveSession{
 		key:     key,
 		id:      started.ID(),
-		folder:  folder,
 		changed: time.Now(),
 		session: started,
 		named:   named,
@@ -286,10 +283,7 @@ func (l *loop) sendMarkdown(reply replyTarget, text string) {
 func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState) {
 	if current.progress == nil {
 		current.progress = bot.NewProgress(key.chatID, key.threadID, func(messageID int64) {
-			select {
-			case l.progressIDs <- progressSent{key: key, turn: current, messageID: messageID}:
-			case <-l.quit:
-			}
+			l.post(func() { l.recordProgress(key, current, messageID) })
 		})
 	}
 

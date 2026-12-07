@@ -15,6 +15,7 @@ import (
 )
 
 const (
+	threadBase     = 500
 	keyMessageID   = "message_id"
 	keyChatID      = "chat_id"
 	keyText        = "text"
@@ -115,7 +116,7 @@ func newFakeBotAPI() *fakeBotAPI {
 		updates:     nil,
 		nextUpdate:  1,
 		nextMessage: 100,
-		nextThread:  500,
+		nextThread:  threadBase,
 		deleted:     map[int]bool{},
 
 		refuseToken: false,
@@ -206,7 +207,7 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		}
 	case "deleteForumTopic":
 		thread, _ := params[keyThread].(float64)
-		if f.deleted[int(thread)] || int(thread) <= 500 || int(thread) > f.nextThread {
+		if f.deleted[int(thread)] || int(thread) <= threadBase || int(thread) > f.nextThread {
 			f.mutex.Unlock()
 			res.WriteHeader(http.StatusBadRequest)
 			_, _ = res.Write([]byte(

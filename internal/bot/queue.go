@@ -13,6 +13,7 @@ const (
 	levelPermission = iota
 	levelMessage
 	levelProgress
+	levelProbe
 	levelCount
 )
 
@@ -96,7 +97,7 @@ type item struct {
 	finished  func(error)
 }
 
-func (i *item) topicOperation() bool {
+func (i *item) outsideWindow() bool {
 	return i.kind == kindCloseTopic || i.kind == kindDeleteTopic
 }
 
@@ -181,24 +182,36 @@ func (c *chatQueue) eligible(next *item) bool {
 	switch {
 	case next.sending:
 		return false
-	case next.topicOperation():
+	case next.outsideWindow():
 		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
+	case next.level == levelProbe:
+		return c.noneWaiting(levelPermission, levelMessage, levelProgress)
 	}
 
 	return true
 }
 
+func (c *chatQueue) noneWaiting(levels ...int) bool {
+	return !slices.ContainsFunc(levels, func(level int) bool {
+		return len(c.lists[level]) > 0
+	})
+}
+
 func (c *chatQueue) readyAt(next *item, now time.Time) time.Time {
 	ready := c.pausedUntil
 
-	if next.topicOperation() {
+	if next.outsideWindow() {
 		return ready
 	}
 
 	limit := windowSize
-	if next.level == levelProgress {
+
+	switch next.level {
+	case levelProgress:
 		limit -= progressReserve
 		ready = later(ready, next.progress.lastCall.Add(progressGap))
+	case levelProbe:
+		limit -= progressReserve
 	}
 
 	return later(ready, c.windowReady(limit, now))
@@ -355,7 +368,7 @@ func (q *SendQueue) DeleteTopic(chatID, threadID int64, done func(error)) error 
 }
 
 func (q *SendQueue) ProbeTopic(chatID, threadID int64, done func(error)) error {
-	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued := newItem(chatID, threadID, nil, levelProbe)
 	queued.kind = kindProbeTopic
 	queued.finished = done
 
@@ -471,6 +484,7 @@ func (q *SendQueue) flush(ctx context.Context) {
 		}
 
 		chat.lists[levelProgress] = nil
+		chat.lists[levelProbe] = nil
 	}
 
 	q.mutex.Unlock()
@@ -559,27 +573,23 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 }
 
 func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
-	if next.kind == kindCloseTopic {
-		chatID, threadID := next.chatID, next.threadID
+	var topicCall func(context.Context, int64, int64) error
 
-		return func(ctx context.Context) (int64, error) {
-			return 0, q.sender.closeTopic(ctx, chatID, threadID)
-		}
+	switch next.kind {
+	case kindCloseTopic:
+		topicCall = q.sender.closeTopic
+	case kindDeleteTopic:
+		topicCall = q.sender.deleteTopic
+	case kindProbeTopic:
+		topicCall = q.sender.probeTopic
+	case kindMessage:
 	}
 
-	if next.kind == kindDeleteTopic {
+	if topicCall != nil {
 		chatID, threadID := next.chatID, next.threadID
 
 		return func(ctx context.Context) (int64, error) {
-			return 0, q.sender.deleteTopic(ctx, chatID, threadID)
-		}
-	}
-
-	if next.kind == kindProbeTopic {
-		chatID, threadID := next.chatID, next.threadID
-
-		return func(ctx context.Context) (int64, error) {
-			return 0, q.sender.probeTopic(ctx, chatID, threadID)
+			return 0, topicCall(ctx, chatID, threadID)
 		}
 	}
 
@@ -643,7 +653,7 @@ func (q *SendQueue) settle(
 		return
 	}
 
-	if !done.topicOperation() {
+	if !done.outsideWindow() {
 		chat.calls = append(chat.calls, now)
 	}
 

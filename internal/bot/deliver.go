@@ -12,9 +12,10 @@ const (
 	methodEdit        = "editMessageText"
 	methodClose       = "closeForumTopic"
 	methodDelete      = "deleteForumTopic"
-	methodAction      = "sendChatAction"
+	methodEditTopic   = "editForumTopic"
 	parseFailure      = "can't parse entities"
 	notModifiedAnswer = "message is not modified"
+	topicUnchanged    = "topic_not_modified"
 )
 
 type delivery struct {
@@ -42,8 +43,12 @@ func (c *Client) deleteTopic(ctx context.Context, chatID, threadID int64) error 
 }
 
 func (c *Client) probeTopic(ctx context.Context, chatID, threadID int64) error {
-	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, "action": "typing"}
-	_, err := c.request(ctx, methodAction, params, callTimeout, retryQueued)
+	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
+	_, err := c.request(ctx, methodEditTopic, params, callTimeout, retryQueued)
+
+	if refusedWith(err, topicUnchanged) {
+		return nil
+	}
 
 	return err
 }

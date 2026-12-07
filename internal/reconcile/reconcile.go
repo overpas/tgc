@@ -21,7 +21,7 @@ const (
 	shutdownTimeout = 30 * time.Second
 	inboxSize       = 64
 	keyTokenLength  = 6
-	deleteCheck     = time.Minute
+	sweepPeriod     = time.Minute
 )
 
 type projectAccount interface {
@@ -47,7 +47,6 @@ type topicKey struct {
 type liveSession struct {
 	key     topicKey
 	id      string
-	folder  string
 	changed time.Time
 	session *owned.Session
 	named   bool
@@ -71,17 +70,6 @@ type sessionEvent struct {
 	event owned.Event
 }
 
-type progressSent struct {
-	key       topicKey
-	turn      *turn
-	messageID int64
-}
-
-type deletion struct {
-	id  string
-	err error
-}
-
 type loop struct {
 	options       Options
 	state         store.State
@@ -93,13 +81,10 @@ type loop struct {
 	lastButtonKey int
 	keyToken      string
 	inbox         chan sessionEvent
-	progressIDs   chan progressSent
-	deletions     chan deletion
-	goneTopics    chan topicKey
+	calls         chan func()
 	deleting      map[string]bool
 	deleteRetry   map[string]time.Time
 	unconfirmed   []pendingPause
-	probes        chan probe
 	probing       map[string]bool
 	probeNext     int
 	quit          chan struct{}
@@ -127,13 +112,10 @@ func newLoop(options Options) *loop {
 		lastButtonKey: 0,
 		keyToken:      rand.Text()[:keyTokenLength],
 		inbox:         make(chan sessionEvent, inboxSize),
-		progressIDs:   make(chan progressSent, inboxSize),
-		deletions:     make(chan deletion, inboxSize),
-		goneTopics:    make(chan topicKey, inboxSize),
+		calls:         make(chan func(), inboxSize),
 		deleting:      map[string]bool{},
 		deleteRetry:   map[string]time.Time{},
 		unconfirmed:   nil,
-		probes:        make(chan probe, inboxSize),
 		probing:       map[string]bool{},
 		probeNext:     0,
 		quit:          make(chan struct{}),
@@ -159,7 +141,7 @@ func Run(ctx context.Context, options Options) error {
 	current.probeAllPaused()
 	current.deleteDue()
 
-	ticker := time.NewTicker(deleteCheck)
+	ticker := time.NewTicker(sweepPeriod)
 	defer ticker.Stop()
 
 	updates := make(chan []bot.Update)
@@ -177,14 +159,8 @@ func Run(ctx context.Context, options Options) error {
 			}
 		case event := <-current.inbox:
 			current.handleSessionEvent(event)
-		case sent := <-current.progressIDs:
-			current.recordProgress(sent)
-		case done := <-current.deletions:
-			current.finishDeletion(done)
-		case result := <-current.probes:
-			current.finishProbe(result)
-		case key := <-current.goneTopics:
-			current.dropTopic(key)
+		case call := <-current.calls:
+			call()
 		case <-ticker.C:
 			current.deleteDue()
 			current.probeNextPaused()
@@ -202,15 +178,19 @@ func Run(ctx context.Context, options Options) error {
 	}
 }
 
+func (l *loop) post(call func()) {
+	select {
+	case l.calls <- call:
+	case <-l.quit:
+	}
+}
+
 func (l *loop) openQueue() {
 	l.sends = bot.NewSendQueue(
 		l.options.Bot,
 		func(err error) { l.reportf("Cannot send a message: %v", err) },
 		func(chatID, threadID int64) {
-			select {
-			case l.goneTopics <- topicKey{chatID: chatID, threadID: threadID}:
-			case <-l.quit:
-			}
+			l.post(func() { l.dropTopic(topicKey{chatID: chatID, threadID: threadID}) })
 		},
 	)
 }

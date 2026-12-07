@@ -1018,11 +1018,41 @@ func TestQueueCountsTopicProbesInTheWindowAndHoldsThemForATelegramWait(t *testin
 
 	third := queue.process(t.Context())
 
-	if first != 2*time.Second || afterWait != 1 || second != time.Minute || inWindow != 21 ||
+	if first != 2*time.Second || afterWait != 1 || second != time.Minute || inWindow != 16 ||
 		third != 0 || len(sent.texts()) != 26 {
 		t.Fatalf("waits %v, %v, %v and calls %d, %d, %d, want a Telegram wait after the first call, "+
-			"20 calls in the window, a wait of 1m and the last 5",
+			"15 calls in the window, a wait of 1m and the last 10",
 			first, second, third, afterWait, inWindow, len(sent.texts()))
+	}
+}
+
+func TestQueueSendsAMessageBeforeTheProbesQueuedAheadOfIt(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, nil)
+
+	for thread := range int64(30) {
+		err := queue.ProbeTopic(1, 100+thread, func(error) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: textMessage, Markdown: false, Urgent: false, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	texts := sent.texts()
+
+	if len(texts) != 15 || texts[0] != textMessage || texts[1] != textProbe {
+		t.Fatalf("sent %q, want the message first and then 14 probes", texts)
 	}
 }
 

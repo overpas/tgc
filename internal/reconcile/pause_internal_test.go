@@ -35,7 +35,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 	current.sends = bot.NewSendQueue(nil, func(error) {}, nil)
 
 	live := &liveSession{
-		key: topicKey{chatID: 1, threadID: 2}, id: "a", folder: "/p", changed: time.Time{},
+		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
 		dropped: 0,
 	}

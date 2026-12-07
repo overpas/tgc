@@ -24,12 +24,6 @@ type pendingPause struct {
 	receipt *bot.Receipt
 }
 
-type probe struct {
-	id     string
-	chatID int64
-	err    error
-}
-
 func (l *loop) pauseSession(live *liveSession) {
 	delete(l.live, live.key)
 
@@ -111,24 +105,21 @@ func (l *loop) probeTopic(found store.Session) {
 	sessionID, chatID := found.ID, found.ChatID
 
 	err := l.sends.ProbeTopic(found.ChatID, found.ThreadID, func(err error) {
-		select {
-		case l.probes <- probe{id: sessionID, chatID: chatID, err: err}:
-		case <-l.quit:
-		}
+		l.post(func() { l.finishProbe(sessionID, chatID, err) })
 	})
 	if err != nil {
 		delete(l.probing, sessionID)
 	}
 }
 
-func (l *loop) finishProbe(done probe) {
-	delete(l.probing, done.id)
+func (l *loop) finishProbe(id string, chatID int64, err error) {
+	delete(l.probing, id)
 
 	switch {
-	case errors.Is(done.err, bot.ErrTopicGone):
-		l.forget(done.id)
-	case errors.Is(done.err, bot.ErrChatGone):
-		l.dropChat(done.chatID)
+	case errors.Is(err, bot.ErrTopicGone):
+		l.forget(id)
+	case errors.Is(err, bot.ErrChatGone):
+		l.dropChat(chatID)
 	}
 }
 
@@ -150,16 +141,7 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 		return
 	}
 
-	var resumed *owned.Session
-
-	var err error
-
-	if paused.Prompted {
-		resumed, err = owned.Resume(ctx, paused.Folder, paused.ID)
-	} else {
-		resumed, err = owned.Start(ctx, paused.Folder, paused.ID)
-	}
-
+	resumed, err := owned.Continue(ctx, paused.Folder, paused.ID, paused.Prompted)
 	if err != nil {
 		l.send(
 			paused.ChatID, paused.ThreadID,
@@ -170,7 +152,7 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 	}
 
 	live := l.adopt(
-		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, paused.Folder, resumed,
+		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, resumed,
 		paused.Prompted,
 	)
 

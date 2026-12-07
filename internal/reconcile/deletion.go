@@ -55,13 +55,10 @@ func (l *loop) deleteDue() {
 
 		l.deleting[found.ID] = true
 
-		sessionID := found.ID
+		sessionID, chatID := found.ID, found.ChatID
 
 		err := l.sends.DeleteTopic(found.ChatID, found.ThreadID, func(err error) {
-			select {
-			case l.deletions <- deletion{id: sessionID, err: err}:
-			case <-l.quit:
-			}
+			l.post(func() { l.finishDeletion(sessionID, chatID, err) })
 		})
 		if err != nil {
 			delete(l.deleting, sessionID)
@@ -70,16 +67,17 @@ func (l *loop) deleteDue() {
 	}
 }
 
-func (l *loop) finishDeletion(done deletion) {
-	delete(l.deleting, done.id)
+func (l *loop) finishDeletion(sessionID string, chatID int64, err error) {
+	delete(l.deleting, sessionID)
 
-	if done.err == nil || errors.Is(done.err, bot.ErrTopicGone) ||
-		errors.Is(done.err, bot.ErrChatGone) {
-		delete(l.deleteRetry, done.id)
-		l.forget(done.id)
-
-		return
+	switch {
+	case errors.Is(err, bot.ErrChatGone):
+		delete(l.deleteRetry, sessionID)
+		l.dropChat(chatID)
+	case err == nil || errors.Is(err, bot.ErrTopicGone):
+		delete(l.deleteRetry, sessionID)
+		l.forget(sessionID)
+	default:
+		l.deleteRetry[sessionID] = time.Now().Add(deleteRetryWait)
 	}
-
-	l.deleteRetry[done.id] = time.Now().Add(deleteRetryWait)
 }

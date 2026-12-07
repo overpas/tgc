@@ -83,9 +83,9 @@ func (l *loop) markRunning(id string, processID int) {
 	l.saveState()
 }
 
-func (l *loop) recordProgress(sent progressSent) {
-	live := l.live[sent.key]
-	if live == nil || live.turn != sent.turn {
+func (l *loop) recordProgress(key topicKey, current *turn, messageID int64) {
+	live := l.live[key]
+	if live == nil || live.turn != current {
 		return
 	}
 
@@ -94,7 +94,7 @@ func (l *loop) recordProgress(sent progressSent) {
 		return
 	}
 
-	found.ProgressMessageID = sent.messageID
+	found.ProgressMessageID = messageID
 
 	l.saveState()
 }

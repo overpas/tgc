@@ -20,8 +20,8 @@ func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
 	return launch(ctx, folder, false, sessionID)
 }
 
-func Resume(ctx context.Context, folder, sessionID string) (*Session, error) {
-	return launch(ctx, folder, true, sessionID)
+func Continue(ctx context.Context, folder, sessionID string, prompted bool) (*Session, error) {
+	return launch(ctx, folder, prompted, sessionID)
 }
 
 func identityArgs(resume bool, sessionID string) []string {
