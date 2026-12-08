@@ -225,3 +225,79 @@ func TestProbeTopicRepliesSilentlyToAMissingMessageOfTheTopic(t *testing.T) {
 		t.Fatalf("probe body = %v", body)
 	}
 }
+
+func TestReopenAndRenameTopicCallTheirMethodsAndAcceptANotModifiedAnswer(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var paths []string
+
+	var bodies []map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		var body map[string]any
+
+		_ = json.Unmarshal(data, &body)
+
+		mutex.Lock()
+
+		paths = append(paths, req.URL.Path)
+		bodies = append(bodies, body)
+		mutex.Unlock()
+
+		res.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(res, `{"ok":false,"error_code":400,`+
+			`"description":"Bad Request: TOPIC_NOT_MODIFIED"}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	reopenErr := client.reopenTopic(t.Context(), -1001, 5)
+	renameErr := client.renameTopic(t.Context(), -1001, 5, "Desk work")
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if reopenErr != nil || renameErr != nil || len(paths) != 2 ||
+		paths[0] != "/bot123:tok/reopenForumTopic" || paths[1] != "/bot123:tok/editForumTopic" ||
+		bodies[1]["name"] != "Desk work" || bodies[1]["message_thread_id"] != float64(5) {
+		t.Fatalf("calls = %v, %v, %v, %v", paths, bodies, reopenErr, renameErr)
+	}
+}
+
+func TestCreateTopicForTheQueueReturnsATelegramWaitInsteadOfWaitingForIt(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	calls := 0
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		mutex.Lock()
+
+		calls++
+		mutex.Unlock()
+
+		res.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(res, `{"ok":false,"error_code":429,`+
+			`"description":"Too Many Requests: retry after 35","parameters":{"retry_after":35}}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	_, err := client.createTopic(t.Context(), -1001, "Desk work")
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	waiting, limited := errors.AsType[*tooManyError](err)
+
+	if !limited || waiting.wait != 35*time.Second || calls != 1 {
+		t.Fatalf("createTopic() = %v after %d calls, want a wait of 35s after one call", err, calls)
+	}
+}

@@ -19,6 +19,7 @@ const (
 	settingsFile   = "settings"
 	lockFile       = "lock"
 	runFile        = "run.json"
+	socketFile     = "hook.sock"
 	dirMode        = 0o700
 	fileMode       = 0o600
 	minFolders     = 1
@@ -77,6 +78,7 @@ type Session struct {
 	ProcessID         int           `json:"processId"`
 	ProgressMessageID int64         `json:"progressMessageId"`
 	Prompted          bool          `json:"prompted"`
+	Desk              bool          `json:"desk,omitempty"`
 }
 
 type State struct {
@@ -124,6 +126,10 @@ func Open() (Dir, error) {
 	}
 
 	return Dir{path: filepath.Join(base, "tgc")}, nil
+}
+
+func (d Dir) SocketPath() string {
+	return filepath.Join(d.path, socketFile)
 }
 
 func (d Dir) LoadState() (State, bool, error) {
@@ -376,12 +382,20 @@ func (d Dir) writeAtomic(name string, data []byte) error {
 		return err
 	}
 
-	temp, err := os.CreateTemp(d.path, name+".tmp-*")
+	return WriteFileAtomic(filepath.Join(d.path, name), data, fileMode)
+}
+
+func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
+	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("make a temporary file: %w", err)
 	}
 
 	_, err = temp.Write(data)
+	if err == nil {
+		err = temp.Chmod(mode)
+	}
+
 	if err == nil {
 		err = temp.Sync()
 	}
@@ -392,13 +406,13 @@ func (d Dir) writeAtomic(name string, data []byte) error {
 	}
 
 	if err == nil {
-		err = os.Rename(temp.Name(), filepath.Join(d.path, name))
+		err = os.Rename(temp.Name(), path)
 	}
 
 	if err != nil {
 		_ = os.Remove(temp.Name())
 
-		return fmt.Errorf("write %s: %w", name, err)
+		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
 	}
 
 	return nil

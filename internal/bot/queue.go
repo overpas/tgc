@@ -48,8 +48,11 @@ func (systemClock) After(wait time.Duration) <-chan time.Time {
 type sender interface {
 	deliver(ctx context.Context, item delivery) (int64, error)
 	closeTopic(ctx context.Context, chatID, threadID int64) error
+	reopenTopic(ctx context.Context, chatID, threadID int64) error
+	renameTopic(ctx context.Context, chatID, threadID int64, name string) error
 	deleteTopic(ctx context.Context, chatID, threadID int64) error
 	probeTopic(ctx context.Context, chatID, threadID int64) error
+	createTopic(ctx context.Context, chatID int64, name string) (int64, error)
 }
 
 type itemKind int
@@ -57,8 +60,11 @@ type itemKind int
 const (
 	kindMessage itemKind = iota
 	kindCloseTopic
+	kindReopenTopic
+	kindRenameTopic
 	kindDeleteTopic
 	kindProbeTopic
+	kindCreateTopic
 )
 
 type Receipt struct {
@@ -95,6 +101,7 @@ type item struct {
 	editOf    *Receipt
 	kind      itemKind
 	finished  func(error)
+	created   func(threadID int64, err error)
 }
 
 func (i *item) topicCall() bool {
@@ -105,7 +112,7 @@ func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
-		kind: kindMessage, finished: nil,
+		kind: kindMessage, finished: nil, created: nil,
 	}
 }
 
@@ -255,22 +262,25 @@ type SendQueue struct {
 	report    func(error)
 	notices   []func()
 	gone      func(chatID, threadID int64)
+	chatGone  func(chatID int64)
 }
 
 func NewSendQueue(
 	client *Client, report func(error), gone func(chatID, threadID int64),
+	chatGone func(chatID int64),
 ) *SendQueue {
-	return newSendQueue(client, systemClock{}, report, gone)
+	return newSendQueue(client, systemClock{}, report, gone, chatGone)
 }
 
 func newSendQueue(
-	send sender, timeSource clock, report func(error), gone func(chatID, threadID int64),
+	send sender, timeSource clock, report func(error),
+	gone func(chatID, threadID int64), chatGone func(chatID int64),
 ) *SendQueue {
 	return &SendQueue{
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
 		closeOnce: sync.Once{}, report: report, notices: nil,
-		gone: gone,
+		gone: gone, chatGone: chatGone,
 	}
 }
 
@@ -289,7 +299,7 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 		level = levelPermission
 	}
 
-	parts := split(message.Text)
+	parts := SplitText(message.Text)
 
 	var blocks []block
 
@@ -352,6 +362,21 @@ func (q *SendQueue) CloseTopic(chatID, threadID int64) error {
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) ReopenTopic(chatID, threadID int64) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.kind = kindReopenTopic
+
+	return q.enqueue(queued)
+}
+
+func (q *SendQueue) RenameTopic(chatID, threadID int64, name string, done func(error)) error {
+	queued := newItem(chatID, threadID, []string{name}, levelMessage)
+	queued.kind = kindRenameTopic
+	queued.finished = done
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) DeleteTopic(chatID, threadID int64, done func(error)) error {
 	queued := newItem(chatID, threadID, nil, levelMessage)
 	queued.kind = kindDeleteTopic
@@ -368,6 +393,16 @@ func (q *SendQueue) ProbeTopic(chatID, threadID int64, done func(error)) error {
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) CreateTopic(
+	chatID int64, name string, done func(threadID int64, err error),
+) error {
+	queued := newItem(chatID, 0, []string{name}, levelMessage)
+	queued.kind = kindCreateTopic
+	queued.created = done
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) Update(
 	progress *Progress, markup string, state ProgressState, rows [][]Button,
 ) {
@@ -378,7 +413,7 @@ func (q *SendQueue) Update(
 		return
 	}
 
-	firstOrFinal := state != ProgressWorking || (progress.messageID == 0 && !progress.sending)
+	firstOrFinal := !state.live() || (progress.messageID == 0 && !progress.sending)
 
 	if waiting := progress.pending; waiting != nil {
 		waiting.parts[0] = markup
@@ -478,9 +513,15 @@ func (q *SendQueue) flush(ctx context.Context) {
 
 		chat.lists[levelProgress] = nil
 		chat.lists[levelProbe] = nil
+
+		for _, queued := range slices.Clone(chat.lists[levelMessage]) {
+			if queued.kind == kindCreateTopic {
+				q.finish(chat, queued, 0, errQueueClosed)
+			}
+		}
 	}
 
-	q.mutex.Unlock()
+	q.unlockAndNotify()
 
 	for {
 		wait := q.process(ctx)
@@ -571,10 +612,24 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 	switch next.kind {
 	case kindCloseTopic:
 		topicCall = q.sender.closeTopic
+	case kindReopenTopic:
+		topicCall = q.sender.reopenTopic
+	case kindRenameTopic:
+		name := next.parts[0]
+
+		topicCall = func(ctx context.Context, chatID, threadID int64) error {
+			return q.sender.renameTopic(ctx, chatID, threadID, name)
+		}
 	case kindDeleteTopic:
 		topicCall = q.sender.deleteTopic
 	case kindProbeTopic:
 		topicCall = q.sender.probeTopic
+	case kindCreateTopic:
+		chatID, name := next.chatID, next.parts[0]
+
+		return func(ctx context.Context) (int64, error) {
+			return q.sender.createTopic(ctx, chatID, name)
+		}
 	case kindMessage:
 	}
 
@@ -689,8 +744,12 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 	topicGone := errors.Is(err, ErrTopicGone)
 
 	switch {
-	case done.kind == kindProbeTopic:
-	case done.finished != nil && (topicGone || errors.Is(err, ErrChatGone)):
+	case done.kind == kindProbeTopic, done.kind == kindCreateTopic:
+	case done.kind == kindDeleteTopic && (topicGone || errors.Is(err, ErrChatGone)):
+	case errors.Is(err, ErrChatGone):
+		chatID, handler := done.chatID, q.chatGone
+
+		q.notices = append(q.notices, func() { handler(chatID) })
 	case topicGone:
 		chatID, threadID := done.chatID, done.threadID
 
@@ -705,6 +764,10 @@ func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err err
 
 	if done.finished != nil {
 		q.notices = append(q.notices, func() { done.finished(err) })
+	}
+
+	if done.created != nil {
+		q.notices = append(q.notices, func() { done.created(messageID, err) })
 	}
 
 	if err != nil {

@@ -71,6 +71,20 @@ func TestProgressTextShowsTheTurnInEachState(t *testing.T) {
 			"", 20 * time.Second,
 			"<b>Stopped · 1 step · 0:20</b>\n<blockquote expandable><code>Read a.go</code></blockquote>",
 		},
+		{
+			"waits at the desk shows the steps", ProgressWaitsAtDesk,
+			[]Step{{Tool: toolBash, Detail: "go test"}},
+			"Need a permission", 5 * time.Second,
+			"<b>Waits for you at the desk · 1 step · 0:05</b>\n" +
+				"<blockquote>Need a permission</blockquote>\n<code>Bash go test</code>",
+		},
+		{
+			"not followed folds all steps", ProgressNotFollowed,
+			[]Step{{Tool: toolRead, Detail: fileA}},
+			"", 20 * time.Second,
+			"<b>Not followed: tgc stopped. · 1 step · 0:20</b>\n" +
+				"<blockquote expandable><code>Read a.go</code></blockquote>",
+		},
 	}
 
 	for _, test := range cases {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,7 +32,7 @@ const (
 	noTextNote          = "The session sent no text."
 	newSessionTitle     = "New session"
 	topicNameLimit      = 40
-	groupTitleLimit     = 128
+	titleLimit          = 128
 	hashLength          = 8
 	refuseMessage       = "The owner refused this."
 	sessionEndedOutcome = "Not answered: the session ended."
@@ -73,6 +72,10 @@ func (l *loop) sendReceipt(target topicKey, text string) *bot.Receipt {
 }
 
 func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
+	if l.takeMirrored(message) {
+		return
+	}
+
 	command, isCommand := bot.Command(message.Text)
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
@@ -98,7 +101,7 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 		return
 	}
 
-	l.handleTopicMessage(ctx, live, message, command, isCommand)
+	l.handleTopicMessage(live, message, command, isCommand)
 }
 
 func (l *loop) listsAllProjects(chatID int64) bool {
@@ -147,7 +150,7 @@ func (l *loop) projectFolder(chatID int64) (string, bool) {
 }
 
 func (l *loop) handleTopicMessage(
-	ctx context.Context, live *liveSession, message bot.Message, command string, isCommand bool,
+	live *liveSession, message bot.Message, command string, isCommand bool,
 ) {
 	setting, isPicker := settingOf(command)
 
@@ -161,11 +164,11 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(ctx, live, message.Text)
+		l.handleFreeText(live, message.Text)
 	}
 }
 
-func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text string) {
+func (l *loop) handleFreeText(live *liveSession, text string) {
 	if asked := oldestQuestion(l.questions, live); asked != nil {
 		l.commitAnswer(asked, []string{text})
 
@@ -178,7 +181,7 @@ func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text strin
 		return
 	}
 
-	l.prompt(ctx, live, text)
+	l.prompt(live, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -199,6 +202,8 @@ func (l *loop) handleOutsideSession(
 	found := l.recordAt(topicKey{chatID: message.ChatID, threadID: message.ThreadID})
 
 	switch {
+	case found != nil && found.Desk:
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, deskAnswerText)
 	case found == nil:
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	case found.Status == store.StatusPaused:
@@ -382,15 +387,11 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
+func (l *loop) prompt(live *liveSession, text string) {
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(ctx, live, text)
-
-		if l.live[live.key] != live {
-			return
-		}
+		l.renameTopic(live, text)
 	}
 
 	if live.busy {
@@ -402,30 +403,32 @@ func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
 	l.deliver(live, text)
 }
 
-func (l *loop) renameTopic(ctx context.Context, live *liveSession, text string) {
-	name := topicName(text)
+func (l *loop) renameTopic(live *liveSession, text string) {
+	name := nameFromPrompt(text)
 	if name == "" {
 		return
 	}
 
-	err := l.options.Bot.RenameTopic(ctx, live.key.chatID, live.key.threadID, name)
-	if errors.Is(err, bot.ErrTopicGone) {
-		l.dropTopic(live.key)
+	l.setTopicName(live.id, live.key, name)
+}
 
-		return
-	}
+func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
+	err := l.sends.RenameTopic(topic.chatID, topic.threadID, name, func(err error) {
+		if err != nil {
+			return
+		}
 
+		l.post(func() {
+			found := l.record(sessionID)
+			if found != nil {
+				found.TopicName = name
+
+				l.saveState()
+			}
+		})
+	})
 	if err != nil {
 		l.reportf("Cannot rename the topic: %v", err)
-
-		return
-	}
-
-	found := l.record(live.id)
-	if found != nil {
-		found.TopicName = name
-
-		l.saveState()
 	}
 }
 
@@ -451,8 +454,12 @@ func truncate(text string, limit int) string {
 	return string(runes[:min(len(runes), limit)])
 }
 
-func topicName(text string) string {
+func nameFromPrompt(text string) string {
 	return truncate(strings.Join(strings.Fields(text), " "), topicNameLimit)
+}
+
+func cleanTopicName(text string) string {
+	return truncate(strings.Join(strings.Fields(text), " "), titleLimit)
 }
 
 func topicLink(chatID, threadID int64) string {

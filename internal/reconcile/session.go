@@ -23,7 +23,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 		return
 	}
 
-	chatID, threadID, err := l.newTopic(ctx, folder)
+	chatID, threadID, err := l.newTopic(ctx, folder, newSessionTitle)
 	if err != nil {
 		l.send(reply, "Cannot make the topic: "+err.Error())
 
@@ -33,7 +33,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 	l.state.Sessions = append(l.state.Sessions, store.Session{
 		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
 		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
-		ProcessID: 0, ProgressMessageID: 0, Prompted: false,
+		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
 	})
 	l.saveState()
 
@@ -111,25 +111,23 @@ func (l *loop) forward(live *liveSession) {
 	}
 }
 
-func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error) {
+func (l *loop) newTopic(ctx context.Context, folder, name string) (int64, int64, error) {
 	chatID, err := l.groupFor(ctx, folder)
 	if err != nil {
 		return 0, 0, err
 	}
 
-	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
+	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, name)
 
 	if errors.Is(err, bot.ErrChatGone) {
-		l.dropChat(chatID)
-
-		delete(l.state.Projects, folder)
+		l.replaceGroup(folder, chatID)
 
 		chatID, err = l.groupFor(ctx, folder)
 		if err != nil {
 			return 0, 0, err
 		}
 
-		threadID, err = l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
+		threadID, err = l.options.Bot.CreateTopic(ctx, chatID, name)
 	}
 
 	if err != nil {
@@ -139,11 +137,19 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 	return chatID, threadID, nil
 }
 
+func (l *loop) replaceGroup(folder string, goneChat int64) {
+	l.dropChat(goneChat)
+
+	if provision.BotChatID(l.state.Projects[folder].Group.ChannelID) == goneChat {
+		delete(l.state.Projects, folder)
+	}
+}
+
 func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 	project := l.state.Projects[folder]
 
 	spec := provision.GroupSpec{
-		Title:    truncate(filepath.Base(folder), groupTitleLimit),
+		Title:    truncate(filepath.Base(folder), titleLimit),
 		About:    folder,
 		Forum:    true,
 		BotAdmin: true,
@@ -218,7 +224,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 		}
 	case owned.EventStep:
 		if live.turn != nil {
-			live.turn.addStep(item.event.Step)
+			live.turn.addStep(item.event.Step.Tool, item.event.Step.Detail)
 			l.showProgress(live.turn, live.key, bot.ProgressWorking)
 		}
 	}
@@ -292,13 +298,17 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 	current := live.turn
 	live.turn = nil
 
-	l.clearProgress(live.id)
+	l.settleProgress(live.id, live.key, current, state)
+}
+
+func (l *loop) settleProgress(id string, key topicKey, current *turn, state bot.ProgressState) {
+	l.clearProgress(id)
 
 	if current == nil || current.progress == nil {
 		return
 	}
 
-	l.showProgress(current, live.key, state)
+	l.showProgress(current, key, state)
 }
 
 func (l *loop) askPermission(live *liveSession, request owned.Request) {
@@ -442,17 +452,39 @@ func (l *loop) closeTopic(chatID, threadID int64) {
 	}
 }
 
+func (l *loop) unlistDesks(match func(store.Session) bool) {
+	for _, found := range l.state.Sessions {
+		if found.Desk && match(found) {
+			l.desks.unlist(found.ID)
+		}
+	}
+}
+
 func (l *loop) dropChat(chatID int64) {
+	l.unlistDesks(func(found store.Session) bool { return found.ChatID == chatID })
+
 	for key, live := range maps.All(l.live) {
 		if key.chatID == chatID {
 			l.dropLive(live)
 		}
 	}
 
+	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
+		return desk.topic.chatID == chatID
+	})
+
 	l.forgetChat(chatID)
 }
 
 func (l *loop) dropTopic(key topicKey) {
+	l.unlistDesks(func(found store.Session) bool {
+		return topicKey{chatID: found.ChatID, threadID: found.ThreadID} == key
+	})
+
+	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
+		return desk.topic == key
+	})
+
 	live := l.live[key]
 
 	if live != nil {

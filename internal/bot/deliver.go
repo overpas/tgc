@@ -12,6 +12,9 @@ const (
 	methodEdit        = "editMessageText"
 	methodClose       = "closeForumTopic"
 	methodDelete      = "deleteForumTopic"
+	methodReopen      = "reopenForumTopic"
+	methodRename      = "editForumTopic"
+	topicNotModified  = "topic_not_modified"
 	repliedMissing    = "message to be replied not found"
 	probeReplyID      = 2147480000
 	parseFailure      = "can't parse entities"
@@ -31,6 +34,28 @@ type delivery struct {
 func (c *Client) closeTopic(ctx context.Context, chatID, threadID int64) error {
 	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
 	_, err := c.request(ctx, methodClose, params, callTimeout, retryQueued)
+
+	return err
+}
+
+func (c *Client) reopenTopic(ctx context.Context, chatID, threadID int64) error {
+	params := map[string]any{keyChatID: chatID, keyThreadID: threadID}
+	_, err := c.request(ctx, methodReopen, params, callTimeout, retryQueued)
+
+	if refusedWith(err, topicNotModified) {
+		return nil
+	}
+
+	return err
+}
+
+func (c *Client) renameTopic(ctx context.Context, chatID, threadID int64, name string) error {
+	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, keyName: name}
+	_, err := c.request(ctx, methodRename, params, callTimeout, retryQueued)
+
+	if refusedWith(err, topicNotModified) {
+		return nil
+	}
 
 	return err
 }
@@ -64,6 +89,10 @@ func (c *Client) probeTopic(ctx context.Context, chatID, threadID int64) error {
 	}
 
 	return err
+}
+
+func (c *Client) createTopic(ctx context.Context, chatID int64, name string) (int64, error) {
+	return c.createTopicWith(ctx, chatID, name, retryQueuedNoDuplicate)
 }
 
 func (c *Client) deliver(ctx context.Context, item delivery) (int64, error) {

@@ -468,7 +468,7 @@ func (s *Session) handleAssistant(node wire.Node) {
 			event := newEvent(EventStep)
 			event.Step = Step{
 				Tool:   block.Key("name").Text(),
-				Detail: s.stepDetail(block.Key("input")),
+				Detail: StepDetail(s.folder, block.Key("input")),
 			}
 
 			s.emit(event)
@@ -476,22 +476,22 @@ func (s *Session) handleAssistant(node wire.Node) {
 	}
 }
 
-func (s *Session) stepDetail(input wire.Node) string {
+func StepDetail(folder string, input wire.Node) string {
 	key, text := mainInput(input)
 
 	if key == "file_path" || key == "path" {
-		return s.relative(text)
+		return relativeTo(folder, text)
 	}
 
 	return text
 }
 
-func (s *Session) relative(text string) string {
+func relativeTo(folder, text string) string {
 	if !filepath.IsAbs(text) {
 		return text
 	}
 
-	rel, err := filepath.Rel(s.folder, text)
+	rel, err := filepath.Rel(folder, text)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return text
 	}

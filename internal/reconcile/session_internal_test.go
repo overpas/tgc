@@ -2,49 +2,18 @@ package reconcile
 
 import (
 	"context"
-	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/store"
 )
-
-var errNetwork = errors.New("network down")
-
-type fakeAccount struct {
-	created   int
-	addFails  int
-	added     int
-	linked    int
-	lastTitle string
-}
-
-func (f *fakeAccount) CreateGroup(
-	_ context.Context, title, _ string, _ bool,
-) (provision.Group, error) {
-	f.created++
-	f.lastTitle = title
-
-	return provision.Group{ChannelID: int64(500 + f.created), AccessHash: 9}, nil
-}
-
-func (f *fakeAccount) AddBot(_ context.Context, _ provision.Group, _ string, _ bool) error {
-	if f.addFails > 0 {
-		f.addFails--
-
-		return errNetwork
-	}
-
-	f.added++
-
-	return nil
-}
-
-func (f *fakeAccount) Link(_ context.Context, _ int64, _ provision.Peer) error {
-	f.linked++
-
-	return nil
-}
 
 func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	t.Parallel()
@@ -57,15 +26,20 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		return nil
 	}
 
-	account := &fakeAccount{created: 0, addFails: 1, added: 0, linked: 0, lastTitle: ""}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 1, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
 	state := store.State{
-		Version: 0, OwnerID: 0, BotUserName: "tgc_x_bot", CommunityChannelID: 7,
+		Version: 0, OwnerID: 0, BotUserName: botUserName, CommunityChannelID: 7,
 		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
 		Projects: map[string]store.Project{}, Sessions: nil,
 	}
 	options := Options{
 		Bot: nil, Account: account, SaveState: save, State: state,
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil,
 	}
 	current := newLoop(options)
 
@@ -84,7 +58,156 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	}
 
 	if account.created != 1 || account.added != 1 || account.linked != 1 ||
-		chatID != provision.BotChatID(501) || account.lastTitle != "alpha" {
+		chatID != provision.BotChatID(701) || account.lastTitle != "alpha" {
 		t.Fatalf("calls = %+v, chat %d, want one group, one bot add and one link", account, chatID)
+	}
+}
+
+func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
+	t.Parallel()
+
+	var refused atomic.Bool
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusTooManyRequests, description: "Too Many Requests",
+		refuses: func(method string, _ map[string]any) bool {
+			return method == editTopicMethod && refused.CompareAndSwap(false, true)
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "New session",
+				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	live := &liveSession{
+		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
+		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		dropped: 0,
+	}
+
+	current.renameTopic(live, "Fix the build")
+
+	fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
+		return call.name() == "Fix the build"
+	})
+
+	if !refused.Load() {
+		t.Fatal("the first rename request was not refused with a limit")
+	}
+}
+
+func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
+	t.Parallel()
+
+	var refused atomic.Bool
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusBadRequest, description: "Bad Request: TOPIC_CLOSED",
+		refuses: func(method string, _ map[string]any) bool {
+			if method != editTopicMethod {
+				return false
+			}
+
+			refused.Store(true)
+
+			return true
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
+				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	live := &liveSession{
+		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
+		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		dropped: 0,
+	}
+
+	current.renameTopic(live, "Fix the build")
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for !refused.Load() && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if !refused.Load() {
+		t.Fatal("the rename request did not reach Telegram")
+	}
+
+	select {
+	case <-current.calls:
+		t.Fatal("the loop was told that a refused rename succeeded")
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	found := current.record("a")
+	if found == nil || found.TopicName != newSessionTitle {
+		t.Fatalf("record = %+v, want the old name after a refused rename", found)
 	}
 }

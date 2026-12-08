@@ -41,26 +41,27 @@ func TestListTextGroupsProjectsAndOrdersSessions(t *testing.T) {
 
 	lines := []sessionLine{
 		{
-			folder: alphaFolder, name: "Old idea", link: "https://t.me/c/1/2", state: statePaused,
-			changed: time.Time{}, started: now.Add(-5 * hour), ended: time.Time{},
+			folder: alphaFolder, name: "Old idea", desk: false, link: "https://t.me/c/1/2",
+			state: statePaused, changed: time.Time{}, started: now.Add(-5 * hour), ended: time.Time{},
 		},
 		{
-			folder: "/work/beta", name: "Fix the login [bug]", link: "https://t.me/c/3/4",
+			folder: "/work/beta", name: "Fix the login [bug]", desk: false, link: "https://t.me/c/3/4",
 			state: stateWorking, changed: now.Add(-1 * time.Minute), started: now.Add(-1 * hour),
 			ended: time.Time{},
 		},
 		{
-			folder: alphaFolder, name: "Try the spike", link: "https://t.me/c/1/5", state: stateEnded,
-			changed: time.Time{}, started: now.Add(-9 * hour), ended: now.Add(-2 * hour),
+			folder: alphaFolder, name: "Try the spike", desk: false, link: "https://t.me/c/1/5",
+			state: stateEnded, changed: time.Time{}, started: now.Add(-9 * hour), ended: now.Add(-2 * hour),
 		},
 		{
-			folder: alphaFolder, name: "Write the roadmap", link: "https://t.me/c/1/6",
+			folder: alphaFolder, name: "Write the roadmap", desk: false, link: "https://t.me/c/1/6",
 			state: stateReady, changed: now.Add(-20 * time.Minute), started: now.Add(-4 * hour),
 			ended: time.Time{},
 		},
 		{
-			folder: alphaFolder, name: "Add tests", link: "https://t.me/c/1/7", state: stateWaits,
-			changed: now.Add(-2 * time.Minute), started: now.Add(-3 * hour), ended: time.Time{},
+			folder: alphaFolder, name: "Add tests", desk: false, link: "https://t.me/c/1/7",
+			state: stateWaits, changed: now.Add(-2 * time.Minute), started: now.Add(-3 * hour),
+			ended: time.Time{},
 		},
 	}
 
@@ -86,8 +87,9 @@ func TestListTextOfOneProjectHasNoProjectNameAndEndedHasNoDayWithNever(t *testin
 
 	lines := []sessionLine{
 		{
-			folder: alphaFolder, name: "Try the spike", link: "https://t.me/c/1/5", state: stateEnded,
-			changed: time.Time{}, started: now.Add(-9 * time.Hour), ended: now.Add(-2 * time.Hour),
+			folder: alphaFolder, name: "Try the spike", desk: false, link: "https://t.me/c/1/5",
+			state: stateEnded, changed: time.Time{}, started: now.Add(-9 * time.Hour),
+			ended: now.Add(-2 * time.Hour),
 		},
 	}
 
@@ -107,5 +109,27 @@ func TestListTextWithNoSessionsSaysSo(t *testing.T) {
 
 	if got != "No sessions. Send /new to start one." {
 		t.Fatalf("listText() = %q", got)
+	}
+}
+
+func TestListMarksADeskSession(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+
+	lines := []sessionLine{
+		{
+			folder: alphaFolder, name: deskName, desk: true, link: "https://t.me/c/1/9",
+			state: stateWorking, changed: now.Add(-3 * time.Minute), started: now.Add(-1 * time.Hour),
+			ended: time.Time{},
+		},
+	}
+
+	got := listText(lines, now, store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, false)
+
+	want := "[Desk work](https://t.me/c/1/9) · desk · Working · 3 min"
+
+	if got != want {
+		t.Fatalf("listText() = %q, want %q", got, want)
 	}
 }

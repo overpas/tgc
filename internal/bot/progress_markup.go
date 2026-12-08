@@ -12,12 +12,13 @@ type Step struct {
 }
 
 const (
-	latestSteps    = 8
-	noteLimit      = 300
-	lineLimit      = 80
-	earlierReserve = 40
-	secondsInMin   = 60
-	ellipsis       = "…"
+	latestSteps     = 8
+	noteLimit       = 300
+	lineLimit       = 80
+	earlierReserve  = 40
+	secondsInMin    = 60
+	ellipsis        = "…"
+	NotFollowedText = "Not followed: tgc stopped."
 )
 
 type ProgressState int
@@ -26,7 +27,13 @@ const (
 	ProgressWorking ProgressState = iota
 	ProgressDone
 	ProgressStopped
+	ProgressWaitsAtDesk
+	ProgressNotFollowed
 )
+
+func (s ProgressState) live() bool {
+	return s == ProgressWorking || s == ProgressWaitsAtDesk
+}
 
 func (s ProgressState) label() string {
 	switch s {
@@ -34,6 +41,10 @@ func (s ProgressState) label() string {
 		return "Done"
 	case ProgressStopped:
 		return "Stopped"
+	case ProgressWaitsAtDesk:
+		return "Waits for you at the desk"
+	case ProgressNotFollowed:
+		return NotFollowedText
 	case ProgressWorking:
 	}
 
@@ -53,7 +64,7 @@ func ProgressMarkup(
 		seconds%secondsInMin)
 	header := "<b>" + escapeHTML(plainHeader) + "</b>"
 
-	if state == ProgressWorking {
+	if state.live() {
 		return workingText(header, steps, note)
 	}
 

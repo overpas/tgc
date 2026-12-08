@@ -13,6 +13,7 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
@@ -22,21 +23,26 @@ const (
 	inboxSize       = 64
 	keyTokenLength  = 6
 	sweepPeriod     = time.Minute
+	listPeriod      = 5 * time.Second
 )
 
 type projectAccount interface {
 	provision.GroupMaker
 	Link(ctx context.Context, communityID int64, peer provision.Peer) error
+	PostToTopic(ctx context.Context, group provision.Group, threadID int64, text string) (int64, error)
 }
 
 type Options struct {
-	Bot       *bot.Client
-	Account   projectAccount
-	SaveState func(store.State) error
-	State     store.State
-	Settings  store.Settings
-	Home      string
-	Out       io.Writer
+	Bot          *bot.Client
+	Account      projectAccount
+	SaveState    func(store.State) error
+	State        store.State
+	Settings     store.Settings
+	Home         string
+	Out          io.Writer
+	DeskEvents   <-chan attached.Event
+	DeskAlive    func(ctx context.Context, pid int, key string) bool
+	DeskSessions func(ctx context.Context) []attached.Event
 }
 
 type topicKey struct {
@@ -80,6 +86,8 @@ type loop struct {
 	pickers       map[string]*picker
 	lastButtonKey int
 	keyToken      string
+	desks         deskTracker
+	probes        probeTracker
 	inbox         chan sessionEvent
 	calls         chan func()
 	deletions     deletionTracker
@@ -108,6 +116,8 @@ func newLoop(options Options) *loop {
 		pickers:       map[string]*picker{},
 		lastButtonKey: 0,
 		keyToken:      rand.Text()[:keyTokenLength],
+		desks:         newDeskTracker(),
+		probes:        newProbeTracker(),
 		inbox:         make(chan sessionEvent, inboxSize),
 		calls:         make(chan func(), inboxSize),
 		deletions:     newDeletionTracker(),
@@ -132,11 +142,16 @@ func Run(ctx context.Context, options Options) error {
 
 	current.setCommands(ctx)
 	current.recoverSessions(ctx)
+	current.recoverDesks(ctx)
+	current.listDesks(ctx)
 	current.probeAllPaused()
 	current.deleteDue()
 
 	ticker := time.NewTicker(sweepPeriod)
 	defer ticker.Stop()
+
+	lister := time.NewTicker(listPeriod)
+	defer lister.Stop()
 
 	updates := make(chan []bot.Update)
 	fatal := make(chan error, 1)
@@ -153,9 +168,14 @@ func Run(ctx context.Context, options Options) error {
 			}
 		case event := <-current.inbox:
 			current.handleSessionEvent(event)
+		case event := <-options.DeskEvents:
+			current.handleDeskEvent(ctx, event)
 		case call := <-current.calls:
 			call()
+		case <-lister.C:
+			current.listDesks(ctx)
 		case <-ticker.C:
+			current.sweepDesks(ctx)
 			current.deleteDue()
 			current.probeNextPaused()
 		case err := <-fatal:
@@ -185,6 +205,9 @@ func (l *loop) openQueue() {
 		func(err error) { l.reportf("Cannot send a message: %v", err) },
 		func(chatID, threadID int64) {
 			l.post(func() { l.dropTopic(topicKey{chatID: chatID, threadID: threadID}) })
+		},
+		func(chatID int64) {
+			l.post(func() { l.dropChat(chatID) })
 		},
 	)
 }
@@ -227,6 +250,8 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	for _, live := range slices.Collect(maps.Values(l.live)) {
 		l.pauseSession(live)
 	}
+
+	l.releaseDesks()
 
 	close(l.quit)
 	l.forwarders.Wait()

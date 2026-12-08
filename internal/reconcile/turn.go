@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/overpas/tgc/internal/bot"
-	"github.com/overpas/tgc/internal/session/owned"
 )
 
 type turn struct {
@@ -28,13 +27,13 @@ func (t *turn) addText(text string) {
 	t.pendingText = text
 }
 
-func (t *turn) addStep(step owned.Step) {
+func (t *turn) addStep(tool, detail string) {
 	if t.pendingText != "" {
 		t.note = t.pendingText
 		t.pendingText = ""
 	}
 
-	t.steps = append(t.steps, bot.Step{Tool: step.Tool, Detail: step.Detail})
+	t.steps = append(t.steps, bot.Step{Tool: tool, Detail: detail})
 }
 
 func (t *turn) markup(state bot.ProgressState) string {

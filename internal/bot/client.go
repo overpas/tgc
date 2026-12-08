@@ -87,6 +87,7 @@ const (
 	retryUntilFatal
 	retryNoDuplicate
 	retryQueued
+	retryQueuedNoDuplicate
 )
 
 func retryFor(result attempt, policy retryPolicy) retryKind {
@@ -109,6 +110,12 @@ func retryFor(result attempt, policy retryPolicy) retryKind {
 		}
 	case retryQueued:
 		if result.retry == retryAfter {
+			return retryNone
+		}
+	case retryQueuedNoDuplicate:
+		var hidden *hiddenError
+
+		if result.retry == retryAfter || errors.As(result.err, &hidden) && hidden.timedOut {
 			return retryNone
 		}
 	case retryTransient:

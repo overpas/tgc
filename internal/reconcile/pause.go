@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"errors"
 	"os"
 	"slices"
 
@@ -28,11 +27,10 @@ type pauseTracker struct {
 	unconfirmed []pendingPause
 	probing     map[string]bool
 	probeNext   int
-	probePosted bool
 }
 
 func newPauseTracker() pauseTracker {
-	return pauseTracker{unconfirmed: nil, probing: map[string]bool{}, probeNext: 0, probePosted: false}
+	return pauseTracker{unconfirmed: nil, probing: map[string]bool{}, probeNext: 0}
 }
 
 func (l *loop) pauseSession(live *liveSession) {
@@ -59,7 +57,7 @@ func (l *loop) confirmPauses() {
 func (l *loop) recoverSessions(ctx context.Context) {
 	for index := range l.state.Sessions {
 		found := &l.state.Sessions[index]
-		if found.Status != store.StatusOpen {
+		if found.Status != store.StatusOpen || found.Desk {
 			continue
 		}
 
@@ -105,7 +103,7 @@ func (l *loop) probeNextPaused() {
 }
 
 func (l *loop) probeTopic(found store.Session) {
-	if l.pauses.probePosted || l.pauses.probing[found.ID] {
+	if l.probes.posted || l.pauses.probing[found.ID] {
 		return
 	}
 
@@ -124,16 +122,7 @@ func (l *loop) probeTopic(found store.Session) {
 func (l *loop) finishProbe(id string, chatID int64, err error) {
 	delete(l.pauses.probing, id)
 
-	switch {
-	case errors.Is(err, bot.ErrTopicGone):
-		l.forget(id)
-	case errors.Is(err, bot.ErrChatGone):
-		l.dropChat(chatID)
-	case errors.Is(err, bot.ErrProbePosted) && !l.pauses.probePosted:
-		l.pauses.probePosted = true
-
-		l.reportf("The probe of a paused topic posted a message: %v", err)
-	}
+	l.applyProbeResult(id, chatID, err)
 }
 
 func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
@@ -170,5 +159,5 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 	)
 
 	l.markRunning(paused.ID, resumed.ProcessID())
-	l.prompt(ctx, live, text)
+	l.prompt(live, text)
 }

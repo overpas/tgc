@@ -90,7 +90,7 @@ tgc hooks + mod loaded). Your account is used only to manage chats; the bot carr
 | Main chat (bot private chat) | tgc itself | your account links it | setup |
 | Forum group, one per project | a project (a folder in the desktop app's left pane) | your account | first session of the project |
 | General topic of the group | the project: `/new` here starts a session in it | Telegram | with the group |
-| Topic, one per session | a session | the bot | first real prompt of the session |
+| Topic, one per session | a session | the bot | `/new` for a session of tgc; for a desk session, as soon as it is live and has a conversation |
 
 Project of a session = the main worktree of the git repository that holds its `cwd`, else `cwd`
 itself. Why: the registry has only `cwd`, and this rule gives the folder that the desktop app shows
@@ -145,7 +145,7 @@ So: **one executable + one embedded mod**.
    bot doesn't route them back).
 2. **Messenger** — one bot for all chats. Accepts updates only from the owner's user id (learned
    from the user-account login, so no pairing step). Routes by (group, topic). Manages the topics:
-   create at a session's first real prompt, rename when the session's name changes, close when it
+   create when the Reconciler needs one, rename when the session's name changes, close when it
    ends, reopen on resume, delete after retention. Renders: assistant text (Markdown → Telegram HTML, chunked), one
    "activity" message per turn edited in place for tool calls, a fresh message for the final
    answer so the phone pings, diffs/long output as expandable quotes or files, permission
@@ -157,9 +157,14 @@ So: **one executable + one embedded mod**.
    same budget as messages (spike e).
 3. **Reconciler** — single loop comparing live sessions with existing groups and topics. Two
    keys: project path → group; session key (`hostSessionId` when present (desktop), else
-   `sessionId`) → (group, topic). Creates the project's group when its first session needs a
-   topic, and the topic lazily, only after a session's first real prompt; ignores `daemon-worker`
-   kinds and pre-warmed desktop processes, to avoid topic churn. On session end: close the topic;
+   `sessionId`) → (group, topic). Mirrors every live interactive session: a topic as soon as the
+   session has a conversation, also an idle session and one that runs when tgc starts, and the
+   project's group when its first session needs a topic. Why: a full mirror of the project folders
+   and sessions is the intent of tgc (owner decision 2026-12-09). Ignores the processes with no
+   conversation (pre-warmed desktop processes, a new session before its first prompt), whose topic
+   would have nothing to show, and `daemon-worker` kinds, background agents, `claude -p` runs and
+   the sessions of tgc. A first sync of many sessions goes through the group queue within the
+   limits of spike e. On session end: close the topic;
    delete it after a retention period. Groups stay while the project has topics. Resume of
    a known session reuses its old topic.
 4. **Session adapters** behind one interface (`Send`, `Interrupt`, `AnswerPermission`, event stream):
@@ -285,9 +290,10 @@ rendering) · `internal/reconcile` · `internal/session/{owned,attached}` · `in
 - M1: `/new` in Main → the project's group appears in the Community on the phone with a topic
   for the session → prompt → streamed reply →
   a Bash permission button approves → `/handoff` → `claude --resume <id>` continues at the desk.
-- M2: start `claude` in a terminal and a session in the desktop app → both topics appear in the
-  group of their project after the first prompt (a worktree session lands in the group of its
-  repository); desk-typed prompt shows as own bubble; phone prompt runs in the live session;
+- M2: with sessions open at the desk, start tgc → each live session that has a conversation gets
+  its topic at once; start `claude` in a terminal and a session in the desktop app → both topics
+  appear in the group of their project with the first prompt (a worktree session lands in the
+  group of its repository); desk-typed prompt shows as own bubble; phone prompt runs in the live session;
   permission answered from the phone; closing the session closes its topic.
 - Unit tests for the reconciler (fake provisioner/registry, project-path rule) and the Markdown→Telegram renderer;
   integration test against Telegram's test DC for provisioning.

@@ -49,7 +49,7 @@ Feature 1 leaves these out, so that one run can finish it. Each one is in a late
 
 | # | Feature | Intent | Needs |
 |---|---|---|---|
-| 7 | See desk sessions in Telegram | A session that the owner starts in the terminal or in the desktop app gets a topic after its first prompt, in the group of the project that the desktop app shows for it. A session in a worktree goes to the group of its repository. The topic shows the prompts as messages of the owner, and the replies and tool use of Claude. When the session ends, the topic closes. | 5 |
+| 7 | See desk sessions in Telegram | Telegram mirrors each live session at the desk, in the terminal or in the desktop app: each project with a live session has its group, and each session that has a conversation has its topic at once, also a session that runs when tgc starts. The group is the project that the desktop app shows for the session. A session in a worktree goes to the group of its repository. The topic shows the prompts as messages of the owner, and the replies and tool use of Claude. When the session ends, the topic closes. | 5 |
 | 8 | Prompt a desk session from the phone | A message in the topic of a desk session runs in that live session, as if the owner typed it at the desk. | 7 |
 | 9 | Approve for a desk session from the phone | A permission request of a desk session shows in its topic with buttons. The first answer wins, from the phone or from the desk. | 7 |
 
@@ -63,6 +63,7 @@ The order inside this stage is open.
 | 11 | Assistant in the Main chat | Free text in the Main chat goes to an assistant that can start, list and stop sessions. | 4 |
 | 12 | Isolated mode | A second Telegram account owns the Community and the groups, and the main account of the owner is only a member. | 4 |
 | 13 | Release build | A signed build that carries the app id of tgc, with a way to install and to update it. | 5 |
+| 14 | Clean prompts of desk sessions | Claude Code sends its own blocks for the model with the prompt of a desk session. The topic shows only the text that the owner typed: tgc removes the context blocks for the model and posts no message when no text stays. When a background task of the session ends, the topic shows one short service line with the result, such as completed or failed, and the name of the task, not as a message of the owner. | 7 |
 
 ## Assumptions
 

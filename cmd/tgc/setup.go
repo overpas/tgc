@@ -8,6 +8,7 @@ import (
 
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/secret"
+	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -46,6 +47,9 @@ func setup(ctx context.Context, term terminal) error {
 	}
 
 	err = signInAndProvision(ctx, term, dir, options)
+	if err == nil {
+		err = installHooks(home)
+	}
 
 	_ = lock.Release()
 
@@ -59,6 +63,20 @@ func setup(ctx context.Context, term terminal) error {
 	}
 
 	return finishSetup(term, dir)
+}
+
+func installHooks(home string) error {
+	program, err := executablePath()
+	if err != nil {
+		return err
+	}
+
+	err = attached.Install(home, program)
+	if err != nil {
+		return fmt.Errorf("add the hooks of tgc: %w", err)
+	}
+
+	return nil
 }
 
 func signInAndProvision(

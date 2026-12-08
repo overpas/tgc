@@ -251,8 +251,14 @@ func (f *fakeBotAPI) DeleteChat(chatID int) {
 }
 
 func (f *fakeBotAPI) Say(chatID, threadID, fromID int, text string) {
+	f.SayWithID(chatID, threadID, fromID, 1, text)
+}
+
+func (f *fakeBotAPI) SayWithID(chatID, threadID, fromID, messageID int, text string) {
 	message := map[string]any{
-		keyMessageID: 1, "from": map[string]any{"id": fromID}, "chat": map[string]any{"id": chatID},
+		keyMessageID: messageID,
+		"from":       map[string]any{"id": fromID},
+		"chat":       map[string]any{"id": chatID},
 	}
 	if text != "" {
 		message["text"] = text

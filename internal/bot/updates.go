@@ -9,6 +9,7 @@ import (
 )
 
 type Message struct {
+	ID       int64
 	ChatID   int64
 	ThreadID int64
 	Text     string
@@ -62,6 +63,7 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 
 		return Update{
 			Message: &Message{
+				ID:       message.Key("message_id").Int(),
 				ChatID:   message.Path("chat", "id").Int(),
 				ThreadID: message.Key("message_thread_id").Int(),
 				Text:     message.Key("text").Text(),

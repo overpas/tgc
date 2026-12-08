@@ -149,11 +149,20 @@ func (c clientAPI) History(
 	return nil, nil
 }
 
-func (c clientAPI) SendMessage(ctx context.Context, request *tg.MessagesSendMessageRequest) error {
-	_, err := c.client.MessagesSendMessage(ctx, request)
+func (c clientAPI) SendMessage(
+	ctx context.Context, request *tg.MessagesSendMessageRequest,
+) ([]tg.UpdateClass, error) {
+	updates, err := c.client.MessagesSendMessage(ctx, request)
 	if err != nil {
-		return fmt.Errorf("messages.sendMessage: %w", err)
+		return nil, fmt.Errorf("messages.sendMessage: %w", err)
 	}
 
-	return nil
+	switch value := updates.(type) {
+	case *tg.Updates:
+		return value.Updates, nil
+	case *tg.UpdatesCombined:
+		return value.Updates, nil
+	}
+
+	return nil, nil
 }

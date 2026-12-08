@@ -10,6 +10,7 @@ import (
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -25,6 +26,7 @@ const (
 const (
 	removalList = "tgc removes this from the Mac:\n" +
 		"- the start at login\n" +
+		"- the hooks of tgc in the Claude Code settings\n" +
 		"- the sign-in of tgc in Telegram\n" +
 		"- the sign-in and the bot token in the keychain\n" +
 		"- the folder of tgc with the state, the settings and the log\n"
@@ -42,10 +44,11 @@ type leftover struct {
 	signedIn bool
 	token    bool
 	agent    bool
+	hooks    bool
 }
 
 func (l leftover) none() bool {
-	return !l.state && !l.signedIn && !l.token && !l.agent
+	return !l.state && !l.signedIn && !l.token && !l.agent && !l.hooks
 }
 
 func uninstall(ctx context.Context, term terminal) error {
@@ -69,7 +72,7 @@ func uninstall(ctx context.Context, term terminal) error {
 		return fmt.Errorf("read the state: %w", err)
 	}
 
-	found, err := inventory(home, stateFound)
+	found, err := inventory(term, home, stateFound)
 	if err != nil {
 		return err
 	}
@@ -121,7 +124,7 @@ func uninstallAll(
 		}
 	}
 
-	return true, removeFromMac(home, dir)
+	return true, removeFromMac(term, home, dir)
 }
 
 func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
@@ -138,7 +141,7 @@ func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
 	return askDelete(term, items), true
 }
 
-func inventory(home string, stateFound bool) (leftover, error) {
+func inventory(term terminal, home string, stateFound bool) (leftover, error) {
 	signedIn, token, err := storedSecrets()
 	if err != nil {
 		return leftover{}, err
@@ -149,7 +152,14 @@ func inventory(home string, stateFound bool) (leftover, error) {
 		return leftover{}, fmt.Errorf("read the start at login: %w", err)
 	}
 
-	return leftover{state: stateFound, signedIn: signedIn, token: token, agent: agent}, nil
+	hooks, err := attached.HasOwn(home)
+	if err != nil {
+		_, _ = fmt.Fprintf(term.stderr, "Cannot read the Claude Code settings: %v\n", err)
+	}
+
+	return leftover{
+		state: stateFound, signedIn: signedIn, token: token, agent: agent, hooks: hooks,
+	}, nil
 }
 
 func telegramItems(state store.State) []telegramItem {
@@ -295,8 +305,13 @@ func listOf(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-func removeFromMac(home string, dir store.Dir) error {
-	err := deleteSecrets()
+func removeFromMac(term terminal, home string, dir store.Dir) error {
+	err := attached.Remove(home)
+	if err != nil {
+		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the hooks of tgc: %v\n", err)
+	}
+
+	err = deleteSecrets()
 	if err != nil {
 		return err
 	}

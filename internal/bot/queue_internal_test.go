@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -20,8 +22,11 @@ const (
 	textPermission = "permission"
 	textDecided    = "decided"
 	textClose      = "close the topic"
+	textReopen     = "reopen the topic"
+	textRename     = "rename the topic to "
 	textDelete     = "delete the topic"
 	textProbe      = "probe the topic"
+	textCreate     = "create the topic "
 	textTwo        = "two"
 	textProgress   = "progress"
 	textThreadGone = "Bad Request: message thread not found"
@@ -94,6 +99,30 @@ func (f *fakeSender) closeTopic(_ context.Context, chatID, threadID int64) error
 	return nil
 }
 
+func (f *fakeSender) reopenTopic(_ context.Context, chatID, threadID int64) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: threadID, messageID: 0, text: textReopen, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	return nil
+}
+
+func (f *fakeSender) renameTopic(_ context.Context, chatID, threadID int64, name string) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: threadID, messageID: 0, text: textRename + name, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	return nil
+}
+
 func (f *fakeSender) deleteTopic(_ context.Context, chatID, threadID int64) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -120,6 +149,27 @@ func (f *fakeSender) probeTopic(_ context.Context, chatID, threadID int64) error
 	})
 
 	return f.failures[index]
+}
+
+func (f *fakeSender) createTopic(_ context.Context, chatID int64, name string) (int64, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	index := len(f.calls)
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: 0, messageID: 0, text: textCreate + name, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	err := f.failures[index]
+	if err != nil {
+		return 0, err
+	}
+
+	f.nextID++
+
+	return 500 + f.nextID, nil
 }
 
 type updatingSender struct {
@@ -151,7 +201,7 @@ func TestQueueSendsAtMostTwentyCallsPerMinuteForEachChat(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	for range 25 {
 		_ = queue.enqueue(newItem(1, 0, []string{"a"}, levelMessage))
@@ -181,7 +231,7 @@ func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -213,7 +263,7 @@ func TestQueueKeepsOnlyTheLatestTextOfAProgressChange(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -232,7 +282,7 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -268,7 +318,7 @@ func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) 
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -297,7 +347,7 @@ func TestQueueKeepsAChangeAtProgressPriorityWhileTheFirstSendIsInFlight(t *testi
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
 	progress := NewProgress(1, 0, nil)
 	updating := &updatingSender{fakeSender: sent, during: nil}
-	queue := newSendQueue(updating, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(updating, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	updating.during = func() {
 		queue.Update(progress, textTwo, ProgressWorking, nil)
@@ -330,7 +380,7 @@ func TestQueueKeepsMessagePriorityForTheFirstSendThatTelegramLimitsWhileAChangeW
 	other := NewProgress(1, 0, nil)
 	other.messageID = 60
 	updating := &updatingSender{fakeSender: sent, during: nil}
-	queue := newSendQueue(updating, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(updating, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
 
 	updating.during = func() {
@@ -370,7 +420,9 @@ func TestQueueSendsTheLimitedFirstProgressSendBeforeAnAnswerThatCameDuringIt(t *
 			timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
 			progress := NewProgress(1, 0, nil)
 			updating := &updatingSender{fakeSender: sent, during: nil}
-			queue := newSendQueue(updating, timeSource, func(error) {}, func(int64, int64) {})
+			queue := newSendQueue(
+				updating, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {},
+			)
 			sent.failures[0] = &tooManyError{wait: 2 * time.Second}
 
 			updating.during = func() {
@@ -397,7 +449,7 @@ func TestQueueSendsAFinalStateAtOnceAndInPlaceOfAWaitingChange(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -417,7 +469,7 @@ func TestQueueSendsAProgressMessageOnceWithTheLatestTextWhileItWaits(t *testing.
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 
 	queue.chats[1] = &chatQueue{
@@ -441,7 +493,7 @@ func TestQueuePausesTheChatOnTooManyRequestsThenSendsTheHighestPriority(t *testi
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
 
 	progress := NewProgress(1, 0, nil)
@@ -472,7 +524,7 @@ func TestQueueStopsChangesOfAProgressMessageTelegramRefuses(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	sent.failures[0] = errRefused
 
 	progress := NewProgress(1, 0, nil)
@@ -494,7 +546,7 @@ func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -541,7 +593,7 @@ func TestQueueSendsAPermissionRequestBeforeAnAnswerThatWaitsForTheWindow(t *test
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	used := make([]time.Time, windowSize)
 	for index := range used {
@@ -586,7 +638,7 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true, Rows: nil,
@@ -620,7 +672,8 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 	var reported []error
 
 	queue := newSendQueue(
-		sent, timeSource, func(err error) { reported = append(reported, err) }, func(int64, int64) {},
+		sent, timeSource, func(err error) { reported = append(reported, err) },
+		func(int64, int64) {}, func(int64) {},
 	)
 
 	receipt, err := queue.Send(Outgoing{
@@ -648,7 +701,7 @@ func TestQueueClosesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	for range 21 {
 		_ = queue.enqueue(newItem(1, 7, []string{"a"}, levelMessage))
@@ -670,6 +723,32 @@ func TestQueueClosesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
 
 	if len(sent.calls) != 22 || sent.calls[21].text != textClose || sent.calls[20].text == textClose {
 		t.Fatalf("calls = %+v, want the close after the last message", sent.calls)
+	}
+}
+
+func TestQueueReopensAndRenamesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_ = queue.enqueue(newItem(1, 7, []string{"a"}, levelMessage))
+
+	reopenErr := queue.ReopenTopic(1, 7)
+	renameErr := queue.RenameTopic(1, 7, "New name", nil)
+
+	queue.process(t.Context())
+
+	texts := make([]string, 0, len(sent.calls))
+	for _, call := range sent.calls {
+		texts = append(texts, call.text)
+	}
+
+	want := []string{"a", textReopen, textRename + "New name"}
+
+	if reopenErr != nil || renameErr != nil || !slices.Equal(texts, want) {
+		t.Fatalf("calls = %q, %v, %v, want %q", texts, reopenErr, renameErr, want)
 	}
 }
 
@@ -696,7 +775,7 @@ func TestSendQueueCarriesThreadAndKeyboardOnTheWire(t *testing.T) {
 	defer server.Close()
 
 	client := New(server.URL, "123:tok", 7, nil)
-	queue := newSendQueue(client, systemClock{}, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(client, systemClock{}, func(error) {}, func(int64, int64) {}, func(int64) {})
 	rows := [][]Button{{{Text: "Allow", Data: "a:1"}, {Text: "Refuse", Data: "r:1"}}}
 
 	receipt, err := queue.Send(Outgoing{
@@ -757,7 +836,7 @@ func TestSendQueueSplitsLongTextAtLineBreakWithTheKeyboardOnTheLastPart(t *testi
 	defer server.Close()
 
 	client := New(server.URL, "123:tok", 7, nil)
-	queue := newSendQueue(client, systemClock{}, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(client, systemClock{}, func(error) {}, func(int64, int64) {}, func(int64) {})
 	first := strings.Repeat("a", 4000)
 	second := strings.Repeat("b", 3000)
 	rows := [][]Button{{{Text: "Allow", Data: "a:1"}}}
@@ -793,7 +872,7 @@ func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testin
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -829,7 +908,7 @@ func TestQueueCarriesButtonsOnEachWorkingChangeAndNoneOnTheFinalState(t *testing
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	rows := [][]Button{{{Text: "Stop", Data: "x:1:1"}}}
 
@@ -854,7 +933,7 @@ func TestNoteEditsTheLastPartWithTheNoteAndNoButtons(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: "**Plan** <b>", Markdown: true, Urgent: false, Rows: nil,
@@ -892,7 +971,7 @@ func TestNoteCutsALongLastPartSoThatItFitsWithTheNote(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false, Rows: nil,
@@ -933,7 +1012,7 @@ func TestNoteKeepsTheLastSentPartWhenAnEmptyFenceFollowsIt(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false, Rows: nil,
@@ -963,7 +1042,7 @@ func TestQueueDeletesTopicsBehindMessagesAndWaitsButNotBehindTheWindow(t *testin
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	queue.chats[1] = &chatQueue{
 		calls: nil, pausedUntil: timeSource.Now().Add(time.Second), lists: [levelCount][]*item{},
@@ -998,7 +1077,7 @@ func TestQueueKeepsTopicProbesOutsideTheWindowAndHoldsThemForATelegramWait(t *te
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
 
 	for thread := range int64(25) {
@@ -1026,7 +1105,7 @@ func TestQueueSendsAMessageBeforeTheProbesQueuedAheadOfIt(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	for thread := range int64(30) {
 		err := queue.ProbeTopic(1, 100+thread, func(error) {})
@@ -1056,7 +1135,7 @@ func TestQueueHoldsAProbeBehindAProgressChangeThatTheWindowHolds(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	progress := NewProgress(1, 0, nil)
 	progress.messageID = 50
 
@@ -1101,7 +1180,8 @@ func TestQueueReportsTheOutcomeOfATopicProbeToItsCallerOnly(t *testing.T) {
 	var reported []error
 
 	queue := newSendQueue(
-		sent, timeSource, func(err error) { reported = append(reported, err) }, func(int64, int64) {},
+		sent, timeSource, func(err error) { reported = append(reported, err) },
+		func(int64, int64) {}, func(int64) {},
 	)
 	sent.failures[0] = &apiError{code: 400, description: textThreadGone}
 	sent.failures[1] = &apiError{code: 400, description: "Bad Request: not enough rights"}
@@ -1133,7 +1213,8 @@ func TestQueueReportsAGoneTopicToTheCallerAndNotToTheErrorReport(t *testing.T) {
 	var reported []error
 
 	queue := newSendQueue(
-		sent, timeSource, func(err error) { reported = append(reported, err) }, func(int64, int64) {},
+		sent, timeSource, func(err error) { reported = append(reported, err) },
+		func(int64, int64) {}, func(int64) {},
 	)
 	sent.failures[0] = &apiError{code: 400, description: textThreadGone}
 	sent.failures[1] = &apiError{code: 400, description: "Bad Request: not enough rights"}
@@ -1162,7 +1243,7 @@ func TestQueueReportsTheMessageIDOfTheFirstProgressSend(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	var reported []int64
 
@@ -1184,7 +1265,7 @@ func TestQueueEditsAMessageByItsID(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	err := queue.EditMessage(1, 77, "Stopped")
 	if err != nil {
@@ -1212,6 +1293,7 @@ func TestQueueTellsWhenAMessageGoesToATopicThatIsGone(t *testing.T) {
 	queue := newSendQueue(
 		sent, timeSource, func(err error) { reported = append(reported, err) },
 		func(chatID, threadID int64) { gone = append(gone, [2]int64{chatID, threadID}) },
+		func(int64) {},
 	)
 	sent.failures[0] = &apiError{code: 400, description: textThreadGone}
 
@@ -1220,6 +1302,32 @@ func TestQueueTellsWhenAMessageGoesToATopicThatIsGone(t *testing.T) {
 
 	if len(gone) != 1 || gone[0] != [2]int64{5, 9} || len(reported) != 0 {
 		t.Fatalf("gone topics = %v and reports = %v, want the topic once and no report", gone, reported)
+	}
+}
+
+func TestQueueTellsWhenAMessageGoesToAChatThatIsGone(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+
+	var reported []error
+
+	var goneChats []int64
+
+	queue := newSendQueue(
+		sent, timeSource, func(err error) { reported = append(reported, err) }, func(int64, int64) {},
+		func(chatID int64) { goneChats = append(goneChats, chatID) },
+	)
+
+	sent.failures[0] = &apiError{code: 400, description: textChatGone}
+
+	_ = queue.enqueue(newItem(5, 9, []string{textMessage}, levelMessage))
+	queue.process(t.Context())
+
+	if len(goneChats) != 1 || goneChats[0] != 5 || len(reported) != 0 {
+		t.Fatalf("gone chats = %v and reports = %v, want the chat once and no report",
+			goneChats, reported)
 	}
 }
 
@@ -1232,7 +1340,8 @@ func TestQueueReportsAGoneChatToTheCallerOfADeletionOnly(t *testing.T) {
 	var reported []error
 
 	queue := newSendQueue(
-		sent, timeSource, func(err error) { reported = append(reported, err) }, func(int64, int64) {},
+		sent, timeSource, func(err error) { reported = append(reported, err) },
+		func(int64, int64) {}, func(int64) {},
 	)
 	sent.failures[0] = &apiError{code: 400, description: textChatGone}
 
@@ -1256,7 +1365,7 @@ func TestQueueSplitsALongMarkdownTextWithLinksAndKeepsEachLink(t *testing.T) {
 
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
-	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	lines := make([]string, 0, 200)
 	for index := range 200 {
@@ -1283,5 +1392,98 @@ func TestQueueSplitsALongMarkdownTextWithLinksAndKeepsEachLink(t *testing.T) {
 	if len(sent.calls) < 2 || links != 200 {
 		t.Fatalf("sent %d messages with %d links, want more than one message and all 200 links",
 			len(sent.calls), links)
+	}
+}
+
+func TestQueueCreatesTheTopicsInOrderAndWaitsOutATelegramWait(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+	sent.failures[5] = &tooManyError{wait: 35 * time.Second}
+
+	created := make([]int64, 0, 30)
+	failures := make([]error, 0)
+
+	for index := range 30 {
+		err := queue.CreateTopic(1, "topic "+strconv.Itoa(index), func(threadID int64, err error) {
+			created = append(created, threadID)
+
+			if err != nil {
+				failures = append(failures, err)
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	wait := queue.process(t.Context())
+	before := len(created)
+
+	timeSource.Advance(wait)
+	queue.process(t.Context())
+
+	texts := sent.texts()
+
+	if before != 5 || wait != 35*time.Second || len(created) != 30 || len(failures) != 0 ||
+		len(texts) != 31 || texts[5] != textCreate+"topic 5" || texts[6] != textCreate+"topic 5" ||
+		texts[30] != textCreate+"topic 29" || created[29] != 530 {
+		t.Fatalf(
+			"created %d then %d after the wait %v, failures %v, calls %q",
+			before, len(created), wait, failures, texts,
+		)
+	}
+}
+
+func TestQueueGivesTheErrorOfAFailedTopicCreationToItsCallerOnly(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{
+		mutex: sync.Mutex{}, calls: nil, failures: map[int]error{0: errRefused}, nextID: 0,
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	reported := 0
+	queue := newSendQueue(
+		sent, timeSource, func(error) { reported++ }, func(int64, int64) {}, func(int64) {},
+	)
+
+	var got error
+
+	err := queue.CreateTopic(1, "topic", func(_ int64, err error) { got = err })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	if !errors.Is(got, errRefused) || reported != 0 {
+		t.Fatalf("caller error = %v, reported = %d, want the error for the caller only", got, reported)
+	}
+}
+
+func TestQueueDoesNotSendAQueuedTopicCreationWhenItCloses(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	var got error
+
+	err := queue.CreateTopic(1, "topic", func(_ int64, err error) { got = err })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
+
+	queue.Close()
+	queue.flush(t.Context())
+
+	texts := sent.texts()
+	if !errors.Is(got, errQueueClosed) || len(texts) != 1 || texts[0] != textMessage {
+		t.Fatalf("sent %q, caller error %v, want the message only and errQueueClosed", texts, got)
 	}
 }

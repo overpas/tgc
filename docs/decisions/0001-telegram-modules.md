@@ -23,9 +23,11 @@ The bot calls go through a small client of tgc on the standard library.
   `rsc.io/qr` and the modules of later accepted records. Why: the program ships as one executable,
   and each module that it links is part of what the owner trusts. Source: user. Enforced by: the
   depguard allow list of the lint gate.
-- Only the account side uses MTProto; every message, edit and button goes through the Bot API.
-  Why: the bot carries all conversation, and the account never reads message content
-  (architecture plan, risks). Source: user. Enforced by: none.
+- Only the account side uses MTProto; every message, edit and button goes through the Bot API,
+  except the desk prompts that the account posts as the owner
+  ([0009](0009-desk-prompts-from-the-account.md)). Why: the bot carries all conversation, and the
+  account never reads message content (architecture plan, risks). Source: user. Enforced by:
+  none.
 
 ## Left to code
 

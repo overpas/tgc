@@ -109,7 +109,7 @@ func scanFolders(home string, excluded []string) ([]recent, error) {
 			continue
 		}
 
-		folder = repositoryOf(folder)
+		folder = RepositoryOf(folder)
 		if !isExcluded(folder, excluded) && info.ModTime().After(latest[folder]) {
 			latest[folder] = info.ModTime()
 		}
@@ -168,7 +168,7 @@ func sessionFolder(file string) string {
 	return ""
 }
 
-func repositoryOf(folder string) string {
+func RepositoryOf(folder string) string {
 	root, err := os.OpenRoot(folder)
 	if err != nil {
 		return removedWorktreeOwner(folder)
@@ -201,6 +201,10 @@ func removedWorktreeOwner(folder string) string {
 	}
 
 	return repository
+}
+
+func IsTemporary(folder string) bool {
+	return isExcluded(folder, temporaryFolders())
 }
 
 func isExcluded(folder string, excluded []string) bool {

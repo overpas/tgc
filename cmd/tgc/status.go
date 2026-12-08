@@ -65,6 +65,10 @@ func status(ctx context.Context, term terminal) error {
 		lines = append(lines, text)
 	}
 
+	if !deskOn(home) {
+		lines = append(lines, deskOffText)
+	}
+
 	lines = append(lines, "Log: "+background.LogPath(home))
 
 	for _, line := range lines {
