@@ -366,9 +366,10 @@ func (q *SendQueue) ReopenTopic(chatID, threadID int64) error {
 	return q.enqueue(queued)
 }
 
-func (q *SendQueue) RenameTopic(chatID, threadID int64, name string) error {
+func (q *SendQueue) RenameTopic(chatID, threadID int64, name string, done func(error)) error {
 	queued := newItem(chatID, threadID, []string{name}, levelMessage)
 	queued.kind = kindRenameTopic
+	queued.finished = done
 
 	return q.enqueue(queued)
 }
@@ -719,7 +720,8 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 
 	switch {
 	case done.kind == kindProbeTopic:
-	case done.finished != nil && (topicGone || errors.Is(err, ErrChatGone)):
+	case done.finished != nil && done.kind != kindRenameTopic &&
+		(topicGone || errors.Is(err, ErrChatGone)):
 	case errors.Is(err, ErrChatGone):
 		chatID, handler := done.chatID, q.chatGone
 

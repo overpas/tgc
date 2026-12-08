@@ -19,3 +19,11 @@ func (r record) title() string {
 
 	return strings.TrimSpace(r.Name)
 }
+
+func (r record) key() string {
+	if r.HostSessionID != "" {
+		return r.HostSessionID
+	}
+
+	return r.SessionID
+}

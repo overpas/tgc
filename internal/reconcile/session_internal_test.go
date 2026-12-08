@@ -125,3 +125,86 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		t.Fatal("the first rename request was not refused with a limit")
 	}
 }
+
+func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
+	t.Parallel()
+
+	var refused atomic.Bool
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusBadRequest, description: "Bad Request: TOPIC_CLOSED",
+		refuses: func(method string, _ map[string]any) bool {
+			if method != "editForumTopic" {
+				return false
+			}
+
+			refused.Store(true)
+
+			return true
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
+				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	live := &liveSession{
+		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
+		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		dropped: 0,
+	}
+
+	current.renameTopic(live, "Fix the build")
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for !refused.Load() && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if !refused.Load() {
+		t.Fatal("the rename request did not reach Telegram")
+	}
+
+	select {
+	case <-current.calls:
+		t.Fatal("the loop was told that a refused rename succeeded")
+	case <-time.After(300 * time.Millisecond):
+	}
+
+	found := current.record("a")
+	if found == nil || found.TopicName != newSessionTitle {
+		t.Fatalf("record = %+v, want the old name after a refused rename", found)
+	}
+}

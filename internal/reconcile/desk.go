@@ -164,12 +164,12 @@ func (l *loop) followProcess(desk *deskSession, processID int) {
 }
 
 func deskTitle(event attached.Event) string {
-	name := topicTitle(event.Name)
+	name := cleanTopicName(event.Name)
 	if name != "" {
 		return name
 	}
 
-	return strings.TrimSpace(topicName(event.Text))
+	return strings.TrimSpace(nameFromPrompt(event.Text))
 }
 
 func (l *loop) deskRecord(event attached.Event) *store.Session {
@@ -275,23 +275,14 @@ func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSessi
 }
 
 func (l *loop) renameDesk(desk *deskSession, title string) {
-	name := topicTitle(title)
+	name := cleanTopicName(title)
 
 	found := l.record(desk.key)
 	if name == "" || found == nil || name == found.TopicName {
 		return
 	}
 
-	err := l.sends.RenameTopic(desk.topic.chatID, desk.topic.threadID, name)
-	if err != nil {
-		l.reportf("Cannot rename the topic: %v", err)
-
-		return
-	}
-
-	found.TopicName = name
-
-	l.saveState()
+	l.setTopicName(desk.key, desk.topic, name)
 }
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {

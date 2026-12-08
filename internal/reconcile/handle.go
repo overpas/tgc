@@ -392,10 +392,6 @@ func (l *loop) prompt(live *liveSession, text string) {
 		live.named = true
 
 		l.renameTopic(live, text)
-
-		if l.live[live.key] != live {
-			return
-		}
 	}
 
 	if live.busy {
@@ -408,23 +404,31 @@ func (l *loop) prompt(live *liveSession, text string) {
 }
 
 func (l *loop) renameTopic(live *liveSession, text string) {
-	name := topicName(text)
+	name := nameFromPrompt(text)
 	if name == "" {
 		return
 	}
 
-	err := l.sends.RenameTopic(live.key.chatID, live.key.threadID, name)
+	l.setTopicName(live.id, live.key, name)
+}
+
+func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
+	err := l.sends.RenameTopic(topic.chatID, topic.threadID, name, func(err error) {
+		if err != nil {
+			return
+		}
+
+		l.post(func() {
+			found := l.record(sessionID)
+			if found != nil {
+				found.TopicName = name
+
+				l.saveState()
+			}
+		})
+	})
 	if err != nil {
 		l.reportf("Cannot rename the topic: %v", err)
-
-		return
-	}
-
-	found := l.record(live.id)
-	if found != nil {
-		found.TopicName = name
-
-		l.saveState()
 	}
 }
 
@@ -450,11 +454,11 @@ func truncate(text string, limit int) string {
 	return string(runes[:min(len(runes), limit)])
 }
 
-func topicName(text string) string {
+func nameFromPrompt(text string) string {
 	return truncate(strings.Join(strings.Fields(text), " "), topicNameLimit)
 }
 
-func topicTitle(text string) string {
+func cleanTopicName(text string) string {
 	return truncate(strings.Join(strings.Fields(text), " "), titleLimit)
 }
 

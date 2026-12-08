@@ -68,7 +68,7 @@ func (d *Driver) Alive(pid int, key string) bool {
 
 	found, ok := d.read(pid)
 
-	return ok && (found.SessionID == key || found.HostSessionID == key)
+	return ok && found.key() == key
 }
 
 func unwrap(data []byte) (envelope, wire.Node, bool) {
@@ -119,13 +119,8 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 		return dropped()
 	}
 
-	key := sessionID
-	if found.HostSessionID != "" {
-		key = found.HostSessionID
-	}
-
 	base := Event{
-		Kind: EventNone, Key: key, SessionID: sessionID, Folder: folder, Name: found.title(),
+		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
 		ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
 	}
 

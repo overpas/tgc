@@ -349,6 +349,13 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		return call.thread() == deskThread
 	})
 
+	select {
+	case call := <-current.calls:
+		call()
+	case <-time.After(5 * time.Second):
+		t.Fatal("the loop was not told that the rename succeeded")
+	}
+
 	found := current.record(deskKey)
 
 	if renamed.name() != betterName || found == nil || found.TopicName != betterName {

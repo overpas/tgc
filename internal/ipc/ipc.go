@@ -25,7 +25,7 @@ const (
 
 var (
 	ErrPathTooLong = errors.New("the socket path is too long for this system")
-	ErrQueueFull   = errors.New("the event queue is full")
+	errQueueFull   = errors.New("the event queue is full")
 )
 
 type Server struct {
@@ -67,7 +67,7 @@ func Listen(ctx context.Context, path string) (*Server, error) {
 func (s *Server) Serve(
 	handle func(data []byte), discardable func(data []byte) bool, report func(error),
 ) {
-	pending := newBacklog()
+	pending := newEventQueue()
 
 	var working sync.WaitGroup
 
@@ -103,26 +103,26 @@ func (s *Server) Serve(
 		}
 
 		if !pending.push(data, discardable) {
-			report(ErrQueueFull)
+			report(errQueueFull)
 		}
 	}
 }
 
-type backlog struct {
+type eventQueue struct {
 	mutex  sync.Mutex
 	ready  *sync.Cond
 	events [][]byte
 	closed bool
 }
 
-func newBacklog() *backlog {
-	waiting := &backlog{mutex: sync.Mutex{}, ready: nil, events: nil, closed: false}
+func newEventQueue() *eventQueue {
+	waiting := &eventQueue{mutex: sync.Mutex{}, ready: nil, events: nil, closed: false}
 	waiting.ready = sync.NewCond(&waiting.mutex)
 
 	return waiting
 }
 
-func (b *backlog) push(data []byte, discardable func(data []byte) bool) bool {
+func (b *eventQueue) push(data []byte, discardable func(data []byte) bool) bool {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 
@@ -137,7 +137,7 @@ func (b *backlog) push(data []byte, discardable func(data []byte) bool) bool {
 	return true
 }
 
-func (b *backlog) pop() ([]byte, bool) {
+func (b *eventQueue) pop() ([]byte, bool) {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 
@@ -156,7 +156,7 @@ func (b *backlog) pop() ([]byte, bool) {
 	return data, true
 }
 
-func (b *backlog) close() {
+func (b *eventQueue) close() {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 

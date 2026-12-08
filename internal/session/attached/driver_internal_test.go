@@ -532,10 +532,18 @@ func TestAliveNeedsALiveRecordThatNamesTheSession(t *testing.T) {
 
 	home := t.TempDir()
 	livePID := os.Getpid()
+	parentPID := os.Getppid()
 
 	root, err := os.OpenRoot(home)
 	if err == nil {
 		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(
+			".claude/sessions/"+strconv.Itoa(parentPID)+".json",
+			[]byte(`{"pid":1,"sessionId":"s3"}`), 0o600,
+		)
 	}
 
 	if err == nil {
@@ -557,7 +565,8 @@ func TestAliveNeedsALiveRecordThatNamesTheSession(t *testing.T) {
 		key  string
 		want bool
 	}{
-		{name: "session id", pid: livePID, key: "s1", want: true},
+		{name: "session id of a record with a desktop id", pid: livePID, key: "s1", want: false},
+		{name: "session id of a record without a desktop id", pid: parentPID, key: "s3", want: true},
 		{name: "desktop session id", pid: livePID, key: deskHostID, want: true},
 		{name: "another session", pid: livePID, key: "s2", want: false},
 		{name: "no record for the process", pid: livePID + 1, key: "s1", want: false},

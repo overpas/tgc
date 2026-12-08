@@ -421,7 +421,31 @@ func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 		}, func(reason error) { reported <- reason })
 	})
 
-	send := func(event string) { deliver(t, path, event) }
+	send := func(event string) {
+		var dialer net.Dialer
+
+		deadline := time.Now().Add(10 * time.Second)
+
+		for time.Now().Before(deadline) {
+			conn, dialErr := dialer.DialContext(t.Context(), "unix", path)
+			if dialErr != nil {
+				time.Sleep(time.Millisecond)
+
+				continue
+			}
+
+			_, writeErr := conn.Write([]byte(event))
+			_ = conn.Close()
+
+			if writeErr != nil {
+				t.Fatal(writeErr)
+			}
+
+			return
+		}
+
+		t.Fatalf("the event %q was not accepted by the socket", event)
+	}
 
 	send("first")
 	<-started
@@ -434,7 +458,7 @@ func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 
 	select {
 	case reason := <-reported:
-		if !errors.Is(reason, ErrQueueFull) {
+		if !errors.Is(reason, errQueueFull) {
 			t.Fatalf("report = %v, want the full queue", reason)
 		}
 	case <-time.After(5 * time.Second):
@@ -474,34 +498,6 @@ func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 		t.Fatalf("handled %d events, last %q, want the answer kept and the extra delta dropped",
 			len(got), got[len(got)-1])
 	}
-}
-
-func deliver(t *testing.T, path, event string) {
-	t.Helper()
-
-	var dialer net.Dialer
-
-	deadline := time.Now().Add(10 * time.Second)
-
-	for time.Now().Before(deadline) {
-		conn, err := dialer.DialContext(t.Context(), "unix", path)
-		if err != nil {
-			time.Sleep(time.Millisecond)
-
-			continue
-		}
-
-		_, err = conn.Write([]byte(event))
-		_ = conn.Close()
-
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return
-	}
-
-	t.Fatalf("the event %q was not accepted by the socket", event)
 }
 
 func TestAFullQueueOfImportantEventsStillAcceptsLaterEvents(t *testing.T) {
@@ -549,14 +545,40 @@ func TestAFullQueueOfImportantEventsStillAcceptsLaterEvents(t *testing.T) {
 		}, func(error) {})
 	})
 
-	deliver(t, path, "first")
+	send := func(event string) {
+		var dialer net.Dialer
+
+		deadline := time.Now().Add(10 * time.Second)
+
+		for time.Now().Before(deadline) {
+			conn, dialErr := dialer.DialContext(t.Context(), "unix", path)
+			if dialErr != nil {
+				time.Sleep(time.Millisecond)
+
+				continue
+			}
+
+			_, writeErr := conn.Write([]byte(event))
+			_ = conn.Close()
+
+			if writeErr != nil {
+				t.Fatal(writeErr)
+			}
+
+			return
+		}
+
+		t.Fatalf("the event %q was not accepted by the socket", event)
+	}
+
+	send("first")
 	<-started
 
 	for index := range 3 * queueSize {
-		deliver(t, path, "prompt "+strconv.Itoa(index))
+		send("prompt " + strconv.Itoa(index))
 	}
 
-	deliver(t, path, textAnswer)
+	send(textAnswer)
 	close(gate)
 
 	deadline := time.Now().Add(10 * time.Second)

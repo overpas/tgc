@@ -713,7 +713,7 @@ func TestQueueReopensAndRenamesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
 	_ = queue.enqueue(newItem(1, 7, []string{"a"}, levelMessage))
 
 	reopenErr := queue.ReopenTopic(1, 7)
-	renameErr := queue.RenameTopic(1, 7, "New name")
+	renameErr := queue.RenameTopic(1, 7, "New name", nil)
 
 	queue.process(t.Context())
 
