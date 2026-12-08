@@ -137,7 +137,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	l.renameDesk(desk, event.Name)
 
 	switch event.Kind {
-	case attached.EventNone:
+	case attached.EventNone, attached.EventFound:
 	case attached.EventPrompt:
 		l.deskPrompt(ctx, desk, event.Text)
 	case attached.EventStep:

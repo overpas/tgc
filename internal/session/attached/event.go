@@ -10,6 +10,7 @@ const (
 	EventWaiting
 	EventAnswer
 	EventEnd
+	EventFound
 )
 
 type Step struct {
@@ -26,4 +27,6 @@ type Event struct {
 	ProcessID int
 	Text      string
 	Step      Step
+	Busy      bool
+	Derived   string
 }

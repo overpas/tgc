@@ -2,14 +2,18 @@ package attached
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/overpas/tgc/internal/session/owned"
 )
 
 const (
+	deskTitle  = "Desk work"
+	anyCommand = "anything"
 	testPID    = 4242
 	testFolder = "/work/app"
 	deskHostID = "local_x"
@@ -151,7 +155,7 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 
 			if accepted && (got.Kind != test.wantKind || got.Text != test.wantText ||
 				got.Step != test.wantStep || got.Key != deskHostID || got.SessionID != "s1" ||
-				got.Folder != testFolder || got.Name != "Desk work" || got.ProcessID != testPID) {
+				got.Folder != testFolder || got.Name != deskTitle || got.ProcessID != testPID) {
 				t.Fatalf("Handle() = %+v, want kind %d", got, test.wantKind)
 			}
 		})
@@ -224,7 +228,7 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 		wantOK  bool
 	}{
 		{
-			name: "desktop record", record: deskRecord, command: "anything", wantKey: deskHostID,
+			name: "desktop record", record: deskRecord, command: anyCommand, wantKey: deskHostID,
 			wantOK: true,
 		},
 		{
@@ -341,7 +345,7 @@ func TestHandleNamesTheSessionByTheRecord(t *testing.T) {
 		record string
 		want   string
 	}{
-		{name: "name from the owner", record: deskRecord, want: "Desk work"},
+		{name: "name from the owner", record: deskRecord, want: deskTitle},
 		{
 			name: "derived name is not used",
 			record: `{"pid":4242,"sessionId":"s1","name":"Fix the bug","nameSource":"derived",` +
@@ -606,5 +610,182 @@ func TestDiscardableIsOnlyAStreamedPieceOfAMessage(t *testing.T) {
 
 	if Discardable([]byte("not json")) {
 		t.Error("Discardable() of invalid data = true, want false")
+	}
+}
+
+func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
+	t.Parallel()
+
+	livePID := os.Getpid()
+	project := testFolder
+	desktop := fmt.Sprintf(
+		`{"pid":%d,"sessionId":"s1","name":"Desk work","nameSource":"user","hostSessionId":"local_x",`+
+			`"cwd":%q,"kind":"interactive","status":"busy"}`, livePID, project,
+	)
+	derived := fmt.Sprintf(
+		`{"pid":%d,"sessionId":"s1","name":"made-up-1","nameSource":"derived",`+
+			`"hostSessionId":"local_x","cwd":%q,"kind":"interactive","status":"idle"}`,
+		livePID, project,
+	)
+	worker := strings.Replace(desktop, `"interactive"`, `"daemon-worker"`, 1)
+	terminal := fmt.Sprintf(
+		`{"pid":%d,"sessionId":"s1","name":"Term work","nameSource":"user",`+
+			`"cwd":%q,"kind":"interactive","status":"idle"}`, livePID, project,
+	)
+	goneRecord := strings.Replace(desktop, strconv.Itoa(livePID), "2147483646", 1)
+
+	tests := []struct {
+		name         string
+		fileName     string
+		record       string
+		conversation bool
+		command      string
+		wantListed   bool
+		wantTitle    string
+		wantDerived  string
+		wantBusy     bool
+		wantKey      string
+	}{
+		{
+			name: "desktop record with a conversation", fileName: strconv.Itoa(livePID) + ".json",
+			record: desktop, conversation: true, command: anyCommand, wantListed: true, wantKey: deskHostID,
+			wantTitle: deskTitle, wantDerived: "", wantBusy: true,
+		},
+		{
+			name: "derived name gives an empty title", fileName: strconv.Itoa(livePID) + ".json",
+			record: derived, conversation: true, command: anyCommand, wantListed: true, wantKey: deskHostID,
+			wantTitle: "", wantDerived: "made-up-1", wantBusy: false,
+		},
+		{
+			name: "no conversation file", fileName: strconv.Itoa(livePID) + ".json",
+			record: desktop, conversation: false, command: anyCommand, wantListed: false,
+			wantTitle: "", wantDerived: "", wantBusy: false, wantKey: "",
+		},
+		{
+			name: "other kind", fileName: strconv.Itoa(livePID) + ".json", record: worker,
+			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			wantDerived: "", wantBusy: false, wantKey: "",
+		},
+		{
+			name: "process gone", fileName: "2147483646.json", record: goneRecord,
+			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			wantDerived: "", wantBusy: false, wantKey: "",
+		},
+		{
+			name: "invalid json", fileName: strconv.Itoa(livePID) + ".json", record: "{",
+			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			wantDerived: "", wantBusy: false, wantKey: "",
+		},
+		{
+			name: "terminal one-shot run", fileName: strconv.Itoa(livePID) + ".json",
+			record: terminal, conversation: true, command: "claude -p fix", wantListed: false,
+			wantTitle: "", wantDerived: "", wantBusy: false, wantKey: "",
+		},
+		{
+			name: "terminal session", fileName: strconv.Itoa(livePID) + ".json",
+			record: terminal, conversation: true, command: termCommand, wantListed: true, wantKey: "s1",
+			wantTitle: "Term work", wantDerived: "", wantBusy: false,
+		},
+		{
+			name: "file name is not a pid", fileName: "notes.json", record: desktop,
+			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			wantDerived: "", wantBusy: false, wantKey: "",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/sessions/"+test.fileName, []byte(test.record), 0o600)
+			}
+
+			folder := ".claude/projects/" + conversationFolder(project)
+
+			if err == nil && test.conversation {
+				err = root.MkdirAll(folder, 0o750)
+			}
+
+			if err == nil && test.conversation {
+				err = root.WriteFile(folder+"/s1.jsonl", []byte("{}"), 0o600)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			driver := New(home)
+			driver.lookup = func(context.Context, int) (owned.Process, bool) {
+				return owned.Process{Parent: 0, CommandLine: test.command}, true
+			}
+
+			got := driver.Sessions(context.Background())
+
+			if !test.wantListed {
+				if len(got) != 0 {
+					t.Fatalf("Sessions() = %+v, want none", got)
+				}
+
+				return
+			}
+
+			if len(got) != 1 || got[0].Kind != EventFound || got[0].Key != test.wantKey ||
+				got[0].SessionID != "s1" || got[0].Folder != project || got[0].ProcessID != livePID ||
+				got[0].Name != test.wantTitle || got[0].Derived != test.wantDerived ||
+				got[0].Busy != test.wantBusy {
+				t.Fatalf("Sessions() = %+v, want one found session", got)
+			}
+		})
+	}
+}
+
+func TestSessionsSkipsASessionInATemporaryFolder(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	cwd := t.TempDir()
+	record := fmt.Sprintf(
+		`{"pid":%d,"sessionId":"s1","name":"Desk work","nameSource":"user",`+
+			`"hostSessionId":"local_x","cwd":%q,"kind":"interactive","status":"idle"}`,
+		os.Getpid(), cwd,
+	)
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(
+			".claude/sessions/"+strconv.Itoa(os.Getpid())+".json", []byte(record), 0o600,
+		)
+	}
+
+	folder := ".claude/projects/" + conversationFolder(cwd)
+
+	if err == nil {
+		err = root.MkdirAll(folder, 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(folder+"/s1.jsonl", []byte("{}"), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := New(home).Sessions(context.Background())
+
+	if len(got) != 0 {
+		t.Fatalf("Sessions() = %+v, want none for a temporary folder", got)
 	}
 }

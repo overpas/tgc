@@ -121,7 +121,7 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 
 	base := Event{
 		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
-		ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
+		ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""}, Busy: false, Derived: "",
 	}
 
 	event, accepted := d.translate(name, payload, cwd, found, base)
