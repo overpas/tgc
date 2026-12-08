@@ -71,6 +71,10 @@ func (d *deskTracker) unlist(key string) {
 	d.unlisted[key] = true
 }
 
+func (d *deskTracker) relist(key string) {
+	delete(d.unlisted, key)
+}
+
 func (d *deskTracker) listed(key string) bool {
 	return !d.unlisted[key]
 }
@@ -336,14 +340,6 @@ func (l *loop) failFound(
 	l.finishStart(ctx, fromFirstPrompt(later))
 }
 
-func (l *loop) replaceGroup(folder string, goneChat int64) {
-	l.dropChat(goneChat)
-
-	if provision.BotChatID(l.state.Projects[folder].Group.ChannelID) == goneChat {
-		delete(l.state.Projects, folder)
-	}
-}
-
 func (l *loop) topicMade(
 	ctx context.Context, event attached.Event, chatID, threadID int64, err error, retried bool,
 ) {
@@ -407,7 +403,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 	})
 	l.saveState()
 
-	delete(l.desks.unlisted, event.Key)
+	l.desks.relist(event.Key)
 
 	desk := newDeskSession(*l.record(event.Key))
 	desk.busy = event.Busy
@@ -566,10 +562,10 @@ func (l *loop) endDesk(desk *deskSession) {
 	l.closeTopic(desk.topic.chatID, desk.topic.threadID)
 }
 
-func (l *loop) sweepDesks() {
+func (l *loop) sweepDesks(ctx context.Context) {
 	for _, desk := range slices.Collect(maps.Values(l.desks.sessions)) {
 		found := l.record(desk.key)
-		if found != nil && found.ProcessID != 0 && !l.options.DeskAlive(found.ProcessID, found.ID) {
+		if found != nil && found.ProcessID != 0 && !l.options.DeskAlive(ctx, found.ProcessID, found.ID) {
 			l.endDesk(desk)
 		}
 	}
@@ -581,7 +577,7 @@ func (l *loop) releaseDesks() {
 	}
 }
 
-func (l *loop) recoverDesks() {
+func (l *loop) recoverDesks(ctx context.Context) {
 	for _, found := range slices.Clone(l.state.Sessions) {
 		if !found.Desk || found.Status != store.StatusOpen {
 			continue
@@ -599,7 +595,7 @@ func (l *loop) recoverDesks() {
 		desk := newDeskSession(found)
 		l.desks.sessions[found.ID] = desk
 
-		if found.ProcessID != 0 && !l.options.DeskAlive(found.ProcessID, found.ID) {
+		if found.ProcessID != 0 && !l.options.DeskAlive(ctx, found.ProcessID, found.ID) {
 			l.endDesk(desk)
 		}
 	}

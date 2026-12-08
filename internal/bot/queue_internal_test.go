@@ -1462,3 +1462,28 @@ func TestQueueGivesTheErrorOfAFailedTopicCreationToItsCallerOnly(t *testing.T) {
 		t.Fatalf("caller error = %v, reported = %d, want the error for the caller only", got, reported)
 	}
 }
+
+func TestQueueDoesNotSendAQueuedTopicCreationWhenItCloses(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	var got error
+
+	err := queue.CreateTopic(1, "topic", func(_ int64, err error) { got = err })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
+
+	queue.Close()
+	queue.flush(t.Context())
+
+	texts := sent.texts()
+	if !errors.Is(got, errQueueClosed) || len(texts) != 1 || texts[0] != textMessage {
+		t.Fatalf("sent %q, caller error %v, want the message only and errQueueClosed", texts, got)
+	}
+}

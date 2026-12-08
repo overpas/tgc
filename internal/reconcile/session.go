@@ -120,9 +120,7 @@ func (l *loop) newTopic(ctx context.Context, folder, name string) (int64, int64,
 	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, name)
 
 	if errors.Is(err, bot.ErrChatGone) {
-		l.dropChat(chatID)
-
-		delete(l.state.Projects, folder)
+		l.replaceGroup(folder, chatID)
 
 		chatID, err = l.groupFor(ctx, folder)
 		if err != nil {
@@ -137,6 +135,14 @@ func (l *loop) newTopic(ctx context.Context, folder, name string) (int64, int64,
 	}
 
 	return chatID, threadID, nil
+}
+
+func (l *loop) replaceGroup(folder string, goneChat int64) {
+	l.dropChat(goneChat)
+
+	if provision.BotChatID(l.state.Projects[folder].Group.ChannelID) == goneChat {
+		delete(l.state.Projects, folder)
+	}
 }
 
 func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {

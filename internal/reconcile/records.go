@@ -35,9 +35,9 @@ func (l *loop) saveState() {
 	}
 }
 
-func (l *loop) forget(sessionID string) {
+func (l *loop) forget(id string) {
 	l.state.Sessions = slices.DeleteFunc(l.state.Sessions, func(other store.Session) bool {
-		return other.ID == sessionID
+		return other.ID == id
 	})
 
 	l.saveState()

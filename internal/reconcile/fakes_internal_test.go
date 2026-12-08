@@ -235,3 +235,5 @@ func (r refusingTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) 
 
 	r.fakeTelegram.ServeHTTP(res, req)
 }
+
+func deskAlways(context.Context, int, string) bool { return true }

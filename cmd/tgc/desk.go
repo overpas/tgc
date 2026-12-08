@@ -17,7 +17,7 @@ const (
 
 type deskLink struct {
 	events   <-chan attached.Event
-	alive    func(pid int, key string) bool
+	alive    func(ctx context.Context, pid int, key string) bool
 	sessions func(ctx context.Context) []attached.Event
 	stop     func()
 }

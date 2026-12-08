@@ -61,7 +61,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -191,7 +191,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -290,7 +290,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -385,7 +385,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -465,7 +465,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -556,7 +556,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -644,7 +644,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -707,7 +707,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -819,7 +819,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -922,7 +922,8 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return alive },
+		Out: io.Discard, DeskEvents: nil,
+		DeskAlive:    func(context.Context, int, string) bool { return alive },
 		DeskSessions: nil,
 	})
 
@@ -954,13 +955,13 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		}
 	}
 
-	current.sweepDesks()
+	current.sweepDesks(t.Context())
 
 	stayed := len(fake.all("closeForumTopic"))
 
 	alive = false
 
-	current.sweepDesks()
+	current.sweepDesks(t.Context())
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), deskEndText)
@@ -1000,7 +1001,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1087,7 +1088,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1109,15 +1110,6 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 		Kind: attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "continue", Step: attached.Step{Tool: "", Detail: ""},
 	})
-
-	for len(current.desks.starts) > 0 {
-		select {
-		case call := <-current.calls:
-			call()
-		case <-time.After(waitForFinish):
-			t.Fatal("the topic was never made")
-		}
-	}
 
 	for len(current.desks.starts) > 0 {
 		select {
@@ -1167,7 +1159,7 @@ func TestDeskEventOfALiveSessionOfTgcIsDropped(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1195,15 +1187,6 @@ func TestDeskEventOfALiveSessionOfTgcIsDropped(t *testing.T) {
 		Kind: attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "hello", Step: attached.Step{Tool: "", Detail: ""},
 	})
-
-	for len(current.desks.starts) > 0 {
-		select {
-		case call := <-current.calls:
-			call()
-		case <-time.After(waitForFinish):
-			t.Fatal("the topic was never made")
-		}
-	}
 
 	if len(fake.all(methodCreateTopic)) != 0 || len(account.posted()) != 0 ||
 		len(current.desks.sessions) != 0 {
@@ -1237,7 +1220,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1342,7 +1325,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
-		DeskAlive: func(pid int, _ string) bool { return pid == livePID },
+		DeskAlive: func(_ context.Context, pid int, _ string) bool { return pid == livePID },
 	})
 
 	current.openQueue()
@@ -1359,7 +1342,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 	})
 
 	current.recoverSessions(t.Context())
-	current.recoverDesks()
+	current.recoverDesks(t.Context())
 	current.sends.Close()
 
 	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
@@ -1420,7 +1403,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1505,7 +1488,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1612,7 +1595,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1697,7 +1680,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1780,7 +1763,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1832,15 +1815,6 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "one more", Step: attached.Step{Tool: "", Detail: ""},
 	})
-
-	for len(current.desks.starts) > 0 {
-		select {
-		case call := <-current.calls:
-			call()
-		case <-time.After(waitForFinish):
-			t.Fatal("the topic was never made")
-		}
-	}
 
 	for len(current.desks.starts) > 0 {
 		select {

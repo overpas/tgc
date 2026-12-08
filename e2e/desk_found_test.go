@@ -14,12 +14,31 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/overpas/tgc/internal/session/owned"
 )
 
 const (
 	idleDeskName = "Idle desk"
 	followedLine = "Followed from now. The earlier work is at the desk."
+	listWait     = 6 * time.Second
 )
+
+func processStart(t *testing.T, pid string) string {
+	t.Helper()
+
+	number, err := strconv.Atoi(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	process, seen := owned.ProcessOf(t.Context(), number)
+	if !seen {
+		t.Fatal("cannot read the start of the test process")
+	}
+
+	return process.Started
+}
 
 func TestDeskSessionThatRunsAtStartGetsItsTopicWithTheFollowedNoteAndKeepsIt(t *testing.T) {
 	t.Parallel()
@@ -62,7 +81,7 @@ func TestDeskSessionThatRunsAtStartGetsItsTopicWithTheFollowedNoteAndKeepsIt(t *
 			".claude/sessions/"+pid+".json",
 			[]byte(`{"pid":`+pid+`,"sessionId":"s1","cwd":"`+project+`","kind":"interactive",`+
 				`"entrypoint":"claude-desktop","name":"`+idleDeskName+`","nameSource":"user",`+
-				`"hostSessionId":"local_y","status":"idle"}`), 0o600,
+				`"hostSessionId":"local_y","status":"idle","procStart":"`+processStart(t, pid)+`"}`), 0o600,
 		),
 		root.WriteFile(".claude/projects/"+folder+"/s1.jsonl", []byte("{}\n"), 0o600),
 		root.WriteFile(
@@ -207,7 +226,7 @@ func TestDeskSessionThatRunsAtStartGetsNoTopicWhenTheHooksAreMissing(t *testing.
 			".claude/sessions/"+pid+".json",
 			[]byte(`{"pid":`+pid+`,"sessionId":"s1","cwd":"`+project+`","kind":"interactive",`+
 				`"entrypoint":"claude-desktop","name":"`+idleDeskName+`","nameSource":"user",`+
-				`"hostSessionId":"local_y","status":"idle"}`), 0o600,
+				`"hostSessionId":"local_y","status":"idle","procStart":"`+processStart(t, pid)+`"}`), 0o600,
 		),
 		root.WriteFile(".claude/projects/"+folder+"/s1.jsonl", []byte("{}\n"), 0o600),
 	)
@@ -266,7 +285,9 @@ func TestDeskSessionThatRunsAtStartGetsNoTopicWhenTheHooksAreMissing(t *testing.
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	time.Sleep(time.Second)
+	bot.WaitCall(t, "setMyCommands", func(fakeCall) bool { return true })
+
+	time.Sleep(listWait)
 
 	if !strings.Contains(started, deskOffLine) || len(bot.Calls("createForumTopic")) != 0 {
 		t.Fatalf(

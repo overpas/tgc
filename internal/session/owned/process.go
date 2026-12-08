@@ -3,6 +3,7 @@ package owned
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -12,7 +13,8 @@ import (
 
 const (
 	processWait = 2 * time.Second
-	argsField   = 2
+	startField  = 2
+	argsField   = 7
 )
 
 func ProcessAlive(pid int) bool {
@@ -27,6 +29,7 @@ func ProcessAlive(pid int) bool {
 
 type Process struct {
 	Parent      int
+	Started     string
 	CommandLine string
 }
 
@@ -36,7 +39,11 @@ func ProcessOf(ctx context.Context, pid int) (Process, bool) {
 	waitCtx, cancel := context.WithTimeout(ctx, processWait)
 	defer cancel()
 
-	out, err := exec.CommandContext(waitCtx, "ps", "-ax", "-o", "pid=,ppid=,args=").Output()
+	command := exec.CommandContext(waitCtx, "ps", "-ax", "-o", "pid=,ppid=,lstart=,args=")
+
+	command.Env = append(os.Environ(), "TZ=UTC", "LC_ALL=C")
+
+	out, err := command.Output()
 	if err != nil {
 		return none, false
 	}
@@ -52,27 +59,12 @@ func ProcessOf(ctx context.Context, pid int) (Process, bool) {
 			return none, false
 		}
 
-		return Process{Parent: parentPID, CommandLine: strings.Join(fields[argsField:], " ")}, true
+		return Process{
+			Parent:      parentPID,
+			Started:     strings.Join(fields[startField:argsField], " "),
+			CommandLine: strings.Join(fields[argsField:], " "),
+		}, true
 	}
 
 	return none, false
-}
-
-func ProcessStart(ctx context.Context, pid int) (string, bool) {
-	waitCtx, cancel := context.WithTimeout(ctx, processWait)
-	defer cancel()
-
-	out, err := exec.CommandContext(waitCtx, "ps", "-ax", "-o", "pid=,lstart=").Output()
-	if err != nil {
-		return "", false
-	}
-
-	for line := range strings.SplitSeq(string(out), "\n") {
-		fields := strings.Fields(line)
-		if len(fields) > 1 && fields[0] == strconv.Itoa(pid) {
-			return strings.Join(fields[1:], " "), true
-		}
-	}
-
-	return "", false
 }

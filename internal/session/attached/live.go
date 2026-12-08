@@ -36,7 +36,7 @@ func (d *Driver) Sessions(ctx context.Context) []Event {
 func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 	live, ok := d.read(pid)
 	if !ok || live.Kind != interactiveKind || live.SessionID == "" || live.Cwd == "" ||
-		!owned.ProcessAlive(pid) || reusedPID(ctx, live, pid) {
+		!d.running(ctx, live, pid) {
 		return dropped()
 	}
 
@@ -50,26 +50,27 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		return dropped()
 	}
 
-	placeholder := ""
-	if live.title() == "" {
-		placeholder = strings.TrimSpace(live.Name)
-	}
-
 	return Event{
 		Kind: EventFound, Key: live.key(), SessionID: live.SessionID, Folder: folder,
 		Name: live.title(), ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
-		Busy: live.Status == busyStatus, PlaceholderName: placeholder,
+		Busy: live.Status == busyStatus, PlaceholderName: live.placeholderName(),
 	}, true
 }
 
-func reusedPID(ctx context.Context, live record, pid int) bool {
-	if live.ProcStart == "" {
+func (d *Driver) running(ctx context.Context, live record, pid int) bool {
+	if !owned.ProcessAlive(pid) {
 		return false
 	}
 
-	start, known := owned.ProcessStart(ctx, pid)
+	if live.ProcStart == "" {
+		return true
+	}
 
-	return known && strings.Join(strings.Fields(live.ProcStart), " ") != start
+	process, seen := d.lookup(ctx, pid)
+
+	recorded := strings.Join(strings.Fields(live.ProcStart), " ")
+
+	return !seen || process.Started == "" || process.Started == recorded
 }
 
 func (d *Driver) hasConversation(live record) bool {

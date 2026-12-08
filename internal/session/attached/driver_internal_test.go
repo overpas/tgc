@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/overpas/tgc/internal/session/owned"
 )
@@ -295,7 +296,7 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 
 			driver := New(home)
 			driver.lookup = func(context.Context, int) (owned.Process, bool) {
-				return owned.Process{Parent: 0, CommandLine: test.command}, true
+				return owned.Process{Parent: 0, Started: "", CommandLine: test.command}, true
 			}
 
 			got, ok := driver.Handle(context.Background(), wrapped)
@@ -328,7 +329,7 @@ func TestHandleDropsATerminalSessionWhoseCommandLineCannotBeRead(t *testing.T) {
 
 	driver := New(home)
 	driver.lookup = func(context.Context, int) (owned.Process, bool) {
-		return owned.Process{Parent: 0, CommandLine: ""}, false
+		return owned.Process{Parent: 0, Started: "", CommandLine: ""}, false
 	}
 
 	_, ok := driver.Handle(context.Background(), wrapped)
@@ -419,10 +420,10 @@ func TestHandleFindsTheRecordOneParentUp(t *testing.T) {
 	driver := New(home)
 	driver.lookup = func(_ context.Context, pid int) (owned.Process, bool) {
 		if pid == 7000 {
-			return owned.Process{Parent: testPID, CommandLine: "hook"}, true
+			return owned.Process{Parent: testPID, Started: "", CommandLine: "hook"}, true
 		}
 
-		return owned.Process{Parent: 0, CommandLine: ""}, false
+		return owned.Process{Parent: 0, Started: "", CommandLine: ""}, false
 	}
 
 	got, ok := driver.Handle(context.Background(), wrapped)
@@ -437,7 +438,7 @@ func TestHandleDropsAPayloadWithNoRecord(t *testing.T) {
 
 	driver := New(t.TempDir())
 	driver.lookup = func(context.Context, int) (owned.Process, bool) {
-		return owned.Process{Parent: 0, CommandLine: ""}, false
+		return owned.Process{Parent: 0, Started: "", CommandLine: ""}, false
 	}
 
 	wrapped, wrapErr := Wrap(testPID, []byte(stopPayload))
@@ -517,7 +518,7 @@ func TestHandleReadsTheProcessTableOncePerProcess(t *testing.T) {
 	driver.lookup = func(context.Context, int) (owned.Process, bool) {
 		calls++
 
-		return owned.Process{Parent: 0, CommandLine: termCommand}, true
+		return owned.Process{Parent: 0, Started: "", CommandLine: termCommand}, true
 	}
 
 	for range 3 {
@@ -578,10 +579,103 @@ func TestAliveNeedsALiveRecordThatNamesTheSession(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		got := driver.Alive(test.pid, test.key)
+		got := driver.Alive(t.Context(), test.pid, test.key)
 		if got != test.want {
 			t.Fatalf("%s: Alive() = %v, want %v", test.name, got, test.want)
 		}
+	}
+}
+
+func TestAliveDropsARecordWhoseProcessIdBelongsToAnotherProcess(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	livePID := os.Getpid()
+	record := `{"pid":1,"sessionId":"s1","hostSessionId":"local_x",` +
+		`"procStart":"Tue Dec  8 14:23:01 2026"}`
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/sessions/"+strconv.Itoa(livePID)+".json", []byte(record), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name    string
+		started string
+		want    bool
+	}{
+		{name: "same start in another spacing", started: "Tue Dec 8 14:23:01 2026", want: true},
+		{name: "another start", started: "Wed Dec 9 09:00:00 2026", want: false},
+		{name: "start that ps cannot give", started: "", want: true},
+	}
+
+	for _, test := range tests {
+		driver := New(home)
+		driver.lookup = func(context.Context, int) (owned.Process, bool) {
+			return owned.Process{Parent: 0, Started: test.started, CommandLine: anyCommand}, true
+		}
+
+		got := driver.Alive(t.Context(), livePID, deskHostID)
+		if got != test.want {
+			t.Fatalf("%s: Alive() = %v, want %v", test.name, got, test.want)
+		}
+	}
+}
+
+func TestSessionsListsARecordWithTheProcessStartThatClaudeCodeWrites(t *testing.T) {
+	t.Setenv("TZ", "Asia/Tokyo")
+
+	livePID := os.Getpid()
+
+	process, seen := owned.ProcessOf(t.Context(), livePID)
+	if !seen {
+		t.Fatal("cannot read the test process")
+	}
+
+	started, err := time.Parse(time.ANSIC, process.Started)
+	if err != nil || started.After(time.Now()) || time.Since(started) > time.Hour {
+		t.Fatalf("start %q (%v) is not a UTC time of the last hour", process.Started, err)
+	}
+
+	home := t.TempDir()
+	record := fmt.Sprintf(
+		`{"pid":%d,"sessionId":"s1","name":"Desk work","nameSource":"user","hostSessionId":"local_x",`+
+			`"cwd":%q,"kind":"interactive","status":"idle","procStart":%q}`,
+		livePID, testFolder, started.Format("Mon Jan _2 15:04:05 2006"),
+	)
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/sessions/"+strconv.Itoa(livePID)+".json", []byte(record), 0o600)
+	}
+
+	if err == nil {
+		err = root.MkdirAll(".claude/projects/-work-app", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/projects/-work-app/s1.jsonl", []byte("{}"), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := New(home).Sessions(t.Context())
+	if len(got) != 1 || got[0].Key != deskHostID {
+		t.Fatalf("Sessions() = %+v, want the session of the test process", got)
 	}
 }
 
@@ -634,8 +728,8 @@ func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
 			`"cwd":%q,"kind":"interactive","status":"idle"}`, livePID, project,
 	)
 	goneRecord := strings.Replace(desktop, strconv.Itoa(livePID), "2147483646", 1)
-	reusedRecord := strings.Replace(
-		desktop, `"kind"`, `"procStart":"Mon Jan  1 00:00:00 2001","kind"`, 1,
+	started := strings.Replace(
+		desktop, `"kind"`, `"procStart":"Tue Dec  8 14:23:01 2026","kind"`, 1,
 	)
 
 	tests := []struct {
@@ -644,6 +738,7 @@ func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
 		record          string
 		conversation    bool
 		command         string
+		started         string
 		wantListed      bool
 		wantTitle       string
 		wantPlaceholder string
@@ -652,52 +747,65 @@ func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
 	}{
 		{
 			name: "desktop record with a conversation", fileName: strconv.Itoa(livePID) + ".json",
-			record: desktop, conversation: true, command: anyCommand, wantListed: true, wantKey: deskHostID,
+			record: desktop, conversation: true, command: anyCommand, started: "", wantListed: true,
+			wantKey:   deskHostID,
 			wantTitle: deskTitle, wantPlaceholder: "", wantBusy: true,
 		},
 		{
 			name: "derived name gives an empty title", fileName: strconv.Itoa(livePID) + ".json",
-			record: derived, conversation: true, command: anyCommand, wantListed: true, wantKey: deskHostID,
+			record: derived, conversation: true, command: anyCommand, started: "", wantListed: true,
+			wantKey:   deskHostID,
 			wantTitle: "", wantPlaceholder: "made-up-1", wantBusy: false,
 		},
 		{
 			name: "no conversation file", fileName: strconv.Itoa(livePID) + ".json",
-			record: desktop, conversation: false, command: anyCommand, wantListed: false,
+			record: desktop, conversation: false, command: anyCommand, started: "", wantListed: false,
 			wantTitle: "", wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "other kind", fileName: strconv.Itoa(livePID) + ".json", record: worker,
-			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			conversation: true, command: anyCommand, started: "", wantListed: false, wantTitle: "",
 			wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "process gone", fileName: "2147483646.json", record: goneRecord,
-			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			conversation: true, command: anyCommand, started: "", wantListed: false, wantTitle: "",
 			wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "pid now belongs to another process", fileName: strconv.Itoa(livePID) + ".json",
-			record: reusedRecord, conversation: true, command: anyCommand, wantListed: false,
-			wantTitle: "", wantPlaceholder: "", wantBusy: false, wantKey: "",
+			record: started, conversation: true, command: anyCommand, started: "Wed Dec 9 09:00:00 2026",
+			wantListed: false, wantTitle: "", wantPlaceholder: "", wantBusy: false, wantKey: "",
+		},
+		{
+			name: "process start in another spacing", fileName: strconv.Itoa(livePID) + ".json",
+			record: started, conversation: true, command: anyCommand, started: "Tue Dec 8 14:23:01 2026",
+			wantListed: true, wantKey: deskHostID, wantTitle: deskTitle, wantPlaceholder: "", wantBusy: true,
+		},
+		{
+			name: "process start that ps cannot give", fileName: strconv.Itoa(livePID) + ".json",
+			record: started, conversation: true, command: anyCommand, started: "",
+			wantListed: true, wantKey: deskHostID, wantTitle: deskTitle, wantPlaceholder: "", wantBusy: true,
 		},
 		{
 			name: "invalid json", fileName: strconv.Itoa(livePID) + ".json", record: "{",
-			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			conversation: true, command: anyCommand, started: "", wantListed: false, wantTitle: "",
 			wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "terminal one-shot run", fileName: strconv.Itoa(livePID) + ".json",
-			record: terminal, conversation: true, command: "claude -p fix", wantListed: false,
+			record: terminal, conversation: true, command: "claude -p fix", started: "", wantListed: false,
 			wantTitle: "", wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "terminal session", fileName: strconv.Itoa(livePID) + ".json",
-			record: terminal, conversation: true, command: termCommand, wantListed: true, wantKey: "s1",
+			record: terminal, conversation: true, command: termCommand, started: "", wantListed: true,
+			wantKey:   "s1",
 			wantTitle: "Term work", wantPlaceholder: "", wantBusy: false,
 		},
 		{
 			name: "file name is not a pid", fileName: "notes.json", record: desktop,
-			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
+			conversation: true, command: anyCommand, started: "", wantListed: false, wantTitle: "",
 			wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 	}
@@ -733,7 +841,7 @@ func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
 
 			driver := New(home)
 			driver.lookup = func(context.Context, int) (owned.Process, bool) {
-				return owned.Process{Parent: 0, CommandLine: test.command}, true
+				return owned.Process{Parent: 0, Started: test.started, CommandLine: test.command}, true
 			}
 
 			got := driver.Sessions(context.Background())

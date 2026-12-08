@@ -41,7 +41,7 @@ type Options struct {
 	Home         string
 	Out          io.Writer
 	DeskEvents   <-chan attached.Event
-	DeskAlive    func(pid int, key string) bool
+	DeskAlive    func(ctx context.Context, pid int, key string) bool
 	DeskSessions func(ctx context.Context) []attached.Event
 }
 
@@ -142,7 +142,7 @@ func Run(ctx context.Context, options Options) error {
 
 	current.setCommands(ctx)
 	current.recoverSessions(ctx)
-	current.recoverDesks()
+	current.recoverDesks(ctx)
 	current.listDesks(ctx)
 	current.probeAllPaused()
 	current.deleteDue()
@@ -175,7 +175,7 @@ func Run(ctx context.Context, options Options) error {
 		case <-lister.C:
 			current.listDesks(ctx)
 		case <-ticker.C:
-			current.sweepDesks()
+			current.sweepDesks(ctx)
 			current.deleteDue()
 			current.probeNextPaused()
 		case err := <-fatal:

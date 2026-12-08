@@ -48,7 +48,7 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -155,7 +155,7 @@ func TestFoundDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T) 
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -253,7 +253,7 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -357,7 +357,7 @@ func TestFoundBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -461,7 +461,7 @@ func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testin
 			},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -542,7 +542,7 @@ func TestFoundDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *t
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -661,7 +661,7 @@ func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcW
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: func(context.Context) []attached.Event { return listed },
 	})
 
@@ -760,7 +760,7 @@ func TestFoundDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testin
 			Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: func(context.Context) []attached.Event { return listed },
 	})
 
@@ -830,7 +830,7 @@ func TestFoundBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T)
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: func(context.Context) []attached.Event {
 			return []attached.Event{{
 				Busy: true, PlaceholderName: "",
@@ -853,7 +853,7 @@ func TestFoundBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T)
 		running.Wait()
 	})
 
-	current.recoverDesks()
+	current.recoverDesks(t.Context())
 	current.listDesks(t.Context())
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -893,7 +893,7 @@ func TestFoundBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -970,7 +970,7 @@ func TestFoundDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *testi
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 
@@ -1072,7 +1072,7 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 	})
 

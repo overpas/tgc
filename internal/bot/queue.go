@@ -513,9 +513,15 @@ func (q *SendQueue) flush(ctx context.Context) {
 
 		chat.lists[levelProgress] = nil
 		chat.lists[levelProbe] = nil
+
+		for _, queued := range slices.Clone(chat.lists[levelMessage]) {
+			if queued.kind == kindCreateTopic {
+				q.finish(chat, queued, 0, errQueueClosed)
+			}
+		}
 	}
 
-	q.mutex.Unlock()
+	q.unlockAndNotify()
 
 	for {
 		wait := q.process(ctx)

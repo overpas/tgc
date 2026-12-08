@@ -61,14 +61,10 @@ func New(home string) *Driver {
 	}
 }
 
-func (d *Driver) Alive(pid int, key string) bool {
-	if !owned.ProcessAlive(pid) {
-		return false
-	}
-
+func (d *Driver) Alive(ctx context.Context, pid int, key string) bool {
 	found, ok := d.read(pid)
 
-	return ok && found.key() == key
+	return ok && found.key() == key && d.running(ctx, found, pid)
 }
 
 func unwrap(data []byte) (envelope, wire.Node, bool) {
