@@ -720,8 +720,7 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 
 	switch {
 	case done.kind == kindProbeTopic:
-	case done.finished != nil && done.kind != kindRenameTopic &&
-		(topicGone || errors.Is(err, ErrChatGone)):
+	case done.kind == kindDeleteTopic && (topicGone || errors.Is(err, ErrChatGone)):
 	case errors.Is(err, ErrChatGone):
 		chatID, handler := done.chatID, q.chatGone
 

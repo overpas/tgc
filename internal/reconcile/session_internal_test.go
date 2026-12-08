@@ -73,7 +73,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 	fake.server = httptest.NewServer(refusingTelegram{
 		fakeTelegram: fake, code: http.StatusTooManyRequests, description: "Too Many Requests",
 		refuses: func(method string, _ map[string]any) bool {
-			return method == "editForumTopic" && refused.CompareAndSwap(false, true)
+			return method == editTopicMethod && refused.CompareAndSwap(false, true)
 		},
 	})
 
@@ -117,7 +117,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 
 	current.renameTopic(live, "Fix the build")
 
-	fake.waitFor(t, "editForumTopic", func(call telegramCall) bool {
+	fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 		return call.name() == "Fix the build"
 	})
 
@@ -137,7 +137,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 	fake.server = httptest.NewServer(refusingTelegram{
 		fakeTelegram: fake, code: http.StatusBadRequest, description: "Bad Request: TOPIC_CLOSED",
 		refuses: func(method string, _ map[string]any) bool {
-			if method != "editForumTopic" {
+			if method != editTopicMethod {
 				return false
 			}
 

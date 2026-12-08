@@ -126,6 +126,8 @@ func (f *fakeTelegram) waitFor(
 	return telegramCall{method: "", params: nil}
 }
 
+const editTopicMethod = "editForumTopic"
+
 type deskPost struct {
 	group    provision.Group
 	threadID int64
