@@ -34,13 +34,13 @@ type unconfirmedPrompt struct {
 }
 
 type deskSession struct {
-	key     string
-	topic   topicKey
-	naming  string
-	waiting bool
-	changed time.Time
-	turn    *turn
-	turns   int
+	key           string
+	topic         topicKey
+	requestedName string
+	waiting       bool
+	changed       time.Time
+	turn          *turn
+	turns         int
 }
 
 type deskTracker struct {
@@ -60,7 +60,7 @@ func newDeskTracker() deskTracker {
 func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
-		naming: "", waiting: false, changed: time.Now(), turn: nil, turns: 0,
+		requestedName: "", waiting: false, changed: time.Now(), turn: nil, turns: 0,
 	}
 }
 
@@ -279,17 +279,13 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 	name := cleanTopicName(title)
 
 	found := l.record(desk.key)
-	if name == "" || found == nil || name == found.TopicName || name == desk.naming {
+	if name == "" || found == nil || name == found.TopicName || name == desk.requestedName {
 		return
 	}
 
-	desk.naming = name
+	desk.requestedName = name
 
-	l.setTopicName(desk.key, desk.topic, name, func(err error) {
-		if err == nil && desk.naming == name {
-			desk.naming = ""
-		}
-	})
+	l.setTopicName(desk.key, desk.topic, name)
 }
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {

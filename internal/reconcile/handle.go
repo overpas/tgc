@@ -409,24 +409,16 @@ func (l *loop) renameTopic(live *liveSession, text string) {
 		return
 	}
 
-	l.setTopicName(live.id, live.key, name, nil)
+	l.setTopicName(live.id, live.key, name)
 }
 
-func (l *loop) setTopicName(sessionID string, topic topicKey, name string, settled func(error)) {
+func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
 	err := l.sends.RenameTopic(topic.chatID, topic.threadID, name, func(err error) {
-		if err != nil && settled == nil {
+		if err != nil {
 			return
 		}
 
 		l.post(func() {
-			if settled != nil {
-				settled(err)
-			}
-
-			if err != nil {
-				return
-			}
-
 			found := l.record(sessionID)
 			if found != nil {
 				found.TopicName = name

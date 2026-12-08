@@ -364,15 +364,13 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 	}
 }
 
-func startRenameDeskLoop(
-	t *testing.T, handler func(*fakeTelegram) http.Handler,
-) (*loop, *fakeTelegram) {
-	t.Helper()
+func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
+	t.Parallel()
 
 	fake := &fakeTelegram{
 		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
 	}
-	fake.server = httptest.NewServer(handler(fake))
+	fake.server = httptest.NewServer(fake)
 
 	t.Cleanup(fake.server.Close)
 
@@ -410,27 +408,13 @@ func startRenameDeskLoop(
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
 
-	return current, fake
-}
-
-func sendRenamedSteps(t *testing.T, current *loop, steps int) {
-	t.Helper()
-
-	for range steps {
+	for range 5 {
 		current.handleDeskEvent(t.Context(), attached.Event{
 			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: betterName, ProcessID: 4242, Text: "",
 			Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		})
 	}
-}
-
-func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
-	t.Parallel()
-
-	current, fake := startRenameDeskLoop(t, func(fake *fakeTelegram) http.Handler { return fake })
-
-	sendRenamedSteps(t, current, 5)
 
 	fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 		return call.thread() == deskThread
@@ -451,35 +435,83 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 
 	var renames atomic.Int32
 
-	current, _ := startRenameDeskLoop(t, func(fake *fakeTelegram) http.Handler {
-		return refusingTelegram{
-			fakeTelegram: fake, code: http.StatusBadRequest, description: "Bad Request: TOPIC_CLOSED",
-			refuses: func(method string, _ map[string]any) bool {
-				if method != editTopicMethod {
-					return false
-				}
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusBadRequest, description: "Bad Request: TOPIC_CLOSED",
+		refuses: func(method string, _ map[string]any) bool {
+			if method != editTopicMethod {
+				return false
+			}
 
-				renames.Add(1)
+			renames.Add(1)
 
-				return true
-			},
-		}
+			return true
+		},
 	})
 
-	sendRenamedSteps(t, current, 1)
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+	})
+
+	for range 1 {
+		current.handleDeskEvent(t.Context(), attached.Event{
+			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+			Name: betterName, ProcessID: 4242, Text: "",
+			Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		})
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
 
 	for renames.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the rename was not asked for")
+		}
+
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	select {
-	case call := <-current.calls:
-		call()
-	case <-time.After(5 * time.Second):
-		t.Fatal("the loop was not told that the rename failed")
+	for range 3 {
+		current.handleDeskEvent(t.Context(), attached.Event{
+			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+			Name: betterName, ProcessID: 4242, Text: "",
+			Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		})
 	}
-
-	sendRenamedSteps(t, current, 3)
 
 	time.Sleep(300 * time.Millisecond)
 

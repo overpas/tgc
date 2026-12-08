@@ -116,53 +116,53 @@ type eventQueue struct {
 }
 
 func newEventQueue() *eventQueue {
-	waiting := &eventQueue{mutex: sync.Mutex{}, ready: nil, events: nil, closed: false}
-	waiting.ready = sync.NewCond(&waiting.mutex)
+	queue := &eventQueue{mutex: sync.Mutex{}, ready: nil, events: nil, closed: false}
+	queue.ready = sync.NewCond(&queue.mutex)
 
-	return waiting
+	return queue
 }
 
-func (b *eventQueue) push(data []byte, discardable func(data []byte) bool) bool {
-	b.mutex.Lock()
-	defer b.mutex.Unlock()
+func (q *eventQueue) push(data []byte, discardable func(data []byte) bool) bool {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
 
-	if len(b.events) >= queueSize && discardable(data) {
+	if len(q.events) >= queueSize && discardable(data) {
 		return false
 	}
 
-	b.events = append(b.events, data)
+	q.events = append(q.events, data)
 
-	b.ready.Signal()
+	q.ready.Signal()
 
 	return true
 }
 
-func (b *eventQueue) pop() ([]byte, bool) {
-	b.mutex.Lock()
-	defer b.mutex.Unlock()
+func (q *eventQueue) pop() ([]byte, bool) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
 
-	for len(b.events) == 0 && !b.closed {
-		b.ready.Wait()
+	for len(q.events) == 0 && !q.closed {
+		q.ready.Wait()
 	}
 
-	if len(b.events) == 0 {
+	if len(q.events) == 0 {
 		return nil, false
 	}
 
-	data := b.events[0]
-	b.events[0] = nil
-	b.events = b.events[1:]
+	data := q.events[0]
+	q.events[0] = nil
+	q.events = q.events[1:]
 
 	return data, true
 }
 
-func (b *eventQueue) close() {
-	b.mutex.Lock()
-	defer b.mutex.Unlock()
+func (q *eventQueue) close() {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
 
-	b.closed = true
+	q.closed = true
 
-	b.ready.Broadcast()
+	q.ready.Broadcast()
 }
 
 func readEvent(conn net.Conn) []byte {
