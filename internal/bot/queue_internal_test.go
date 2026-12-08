@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +21,8 @@ const (
 	textPermission = "permission"
 	textDecided    = "decided"
 	textClose      = "close the topic"
+	textReopen     = "reopen the topic"
+	textRename     = "rename the topic to "
 	textDelete     = "delete the topic"
 	textProbe      = "probe the topic"
 	textTwo        = "two"
@@ -88,6 +91,30 @@ func (f *fakeSender) closeTopic(_ context.Context, chatID, threadID int64) error
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textClose, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	return nil
+}
+
+func (f *fakeSender) reopenTopic(_ context.Context, chatID, threadID int64) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: threadID, messageID: 0, text: textReopen, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	return nil
+}
+
+func (f *fakeSender) renameTopic(_ context.Context, chatID, threadID int64, name string) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: threadID, messageID: 0, text: textRename + name, formatted: false,
 		silent: false, rows: nil,
 	})
 
@@ -670,6 +697,32 @@ func TestQueueClosesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
 
 	if len(sent.calls) != 22 || sent.calls[21].text != textClose || sent.calls[20].text == textClose {
 		t.Fatalf("calls = %+v, want the close after the last message", sent.calls)
+	}
+}
+
+func TestQueueReopensAndRenamesTheTopicAfterTheMessagesBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {})
+
+	_ = queue.enqueue(newItem(1, 7, []string{"a"}, levelMessage))
+
+	reopenErr := queue.ReopenTopic(1, 7)
+	renameErr := queue.RenameTopic(1, 7, "New name")
+
+	queue.process(t.Context())
+
+	texts := make([]string, 0, len(sent.calls))
+	for _, call := range sent.calls {
+		texts = append(texts, call.text)
+	}
+
+	want := []string{"a", textReopen, textRename + "New name"}
+
+	if reopenErr != nil || renameErr != nil || !slices.Equal(texts, want) {
+		t.Fatalf("calls = %q, %v, %v, want %q", texts, reopenErr, renameErr, want)
 	}
 }
 

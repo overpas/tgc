@@ -73,6 +73,10 @@ func (l *loop) sendReceipt(target topicKey, text string) *bot.Receipt {
 }
 
 func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
+	if l.takeMirrored(message) {
+		return
+	}
+
 	command, isCommand := bot.Command(message.Text)
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
@@ -199,6 +203,8 @@ func (l *loop) handleOutsideSession(
 	found := l.recordAt(topicKey{chatID: message.ChatID, threadID: message.ThreadID})
 
 	switch {
+	case found != nil && found.Desk:
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, deskAnswerText)
 	case found == nil:
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	case found.Status == store.StatusPaused:

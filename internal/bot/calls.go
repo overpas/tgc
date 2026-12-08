@@ -6,6 +6,7 @@ const (
 	keyChatID   = "chat_id"
 	keyText     = "text"
 	keyThreadID = "message_thread_id"
+	keyName     = "name"
 )
 
 type Button struct {
@@ -53,7 +54,7 @@ func (c *Client) SetCommands(ctx context.Context, scope string, commands [][2]st
 
 func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (int64, error) {
 	result, err := c.request(
-		ctx, "createForumTopic", map[string]any{keyChatID: chatID, "name": name},
+		ctx, "createForumTopic", map[string]any{keyChatID: chatID, keyName: name},
 		callTimeout, retryNoDuplicate,
 	)
 	if err != nil {
@@ -64,7 +65,7 @@ func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (in
 }
 
 func (c *Client) RenameTopic(ctx context.Context, chatID, threadID int64, name string) error {
-	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, "name": name}
+	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, keyName: name}
 	_, err := c.call(ctx, "editForumTopic", params)
 
 	return err

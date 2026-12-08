@@ -13,6 +13,7 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
@@ -27,6 +28,7 @@ const (
 type projectAccount interface {
 	provision.GroupMaker
 	Link(ctx context.Context, communityID int64, peer provision.Peer) error
+	PostToTopic(ctx context.Context, group provision.Group, threadID int64, text string) (int64, error)
 }
 
 type Options struct {
@@ -37,6 +39,8 @@ type Options struct {
 	Settings  store.Settings
 	Home      string
 	Out       io.Writer
+	Desk      <-chan attached.Event
+	DeskAlive func(pid int) bool
 }
 
 type topicKey struct {
@@ -80,6 +84,8 @@ type loop struct {
 	pickers       map[string]*picker
 	lastButtonKey int
 	keyToken      string
+	desks         map[string]*deskSession
+	mirrored      map[postedKey]bool
 	inbox         chan sessionEvent
 	calls         chan func()
 	deletions     deletionTracker
@@ -108,6 +114,8 @@ func newLoop(options Options) *loop {
 		pickers:       map[string]*picker{},
 		lastButtonKey: 0,
 		keyToken:      rand.Text()[:keyTokenLength],
+		desks:         map[string]*deskSession{},
+		mirrored:      map[postedKey]bool{},
 		inbox:         make(chan sessionEvent, inboxSize),
 		calls:         make(chan func(), inboxSize),
 		deletions:     newDeletionTracker(),
@@ -132,6 +140,7 @@ func Run(ctx context.Context, options Options) error {
 
 	current.setCommands(ctx)
 	current.recoverSessions(ctx)
+	current.recoverDesks()
 	current.probeAllPaused()
 	current.deleteDue()
 
@@ -153,9 +162,12 @@ func Run(ctx context.Context, options Options) error {
 			}
 		case event := <-current.inbox:
 			current.handleSessionEvent(event)
+		case event := <-options.Desk:
+			current.handleDeskEvent(ctx, event)
 		case call := <-current.calls:
 			call()
 		case <-ticker.C:
+			current.sweepDesks()
 			current.deleteDue()
 			current.probeNextPaused()
 		case err := <-fatal:
@@ -227,6 +239,8 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	for _, live := range slices.Collect(maps.Values(l.live)) {
 		l.pauseSession(live)
 	}
+
+	l.releaseDesks()
 
 	close(l.quit)
 	l.forwarders.Wait()

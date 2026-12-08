@@ -18,6 +18,7 @@ const (
 	stateReady     = "Ready"
 	statePaused    = "Paused"
 	stateEnded     = "Ended"
+	deskMark       = "desk"
 	separator      = " · "
 	minutesPerHour = 60
 	hoursPerDay    = 24
@@ -26,6 +27,7 @@ const (
 type sessionLine struct {
 	folder  string
 	name    string
+	desk    bool
 	link    string
 	state   string
 	changed time.Time
@@ -51,7 +53,13 @@ func ageText(age time.Duration) string {
 }
 
 func (s sessionLine) text(now time.Time, settings store.Settings) string {
-	line := "[" + bot.EscapeMarkdown(s.name) + "](" + s.link + ")" + separator + s.state
+	line := "[" + bot.EscapeMarkdown(s.name) + "](" + s.link + ")" + separator
+
+	if s.desk {
+		line += deskMark + separator
+	}
+
+	line += s.state
 
 	switch s.state {
 	case stateWorking, stateReady:
@@ -130,7 +138,28 @@ func listText(
 	return strings.Join(blocks, "\n\n")
 }
 
+func (l *loop) deskStateOf(found store.Session) (string, time.Time) {
+	desk := l.desks[found.ID]
+
+	switch {
+	case found.Status == store.StatusEnded:
+		return stateEnded, time.Time{}
+	case desk == nil:
+		return stateReady, time.Time{}
+	case desk.waiting:
+		return stateWaits, desk.changed
+	case desk.busy:
+		return stateWorking, desk.changed
+	}
+
+	return stateReady, desk.changed
+}
+
 func (l *loop) stateOf(found store.Session) (string, time.Time) {
+	if found.Desk {
+		return l.deskStateOf(found)
+	}
+
 	switch found.Status {
 	case store.StatusPaused:
 		return statePaused, time.Time{}
@@ -170,7 +199,8 @@ func (l *loop) showList(reply topicKey, folder string) {
 		state, changed := l.stateOf(found)
 
 		lines = append(lines, sessionLine{
-			folder: found.Folder, name: found.TopicName, link: topicLink(found.ChatID, found.ThreadID),
+			folder: found.Folder, name: found.TopicName, desk: found.Desk,
+			link:  topicLink(found.ChatID, found.ThreadID),
 			state: state, changed: changed, started: found.StartedAt, ended: found.EndedAt,
 		})
 	}

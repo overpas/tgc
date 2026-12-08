@@ -48,6 +48,8 @@ func (systemClock) After(wait time.Duration) <-chan time.Time {
 type sender interface {
 	deliver(ctx context.Context, item delivery) (int64, error)
 	closeTopic(ctx context.Context, chatID, threadID int64) error
+	reopenTopic(ctx context.Context, chatID, threadID int64) error
+	renameTopic(ctx context.Context, chatID, threadID int64, name string) error
 	deleteTopic(ctx context.Context, chatID, threadID int64) error
 	probeTopic(ctx context.Context, chatID, threadID int64) error
 }
@@ -57,6 +59,8 @@ type itemKind int
 const (
 	kindMessage itemKind = iota
 	kindCloseTopic
+	kindReopenTopic
+	kindRenameTopic
 	kindDeleteTopic
 	kindProbeTopic
 )
@@ -352,6 +356,20 @@ func (q *SendQueue) CloseTopic(chatID, threadID int64) error {
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) ReopenTopic(chatID, threadID int64) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.kind = kindReopenTopic
+
+	return q.enqueue(queued)
+}
+
+func (q *SendQueue) RenameTopic(chatID, threadID int64, name string) error {
+	queued := newItem(chatID, threadID, []string{name}, levelMessage)
+	queued.kind = kindRenameTopic
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) DeleteTopic(chatID, threadID int64, done func(error)) error {
 	queued := newItem(chatID, threadID, nil, levelMessage)
 	queued.kind = kindDeleteTopic
@@ -378,7 +396,8 @@ func (q *SendQueue) Update(
 		return
 	}
 
-	firstOrFinal := state != ProgressWorking || (progress.messageID == 0 && !progress.sending)
+	live := state == ProgressWorking || state == ProgressWaitsAtDesk
+	firstOrFinal := !live || (progress.messageID == 0 && !progress.sending)
 
 	if waiting := progress.pending; waiting != nil {
 		waiting.parts[0] = markup
@@ -571,6 +590,14 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 	switch next.kind {
 	case kindCloseTopic:
 		topicCall = q.sender.closeTopic
+	case kindReopenTopic:
+		topicCall = q.sender.reopenTopic
+	case kindRenameTopic:
+		name := next.parts[0]
+
+		topicCall = func(ctx context.Context, chatID, threadID int64) error {
+			return q.sender.renameTopic(ctx, chatID, threadID, name)
+		}
 	case kindDeleteTopic:
 		topicCall = q.sender.deleteTopic
 	case kindProbeTopic:

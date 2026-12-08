@@ -18,6 +18,8 @@ const (
 	earlierReserve = 40
 	secondsInMin   = 60
 	ellipsis       = "…"
+
+	NotFollowedText = "Not followed: tgc stopped."
 )
 
 type ProgressState int
@@ -26,6 +28,8 @@ const (
 	ProgressWorking ProgressState = iota
 	ProgressDone
 	ProgressStopped
+	ProgressWaitsAtDesk
+	ProgressNotFollowed
 )
 
 func (s ProgressState) label() string {
@@ -34,6 +38,10 @@ func (s ProgressState) label() string {
 		return "Done"
 	case ProgressStopped:
 		return "Stopped"
+	case ProgressWaitsAtDesk:
+		return "Waits for you at the desk"
+	case ProgressNotFollowed:
+		return NotFollowedText
 	case ProgressWorking:
 	}
 
@@ -53,7 +61,7 @@ func ProgressMarkup(
 		seconds%secondsInMin)
 	header := "<b>" + escapeHTML(plainHeader) + "</b>"
 
-	if state == ProgressWorking {
+	if state == ProgressWorking || state == ProgressWaitsAtDesk {
 		return workingText(header, steps, note)
 	}
 

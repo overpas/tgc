@@ -150,6 +150,10 @@ func cutLine(line string, limit int) []string {
 	return append(pieces, escapeHTML(piece.String()))
 }
 
+func SplitText(text string) []string {
+	return split(text)
+}
+
 func split(text string) []string {
 	parts := make([]string, 0)
 	rest := []rune(text)

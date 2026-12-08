@@ -28,7 +28,7 @@ func TestListenProtectsTheSocketAndItsFolder(t *testing.T) {
 
 	path := filepath.Join(base, "tgc", "hook.sock")
 
-	server, listenErr := Listen(path)
+	server, listenErr := Listen(t.Context(), path)
 	if listenErr != nil {
 		t.Fatal(listenErr)
 	}
@@ -66,7 +66,7 @@ func TestListenReplacesAStaleSocketFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	server, listenErr := Listen(path)
+	server, listenErr := Listen(t.Context(), path)
 	if listenErr != nil {
 		t.Fatalf("Listen() = %v, want the stale file replaced", listenErr)
 	}
@@ -79,7 +79,7 @@ func TestListenRefusesAPathOverTheLimit(t *testing.T) {
 
 	path := "/tmp/" + string(bytes.Repeat([]byte("a"), MaxPath)) + "/hook.sock"
 
-	_, err := Listen(path)
+	_, err := Listen(t.Context(), path)
 
 	if !errors.Is(err, ErrPathTooLong) {
 		t.Fatalf("Listen() = %v, want ErrPathTooLong", err)
@@ -100,7 +100,7 @@ func TestEventsOneAfterAnotherReachTheHandlerInOrder(t *testing.T) {
 
 	path := filepath.Join(base, "hook.sock")
 
-	server, listenErr := Listen(path)
+	server, listenErr := Listen(t.Context(), path)
 	if listenErr != nil {
 		t.Fatal(listenErr)
 	}
@@ -180,7 +180,7 @@ func TestAnEventOverTheLimitIsDroppedAndTheServerContinues(t *testing.T) {
 
 	path := filepath.Join(base, "hook.sock")
 
-	server, listenErr := Listen(path)
+	server, listenErr := Listen(t.Context(), path)
 	if listenErr != nil {
 		t.Fatal(listenErr)
 	}

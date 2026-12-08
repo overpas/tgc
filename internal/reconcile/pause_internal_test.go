@@ -34,6 +34,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Desk: nil, DeskAlive: nil,
 	}
 	current := newLoop(options)
 	current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {})
@@ -75,6 +76,7 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: &out,
+		Desk: nil, DeskAlive: nil,
 	}
 	current := newLoop(options)
 	current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {})
@@ -111,6 +113,7 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Desk: nil, DeskAlive: nil,
 	}
 	current := newLoop(options)
 
@@ -137,6 +140,7 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Desk: nil, DeskAlive: nil,
 	}
 	current := newLoop(options)
 

@@ -27,7 +27,7 @@ type Server struct {
 	listener net.Listener
 }
 
-func Listen(path string) (*Server, error) {
+func Listen(ctx context.Context, path string) (*Server, error) {
 	if len(path) > MaxPath {
 		return nil, ErrPathTooLong
 	}
@@ -44,7 +44,7 @@ func Listen(path string) (*Server, error) {
 
 	var config net.ListenConfig
 
-	listener, err := config.Listen(context.Background(), "unix", path)
+	listener, err := config.Listen(ctx, "unix", path)
 	if err != nil {
 		return nil, fmt.Errorf("listen on the socket: %w", err)
 	}

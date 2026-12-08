@@ -59,7 +59,7 @@ func (l *loop) confirmPauses() {
 func (l *loop) recoverSessions(ctx context.Context) {
 	for index := range l.state.Sessions {
 		found := &l.state.Sessions[index]
-		if found.Status != store.StatusOpen {
+		if found.Status != store.StatusOpen || found.Desk {
 			continue
 		}
 

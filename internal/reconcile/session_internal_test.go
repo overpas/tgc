@@ -46,6 +46,12 @@ func (f *fakeAccount) Link(_ context.Context, _ int64, _ provision.Peer) error {
 	return nil
 }
 
+func (f *fakeAccount) PostToTopic(
+	context.Context, provision.Group, int64, string,
+) (int64, error) {
+	return 0, nil
+}
+
 func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	t.Parallel()
 
@@ -66,6 +72,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	options := Options{
 		Bot: nil, Account: account, SaveState: save, State: state,
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Desk: nil, DeskAlive: nil,
 	}
 	current := newLoop(options)
 

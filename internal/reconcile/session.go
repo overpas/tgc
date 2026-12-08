@@ -23,7 +23,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 		return
 	}
 
-	chatID, threadID, err := l.newTopic(ctx, folder)
+	chatID, threadID, err := l.newTopic(ctx, folder, newSessionTitle)
 	if err != nil {
 		l.send(reply, "Cannot make the topic: "+err.Error())
 
@@ -111,13 +111,13 @@ func (l *loop) forward(live *liveSession) {
 	}
 }
 
-func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error) {
+func (l *loop) newTopic(ctx context.Context, folder, name string) (int64, int64, error) {
 	chatID, err := l.groupFor(ctx, folder)
 	if err != nil {
 		return 0, 0, err
 	}
 
-	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
+	threadID, err := l.options.Bot.CreateTopic(ctx, chatID, name)
 
 	if errors.Is(err, bot.ErrChatGone) {
 		l.dropChat(chatID)
@@ -129,7 +129,7 @@ func (l *loop) newTopic(ctx context.Context, folder string) (int64, int64, error
 			return 0, 0, err
 		}
 
-		threadID, err = l.options.Bot.CreateTopic(ctx, chatID, newSessionTitle)
+		threadID, err = l.options.Bot.CreateTopic(ctx, chatID, name)
 	}
 
 	if err != nil {
@@ -218,7 +218,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 		}
 	case owned.EventStep:
 		if live.turn != nil {
-			live.turn.addStep(item.event.Step)
+			live.turn.addStep(item.event.Step.Tool, item.event.Step.Detail)
 			l.showProgress(live.turn, live.key, bot.ProgressWorking)
 		}
 	}
@@ -292,13 +292,17 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 	current := live.turn
 	live.turn = nil
 
-	l.clearProgress(live.id)
+	l.settleProgress(live.id, live.key, current, state)
+}
+
+func (l *loop) settleProgress(id string, key topicKey, current *turn, state bot.ProgressState) {
+	l.clearProgress(id)
 
 	if current == nil || current.progress == nil {
 		return
 	}
 
-	l.showProgress(current, live.key, state)
+	l.showProgress(current, key, state)
 }
 
 func (l *loop) askPermission(live *liveSession, request owned.Request) {
@@ -449,10 +453,16 @@ func (l *loop) dropChat(chatID int64) {
 		}
 	}
 
+	maps.DeleteFunc(l.desks, func(_ string, desk *deskSession) bool {
+		return desk.topic.chatID == chatID
+	})
+
 	l.forgetChat(chatID)
 }
 
 func (l *loop) dropTopic(key topicKey) {
+	maps.DeleteFunc(l.desks, func(_ string, desk *deskSession) bool { return desk.topic == key })
+
 	live := l.live[key]
 
 	if live != nil {

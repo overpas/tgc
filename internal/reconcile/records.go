@@ -84,12 +84,12 @@ func (l *loop) markRunning(id string, processID int) {
 }
 
 func (l *loop) recordProgress(key topicKey, current *turn, messageID int64) {
-	live := l.live[key]
-	if live == nil || live.turn != current {
+	id := l.turnOwner(key, current)
+	if id == "" {
 		return
 	}
 
-	found := l.record(live.id)
+	found := l.record(id)
 	if found == nil {
 		return
 	}
@@ -97,6 +97,21 @@ func (l *loop) recordProgress(key topicKey, current *turn, messageID int64) {
 	found.ProgressMessageID = messageID
 
 	l.saveState()
+}
+
+func (l *loop) turnOwner(key topicKey, current *turn) string {
+	live := l.live[key]
+	if live != nil && live.turn == current {
+		return live.id
+	}
+
+	for _, desk := range l.desks {
+		if desk.topic == key && desk.turn == current {
+			return desk.key
+		}
+	}
+
+	return ""
 }
 
 func (l *loop) clearProgress(id string) {
