@@ -53,9 +53,19 @@ func (c *Client) SetCommands(ctx context.Context, scope string, commands [][2]st
 }
 
 func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (int64, error) {
+	return c.createTopicWith(ctx, chatID, name, retryNoDuplicate)
+}
+
+func (c *Client) createTopic(ctx context.Context, chatID int64, name string) (int64, error) {
+	return c.createTopicWith(ctx, chatID, name, retryQueuedNoDuplicate)
+}
+
+func (c *Client) createTopicWith(
+	ctx context.Context, chatID int64, name string, policy retryPolicy,
+) (int64, error) {
 	result, err := c.request(
 		ctx, "createForumTopic", map[string]any{keyChatID: chatID, keyName: name},
-		callTimeout, retryNoDuplicate,
+		callTimeout, policy,
 	)
 	if err != nil {
 		return 0, err

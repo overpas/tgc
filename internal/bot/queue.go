@@ -52,6 +52,7 @@ type sender interface {
 	renameTopic(ctx context.Context, chatID, threadID int64, name string) error
 	deleteTopic(ctx context.Context, chatID, threadID int64) error
 	probeTopic(ctx context.Context, chatID, threadID int64) error
+	createTopic(ctx context.Context, chatID int64, name string) (int64, error)
 }
 
 type itemKind int
@@ -63,6 +64,7 @@ const (
 	kindRenameTopic
 	kindDeleteTopic
 	kindProbeTopic
+	kindCreateTopic
 )
 
 type Receipt struct {
@@ -99,6 +101,7 @@ type item struct {
 	editOf    *Receipt
 	kind      itemKind
 	finished  func(error)
+	created   func(threadID int64, err error)
 }
 
 func (i *item) topicCall() bool {
@@ -109,7 +112,7 @@ func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
-		kind: kindMessage, finished: nil,
+		kind: kindMessage, finished: nil, created: nil,
 	}
 }
 
@@ -390,6 +393,16 @@ func (q *SendQueue) ProbeTopic(chatID, threadID int64, done func(error)) error {
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) CreateTopic(
+	chatID int64, name string, done func(threadID int64, err error),
+) error {
+	queued := newItem(chatID, 0, []string{name}, levelMessage)
+	queued.kind = kindCreateTopic
+	queued.created = done
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) Update(
 	progress *Progress, markup string, state ProgressState, rows [][]Button,
 ) {
@@ -605,7 +618,15 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 		topicCall = q.sender.deleteTopic
 	case kindProbeTopic:
 		topicCall = q.sender.probeTopic
-	case kindMessage:
+	case kindMessage, kindCreateTopic:
+	}
+
+	if next.kind == kindCreateTopic {
+		chatID, name := next.chatID, next.parts[0]
+
+		return func(ctx context.Context) (int64, error) {
+			return q.sender.createTopic(ctx, chatID, name)
+		}
 	}
 
 	if topicCall != nil {
@@ -729,6 +750,7 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 		chatID, threadID := done.chatID, done.threadID
 
 		q.notices = append(q.notices, func() { q.gone(chatID, threadID) })
+	case done.kind == kindCreateTopic:
 	default:
 		q.notices = append(q.notices, func() { q.report(err) })
 	}
@@ -739,6 +761,10 @@ func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err err
 
 	if done.finished != nil {
 		q.notices = append(q.notices, func() { done.finished(err) })
+	}
+
+	if done.created != nil {
+		q.notices = append(q.notices, func() { done.created(messageID, err) })
 	}
 
 	if err != nil {

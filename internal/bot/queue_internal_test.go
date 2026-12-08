@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +26,7 @@ const (
 	textRename     = "rename the topic to "
 	textDelete     = "delete the topic"
 	textProbe      = "probe the topic"
+	textCreate     = "create the topic "
 	textTwo        = "two"
 	textProgress   = "progress"
 	textThreadGone = "Bad Request: message thread not found"
@@ -147,6 +149,27 @@ func (f *fakeSender) probeTopic(_ context.Context, chatID, threadID int64) error
 	})
 
 	return f.failures[index]
+}
+
+func (f *fakeSender) createTopic(_ context.Context, chatID int64, name string) (int64, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	index := len(f.calls)
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: 0, messageID: 0, text: textCreate + name, formatted: false,
+		silent: false, rows: nil,
+	})
+
+	err := f.failures[index]
+	if err != nil {
+		return 0, err
+	}
+
+	f.nextID++
+
+	return 500 + f.nextID, nil
 }
 
 type updatingSender struct {
@@ -1369,5 +1392,73 @@ func TestQueueSplitsALongMarkdownTextWithLinksAndKeepsEachLink(t *testing.T) {
 	if len(sent.calls) < 2 || links != 200 {
 		t.Fatalf("sent %d messages with %d links, want more than one message and all 200 links",
 			len(sent.calls), links)
+	}
+}
+
+func TestQueueCreatesTheTopicsInOrderAndWaitsOutATelegramWait(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+	sent.failures[5] = &tooManyError{wait: 35 * time.Second}
+
+	created := make([]int64, 0, 30)
+	failures := make([]error, 0)
+
+	for index := range 30 {
+		err := queue.CreateTopic(1, "topic "+strconv.Itoa(index), func(threadID int64, err error) {
+			created = append(created, threadID)
+
+			if err != nil {
+				failures = append(failures, err)
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	wait := queue.process(t.Context())
+	before := len(created)
+
+	timeSource.Advance(wait)
+	queue.process(t.Context())
+
+	texts := sent.texts()
+
+	if before != 5 || wait != 35*time.Second || len(created) != 30 || len(failures) != 0 ||
+		len(texts) != 31 || texts[5] != textCreate+"topic 5" || texts[6] != textCreate+"topic 5" ||
+		texts[30] != textCreate+"topic 29" || created[29] != 530 {
+		t.Fatalf(
+			"created %d then %d after the wait %v, failures %v, calls %q",
+			before, len(created), wait, failures, texts,
+		)
+	}
+}
+
+func TestQueueGivesTheErrorOfAFailedTopicCreationToItsCallerOnly(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{
+		mutex: sync.Mutex{}, calls: nil, failures: map[int]error{0: errRefused}, nextID: 0,
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	reported := 0
+	queue := newSendQueue(
+		sent, timeSource, func(error) { reported++ }, func(int64, int64) {}, func(int64) {},
+	)
+
+	var got error
+
+	err := queue.CreateTopic(1, "topic", func(_ int64, err error) { got = err })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	if !errors.Is(got, errRefused) || reported != 0 {
+		t.Fatalf("caller error = %v, reported = %d, want the error for the caller only", got, reported)
 	}
 }

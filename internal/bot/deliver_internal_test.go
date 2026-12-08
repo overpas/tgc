@@ -268,3 +268,36 @@ func TestReopenAndRenameTopicCallTheirMethodsAndAcceptANotModifiedAnswer(t *test
 		t.Fatalf("calls = %v, %v, %v, %v", paths, bodies, reopenErr, renameErr)
 	}
 }
+
+func TestCreateTopicForTheQueueReturnsATelegramWaitInsteadOfWaitingForIt(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	calls := 0
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		mutex.Lock()
+
+		calls++
+		mutex.Unlock()
+
+		res.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(res, `{"ok":false,"error_code":429,`+
+			`"description":"Too Many Requests: retry after 35","parameters":{"retry_after":35}}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	_, err := client.createTopic(t.Context(), -1001, "Desk work")
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	waiting, limited := errors.AsType[*tooManyError](err)
+
+	if !limited || waiting.wait != 35*time.Second || calls != 1 {
+		t.Fatalf("createTopic() = %v after %d calls, want a wait of 35s after one call", err, calls)
+	}
+}
