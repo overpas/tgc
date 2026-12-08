@@ -227,6 +227,8 @@ func serve(
 		Out:        term.stdout,
 		DeskEvents: link.events,
 		DeskAlive:  link.alive,
+
+		DeskSessions: link.sessions,
 	})
 	if err != nil {
 		return fmt.Errorf("run the loop: %w", err)

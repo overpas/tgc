@@ -58,6 +58,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -176,6 +177,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -256,6 +258,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -331,6 +334,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -400,6 +404,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -481,6 +486,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -559,6 +565,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -612,6 +619,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -713,6 +721,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -806,6 +815,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return alive },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -874,6 +884,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -935,13 +946,14 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
 			Projects: map[string]store.Project{}, Sessions: []store.Session{{
-				ID: "s1", Folder: deskFolder, ChatID: deskChat, ThreadID: 3, TopicName: "Old name",
+				ID: "s1", Folder: deskFolder, ChatID: deskChat, ThreadID: 3, TopicName: oldTopicName,
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{},
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -1012,6 +1024,7 @@ func TestDeskEventOfALiveSessionOfTgcIsDropped(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -1072,6 +1085,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -1164,7 +1178,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 			},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil,
+		Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
 		DeskAlive: func(pid int, _ string) bool { return pid == livePID },
 	})
 
@@ -1244,6 +1258,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -1318,6 +1333,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -1414,6 +1430,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -1488,6 +1505,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()
@@ -1561,6 +1579,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
 	})
 
 	current.openQueue()

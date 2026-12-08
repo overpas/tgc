@@ -23,6 +23,7 @@ const (
 	inboxSize       = 64
 	keyTokenLength  = 6
 	sweepPeriod     = time.Minute
+	listPeriod      = 5 * time.Second
 )
 
 type projectAccount interface {
@@ -41,6 +42,8 @@ type Options struct {
 	Out        io.Writer
 	DeskEvents <-chan attached.Event
 	DeskAlive  func(pid int, key string) bool
+
+	DeskSessions func(ctx context.Context) []attached.Event
 }
 
 type topicKey struct {
@@ -141,11 +144,15 @@ func Run(ctx context.Context, options Options) error {
 	current.setCommands(ctx)
 	current.recoverSessions(ctx)
 	current.recoverDesks()
+	current.listDesks(ctx)
 	current.probeAllPaused()
 	current.deleteDue()
 
 	ticker := time.NewTicker(sweepPeriod)
 	defer ticker.Stop()
+
+	lister := time.NewTicker(listPeriod)
+	defer lister.Stop()
 
 	updates := make(chan []bot.Update)
 	fatal := make(chan error, 1)
@@ -166,6 +173,8 @@ func Run(ctx context.Context, options Options) error {
 			current.handleDeskEvent(ctx, event)
 		case call := <-current.calls:
 			call()
+		case <-lister.C:
+			current.listDesks(ctx)
 		case <-ticker.C:
 			current.sweepDesks()
 			current.deleteDue()

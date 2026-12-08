@@ -35,15 +35,26 @@ func (l *loop) saveState() {
 	}
 }
 
-func (l *loop) forget(id string) {
+func (l *loop) forget(sessionID string) {
+	found := l.record(sessionID)
+	if found != nil && found.Desk {
+		l.desks.forgotten[sessionID] = true
+	}
+
 	l.state.Sessions = slices.DeleteFunc(l.state.Sessions, func(other store.Session) bool {
-		return other.ID == id
+		return other.ID == sessionID
 	})
 
 	l.saveState()
 }
 
 func (l *loop) forgetChat(chatID int64) {
+	for _, found := range l.state.Sessions {
+		if found.ChatID == chatID && found.Desk {
+			l.desks.forgotten[found.ID] = true
+		}
+	}
+
 	l.state.Sessions = slices.DeleteFunc(l.state.Sessions, func(other store.Session) bool {
 		return other.ChatID == chatID
 	})
