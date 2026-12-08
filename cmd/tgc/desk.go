@@ -68,6 +68,8 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 			case events <- event:
 			case <-stopped:
 			}
+		}, attached.Discardable, func(reason error) {
+			_, _ = fmt.Fprintf(term.stderr, "Desk event dropped: %v\n", reason)
 		})
 	})
 

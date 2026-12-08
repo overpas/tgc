@@ -71,6 +71,22 @@ func (d *Driver) Alive(pid int, key string) bool {
 	return ok && (found.SessionID == key || found.HostSessionID == key)
 }
 
+func Discardable(data []byte) bool {
+	var wrapped envelope
+
+	err := json.Unmarshal(data, &wrapped)
+	if err != nil {
+		return false
+	}
+
+	payload, err := wire.Parse(wrapped.Payload)
+	if err != nil {
+		return false
+	}
+
+	return payload.Key("hook_event_name").Text() == hookDisplay && !payload.Key("final").Bool()
+}
+
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 	var wrapped envelope
 
@@ -110,7 +126,7 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 	}
 
 	base := Event{
-		Kind: EventPrompt, Key: key, SessionID: sessionID, Folder: folder, Name: found.title(),
+		Kind: EventNone, Key: key, SessionID: sessionID, Folder: folder, Name: found.title(),
 		ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
 	}
 
@@ -127,6 +143,7 @@ func (d *Driver) translate(
 ) (Event, bool) {
 	switch name {
 	case hookPrompt:
+		base.Kind = EventPrompt
 		base.Text = payload.Key("prompt").Text()
 
 		return base, strings.TrimSpace(base.Text) != ""

@@ -72,7 +72,7 @@ func uninstall(ctx context.Context, term terminal) error {
 		return fmt.Errorf("read the state: %w", err)
 	}
 
-	found, err := inventory(home, stateFound)
+	found, err := inventory(term, home, stateFound)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func uninstallAll(
 		}
 	}
 
-	return true, removeFromMac(home, dir)
+	return true, removeFromMac(term, home, dir)
 }
 
 func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
@@ -141,7 +141,7 @@ func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
 	return askDelete(term, items), true
 }
 
-func inventory(home string, stateFound bool) (leftover, error) {
+func inventory(term terminal, home string, stateFound bool) (leftover, error) {
 	signedIn, token, err := storedSecrets()
 	if err != nil {
 		return leftover{}, err
@@ -154,7 +154,7 @@ func inventory(home string, stateFound bool) (leftover, error) {
 
 	hooks, err := attached.HasOwn(home)
 	if err != nil {
-		return leftover{}, fmt.Errorf("read the Claude Code settings: %w", err)
+		_, _ = fmt.Fprintf(term.stderr, "Cannot read the Claude Code settings: %v\n", err)
 	}
 
 	return leftover{
@@ -305,10 +305,10 @@ func listOf(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-func removeFromMac(home string, dir store.Dir) error {
+func removeFromMac(term terminal, home string, dir store.Dir) error {
 	err := attached.Remove(home)
 	if err != nil {
-		return fmt.Errorf("remove the hooks of tgc: %w", err)
+		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the hooks of tgc: %v\n", err)
 	}
 
 	err = deleteSecrets()

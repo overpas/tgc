@@ -3,7 +3,8 @@ package attached
 type EventKind int
 
 const (
-	EventPrompt EventKind = iota
+	EventNone EventKind = iota
+	EventPrompt
 	EventStep
 	EventNote
 	EventWaiting

@@ -187,7 +187,7 @@ func TestDeskSessionShowsTheTurnOfAnInteractiveSessionInItsOwnTopic(t *testing.T
 		texts = append(texts, call.Text())
 	}
 
-	answers := strings.Count("\x00"+strings.Join(texts, "\x00")+"\x00", "\x00"+deskAnswer+"\x00")
+	answers := countDeskAnswers(bot)
 
 	mirrored := slices.Contains(texts, deskPromptText)
 
@@ -328,4 +328,16 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	if hookErr != nil || topics != 1 {
 		t.Fatalf("hooks = %v, topics = %d", hookErr, topics)
 	}
+}
+
+func countDeskAnswers(bot *fakeBotAPI) int {
+	answers := 0
+
+	for _, call := range bot.Calls(methodSend) {
+		if call.Thread() == deskThreadID && call.Text() == deskAnswer {
+			answers++
+		}
+	}
+
+	return answers
 }

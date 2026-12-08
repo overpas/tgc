@@ -12,9 +12,8 @@ import (
 )
 
 const (
-	hookReadWait  = time.Second
-	hookSendWait  = 500 * time.Millisecond
-	envelopeSlack = 256
+	hookReadWait = time.Second
+	hookSendWait = 500 * time.Millisecond
 )
 
 func hook(ctx context.Context, term terminal) {
@@ -23,11 +22,10 @@ func hook(ctx context.Context, term terminal) {
 		return
 	}
 
-	limit := ipc.MaxEvent - envelopeSlack
 	read := make(chan []byte, 1)
 
 	go func() {
-		data, _ := io.ReadAll(io.LimitReader(term.stdin, int64(limit)+1))
+		data, _ := io.ReadAll(io.LimitReader(term.stdin, ipc.MaxEvent+1))
 
 		read <- data
 	}()
@@ -40,12 +38,12 @@ func hook(ctx context.Context, term terminal) {
 		return
 	}
 
-	if len(data) == 0 || len(data) > limit {
+	if len(data) == 0 {
 		return
 	}
 
 	wrapped, err := attached.Wrap(os.Getppid(), data)
-	if err != nil {
+	if err != nil || len(wrapped) > ipc.MaxEvent {
 		return
 	}
 

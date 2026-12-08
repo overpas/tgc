@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -89,6 +90,7 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 	l.renameDesk(desk, event.Name)
 
 	switch event.Kind {
+	case attached.EventNone:
 	case attached.EventPrompt:
 		l.deskPrompt(ctx, desk, event.Text)
 	case attached.EventStep:
@@ -130,6 +132,12 @@ func (l *loop) startDesk(ctx context.Context, event attached.Event) *deskSession
 		found = l.record(event.SessionID)
 	}
 
+	if found != nil && l.deskTopicGone(ctx, found) {
+		l.forget(found.ID)
+
+		found = nil
+	}
+
 	if found != nil {
 		return l.resumeDesk(found, event)
 	}
@@ -154,6 +162,16 @@ func (l *loop) startDesk(ctx context.Context, event attached.Event) *deskSession
 	l.desks[event.Key] = desk
 
 	return desk
+}
+
+func (l *loop) deskTopicGone(ctx context.Context, found *store.Session) bool {
+	if found.Status == store.StatusOpen && found.Desk {
+		return false
+	}
+
+	err := l.options.Bot.ProbeTopic(ctx, found.ChatID, found.ThreadID)
+
+	return errors.Is(err, bot.ErrTopicGone)
 }
 
 func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSession {
@@ -253,18 +271,7 @@ func (l *loop) deskNote(desk *deskSession, text string) {
 		return
 	}
 
-	desk.turn.note = text
-
-	if desk.turn.progress == nil {
-		return
-	}
-
-	state := bot.ProgressWorking
-	if desk.waiting {
-		state = bot.ProgressWaitsAtDesk
-	}
-
-	l.showProgress(desk.turn, desk.topic, state)
+	desk.turn.addText(text)
 }
 
 func (l *loop) deskWaits(desk *deskSession) {
@@ -333,7 +340,7 @@ func (l *loop) recoverDesks() {
 		}
 
 		if found.ProgressMessageID != 0 {
-			err := l.sends.EditMessage(found.ChatID, found.ProgressMessageID, notFollowedText)
+			err := l.sends.EditMessage(found.ChatID, found.ProgressMessageID, bot.NotFollowedText)
 			if err != nil {
 				l.reportf("Cannot edit the progress message: %v", err)
 			}

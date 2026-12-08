@@ -8,7 +8,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -117,7 +119,7 @@ func TestEventsOneAfterAnotherReachTheHandlerInOrder(t *testing.T) {
 			defer mutex.Unlock()
 
 			got = append(got, string(data))
-		})
+		}, keepAll, ignoreReport)
 	})
 
 	const count = 50
@@ -190,7 +192,9 @@ func TestAnEventOverTheLimitIsDroppedAndTheServerContinues(t *testing.T) {
 	var done sync.WaitGroup
 
 	done.Go(func() {
-		server.Serve(func(data []byte) { received <- string(data[:min(len(data), 5)]) })
+		server.Serve(
+			func(data []byte) { received <- string(data[:min(len(data), 5)]) }, keepAll, ignoreReport,
+		)
 	})
 
 	huge := bytes.Repeat([]byte("x"), MaxEvent+100)
@@ -335,7 +339,7 @@ func TestASlowConsumerDoesNotHoldTheSocket(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 
 			sizes <- len(data)
-		})
+		}, keepAll, ignoreReport)
 	})
 
 	payload := bytes.Repeat([]byte("x"), size)
@@ -366,4 +370,116 @@ func TestASlowConsumerDoesNotHoldTheSocket(t *testing.T) {
 	_ = server.Close()
 
 	done.Wait()
+}
+
+func keepAll([]byte) bool {
+	return false
+}
+
+func ignoreReport(error) {}
+
+func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
+	t.Parallel()
+
+	base := filepath.Join("/tmp", "ipc"+rand.Text()[:8])
+
+	err := os.Mkdir(base, 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+
+	path := filepath.Join(base, "hook.sock")
+
+	server, listenErr := Listen(t.Context(), path)
+	if listenErr != nil {
+		t.Fatal(listenErr)
+	}
+
+	var (
+		mutex    sync.Mutex
+		got      []string
+		done     sync.WaitGroup
+		gate     = make(chan struct{})
+		started  = make(chan struct{}, 1)
+		reported = make(chan error, 1)
+	)
+
+	done.Go(func() {
+		server.Serve(func(data []byte) {
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+
+			<-gate
+
+			mutex.Lock()
+			defer mutex.Unlock()
+
+			got = append(got, string(data))
+		}, func(data []byte) bool {
+			return strings.HasPrefix(string(data), "delta")
+		}, func(reason error) { reported <- reason })
+	})
+
+	send := func(event string) {
+		sendErr := Send(context.Background(), path, []byte(event), time.Second)
+		if sendErr != nil {
+			t.Fatal(sendErr)
+		}
+	}
+
+	send("first")
+	<-started
+
+	for index := range queueSize {
+		send("delta " + strconv.Itoa(index))
+	}
+
+	send("delta over")
+
+	select {
+	case reason := <-reported:
+		if !errors.Is(reason, ErrQueueFull) {
+			t.Fatalf("report = %v, want the full queue", reason)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the drop of a full queue was not reported")
+	}
+
+	send("answer")
+	close(gate)
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for time.Now().Before(deadline) {
+		mutex.Lock()
+		last := ""
+
+		if len(got) > 0 {
+			last = got[len(got)-1]
+		}
+
+		mutex.Unlock()
+
+		if last == "answer" {
+			break
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	_ = server.Close()
+
+	done.Wait()
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if len(got) != queueSize+2 || got[len(got)-1] != "answer" || slices.Contains(got, "delta over") {
+		t.Fatalf("handled %d events, last %q, want the answer kept and the extra delta dropped",
+			len(got), got[len(got)-1])
+	}
 }

@@ -468,16 +468,12 @@ func (s *Session) handleAssistant(node wire.Node) {
 			event := newEvent(EventStep)
 			event.Step = Step{
 				Tool:   block.Key("name").Text(),
-				Detail: s.stepDetail(block.Key("input")),
+				Detail: StepDetail(s.folder, block.Key("input")),
 			}
 
 			s.emit(event)
 		}
 	}
-}
-
-func (s *Session) stepDetail(input wire.Node) string {
-	return StepDetail(s.folder, input)
 }
 
 func StepDetail(folder string, input wire.Node) string {

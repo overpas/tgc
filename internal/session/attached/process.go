@@ -10,7 +10,7 @@ import (
 
 const maxParentHop = 1
 
-type process func(ctx context.Context, pid int) (int, string, bool)
+type process func(ctx context.Context, pid int) (owned.Process, bool)
 
 type attachment struct {
 	pid       int
@@ -70,12 +70,12 @@ func (d *Driver) findRecord(ctx context.Context, pid int) (record, int, bool) {
 			return found, pid, true
 		}
 
-		parent, _, seen := d.process(ctx, pid)
+		running, seen := d.process(ctx, pid)
 		if !seen {
 			break
 		}
 
-		pid = parent
+		pid = running.Parent
 	}
 
 	return none, 0, false
@@ -86,12 +86,12 @@ func (d *Driver) isDesk(ctx context.Context, found record, pid int) (bool, bool)
 		return true, true
 	}
 
-	_, args, seen := d.process(ctx, pid)
+	running, seen := d.process(ctx, pid)
 	if !seen {
 		return false, false
 	}
 
-	return !hasOneShotFlag(args), true
+	return !hasOneShotFlag(running.CommandLine), true
 }
 
 func hasOneShotFlag(args string) bool {

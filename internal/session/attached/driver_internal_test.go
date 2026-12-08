@@ -5,6 +5,8 @@ import (
 	"os"
 	"strconv"
 	"testing"
+
+	"github.com/overpas/tgc/internal/session/owned"
 )
 
 const (
@@ -287,8 +289,8 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 			}
 
 			driver := New(home)
-			driver.process = func(context.Context, int) (int, string, bool) {
-				return 0, test.command, true
+			driver.process = func(context.Context, int) (owned.Process, bool) {
+				return owned.Process{Parent: 0, CommandLine: test.command}, true
 			}
 
 			got, ok := driver.Handle(context.Background(), wrapped)
@@ -320,7 +322,9 @@ func TestHandleDropsATerminalSessionWhoseCommandLineCannotBeRead(t *testing.T) {
 	}
 
 	driver := New(home)
-	driver.process = func(context.Context, int) (int, string, bool) { return 0, "", false }
+	driver.process = func(context.Context, int) (owned.Process, bool) {
+		return owned.Process{Parent: 0, CommandLine: ""}, false
+	}
 
 	_, ok := driver.Handle(context.Background(), wrapped)
 
@@ -408,12 +412,12 @@ func TestHandleFindsTheRecordOneParentUp(t *testing.T) {
 	}
 
 	driver := New(home)
-	driver.process = func(_ context.Context, pid int) (int, string, bool) {
+	driver.process = func(_ context.Context, pid int) (owned.Process, bool) {
 		if pid == 7000 {
-			return testPID, "hook", true
+			return owned.Process{Parent: testPID, CommandLine: "hook"}, true
 		}
 
-		return 0, "", false
+		return owned.Process{Parent: 0, CommandLine: ""}, false
 	}
 
 	got, ok := driver.Handle(context.Background(), wrapped)
@@ -427,7 +431,9 @@ func TestHandleDropsAPayloadWithNoRecord(t *testing.T) {
 	t.Parallel()
 
 	driver := New(t.TempDir())
-	driver.process = func(context.Context, int) (int, string, bool) { return 0, "", false }
+	driver.process = func(context.Context, int) (owned.Process, bool) {
+		return owned.Process{Parent: 0, CommandLine: ""}, false
+	}
 
 	wrapped, wrapErr := Wrap(testPID, []byte(stopPayload))
 	if wrapErr != nil {
@@ -503,10 +509,10 @@ func TestHandleReadsTheProcessTableOncePerProcess(t *testing.T) {
 
 	calls := 0
 	driver := New(home)
-	driver.process = func(context.Context, int) (int, string, bool) {
+	driver.process = func(context.Context, int) (owned.Process, bool) {
 		calls++
 
-		return 0, termCommand, true
+		return owned.Process{Parent: 0, CommandLine: termCommand}, true
 	}
 
 	for range 3 {
@@ -562,5 +568,34 @@ func TestAliveNeedsALiveRecordThatNamesTheSession(t *testing.T) {
 		if got != test.want {
 			t.Fatalf("%s: Alive() = %v, want %v", test.name, got, test.want)
 		}
+	}
+}
+
+func TestDiscardableIsOnlyAStreamedPieceOfAMessage(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		payload string
+		want    bool
+	}{
+		"piece": {`{"hook_event_name":"MessageDisplay","final":false}`, true},
+		"final": {`{"hook_event_name":"MessageDisplay","final":true}`, false},
+		"stop":  {`{"hook_event_name":"Stop"}`, false},
+		"end":   {`{"hook_event_name":"SessionEnd"}`, false},
+	}
+
+	for name, test := range cases {
+		wrapped, err := Wrap(1, []byte(test.payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := Discardable(wrapped); got != test.want {
+			t.Errorf("%s: Discardable() = %v, want %v", name, got, test.want)
+		}
+	}
+
+	if Discardable([]byte("not json")) {
+		t.Error("Discardable() of invalid data = true, want false")
 	}
 }

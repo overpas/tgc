@@ -2,12 +2,10 @@ package owned
 
 import (
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
-	"syscall"
 )
 
 const (
@@ -73,14 +71,4 @@ func OpenElsewhere(home, sessionID string) bool {
 	}
 
 	return false
-}
-
-func ProcessAlive(pid int) bool {
-	if pid <= 0 {
-		return false
-	}
-
-	err := syscall.Kill(pid, 0)
-
-	return err == nil || errors.Is(err, syscall.EPERM)
 }

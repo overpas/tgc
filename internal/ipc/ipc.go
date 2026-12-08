@@ -23,7 +23,10 @@ const (
 	queueSize     = 256
 )
 
-var ErrPathTooLong = errors.New("the socket path is too long for this system")
+var (
+	ErrPathTooLong = errors.New("the socket path is too long for this system")
+	ErrQueueFull   = errors.New("the event queue is full")
+)
 
 type Server struct {
 	listener net.Listener
@@ -61,7 +64,9 @@ func Listen(ctx context.Context, path string) (*Server, error) {
 	return &Server{listener: listener}, nil
 }
 
-func (s *Server) Serve(handle func(data []byte)) {
+func (s *Server) Serve(
+	handle func(data []byte), discardable func(data []byte) bool, report func(error),
+) {
 	queue := make(chan []byte, queueSize)
 
 	var working sync.WaitGroup
@@ -95,6 +100,13 @@ func (s *Server) Serve(handle func(data []byte)) {
 		select {
 		case queue <- data:
 		default:
+			if discardable(data) {
+				report(ErrQueueFull)
+
+				continue
+			}
+
+			queue <- data
 		}
 	}
 }

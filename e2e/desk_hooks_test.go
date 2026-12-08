@@ -260,3 +260,63 @@ func TestDeskHooksUninstallRemovesOnlyTheHooksOfTgc(t *testing.T) {
 		)
 	}
 }
+
+func TestDeskHooksUninstallWithAnInvalidSettingsFileStillRemovesTheOtherParts(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(build.Args, "-o", binDir+"/", "../cmd/tgc")
+
+	built, buildErr := build.CombinedOutput()
+	home := t.TempDir()
+	root, rootErr := os.OpenRoot(home)
+
+	err := errors.Join(buildErr, rootErr)
+	if err == nil {
+		err = errors.Join(
+			root.MkdirAll(".tgc-standin", 0o750),
+			root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+		)
+	}
+
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s", err, built)
+	}
+
+	env := slices.Concat(os.Environ(), []string{"HOME=" + home, appEnvID, appEnvHash})
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+	setup.Env = env
+	setup.Stdin = strings.NewReader("hunter2\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+	if setupErr != nil {
+		t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
+	}
+
+	const broken = "{not json"
+
+	writeErr := root.WriteFile(settingsRel, []byte(broken), 0o600)
+
+	uninstall := new(exec.Cmd)
+	uninstall.Path = binDir + "/tgc"
+	uninstall.Args = []string{uninstall.Path, uninstallVerb}
+	uninstall.Env = env
+	uninstall.Stdin = strings.NewReader("yes\n\n")
+
+	uninstallOutput, uninstallErr := uninstall.CombinedOutput()
+	data, readErr := root.ReadFile(settingsRel)
+	_, sessionErr := root.Stat(sessionKeychainPath)
+
+	if writeErr != nil || uninstallErr != nil || readErr != nil || string(data) != broken ||
+		!errors.Is(sessionErr, os.ErrNotExist) ||
+		!strings.Contains(string(uninstallOutput), "Cannot remove the hooks of tgc") {
+		t.Fatalf(
+			"uninstall = %v\n%s\nsettings = %q, %v, session file = %v",
+			uninstallErr, uninstallOutput, data, readErr, sessionErr,
+		)
+	}
+}
