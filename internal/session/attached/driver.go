@@ -1,0 +1,209 @@
+package attached
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/wire"
+)
+
+const (
+	hookPrompt     = "UserPromptSubmit"
+	hookToolUse    = "PreToolUse"
+	hookDisplay    = "MessageDisplay"
+	hookStop       = "Stop"
+	hookEnd        = "SessionEnd"
+	hookNotify     = "Notification"
+	hookPermission = "PermissionRequest"
+	permissionKind = "permission_prompt"
+	clearReason    = "clear"
+	maxOpenNotes   = 64
+)
+
+type envelope struct {
+	PID     int             `json:"pid"`
+	Payload json.RawMessage `json:"payload"`
+}
+
+func dropped() (Event, bool) {
+	var none Event
+
+	return none, false
+}
+
+func Wrap(pid int, payload []byte) ([]byte, error) {
+	data, err := json.Marshal(envelope{PID: pid, Payload: payload})
+	if err != nil {
+		return nil, fmt.Errorf("wrap the hook payload: %w", err)
+	}
+
+	return data, nil
+}
+
+type Driver struct {
+	home        string
+	commandLine func(ctx context.Context, pid int) string
+	parentOf    func(ctx context.Context, pid int) int
+	mutex       sync.Mutex
+	notes       map[string]*strings.Builder
+}
+
+func New(home string) *Driver {
+	return &Driver{
+		home: home, commandLine: systemCommandLine, parentOf: systemParent, mutex: sync.Mutex{},
+		notes: map[string]*strings.Builder{},
+	}
+}
+
+func (d *Driver) Alive(pid int) bool {
+	return owned.ProcessAlive(pid)
+}
+
+func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
+	var wrapped envelope
+
+	err := json.Unmarshal(data, &wrapped)
+	if err != nil {
+		return dropped()
+	}
+
+	payload, err := wire.Parse(wrapped.Payload)
+	if err != nil {
+		return dropped()
+	}
+
+	name := payload.Key("hook_event_name").Text()
+	sessionID := payload.Key("session_id").Text()
+	cwd := payload.Key("cwd").Text()
+
+	if !wanted(name) || sessionID == "" || cwd == "" {
+		return dropped()
+	}
+
+	found, pid, ok := d.findRecord(ctx, wrapped.PID)
+	if !ok || !d.isDesk(ctx, found, pid) {
+		return dropped()
+	}
+
+	folder := ProjectOf(cwd)
+	if owned.IsTemporary(folder) {
+		return dropped()
+	}
+
+	key := sessionID
+	if found.HostSessionID != "" {
+		key = found.HostSessionID
+	}
+
+	base := Event{
+		Kind: EventPrompt, Key: key, SessionID: sessionID, Folder: folder, Name: found.title(),
+		ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
+	}
+
+	event, accepted := d.translate(name, payload, cwd, found, base)
+	if !accepted {
+		return dropped()
+	}
+
+	return event, true
+}
+
+func wanted(name string) bool {
+	switch name {
+	case hookPrompt, hookToolUse, hookDisplay, hookStop, hookEnd, hookNotify, hookPermission:
+		return true
+	}
+
+	return false
+}
+
+func (d *Driver) translate(
+	name string, payload wire.Node, cwd string, found record, base Event,
+) (Event, bool) {
+	switch name {
+	case hookPrompt:
+		base.Text = payload.Key("prompt").Text()
+
+		return base, strings.TrimSpace(base.Text) != ""
+	case hookToolUse:
+		tool := payload.Key("tool_name").Text()
+		if tool == "AskUserQuestion" || tool == "ExitPlanMode" {
+			base.Kind = EventWaiting
+
+			return base, true
+		}
+
+		base.Kind = EventStep
+		base.Step = Step{Tool: tool, Detail: owned.StepDetail(cwd, payload.Key("tool_input"))}
+
+		return base, tool != ""
+	case hookPermission:
+		base.Kind = EventWaiting
+
+		return base, true
+	case hookNotify:
+		base.Kind = EventWaiting
+
+		return base, payload.Key("notification_type").Text() == permissionKind
+	case hookDisplay:
+		return d.assemble(payload, base)
+	case hookStop:
+		base.Kind = EventAnswer
+		base.Text = payload.Key("last_assistant_message").Text()
+
+		return base, true
+	}
+
+	d.forgetNotes(base.Key)
+
+	base.Kind = EventEnd
+
+	keepsTopic := found.HostSessionID != "" && payload.Key("reason").Text() == clearReason
+
+	return base, !keepsTopic
+}
+
+func (d *Driver) assemble(payload wire.Node, base Event) (Event, bool) {
+	d.mutex.Lock()
+	defer d.mutex.Unlock()
+
+	noteID := base.Key + "/" + payload.Key("message_id").Text()
+
+	if len(d.notes) >= maxOpenNotes {
+		clear(d.notes)
+	}
+
+	text, open := d.notes[noteID]
+	if !open {
+		text = new(strings.Builder)
+		d.notes[noteID] = text
+	}
+
+	text.WriteString(payload.Key("delta").Text())
+
+	if !payload.Key("final").Bool() {
+		return dropped()
+	}
+
+	delete(d.notes, noteID)
+
+	base.Kind = EventNote
+	base.Text = text.String()
+
+	return base, strings.TrimSpace(base.Text) != ""
+}
+
+func (d *Driver) forgetNotes(key string) {
+	d.mutex.Lock()
+	defer d.mutex.Unlock()
+
+	for noteID := range d.notes {
+		if strings.HasPrefix(noteID, key+"/") {
+			delete(d.notes, noteID)
+		}
+	}
+}

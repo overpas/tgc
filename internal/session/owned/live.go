@@ -43,7 +43,7 @@ func OpenElsewhere(home, sessionID string) bool {
 			continue
 		}
 
-		if record.SessionID == sessionID && processAlive(record.PID) {
+		if record.SessionID == sessionID && ProcessAlive(record.PID) {
 			return true
 		}
 	}
@@ -51,7 +51,7 @@ func OpenElsewhere(home, sessionID string) bool {
 	return false
 }
 
-func processAlive(pid int) bool {
+func ProcessAlive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}

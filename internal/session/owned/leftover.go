@@ -25,7 +25,7 @@ func commandLineOf(ctx context.Context, pid int) string {
 }
 
 func StopLeftover(ctx context.Context, pid int, sessionID string) {
-	if !processAlive(pid) || !strings.Contains(commandLineOf(ctx, pid), sessionID) {
+	if !ProcessAlive(pid) || !strings.Contains(commandLineOf(ctx, pid), sessionID) {
 		return
 	}
 
