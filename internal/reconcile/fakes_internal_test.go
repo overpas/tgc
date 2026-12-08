@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -200,4 +201,35 @@ func (a *fakeAccount) posted() []deskPost {
 	defer a.mutex.Unlock()
 
 	return append([]deskPost(nil), a.posts...)
+}
+
+type refusingTelegram struct {
+	*fakeTelegram
+
+	refuses     func(method string, params map[string]any) bool
+	code        int
+	description string
+}
+
+func (r refusingTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
+	data, _ := io.ReadAll(req.Body)
+
+	var params map[string]any
+
+	_ = json.Unmarshal(data, &params)
+
+	method := req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:]
+	if r.refuses(method, params) {
+		res.WriteHeader(r.code)
+		_, _ = fmt.Fprintf(
+			res, `{"ok":false,"error_code":%d,"description":%q,"parameters":{"retry_after":1}}`,
+			r.code, r.description,
+		)
+
+		return
+	}
+
+	req.Body = io.NopCloser(strings.NewReader(string(data)))
+
+	r.fakeTelegram.ServeHTTP(res, req)
 }

@@ -264,18 +264,20 @@ type SendQueue struct {
 
 func NewSendQueue(
 	client *Client, report func(error), gone func(chatID, threadID int64),
+	chatGone func(chatID int64),
 ) *SendQueue {
-	return newSendQueue(client, systemClock{}, report, gone)
+	return newSendQueue(client, systemClock{}, report, gone, chatGone)
 }
 
 func newSendQueue(
-	send sender, timeSource clock, report func(error), gone func(chatID, threadID int64),
+	send sender, timeSource clock, report func(error),
+	gone func(chatID, threadID int64), chatGone func(chatID int64),
 ) *SendQueue {
 	return &SendQueue{
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
 		closeOnce: sync.Once{}, report: report, notices: nil,
-		gone: gone, chatGone: nil,
+		gone: gone, chatGone: chatGone,
 	}
 }
 
@@ -377,13 +379,6 @@ func (q *SendQueue) DeleteTopic(chatID, threadID int64, done func(error)) error 
 	queued.finished = done
 
 	return q.enqueue(queued)
-}
-
-func (q *SendQueue) OnChatGone(handler func(chatID int64)) {
-	q.mutex.Lock()
-	defer q.mutex.Unlock()
-
-	q.chatGone = handler
 }
 
 func (q *SendQueue) ProbeTopic(chatID, threadID int64, done func(error)) error {
@@ -725,7 +720,7 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 	switch {
 	case done.kind == kindProbeTopic:
 	case done.finished != nil && (topicGone || errors.Is(err, ErrChatGone)):
-	case q.chatGone != nil && errors.Is(err, ErrChatGone):
+	case errors.Is(err, ErrChatGone):
 		chatID, handler := done.chatID, q.chatGone
 
 		q.notices = append(q.notices, func() { handler(chatID) })

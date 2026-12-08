@@ -67,18 +67,23 @@ func Listen(ctx context.Context, path string) (*Server, error) {
 func (s *Server) Serve(
 	handle func(data []byte), discardable func(data []byte) bool, report func(error),
 ) {
-	queue := make(chan []byte, queueSize)
+	pending := newBacklog()
 
 	var working sync.WaitGroup
 
 	working.Go(func() {
-		for data := range queue {
+		for {
+			data, open := pending.pop()
+			if !open {
+				return
+			}
+
 			handle(data)
 		}
 	})
 
 	defer working.Wait()
-	defer close(queue)
+	defer pending.close()
 
 	for {
 		conn, err := s.listener.Accept()
@@ -97,18 +102,67 @@ func (s *Server) Serve(
 			continue
 		}
 
-		select {
-		case queue <- data:
-		default:
-			if discardable(data) {
-				report(ErrQueueFull)
-
-				continue
-			}
-
-			queue <- data
+		if !pending.push(data, discardable) {
+			report(ErrQueueFull)
 		}
 	}
+}
+
+type backlog struct {
+	mutex  sync.Mutex
+	ready  *sync.Cond
+	events [][]byte
+	closed bool
+}
+
+func newBacklog() *backlog {
+	waiting := &backlog{mutex: sync.Mutex{}, ready: nil, events: nil, closed: false}
+	waiting.ready = sync.NewCond(&waiting.mutex)
+
+	return waiting
+}
+
+func (b *backlog) push(data []byte, discardable func(data []byte) bool) bool {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+
+	if len(b.events) >= queueSize && discardable(data) {
+		return false
+	}
+
+	b.events = append(b.events, data)
+
+	b.ready.Signal()
+
+	return true
+}
+
+func (b *backlog) pop() ([]byte, bool) {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+
+	for len(b.events) == 0 && !b.closed {
+		b.ready.Wait()
+	}
+
+	if len(b.events) == 0 {
+		return nil, false
+	}
+
+	data := b.events[0]
+	b.events[0] = nil
+	b.events = b.events[1:]
+
+	return data, true
+}
+
+func (b *backlog) close() {
+	b.mutex.Lock()
+	defer b.mutex.Unlock()
+
+	b.closed = true
+
+	b.ready.Broadcast()
 }
 
 func readEvent(conn net.Conn) []byte {

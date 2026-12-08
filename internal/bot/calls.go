@@ -63,7 +63,3 @@ func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (in
 
 	return result.Key(keyThreadID).Int(), nil
 }
-
-func (c *Client) RenameTopic(ctx context.Context, chatID, threadID int64, name string) error {
-	return c.renameTopic(ctx, chatID, threadID, name)
-}

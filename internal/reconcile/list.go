@@ -139,7 +139,7 @@ func listText(
 }
 
 func (l *loop) deskStateOf(found store.Session) (string, time.Time) {
-	desk := l.desks[found.ID]
+	desk := l.desks.sessions[found.ID]
 
 	switch {
 	case found.Status == store.StatusEnded:

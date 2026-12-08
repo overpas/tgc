@@ -1,9 +1,16 @@
 package reconcile
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/store"
 )
@@ -31,7 +38,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	options := Options{
 		Bot: nil, Account: account, SaveState: save, State: state,
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
-		Desk: nil, DeskAlive: func(int, string) bool { return true },
+		DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
 	}
 	current := newLoop(options)
 
@@ -52,5 +59,69 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	if account.created != 1 || account.added != 1 || account.linked != 1 ||
 		chatID != provision.BotChatID(701) || account.lastTitle != "alpha" {
 		t.Fatalf("calls = %+v, chat %d, want one group, one bot add and one link", account, chatID)
+	}
+}
+
+func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
+	t.Parallel()
+
+	var refused atomic.Bool
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusTooManyRequests, description: "Too Many Requests",
+		refuses: func(method string, _ map[string]any) bool {
+			return method == "editForumTopic" && refused.CompareAndSwap(false, true)
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "New session",
+				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	live := &liveSession{
+		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
+		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		dropped: 0,
+	}
+
+	current.renameTopic(live, "Fix the build")
+
+	fake.waitFor(t, "editForumTopic", func(call telegramCall) bool {
+		return call.name() == "Fix the build"
+	})
+
+	if !refused.Load() {
+		t.Fatal("the first rename request was not refused with a limit")
 	}
 }

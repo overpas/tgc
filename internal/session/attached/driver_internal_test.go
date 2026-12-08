@@ -289,7 +289,7 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 			}
 
 			driver := New(home)
-			driver.process = func(context.Context, int) (owned.Process, bool) {
+			driver.lookup = func(context.Context, int) (owned.Process, bool) {
 				return owned.Process{Parent: 0, CommandLine: test.command}, true
 			}
 
@@ -322,7 +322,7 @@ func TestHandleDropsATerminalSessionWhoseCommandLineCannotBeRead(t *testing.T) {
 	}
 
 	driver := New(home)
-	driver.process = func(context.Context, int) (owned.Process, bool) {
+	driver.lookup = func(context.Context, int) (owned.Process, bool) {
 		return owned.Process{Parent: 0, CommandLine: ""}, false
 	}
 
@@ -412,7 +412,7 @@ func TestHandleFindsTheRecordOneParentUp(t *testing.T) {
 	}
 
 	driver := New(home)
-	driver.process = func(_ context.Context, pid int) (owned.Process, bool) {
+	driver.lookup = func(_ context.Context, pid int) (owned.Process, bool) {
 		if pid == 7000 {
 			return owned.Process{Parent: testPID, CommandLine: "hook"}, true
 		}
@@ -431,7 +431,7 @@ func TestHandleDropsAPayloadWithNoRecord(t *testing.T) {
 	t.Parallel()
 
 	driver := New(t.TempDir())
-	driver.process = func(context.Context, int) (owned.Process, bool) {
+	driver.lookup = func(context.Context, int) (owned.Process, bool) {
 		return owned.Process{Parent: 0, CommandLine: ""}, false
 	}
 
@@ -509,7 +509,7 @@ func TestHandleReadsTheProcessTableOncePerProcess(t *testing.T) {
 
 	calls := 0
 	driver := New(home)
-	driver.process = func(context.Context, int) (owned.Process, bool) {
+	driver.lookup = func(context.Context, int) (owned.Process, bool) {
 		calls++
 
 		return owned.Process{Parent: 0, CommandLine: termCommand}, true

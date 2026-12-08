@@ -10,7 +10,7 @@ import (
 
 const maxParentHop = 1
 
-type process func(ctx context.Context, pid int) (owned.Process, bool)
+type processLookup func(ctx context.Context, pid int) (owned.Process, bool)
 
 type attachment struct {
 	pid       int
@@ -70,7 +70,7 @@ func (d *Driver) findRecord(ctx context.Context, pid int) (record, int, bool) {
 			return found, pid, true
 		}
 
-		running, seen := d.process(ctx, pid)
+		running, seen := d.lookup(ctx, pid)
 		if !seen {
 			break
 		}
@@ -86,7 +86,7 @@ func (d *Driver) isDesk(ctx context.Context, found record, pid int) (bool, bool)
 		return true, true
 	}
 
-	running, seen := d.process(ctx, pid)
+	running, seen := d.lookup(ctx, pid)
 	if !seen {
 		return false, false
 	}

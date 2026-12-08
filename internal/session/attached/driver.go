@@ -48,7 +48,7 @@ func Wrap(pid int, payload []byte) ([]byte, error) {
 
 type Driver struct {
 	home        string
-	process     process
+	lookup      processLookup
 	mutex       sync.Mutex
 	notes       map[string]*strings.Builder
 	attachments map[int]attachment
@@ -56,7 +56,7 @@ type Driver struct {
 
 func New(home string) *Driver {
 	return &Driver{
-		home: home, process: owned.ProcessOf, mutex: sync.Mutex{},
+		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
 	}
 }

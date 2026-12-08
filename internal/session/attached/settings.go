@@ -148,15 +148,19 @@ func ownEntries(group any) ([]any, int) {
 	own := 0
 
 	for _, entry := range list {
-		hook, _ := entry.(map[string]any)
-		command, _ := hook[commandKey].(string)
-
-		if isOwnCommand(command) {
+		if isOwnEntry(entry) {
 			own++
 		}
 	}
 
 	return list, own
+}
+
+func isOwnEntry(entry any) bool {
+	hook, _ := entry.(map[string]any)
+	command, _ := hook[commandKey].(string)
+
+	return isOwnCommand(command)
 }
 
 func ownCount(groups []any) int {
@@ -191,12 +195,7 @@ func dropOwn(groups []any) ([]any, int) {
 
 		removed += own
 
-		rest := slices.DeleteFunc(slices.Clone(list), func(entry any) bool {
-			hook, _ := entry.(map[string]any)
-			command, _ := hook[commandKey].(string)
-
-			return isOwnCommand(command)
-		})
+		rest := slices.DeleteFunc(slices.Clone(list), isOwnEntry)
 		if len(rest) == 0 {
 			continue
 		}

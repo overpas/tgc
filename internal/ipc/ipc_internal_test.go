@@ -16,6 +16,8 @@ import (
 	"time"
 )
 
+const textAnswer = "answer"
+
 func TestListenProtectsTheSocketAndItsFolder(t *testing.T) {
 	t.Parallel()
 
@@ -419,12 +421,7 @@ func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 		}, func(reason error) { reported <- reason })
 	})
 
-	send := func(event string) {
-		sendErr := Send(context.Background(), path, []byte(event), time.Second)
-		if sendErr != nil {
-			t.Fatal(sendErr)
-		}
-	}
+	send := func(event string) { deliver(t, path, event) }
 
 	send("first")
 	<-started
@@ -444,7 +441,7 @@ func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 		t.Fatal("the drop of a full queue was not reported")
 	}
 
-	send("answer")
+	send(textAnswer)
 	close(gate)
 
 	deadline := time.Now().Add(5 * time.Second)
@@ -459,7 +456,7 @@ func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 
 		mutex.Unlock()
 
-		if last == "answer" {
+		if last == textAnswer {
 			break
 		}
 
@@ -473,8 +470,117 @@ func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 	mutex.Lock()
 	defer mutex.Unlock()
 
-	if len(got) != queueSize+2 || got[len(got)-1] != "answer" || slices.Contains(got, "delta over") {
+	if len(got) != queueSize+2 || got[len(got)-1] != textAnswer || slices.Contains(got, "delta over") {
 		t.Fatalf("handled %d events, last %q, want the answer kept and the extra delta dropped",
 			len(got), got[len(got)-1])
+	}
+}
+
+func deliver(t *testing.T, path, event string) {
+	t.Helper()
+
+	var dialer net.Dialer
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for time.Now().Before(deadline) {
+		conn, err := dialer.DialContext(t.Context(), "unix", path)
+		if err != nil {
+			time.Sleep(time.Millisecond)
+
+			continue
+		}
+
+		_, err = conn.Write([]byte(event))
+		_ = conn.Close()
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return
+	}
+
+	t.Fatalf("the event %q was not accepted by the socket", event)
+}
+
+func TestAFullQueueOfImportantEventsStillAcceptsLaterEvents(t *testing.T) {
+	t.Parallel()
+
+	base := filepath.Join("/tmp", "ipc"+rand.Text()[:8])
+
+	err := os.Mkdir(base, 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+
+	path := filepath.Join(base, "hook.sock")
+
+	server, listenErr := Listen(t.Context(), path)
+	if listenErr != nil {
+		t.Fatal(listenErr)
+	}
+
+	var (
+		mutex   sync.Mutex
+		got     []string
+		done    sync.WaitGroup
+		gate    = make(chan struct{})
+		started = make(chan struct{}, 1)
+	)
+
+	done.Go(func() {
+		server.Serve(func(data []byte) {
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+
+			<-gate
+
+			mutex.Lock()
+			defer mutex.Unlock()
+
+			got = append(got, string(data))
+		}, func(data []byte) bool {
+			return strings.HasPrefix(string(data), "delta")
+		}, func(error) {})
+	})
+
+	deliver(t, path, "first")
+	<-started
+
+	for index := range 3 * queueSize {
+		deliver(t, path, "prompt "+strconv.Itoa(index))
+	}
+
+	deliver(t, path, textAnswer)
+	close(gate)
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for time.Now().Before(deadline) {
+		mutex.Lock()
+		count := len(got)
+		mutex.Unlock()
+
+		if count == 3*queueSize+2 {
+			break
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	_ = server.Close()
+
+	done.Wait()
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if len(got) != 3*queueSize+2 || got[len(got)-1] != textAnswer {
+		t.Fatalf("handled %d events, want all of them with the answer last", len(got))
 	}
 }

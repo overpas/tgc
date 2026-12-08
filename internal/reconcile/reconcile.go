@@ -32,15 +32,15 @@ type projectAccount interface {
 }
 
 type Options struct {
-	Bot       *bot.Client
-	Account   projectAccount
-	SaveState func(store.State) error
-	State     store.State
-	Settings  store.Settings
-	Home      string
-	Out       io.Writer
-	Desk      <-chan attached.Event
-	DeskAlive func(pid int, key string) bool
+	Bot        *bot.Client
+	Account    projectAccount
+	SaveState  func(store.State) error
+	State      store.State
+	Settings   store.Settings
+	Home       string
+	Out        io.Writer
+	DeskEvents <-chan attached.Event
+	DeskAlive  func(pid int, key string) bool
 }
 
 type topicKey struct {
@@ -84,10 +84,8 @@ type loop struct {
 	pickers       map[string]*picker
 	lastButtonKey int
 	keyToken      string
-	desks         map[string]*deskSession
-	mirrored      map[postedKey]bool
-	unconfirmed   []unconfirmedPrompt
-	deskStarts    map[string][]attached.Event
+	desks         deskTracker
+	probes        probeTracker
 	inbox         chan sessionEvent
 	calls         chan func()
 	deletions     deletionTracker
@@ -116,10 +114,8 @@ func newLoop(options Options) *loop {
 		pickers:       map[string]*picker{},
 		lastButtonKey: 0,
 		keyToken:      rand.Text()[:keyTokenLength],
-		desks:         map[string]*deskSession{},
-		mirrored:      map[postedKey]bool{},
-		unconfirmed:   nil,
-		deskStarts:    map[string][]attached.Event{},
+		desks:         newDeskTracker(),
+		probes:        newProbeTracker(),
 		inbox:         make(chan sessionEvent, inboxSize),
 		calls:         make(chan func(), inboxSize),
 		deletions:     newDeletionTracker(),
@@ -166,7 +162,7 @@ func Run(ctx context.Context, options Options) error {
 			}
 		case event := <-current.inbox:
 			current.handleSessionEvent(event)
-		case event := <-options.Desk:
+		case event := <-options.DeskEvents:
 			current.handleDeskEvent(ctx, event)
 		case call := <-current.calls:
 			call()
@@ -202,11 +198,10 @@ func (l *loop) openQueue() {
 		func(chatID, threadID int64) {
 			l.post(func() { l.dropTopic(topicKey{chatID: chatID, threadID: threadID}) })
 		},
+		func(chatID int64) {
+			l.post(func() { l.dropChat(chatID) })
+		},
 	)
-
-	l.sends.OnChatGone(func(chatID int64) {
-		l.post(func() { l.dropChat(chatID) })
-	})
 }
 
 func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update, fatal chan<- error) {

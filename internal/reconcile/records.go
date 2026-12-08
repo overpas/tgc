@@ -105,7 +105,7 @@ func (l *loop) turnOwner(key topicKey, current *turn) string {
 		return live.id
 	}
 
-	for _, desk := range l.desks {
+	for _, desk := range l.desks.sessions {
 		if desk.topic == key && desk.turn == current {
 			return desk.key
 		}

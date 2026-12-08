@@ -453,7 +453,7 @@ func (l *loop) dropChat(chatID int64) {
 		}
 	}
 
-	maps.DeleteFunc(l.desks, func(_ string, desk *deskSession) bool {
+	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
 		return desk.topic.chatID == chatID
 	})
 
@@ -461,7 +461,9 @@ func (l *loop) dropChat(chatID int64) {
 }
 
 func (l *loop) dropTopic(key topicKey) {
-	maps.DeleteFunc(l.desks, func(_ string, desk *deskSession) bool { return desk.topic == key })
+	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
+		return desk.topic == key
+	})
 
 	live := l.live[key]
 

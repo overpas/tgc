@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -102,7 +101,7 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 		return
 	}
 
-	l.handleTopicMessage(ctx, live, message, command, isCommand)
+	l.handleTopicMessage(live, message, command, isCommand)
 }
 
 func (l *loop) listsAllProjects(chatID int64) bool {
@@ -151,7 +150,7 @@ func (l *loop) projectFolder(chatID int64) (string, bool) {
 }
 
 func (l *loop) handleTopicMessage(
-	ctx context.Context, live *liveSession, message bot.Message, command string, isCommand bool,
+	live *liveSession, message bot.Message, command string, isCommand bool,
 ) {
 	setting, isPicker := settingOf(command)
 
@@ -165,11 +164,11 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(ctx, live, message.Text)
+		l.handleFreeText(live, message.Text)
 	}
 }
 
-func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text string) {
+func (l *loop) handleFreeText(live *liveSession, text string) {
 	if asked := oldestQuestion(l.questions, live); asked != nil {
 		l.commitAnswer(asked, []string{text})
 
@@ -182,7 +181,7 @@ func (l *loop) handleFreeText(ctx context.Context, live *liveSession, text strin
 		return
 	}
 
-	l.prompt(ctx, live, text)
+	l.prompt(live, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -388,11 +387,11 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
+func (l *loop) prompt(live *liveSession, text string) {
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(ctx, live, text)
+		l.renameTopic(live, text)
 
 		if l.live[live.key] != live {
 			return
@@ -408,19 +407,13 @@ func (l *loop) prompt(ctx context.Context, live *liveSession, text string) {
 	l.deliver(live, text)
 }
 
-func (l *loop) renameTopic(ctx context.Context, live *liveSession, text string) {
+func (l *loop) renameTopic(live *liveSession, text string) {
 	name := topicName(text)
 	if name == "" {
 		return
 	}
 
-	err := l.options.Bot.RenameTopic(ctx, live.key.chatID, live.key.threadID, name)
-	if errors.Is(err, bot.ErrTopicGone) {
-		l.dropTopic(live.key)
-
-		return
-	}
-
+	err := l.sends.RenameTopic(live.key.chatID, live.key.threadID, name)
 	if err != nil {
 		l.reportf("Cannot rename the topic: %v", err)
 

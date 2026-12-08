@@ -42,6 +42,20 @@ type deskSession struct {
 	turns   int
 }
 
+type deskTracker struct {
+	sessions    map[string]*deskSession
+	mirrored    map[postedKey]bool
+	unconfirmed []unconfirmedPrompt
+	starts      map[string][]attached.Event
+}
+
+func newDeskTracker() deskTracker {
+	return deskTracker{
+		sessions: map[string]*deskSession{}, mirrored: map[postedKey]bool{},
+		unconfirmed: nil, starts: map[string][]attached.Event{},
+	}
+}
+
 func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
@@ -51,8 +65,8 @@ func newDeskSession(found store.Session) *deskSession {
 
 func (l *loop) takeMirrored(message bot.Message) bool {
 	key := postedKey{chatID: message.ChatID, messageID: message.ID}
-	if message.ID != 0 && l.mirrored[key] {
-		delete(l.mirrored, key)
+	if message.ID != 0 && l.desks.mirrored[key] {
+		delete(l.desks.mirrored, key)
 
 		return true
 	}
@@ -66,7 +80,7 @@ func (l *loop) takeUnconfirmed(message bot.Message) bool {
 	text := strings.TrimSpace(message.Text)
 	taken := false
 
-	l.unconfirmed = slices.DeleteFunc(l.unconfirmed, func(prompt unconfirmedPrompt) bool {
+	l.desks.unconfirmed = slices.DeleteFunc(l.desks.unconfirmed, func(prompt unconfirmedPrompt) bool {
 		if !prompt.until.After(now) {
 			return true
 		}
@@ -98,14 +112,14 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 		return
 	}
 
-	queued, starting := l.deskStarts[event.Key]
+	queued, starting := l.desks.starts[event.Key]
 	if starting {
-		l.deskStarts[event.Key] = append(queued, event)
+		l.desks.starts[event.Key] = append(queued, event)
 
 		return
 	}
 
-	desk := l.desks[event.Key]
+	desk := l.desks.sessions[event.Key]
 	if desk != nil {
 		l.applyDeskEvent(ctx, desk, event)
 
@@ -170,13 +184,13 @@ func (l *loop) deskRecord(event attached.Event) *store.Session {
 func (l *loop) startDesk(ctx context.Context, event attached.Event) {
 	found := l.deskRecord(event)
 
-	if found == nil || found.Status == store.StatusOpen && found.Desk || l.pauses.probePosted {
+	if found == nil || found.Status == store.StatusOpen && found.Desk || l.probes.posted {
 		l.finishStart(ctx, []attached.Event{event})
 
 		return
 	}
 
-	l.deskStarts[event.Key] = []attached.Event{event}
+	l.desks.starts[event.Key] = []attached.Event{event}
 
 	id, chatID := found.ID, found.ChatID
 
@@ -187,15 +201,15 @@ func (l *loop) startDesk(ctx context.Context, event attached.Event) {
 		})
 	})
 	if err != nil {
-		delete(l.deskStarts, event.Key)
+		delete(l.desks.starts, event.Key)
 		l.reportf("Cannot probe the topic of a desk session: %v", err)
 	}
 }
 
 func (l *loop) takeStart(key string) []attached.Event {
-	queued := l.deskStarts[key]
+	queued := l.desks.starts[key]
 
-	delete(l.deskStarts, key)
+	delete(l.desks.starts, key)
 
 	return queued
 }
@@ -234,7 +248,7 @@ func (l *loop) beginDesk(ctx context.Context, event attached.Event) *deskSession
 	l.saveState()
 
 	desk := newDeskSession(*l.record(event.Key))
-	l.desks[event.Key] = desk
+	l.desks.sessions[event.Key] = desk
 
 	return desk
 }
@@ -255,7 +269,7 @@ func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSessi
 	l.saveState()
 
 	desk := newDeskSession(*found)
-	l.desks[event.Key] = desk
+	l.desks.sessions[event.Key] = desk
 
 	return desk
 }
@@ -311,7 +325,7 @@ func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
 
 		messageID, err := l.options.Account.PostToTopic(postCtx, group, desk.topic.threadID, part)
 		if err != nil {
-			l.unconfirmed = append(l.unconfirmed, unconfirmedPrompt{
+			l.desks.unconfirmed = append(l.desks.unconfirmed, unconfirmedPrompt{
 				topic: desk.topic, text: strings.TrimSpace(part),
 				until: time.Now().Add(unconfirmedWait),
 			})
@@ -320,7 +334,7 @@ func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
 			return
 		}
 
-		l.mirrored[postedKey{chatID: desk.topic.chatID, messageID: messageID}] = true
+		l.desks.mirrored[postedKey{chatID: desk.topic.chatID, messageID: messageID}] = true
 	}
 }
 
@@ -375,7 +389,7 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 func (l *loop) endDesk(desk *deskSession) {
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
-	delete(l.desks, desk.key)
+	delete(l.desks.sessions, desk.key)
 
 	l.setStatus(desk.key, store.StatusEnded)
 
@@ -388,7 +402,7 @@ func (l *loop) endDesk(desk *deskSession) {
 }
 
 func (l *loop) sweepDesks() {
-	for _, desk := range slices.Collect(maps.Values(l.desks)) {
+	for _, desk := range slices.Collect(maps.Values(l.desks.sessions)) {
 		found := l.record(desk.key)
 		if found != nil && found.ProcessID != 0 && !l.options.DeskAlive(found.ProcessID, found.ID) {
 			l.endDesk(desk)
@@ -397,7 +411,7 @@ func (l *loop) sweepDesks() {
 }
 
 func (l *loop) releaseDesks() {
-	for _, desk := range l.desks {
+	for _, desk := range l.desks.sessions {
 		l.endDeskTurn(desk, bot.ProgressNotFollowed)
 	}
 }
@@ -418,7 +432,7 @@ func (l *loop) recoverDesks() {
 		}
 
 		desk := newDeskSession(found)
-		l.desks[found.ID] = desk
+		l.desks.sessions[found.ID] = desk
 
 		if found.ProcessID != 0 && !l.options.DeskAlive(found.ProcessID, found.ID) {
 			l.endDesk(desk)
