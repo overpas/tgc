@@ -127,7 +127,7 @@ func deskTitle(event attached.Event) string {
 		return name
 	}
 
-	return topicName(event.Text)
+	return strings.TrimSpace(topicName(event.Text))
 }
 
 func (l *loop) startDesk(ctx context.Context, event attached.Event) *deskSession {

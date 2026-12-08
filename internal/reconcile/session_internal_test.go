@@ -65,7 +65,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 
 	account := &fakeAccount{created: 0, addFails: 1, added: 0, linked: 0, lastTitle: ""}
 	state := store.State{
-		Version: 0, OwnerID: 0, BotUserName: "tgc_x_bot", CommunityChannelID: 7,
+		Version: 0, OwnerID: 0, BotUserName: botUserName, CommunityChannelID: 7,
 		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
 		Projects: map[string]store.Project{}, Sessions: nil,
 	}

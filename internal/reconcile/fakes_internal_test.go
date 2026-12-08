@@ -1,0 +1,179 @@
+package reconcile
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/overpas/tgc/internal/provision"
+)
+
+var errPostRefused = errors.New("the post is refused")
+
+type telegramCall struct {
+	method string
+	params map[string]any
+}
+
+func (c telegramCall) text() string {
+	text, _ := c.params["text"].(string)
+
+	return text
+}
+
+func (c telegramCall) thread() int64 {
+	thread, _ := c.params["message_thread_id"].(float64)
+
+	return int64(thread)
+}
+
+func (c telegramCall) name() string {
+	name, _ := c.params["name"].(string)
+
+	return name
+}
+
+type fakeTelegram struct {
+	server      *httptest.Server
+	mutex       sync.Mutex
+	calls       []telegramCall
+	nextMessage int64
+	nextThread  int64
+}
+
+func (f *fakeTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
+	data, _ := io.ReadAll(req.Body)
+
+	var params map[string]any
+
+	_ = json.Unmarshal(data, &params)
+
+	method := req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:]
+
+	f.mutex.Lock()
+	f.calls = append(f.calls, telegramCall{method: method, params: params})
+
+	var result any = true
+
+	switch method {
+	case "sendMessage":
+		f.nextMessage++
+		result = map[string]any{"message_id": f.nextMessage}
+	case "createForumTopic":
+		f.nextThread++
+		result = map[string]any{"message_thread_id": f.nextThread}
+	case "editMessageText":
+		result = map[string]any{"message_id": params["message_id"]}
+	}
+
+	f.mutex.Unlock()
+
+	body, err := json.Marshal(map[string]any{"ok": true, "result": result})
+	if err != nil {
+		res.WriteHeader(http.StatusInternalServerError)
+
+		return
+	}
+
+	_, _ = res.Write(body)
+}
+
+func (f *fakeTelegram) all(method string) []telegramCall {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	var found []telegramCall
+
+	for _, call := range f.calls {
+		if call.method == method {
+			found = append(found, call)
+		}
+	}
+
+	return found
+}
+
+func (f *fakeTelegram) waitFor(
+	t *testing.T, method string, match func(call telegramCall) bool,
+) telegramCall {
+	t.Helper()
+
+	deadline := time.Now().Add(15 * time.Second)
+
+	for time.Now().Before(deadline) {
+		for _, call := range f.all(method) {
+			if match(call) {
+				return call
+			}
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatalf("no %s call matched; calls: %+v", method, f.all(method))
+
+	return telegramCall{method: "", params: nil}
+}
+
+type deskPost struct {
+	group    provision.Group
+	threadID int64
+	text     string
+}
+
+type deskAccount struct {
+	mutex      sync.Mutex
+	posts      []deskPost
+	failOnPost int
+	groups     int
+}
+
+func (a *deskAccount) CreateGroup(
+	_ context.Context, _, _ string, _ bool,
+) (provision.Group, error) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.groups++
+
+	return provision.Group{ChannelID: int64(700 + a.groups), AccessHash: 9}, nil
+}
+
+func (a *deskAccount) AddBot(context.Context, provision.Group, string, bool) error {
+	return nil
+}
+
+func (a *deskAccount) Link(context.Context, int64, provision.Peer) error {
+	return nil
+}
+
+func (a *deskAccount) PostToTopic(
+	_ context.Context, group provision.Group, threadID int64, text string,
+) (int64, error) {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	if a.failOnPost != 0 && len(a.posts)+1 == a.failOnPost {
+		a.failOnPost = 0
+
+		return 0, errPostRefused
+	}
+
+	a.posts = append(a.posts, deskPost{group: group, threadID: threadID, text: text})
+
+	return int64(900000 + len(a.posts)), nil
+}
+
+func (a *deskAccount) posted() []deskPost {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	return append([]deskPost(nil), a.posts...)
+}

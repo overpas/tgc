@@ -119,7 +119,7 @@ func TestListMarksADeskSession(t *testing.T) {
 
 	lines := []sessionLine{
 		{
-			folder: alphaFolder, name: "Desk work", desk: true, link: "https://t.me/c/1/9",
+			folder: alphaFolder, name: deskName, desk: true, link: "https://t.me/c/1/9",
 			state: stateWorking, changed: now.Add(-3 * time.Minute), started: now.Add(-1 * time.Hour),
 			ended: time.Time{},
 		},
