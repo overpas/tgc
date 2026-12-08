@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReleaseBuildHasNoStandin(t *testing.T) {
@@ -47,7 +49,9 @@ func TestSecretsStayOutOfPlainFiles(t *testing.T) {
 
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
-	build.Args = append(build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude")
+	build.Args = append(
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+	)
 
 	built, err := build.CombinedOutput()
 	if err != nil {
@@ -62,6 +66,7 @@ func TestSecretsStayOutOfPlainFiles(t *testing.T) {
 	err = errors.Join(
 		err, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -76,54 +81,50 @@ func TestSecretsStayOutOfPlainFiles(t *testing.T) {
 
 	t.Cleanup(func() { _ = os.RemoveAll(project) })
 
+	bot := newFakeBotAPI()
+
+	t.Cleanup(bot.Close)
+
+	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+
+	env := append(
+		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
+		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
+	)
+
+	t.Cleanup(func() {
+		bootout := new(exec.Cmd)
+		bootout.Path = binDir + "/launchctl"
+		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Env = env
+
+		_ = bootout.Run()
+
+		for range 100 {
+			probe := new(exec.Cmd)
+			probe.Path = binDir + "/launchctl"
+			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Env = env
+
+			if probe.Run() != nil {
+				return
+			}
+
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+
 	setup := new(exec.Cmd)
 	setup.Path = binDir + "/tgc"
 	setup.Args = []string{setup.Path, setupVerb}
-
-	setup.Env = append(os.Environ(), "HOME="+home, appEnvID, appEnvHash)
+	setup.Env = env
 	setup.Stdin = strings.NewReader("hunter2\n")
 
 	setupOutput, err := setup.CombinedOutput()
 	if err != nil {
 		t.Fatalf("setup failed: %v\n%s", err, setupOutput)
 	}
-
-	data, err := root.ReadFile(accountPath)
-
-	err = errors.Join(err, root.WriteFile(
-		accountPath, bytes.ReplaceAll(data, []byte(botLogin), []byte("none")), 0o600,
-	))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	bot := newFakeBotAPI()
-	defer bot.Close()
-
-	outFile, err := root.Create("out.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	tgc := new(exec.Cmd)
-	tgc.Path = binDir + "/tgc"
-	tgc.Args = []string{tgc.Path}
-
-	tgc.Env = append(
-		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"PATH="+binDir+":"+os.Getenv("PATH"), "FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
-	)
-	tgc.Stdout = outFile
-
-	err = tgc.Start()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() {
-		_ = tgc.Process.Kill()
-		_ = tgc.Wait()
-	}()
 
 	bot.Say(mainChat, 0, ownerID, "/new")
 
@@ -138,6 +139,23 @@ func TestSecretsStayOutOfPlainFiles(t *testing.T) {
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
 		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
 	})
+
+	data, err := root.ReadFile(accountPath)
+
+	err = errors.Join(err, root.WriteFile(
+		accountPath, bytes.ReplaceAll(data, []byte(botLogin), []byte("none")), 0o600,
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	logData, logErr := root.ReadFile(logFilePath)
+	_, agentErr := root.Stat(agentPath)
+
+	if logErr != nil || agentErr != nil || !strings.Contains(string(logData), "tgc runs.") {
+		t.Fatalf("log = %q, %v, agent file %v, want a log of the background tgc and an agent file",
+			logData, logErr, agentErr)
+	}
 
 	var leaks []string
 

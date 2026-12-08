@@ -35,6 +35,15 @@ func (c clientAPI) CreateChannel(
 	return chatsOf(updates), nil
 }
 
+func (c clientAPI) DeleteChannel(ctx context.Context, channel tg.InputChannelClass) error {
+	_, err := c.client.ChannelsDeleteChannel(ctx, channel)
+	if err != nil {
+		return fmt.Errorf("channels.deleteChannel: %w", err)
+	}
+
+	return nil
+}
+
 func (c clientAPI) InviteToChannel(
 	ctx context.Context, request *tg.ChannelsInviteToChannelRequest,
 ) error {

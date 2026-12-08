@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
+	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/reconcile"
@@ -27,6 +29,11 @@ const (
 	errTaken notice = "Another program reads the updates of this bot. Stop it, then run tgc again."
 )
 
+const (
+	lockTries = 5
+	lockWait  = 250 * time.Millisecond
+)
+
 type runConfig struct {
 	dir      store.Dir
 	state    store.State
@@ -35,38 +42,33 @@ type runConfig struct {
 	home     string
 }
 
-func readSecret(name string) ([]byte, bool, error) {
-	data, found, err := secret.Get(name)
-	if err != nil {
-		return nil, false, fmt.Errorf("read the stored secrets: %w", err)
-	}
-
-	return data, found, nil
-}
-
-func prepare() (runConfig, error) {
-	dir, err := store.Open()
-	if err != nil {
-		return runConfig{}, fmt.Errorf("open the folder of tgc: %w", err)
-	}
-
+func loadSetUp(dir store.Dir) (store.State, string, error) {
 	state, stateFound, err := dir.LoadState()
 	if err != nil {
-		return runConfig{}, fmt.Errorf("read the state: %w", err)
+		return store.State{}, "", fmt.Errorf("read the state: %w", err)
 	}
 
 	token, tokenFound, err := readSecret(secret.BotToken)
 	if err != nil {
-		return runConfig{}, err
+		return store.State{}, "", err
 	}
 
 	_, sessionFound, err := readSecret(secret.AccountSession)
 	if err != nil {
-		return runConfig{}, err
+		return store.State{}, "", err
 	}
 
 	if !stateFound || !tokenFound || !sessionFound || state.CommunityChannelID == 0 {
-		return runConfig{}, errNotSetUp
+		return store.State{}, "", errNotSetUp
+	}
+
+	return state, string(token), nil
+}
+
+func prepare(dir store.Dir) (runConfig, error) {
+	state, token, err := loadSetUp(dir)
+	if err != nil {
+		return runConfig{}, err
 	}
 
 	settings, err := dir.LoadSettings()
@@ -79,24 +81,50 @@ func prepare() (runConfig, error) {
 		return runConfig{}, fmt.Errorf("find the home folder: %w", err)
 	}
 
-	return runConfig{
-		dir: dir, state: state, settings: settings, token: string(token), home: home,
-	}, nil
+	return runConfig{dir: dir, state: state, settings: settings, token: token, home: home}, nil
 }
 
 func run(ctx context.Context, term terminal) error {
-	prepared, err := prepare()
+	inBackground := background.TakeLaunchdMarker()
+
+	dir, err := store.Open()
+	if err != nil {
+		return fmt.Errorf("open the folder of tgc: %w", err)
+	}
+
+	if !inBackground {
+		mode, modeErr := currentMode(ctx, dir)
+		if modeErr != nil {
+			return modeErr
+		}
+
+		if mode == modeBackground {
+			return say(term, "tgc runs in the background. Run tgc stop to let it run in this terminal.")
+		}
+	}
+
+	err = runTgc(ctx, term, dir, inBackground)
+	if inBackground {
+		return endInBackground(ctx, term, dir, err)
+	}
+
+	found, isProblem := ownerProblem(err)
+	if isProblem && found.terminalNotice != nil {
+		return found.terminalNotice
+	}
+
+	return err
+}
+
+func runTgc(ctx context.Context, term terminal, dir store.Dir, inBackground bool) error {
+	prepared, err := prepare(dir)
 	if err != nil {
 		return err
 	}
 
-	lock, err := prepared.dir.Lock()
-	if errors.Is(err, store.ErrLocked) {
-		return errRunning
-	}
-
+	lock, err := lockRun(ctx, dir, inBackground)
 	if err != nil {
-		return fmt.Errorf("lock tgc: %w", err)
+		return err
 	}
 
 	defer func() { _ = lock.Release() }()
@@ -106,20 +134,74 @@ func run(ctx context.Context, term terminal) error {
 		return err
 	}
 
+	err = dir.SaveRun(store.Run{StartedAt: time.Now(), Problem: ""})
+	if err != nil {
+		return fmt.Errorf("write the run file: %w", err)
+	}
+
+	if inBackground {
+		_ = background.TrimLog(prepared.home)
+	}
+
 	err = provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
 		return serve(ctx, term, prepared, account)
 	})
-	if errors.Is(err, bot.ErrTokenRefused) {
-		return errToken
-	}
-
-	if errors.Is(err, bot.ErrUpdatesTaken) {
-		return errTaken
-	}
-
 	if err != nil {
 		return fmt.Errorf("tgc failed: %w", err)
 	}
+
+	return nil
+}
+
+func lockRun(ctx context.Context, dir store.Dir, inBackground bool) (*store.Lock, error) {
+	tries := 1
+	if inBackground {
+		tries = lockTries
+	}
+
+	return lockWithRetry(ctx, dir, tries, lockWait)
+}
+
+func lockWithRetry(
+	ctx context.Context, dir store.Dir, tries int, wait time.Duration,
+) (*store.Lock, error) {
+	for attempt := 1; ; attempt++ {
+		lock, err := dir.Lock()
+		if !errors.Is(err, store.ErrLocked) {
+			if err != nil {
+				return nil, fmt.Errorf("lock tgc: %w", err)
+			}
+
+			return lock, nil
+		}
+
+		if attempt >= tries {
+			return nil, errRunning
+		}
+
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return nil, fmt.Errorf("wait for the lock of tgc: %w", ctx.Err())
+		}
+	}
+}
+
+func endInBackground(ctx context.Context, term terminal, dir store.Dir, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	found, isProblem := backgroundProblem(err)
+	if !isProblem {
+		return err
+	}
+
+	_, _ = fmt.Fprintln(term.stdout, found.text())
+
+	_ = dir.RecordProblem(found.advice())
+
+	_ = background.Notify(context.WithoutCancel(ctx), found.text())
 
 	return nil
 }

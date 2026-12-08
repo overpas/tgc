@@ -4,7 +4,9 @@ package provision
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -190,5 +192,236 @@ func TestParseTokenReadsBotFatherReply(t *testing.T) {
 
 	if foundInNoise {
 		t.Fatal("parseToken() found a token in a reply with none")
+	}
+}
+
+func TestUnauthorizedErrorIsMarkedAsEndedSignIn(t *testing.T) {
+	t.Parallel()
+
+	unregistered := fmt.Errorf("get the chats: %w", tgerr.New(401, "AUTH_KEY_UNREGISTERED"))
+	revoked := fmt.Errorf("get the chats: %w", tgerr.New(401, "SESSION_REVOKED"))
+	flood := fmt.Errorf("get the chats: %w", tgerr.New(420, "FLOOD_WAIT_6"))
+
+	if !errors.Is(endedSignIn(unregistered), ErrSignInEnded) ||
+		!errors.Is(endedSignIn(revoked), ErrSignInEnded) {
+		t.Fatal("endedSignIn() did not mark a 401 error as an ended sign-in")
+	}
+
+	if errors.Is(endedSignIn(flood), ErrSignInEnded) {
+		t.Fatal("endedSignIn() marked a flood wait as an ended sign-in")
+	}
+}
+
+type deletingAPI struct {
+	rawAPI
+
+	deleted   []*tg.InputChannel
+	deleteErr error
+	unlinked  []*tg.CommunitiesTogglePeerLinkRequest
+}
+
+func (d *deletingAPI) DeleteChannel(_ context.Context, channel tg.InputChannelClass) error {
+	input, isInput := channel.(*tg.InputChannel)
+	if isInput {
+		d.deleted = append(d.deleted, input)
+	}
+
+	return d.deleteErr
+}
+
+func (d *deletingAPI) JoinedCommunities(context.Context) ([]tg.ChatClass, error) {
+	community := new(tg.Community)
+	community.ID = 88
+	community.AccessHash = 89
+	community.Creator = true
+
+	return []tg.ChatClass{community}, nil
+}
+
+func (d *deletingAPI) TogglePeerLink(
+	_ context.Context, request *tg.CommunitiesTogglePeerLinkRequest,
+) error {
+	d.unlinked = append(d.unlinked, request)
+
+	return nil
+}
+
+func TestDeleteGroupUnlinksItAndCallsDeleteChannel(t *testing.T) {
+	t.Parallel()
+
+	api := new(deletingAPI)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 88)
+
+	if err != nil || len(api.deleted) != 1 || api.deleted[0].ChannelID != 77 ||
+		api.deleted[0].AccessHash != 5 {
+		t.Fatalf("DeleteGroup() = %v, deleted %+v, want one deletion of group 77", err, api.deleted)
+	}
+
+	if len(api.unlinked) != 1 || !api.unlinked[0].Deleted {
+		t.Fatalf("unlinked = %+v, want the group removed from the Community first", api.unlinked)
+	}
+}
+
+func TestDeleteCommunityCallsDeleteChannelWithItsAccessHash(t *testing.T) {
+	t.Parallel()
+
+	api := new(deletingAPI)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteCommunity(t.Context(), 88)
+	missingErr := account.DeleteCommunity(t.Context(), 99)
+
+	if err != nil || missingErr != nil || len(api.deleted) != 1 || api.deleted[0].ChannelID != 88 ||
+		api.deleted[0].AccessHash != 89 {
+		t.Fatalf("DeleteCommunity() = %v, %v, deleted %+v, want only Community 88 deleted",
+			err, missingErr, api.deleted)
+	}
+}
+
+func TestDeleteGroupCountsAChatThatTelegramNoLongerKnowsAsDeleted(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"CHANNEL_INVALID", "CHANNEL_PRIVATE", "PEER_ID_INVALID"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			api := new(deletingAPI)
+			api.deleteErr = fmt.Errorf("channels.deleteChannel: %w", tgerr.New(400, name))
+			account := newTelegramAccount(
+				api,
+				func(context.Context, UI) (int64, error) { return 0, nil },
+				func(string) {},
+				func(context.Context, time.Duration) error { return nil },
+			)
+
+			err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 0)
+			if err != nil {
+				t.Fatalf("DeleteGroup() = %v, want no error for a chat that is gone", err)
+			}
+		})
+	}
+
+	api := new(deletingAPI)
+	api.deleteErr = fmt.Errorf("channels.deleteChannel: %w", tgerr.New(400, "CHAT_ADMIN_REQUIRED"))
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 0)
+	if err == nil {
+		t.Fatal("DeleteGroup() = nil, want the error of a refused deletion")
+	}
+}
+
+const (
+	cancelText  = "/cancel"
+	deleteText  = "/deletebot"
+	botText     = "@tgc_aaaaaa_bot"
+	testBotName = "tgc_aaaaaa_bot"
+)
+
+type fatherAPI struct {
+	rawAPI
+
+	replies  map[string]string
+	sent     []string
+	incoming []tg.MessageClass
+}
+
+func (f *fatherAPI) ResolveUsername(
+	_ context.Context, request *tg.ContactsResolveUsernameRequest,
+) ([]tg.UserClass, error) {
+	user := new(tg.User)
+	user.ID = 31
+	user.AccessHash = 32
+	user.Bot = true
+	user.Verified = request.Username == "BotFather"
+
+	return []tg.UserClass{user}, nil
+}
+
+func (f *fatherAPI) History(
+	context.Context, *tg.MessagesGetHistoryRequest,
+) ([]tg.MessageClass, error) {
+	return f.incoming, nil
+}
+
+func (f *fatherAPI) SendMessage(_ context.Context, request *tg.MessagesSendMessageRequest) error {
+	f.sent = append(f.sent, request.Message)
+
+	reply, answered := f.replies[request.Message]
+	if !answered {
+		return nil
+	}
+
+	message := new(tg.Message)
+	message.ID = len(f.incoming) + 1
+	message.Message = reply
+	f.incoming = append([]tg.MessageClass{message}, f.incoming...)
+
+	return nil
+}
+
+func TestDeleteBotFollowsTheConversationWithBotFather(t *testing.T) {
+	t.Parallel()
+
+	api := new(fatherAPI)
+	api.replies = map[string]string{
+		cancelText:                "The command has been cancelled.",
+		deleteText:                "Choose a bot to delete.",
+		botText:                   "You selected @tgc_aaaaaa_bot. Are you sure?",
+		"Yes, I am totally sure.": "Done! The bot is gone.",
+	}
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteBot(t.Context(), testBotName, 0)
+
+	want := []string{cancelText, deleteText, botText, "Yes, I am totally sure."}
+	if err != nil || !slices.Equal(api.sent, want) {
+		t.Fatalf("DeleteBot() = %v, sent %q, want the conversation %q", err, api.sent, want)
+	}
+}
+
+func TestDeleteBotStopsWhenBotFatherDoesNotNameTheBot(t *testing.T) {
+	t.Parallel()
+
+	api := new(fatherAPI)
+	api.replies = map[string]string{
+		cancelText: "The command has been cancelled.",
+		deleteText: "Choose a bot to delete.",
+		botText:    "Invalid bot selected.",
+	}
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteBot(t.Context(), testBotName, 0)
+
+	if !errors.Is(err, errBotKept) || slices.Contains(api.sent, "Yes, I am totally sure.") ||
+		api.sent[len(api.sent)-1] != cancelText {
+		t.Fatalf("DeleteBot() = %v, sent %q, want an error, a cancel and no confirmation", err, api.sent)
 	}
 }

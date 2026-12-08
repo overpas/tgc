@@ -32,6 +32,7 @@ type groupAPI interface {
 	) ([]tg.ChatClass, error)
 	InviteToChannel(ctx context.Context, request *tg.ChannelsInviteToChannelRequest) error
 	EditAdmin(ctx context.Context, request *tg.ChannelsEditAdminRequest) error
+	DeleteChannel(ctx context.Context, channel tg.InputChannelClass) error
 }
 
 type communityAPI interface {
@@ -134,10 +135,18 @@ func Run(
 		return work(ctx, newTelegramAccount(api, login, options.Notify, pause))
 	})
 	if err != nil {
-		return fmt.Errorf("run the account connection: %w", err)
+		return fmt.Errorf("run the account connection: %w", endedSignIn(err))
 	}
 
 	return nil
+}
+
+func endedSignIn(err error) error {
+	if tgerr.IsCode(err, unauthorizedCode) {
+		return fmt.Errorf("%w: %w", ErrSignInEnded, err)
+	}
+
+	return err
 }
 
 func signIn(
@@ -437,6 +446,72 @@ func (a *telegramAccount) Link(ctx context.Context, communityID int64, peer Peer
 	}
 
 	return nil
+}
+
+func (a *telegramAccount) DeleteGroup(ctx context.Context, group Group, communityID int64) error {
+	a.unlink(ctx, communityID, GroupPeer(group))
+
+	return a.deleteChannel(ctx, &tg.InputChannel{
+		ChannelID: group.ChannelID, AccessHash: group.AccessHash,
+	})
+}
+
+func (a *telegramAccount) DeleteCommunity(ctx context.Context, communityID int64) error {
+	community, err := a.community(ctx, communityID)
+	if errors.Is(err, errNotFound) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	return a.deleteChannel(ctx, &tg.InputChannel{
+		ChannelID: community.ID, AccessHash: community.AccessHash,
+	})
+}
+
+func (a *telegramAccount) deleteChannel(ctx context.Context, channel *tg.InputChannel) error {
+	err := a.retry(ctx, func() error {
+		callErr := a.api.DeleteChannel(ctx, channel)
+		if callErr != nil {
+			return fmt.Errorf("delete the chat: %w", callErr)
+		}
+
+		return nil
+	})
+	if tgerr.Is(err, "CHANNEL_INVALID", "CHANNEL_PRIVATE", "PEER_ID_INVALID") {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("delete the chat %d: %w", channel.ChannelID, err)
+	}
+
+	return nil
+}
+
+func (a *telegramAccount) unlink(ctx context.Context, communityID int64, peer Peer) {
+	if communityID == 0 {
+		return
+	}
+
+	community, err := a.community(ctx, communityID)
+	if err != nil {
+		return
+	}
+
+	var request tg.CommunitiesTogglePeerLinkRequest
+
+	request.Deleted = true
+	request.Community = &tg.InputChannel{ChannelID: community.ID, AccessHash: community.AccessHash}
+
+	err = a.withPeer(ctx, peer, func(input tg.InputPeerClass) { request.Peer = input })
+	if err != nil {
+		return
+	}
+
+	_ = a.retry(ctx, func() error { return a.api.TogglePeerLink(ctx, &request) })
 }
 
 func (a *telegramAccount) botUser(ctx context.Context, userName string) (*tg.User, error) {

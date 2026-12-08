@@ -18,6 +18,7 @@ const (
 	stateFile      = "state.json"
 	settingsFile   = "settings"
 	lockFile       = "lock"
+	runFile        = "run.json"
 	dirMode        = 0o700
 	fileMode       = 0o600
 	minFolders     = 1
@@ -36,6 +37,14 @@ var (
 	ErrLocked         = errors.New("tgc already runs")
 	errSetting        = errors.New("invalid setting")
 )
+
+type SettingError struct {
+	Detail string
+}
+
+func (e SettingError) Error() string {
+	return errSetting.Error() + ": " + e.Detail
+}
 
 type Group struct {
 	ChannelID  int64 `json:"channelId"`
@@ -95,6 +104,11 @@ func (s *Settings) DeletionDay(ended time.Time) (time.Time, bool) {
 	return ended.AddDate(0, 0, s.KeepDays), true
 }
 
+type Run struct {
+	StartedAt time.Time `json:"startedAt"`
+	Problem   string    `json:"problem"`
+}
+
 type Dir struct {
 	path string
 }
@@ -109,16 +123,7 @@ func Open() (Dir, error) {
 		return Dir{}, fmt.Errorf("find the application support folder: %w", err)
 	}
 
-	return at(filepath.Join(base, "tgc"))
-}
-
-func at(path string) (Dir, error) {
-	err := os.MkdirAll(path, dirMode)
-	if err != nil {
-		return Dir{}, fmt.Errorf("make the folder of tgc: %w", err)
-	}
-
-	return Dir{path: path}, nil
+	return Dir{path: filepath.Join(base, "tgc")}, nil
 }
 
 func (d Dir) LoadState() (State, bool, error) {
@@ -164,6 +169,55 @@ func (d Dir) SaveState(state State) error {
 	return d.writeAtomic(stateFile, append(data, '\n'))
 }
 
+func (d Dir) LoadRun() (Run, error) {
+	data, err := os.ReadFile(filepath.Join(d.path, runFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return Run{StartedAt: time.Time{}, Problem: ""}, nil
+	}
+
+	if err != nil {
+		return Run{}, fmt.Errorf("read the run file: %w", err)
+	}
+
+	var run Run
+
+	err = json.Unmarshal(data, &run)
+	if err != nil {
+		return Run{}, fmt.Errorf("parse the run file: %w", err)
+	}
+
+	return run, nil
+}
+
+func (d Dir) RecordProblem(reason string) error {
+	run, err := d.LoadRun()
+	if err != nil {
+		return err
+	}
+
+	run.Problem = reason
+
+	return d.SaveRun(run)
+}
+
+func (d Dir) SaveRun(run Run) error {
+	data, err := json.MarshalIndent(run, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode the run file: %w", err)
+	}
+
+	return d.writeAtomic(runFile, append(data, '\n'))
+}
+
+func (d Dir) Remove() error {
+	err := os.RemoveAll(d.path)
+	if err != nil {
+		return fmt.Errorf("delete the folder of tgc: %w", err)
+	}
+
+	return nil
+}
+
 func (d Dir) LoadSettings() (Settings, error) {
 	settings := Settings{Folders: defaultFolders, KeepDays: defaultKeep, KeepForever: false}
 
@@ -186,7 +240,7 @@ func (d Dir) LoadSettings() (Settings, error) {
 		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
 
 		if !found {
-			return Settings{}, fmt.Errorf("%w: unknown line %q", errSetting, line)
+			return Settings{}, SettingError{Detail: fmt.Sprintf("unknown line %q", line)}
 		}
 
 		err = settings.apply(name, value)
@@ -203,10 +257,10 @@ func (s *Settings) apply(name, value string) error {
 	case foldersName:
 		folders, err := strconv.Atoi(value)
 		if err != nil || folders < minFolders || folders > maxFolders {
-			return fmt.Errorf(
-				"%w: %s must be a whole number from %d to %d, not %q",
-				errSetting, foldersName, minFolders, maxFolders, value,
-			)
+			return SettingError{Detail: fmt.Sprintf(
+				"%s must be a whole number from %d to %d, not %q",
+				foldersName, minFolders, maxFolders, value,
+			)}
 		}
 
 		s.Folders = folders
@@ -219,16 +273,16 @@ func (s *Settings) apply(name, value string) error {
 
 		days, err := strconv.Atoi(value)
 		if err != nil || days < minKeepDays || days > maxKeepDays {
-			return fmt.Errorf(
-				"%w: %s must be a whole number from %d to %d, or %s, not %q",
-				errSetting, keepDaysName, minKeepDays, maxKeepDays, keepNever, value,
-			)
+			return SettingError{Detail: fmt.Sprintf(
+				"%s must be a whole number from %d to %d, or %s, not %q",
+				keepDaysName, minKeepDays, maxKeepDays, keepNever, value,
+			)}
 		}
 
 		s.KeepDays = days
 		s.KeepForever = false
 	default:
-		return fmt.Errorf("%w: unknown line %q", errSetting, name+": "+value)
+		return SettingError{Detail: fmt.Sprintf("unknown line %q", name+": "+value)}
 	}
 
 	return nil
@@ -248,12 +302,43 @@ func (d Dir) EnsureSettings() error {
 }
 
 func (d Dir) Lock() (*Lock, error) {
+	err := d.make()
+	if err != nil {
+		return nil, err
+	}
+
 	file, err := os.OpenFile(filepath.Join(d.path, lockFile), os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
 		return nil, fmt.Errorf("open the lock file: %w", err)
 	}
 
-	err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	return flock(file)
+}
+
+func (d Dir) Locked() (bool, error) {
+	file, err := os.OpenFile(filepath.Join(d.path, lockFile), os.O_RDWR, fileMode)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("open the lock file: %w", err)
+	}
+
+	lock, err := flock(file)
+	if errors.Is(err, ErrLocked) {
+		return true, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	return false, lock.Release()
+}
+
+func flock(file *os.File) (*Lock, error) {
+	err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 	if err != nil {
 		_ = file.Close()
 
@@ -276,7 +361,21 @@ func (l *Lock) Release() error {
 	return nil
 }
 
+func (d Dir) make() error {
+	err := os.MkdirAll(d.path, dirMode)
+	if err != nil {
+		return fmt.Errorf("make the folder of tgc: %w", err)
+	}
+
+	return nil
+}
+
 func (d Dir) writeAtomic(name string, data []byte) error {
+	err := d.make()
+	if err != nil {
+		return err
+	}
+
 	temp, err := os.CreateTemp(d.path, name+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("make a temporary file: %w", err)

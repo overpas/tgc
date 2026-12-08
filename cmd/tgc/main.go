@@ -56,10 +56,22 @@ func execute(args []string, term terminal) int {
 		err = setup(ctx, term)
 	case "signout":
 		err = signout(ctx, term)
+	case "start":
+		err = start(ctx, term)
+	case "stop":
+		err = stopBackground(ctx, term)
+	case "status":
+		err = status(ctx, term)
+	case "uninstall":
+		err = uninstall(ctx, term)
 	case "":
 		err = run(ctx, term)
 	default:
-		_, _ = fmt.Fprintf(term.stderr, "Unknown verb %q. Use setup, signout or version.\n", verb)
+		_, _ = fmt.Fprintf(
+			term.stderr,
+			"Unknown verb %q. Use setup, start, stop, status, signout, uninstall or version.\n",
+			verb,
+		)
 
 		return usageExit
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
 )
 
 const (
@@ -181,4 +182,61 @@ func (a *telegramAccount) existingBot(
 	}
 
 	return Bot{UserName: userName, Token: token}, nil
+}
+
+func (a *telegramAccount) DeleteBot(ctx context.Context, userName string, communityID int64) error {
+	_, err := a.botUser(ctx, userName)
+	if tgerr.Is(err, "USERNAME_NOT_OCCUPIED", "USERNAME_INVALID") {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	a.unlink(ctx, communityID, BotPeer(userName))
+
+	father, err := a.father(ctx)
+	if err != nil {
+		return err
+	}
+
+	_, err = a.ask(ctx, father, "/cancel")
+	if err != nil {
+		return err
+	}
+
+	first, err := a.ask(ctx, father, "/deletebot")
+	if err != nil {
+		return err
+	}
+
+	if !strings.Contains(strings.ToLower(first), "choose a bot") {
+		_, _ = a.ask(ctx, father, "/cancel")
+
+		return fmt.Errorf("%w: it did not ask which bot to delete", errBotKept)
+	}
+
+	second, err := a.ask(ctx, father, "@"+userName)
+	if err != nil {
+		return err
+	}
+
+	if !strings.Contains(second, "@"+userName) {
+		_, _ = a.ask(ctx, father, "/cancel")
+
+		return fmt.Errorf("%w: it did not name @%s", errBotKept, userName)
+	}
+
+	last, err := a.ask(ctx, father, "Yes, I am totally sure.")
+	if err != nil {
+		return err
+	}
+
+	lower := strings.ToLower(last)
+	if !strings.Contains(lower, "gone") && !strings.Contains(lower, "done") {
+		return fmt.Errorf("%w: it did not confirm the deletion", errBotKept)
+	}
+
+	return nil
 }

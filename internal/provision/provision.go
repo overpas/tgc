@@ -16,9 +16,11 @@ const (
 
 var (
 	ErrNoTwoStep     = errors.New("the account has no two-step password")
+	ErrSignInEnded   = errors.New("telegram ended the sign-in of tgc")
 	errWrongPassword = errors.New("the two-step password is not correct")
 	errNoBotToken    = errors.New("BotFather gave no token")
 	errNotFound      = errors.New("not found in the account")
+	errBotKept       = errors.New("BotFather did not delete the bot")
 )
 
 type Group struct {
@@ -59,6 +61,13 @@ type Account interface {
 	CreateCommunity(ctx context.Context, title string, first Peer) (int64, error)
 	Link(ctx context.Context, communityID int64, peer Peer) error
 	SignOut(ctx context.Context) error
+	deleter
+}
+
+type deleter interface {
+	DeleteBot(ctx context.Context, userName string, communityID int64) error
+	DeleteGroup(ctx context.Context, group Group, communityID int64) error
+	DeleteCommunity(ctx context.Context, communityID int64) error
 }
 
 type Options struct {

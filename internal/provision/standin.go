@@ -30,14 +30,15 @@ type standinBot struct {
 }
 
 type standinGroup struct {
-	ID         int64    `json:"id"`
-	AccessHash int64    `json:"accessHash"`
-	Title      string   `json:"title"`
-	About      string   `json:"about"`
-	Forum      bool     `json:"forum"`
-	Members    []string `json:"members"`
-	Admins     []string `json:"admins"`
-	Rights     []string `json:"rights"`
+	ID          int64    `json:"id"`
+	AccessHash  int64    `json:"accessHash"`
+	Title       string   `json:"title"`
+	About       string   `json:"about"`
+	Forum       bool     `json:"forum"`
+	Members     []string `json:"members"`
+	Admins      []string `json:"admins"`
+	Rights      []string `json:"rights"`
+	Undeletable bool     `json:"undeletable"`
 }
 
 type standinChat struct {
@@ -182,7 +183,7 @@ func (a *standinAccount) CreateGroup(
 	id := a.newID()
 	group := standinGroup{
 		ID: id, AccessHash: id * standinHashFactor, Title: title, About: about, Forum: forum,
-		Members: []string{}, Admins: []string{}, Rights: []string{},
+		Members: []string{}, Admins: []string{}, Rights: []string{}, Undeletable: false,
 	}
 	a.doc.Groups = append(a.doc.Groups, group)
 
@@ -259,6 +260,55 @@ func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) e
 	}
 
 	a.doc.Communities[index].Chats = append(a.doc.Communities[index].Chats, chat)
+
+	return a.save()
+}
+
+func (a *standinAccount) DeleteBot(_ context.Context, userName string, _ int64) error {
+	a.doc.Bots = slices.DeleteFunc(a.doc.Bots, func(known standinBot) bool {
+		return known.UserName == userName
+	})
+
+	for index := range a.doc.Communities {
+		a.doc.Communities[index].Chats = slices.DeleteFunc(
+			a.doc.Communities[index].Chats, func(chat standinChat) bool {
+				return chat.Kind == "bot" && chat.UserName == userName
+			},
+		)
+	}
+
+	return a.save()
+}
+
+func (a *standinAccount) DeleteGroup(_ context.Context, group Group, _ int64) error {
+	index := slices.IndexFunc(a.doc.Groups, func(known standinGroup) bool {
+		return known.ID == group.ChannelID
+	})
+	if index < 0 {
+		return nil
+	}
+
+	if a.doc.Groups[index].Undeletable {
+		return a.fail(errStandinRefused)
+	}
+
+	a.doc.Groups = slices.Delete(a.doc.Groups, index, index+1)
+
+	for position := range a.doc.Communities {
+		a.doc.Communities[position].Chats = slices.DeleteFunc(
+			a.doc.Communities[position].Chats, func(chat standinChat) bool {
+				return chat.Kind == "group" && chat.ID == group.ChannelID
+			},
+		)
+	}
+
+	return a.save()
+}
+
+func (a *standinAccount) DeleteCommunity(_ context.Context, communityID int64) error {
+	a.doc.Communities = slices.DeleteFunc(a.doc.Communities, func(known standinCommunity) bool {
+		return known.ID == communityID
+	})
 
 	return a.save()
 }

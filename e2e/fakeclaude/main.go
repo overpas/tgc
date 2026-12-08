@@ -96,6 +96,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	markerName := filepath.Base(logPath) + ".marker"
+
+	err = root.WriteFile(markerName, []byte(os.Getenv("TGC_BACKGROUND")), logMode)
+	if err != nil {
+		os.Exit(1)
+	}
+
 	instance := &fake{
 		logFile:   logFile,
 		logRoot:   root,

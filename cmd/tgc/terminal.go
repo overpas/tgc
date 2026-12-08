@@ -76,3 +76,13 @@ func (t terminal) readPassword(ctx context.Context) (string, error) {
 		return strings.TrimRight(got.line, "\r\n"), nil
 	}
 }
+
+func (t terminal) readLine() string {
+	line, _ := t.reader.ReadString('\n')
+
+	if !t.isTerminal() {
+		_, _ = fmt.Fprintln(t.stdout)
+	}
+
+	return strings.TrimSpace(line)
+}

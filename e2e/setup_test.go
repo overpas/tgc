@@ -19,7 +19,7 @@ const (
 	botKeychainPath = ".tgc-standin/keychain/bot-token"
 	settingsPath    = "Library/Application Support/tgc/settings"
 	statePath       = "Library/Application Support/tgc/state.json"
-	completeLine    = "Setup is complete."
+	completeLine    = "Setup is complete. tgc runs in the background and starts at each login."
 	twoStepOn       = `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` +
 		botLogin + `"}`
 	twoStepOff = `{"twoStep":false,"ownerId":4242,"botToken":"` + botLogin + `"}`

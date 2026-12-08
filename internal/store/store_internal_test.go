@@ -16,10 +16,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := at(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: path}
 
 	var first State
 
@@ -28,7 +25,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 		"/a": {Group: Group{ChannelID: 1, AccessHash: 0, BotAdded: false}, Linked: false},
 	}
 
-	err = dir.SaveState(first)
+	err := dir.SaveState(first)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,10 +61,7 @@ func TestSaveStateKeepsOldFileWhenWriteFails(t *testing.T) {
 func TestLoadStateRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	dir, err := at(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: t.TempDir()}
 
 	_, found, err := dir.LoadState()
 	if err != nil || found {
@@ -107,12 +101,9 @@ func TestLoadStateRefusesUnknownVersion(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := at(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: path}
 
-	err = os.WriteFile(filepath.Join(path, "state.json"), []byte(`{"version":99}`), 0o600)
+	err := os.WriteFile(filepath.Join(path, "state.json"), []byte(`{"version":99}`), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,22 +137,21 @@ func TestLoadSettings(t *testing.T) {
 
 			path := t.TempDir()
 
-			dir, err := at(path)
-			if err != nil {
-				t.Fatal(err)
-			}
+			dir := Dir{path: path}
 
 			if test.content != nil {
-				err = os.WriteFile(filepath.Join(path, "settings"), []byte(*test.content), 0o600)
+				err := os.WriteFile(filepath.Join(path, "settings"), []byte(*test.content), 0o600)
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
 
+			var setting SettingError
+
 			got, loadErr := dir.LoadSettings()
 
 			if test.wantErr {
-				if !errors.Is(loadErr, errSetting) || !strings.Contains(loadErr.Error(), "folders") {
+				if !errors.As(loadErr, &setting) || !strings.Contains(loadErr.Error(), "folders") {
 					t.Fatalf("LoadSettings() error = %v, want a message that names folders", loadErr)
 				}
 
@@ -180,12 +170,9 @@ func TestEnsureSettingsWritesDefaultOnce(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := at(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: path}
 
-	err = os.WriteFile(filepath.Join(path, "settings"), []byte("folders: 3\n"), 0o600)
+	err := os.WriteFile(filepath.Join(path, "settings"), []byte("folders: 3\n"), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,10 +191,7 @@ func TestEnsureSettingsWritesDefaultOnce(t *testing.T) {
 func TestLockRefusesSecondHolder(t *testing.T) {
 	t.Parallel()
 
-	dir, err := at(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: t.TempDir()}
 
 	first, err := dir.Lock()
 	if err != nil {
@@ -257,20 +241,19 @@ func TestLoadSettingsKeepDays(t *testing.T) {
 
 			path := t.TempDir()
 
-			dir, err := at(path)
+			dir := Dir{path: path}
+
+			err := os.WriteFile(filepath.Join(path, "settings"), []byte(*test.content), 0o600)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			err = os.WriteFile(filepath.Join(path, "settings"), []byte(*test.content), 0o600)
-			if err != nil {
-				t.Fatal(err)
-			}
+			var setting SettingError
 
 			got, loadErr := dir.LoadSettings()
 
 			if test.wantErr {
-				if !errors.Is(loadErr, errSetting) || !strings.Contains(loadErr.Error(), "keep days") {
+				if !errors.As(loadErr, &setting) || !strings.Contains(loadErr.Error(), "keep days") {
 					t.Fatalf("LoadSettings() error = %v, want a message that names keep days", loadErr)
 				}
 
@@ -292,14 +275,11 @@ func TestLoadStateReadsVersionOneWithoutSessions(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := at(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: path}
 
 	old := `{"version":1,"ownerId":7,"projects":{"/p":{"group":{"channelId":9},"linked":true}}}`
 
-	err = os.WriteFile(filepath.Join(path, "state.json"), []byte(old), 0o600)
+	err := os.WriteFile(filepath.Join(path, "state.json"), []byte(old), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,10 +298,7 @@ func TestLoadStateReadsVersionOneWithoutSessions(t *testing.T) {
 func TestLoadStateKeepsSessions(t *testing.T) {
 	t.Parallel()
 
-	dir, err := at(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: t.TempDir()}
 
 	var want State
 
@@ -340,7 +317,7 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 		},
 	}
 
-	err = dir.SaveState(want)
+	err := dir.SaveState(want)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,12 +334,9 @@ func TestLoadStateRefusesVersionThree(t *testing.T) {
 
 	path := t.TempDir()
 
-	dir, err := at(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := Dir{path: path}
 
-	err = os.WriteFile(filepath.Join(path, "state.json"), []byte(`{"version":3}`), 0o600)
+	err := os.WriteFile(filepath.Join(path, "state.json"), []byte(`{"version":3}`), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,5 +345,129 @@ func TestLoadStateRefusesVersionThree(t *testing.T) {
 
 	if !errors.Is(loadErr, errUnknownVersion) {
 		t.Fatalf("LoadState() error = %v, want an unknown version error", loadErr)
+	}
+}
+
+const refusedToken = "Telegram refuses the bot token"
+
+func TestLoadRunReturnsWhatSaveRunWrote(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	before, loadBeforeErr := dir.LoadRun()
+	started := time.Date(2026, 12, 8, 9, 14, 0, 0, time.UTC)
+
+	saveErr := dir.SaveRun(Run{StartedAt: started, Problem: refusedToken})
+
+	got, loadAfterErr := dir.LoadRun()
+
+	if loadBeforeErr != nil || !before.StartedAt.IsZero() || before.Problem != "" ||
+		saveErr != nil || loadAfterErr != nil {
+		t.Fatalf("errors = %v, %v, %v, before %+v", loadBeforeErr, saveErr, loadAfterErr, before)
+	}
+
+	if !got.StartedAt.Equal(started) || got.Problem != refusedToken {
+		t.Fatalf("LoadRun() = %+v, want the saved run", got)
+	}
+}
+
+func TestRecordProblemKeepsTheStartTime(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	started := time.Date(2026, 12, 8, 9, 14, 0, 0, time.UTC)
+
+	saveErr := dir.SaveRun(Run{StartedAt: started, Problem: ""})
+	recordErr := dir.RecordProblem(refusedToken)
+	got, loadErr := dir.LoadRun()
+
+	if saveErr != nil || recordErr != nil || loadErr != nil {
+		t.Fatalf("errors = %v, %v, %v", saveErr, recordErr, loadErr)
+	}
+
+	if !got.StartedAt.Equal(started) || got.Problem != refusedToken {
+		t.Fatalf("LoadRun() = %+v, want the start time and the problem", got)
+	}
+}
+
+func TestSaveRunReplacesTheFileAndLeavesNoTemporaryFile(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+
+	dir := Dir{path: path}
+
+	firstErr := dir.SaveRun(Run{StartedAt: time.Time{}, Problem: "first"})
+	secondErr := dir.SaveRun(Run{StartedAt: time.Time{}, Problem: "second"})
+
+	got, loadErr := dir.LoadRun()
+	entries, listErr := os.ReadDir(path)
+
+	if firstErr != nil || secondErr != nil || loadErr != nil || listErr != nil {
+		t.Fatalf("errors = %v, %v, %v, %v", firstErr, secondErr, loadErr, listErr)
+	}
+
+	if got.Problem != "second" || len(entries) != 1 || entries[0].Name() != "run.json" {
+		t.Fatalf("LoadRun() = %+v, files = %v, want the second run and no temporary file", got, entries)
+	}
+}
+
+func TestRemoveDeletesTheFolderOfTgc(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "tgc")
+
+	dir := Dir{path: path}
+
+	var state State
+
+	saveErr := dir.SaveState(state)
+
+	removeErr := dir.Remove()
+	_, statErr := os.Stat(path)
+
+	if saveErr != nil || removeErr != nil || !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("Remove() = %v, %v, stat %v, want the folder gone", saveErr, removeErr, statErr)
+	}
+}
+
+func TestReadingAMissingFolderMakesNoFolder(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "tgc")
+	dir := Dir{path: path}
+
+	_, stateFound, stateErr := dir.LoadState()
+	_, runErr := dir.LoadRun()
+	_, settingsErr := dir.LoadSettings()
+	locked, lockedErr := dir.Locked()
+	_, statErr := os.Stat(path)
+
+	if stateFound || stateErr != nil || runErr != nil || settingsErr != nil || locked ||
+		lockedErr != nil || !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("state %v %v, run %v, settings %v, locked %v %v, stat %v, want no folder",
+			stateFound, stateErr, runErr, settingsErr, locked, lockedErr, statErr)
+	}
+}
+
+func TestLockedSeesTheHolderOfTheLock(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: filepath.Join(t.TempDir(), "tgc")}
+
+	lock, err := dir.Lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	held, heldErr := dir.Locked()
+	releaseErr := lock.Release()
+	free, freeErr := dir.Locked()
+
+	if !held || heldErr != nil || releaseErr != nil || free || freeErr != nil {
+		t.Fatalf("Locked() = %v, %v while held, release %v, then %v, %v, want true then false",
+			held, heldErr, releaseErr, free, freeErr)
 	}
 }

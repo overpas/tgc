@@ -97,6 +97,8 @@ func TestSignOutEndsTheSignInAndDeletesTheStoredItems(t *testing.T) {
 	}
 
 	if !strings.Contains(string(signedOut), "Signed out.") ||
+		!strings.Contains(string(signedOut), "tgc no longer starts at login") ||
+		!strings.Contains(string(signedOut), "tgc setup") ||
 		!strings.Contains(string(nothing), "nothing to sign out") {
 		t.Fatalf("sign-out said %q, then %q", signedOut, nothing)
 	}

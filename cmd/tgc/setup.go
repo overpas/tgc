@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/secret"
@@ -15,6 +16,9 @@ const (
 	groupTitle     = "tgc"
 	groupAbout     = "The group of tgc. It holds no session."
 )
+
+const errTerminalSetup notice = "tgc runs in a terminal. Stop it with Ctrl+C first, " +
+	"then run tgc setup again."
 
 const errNoTwoStep notice = "The account has no two-step password. " +
 	"Turn it on in the Telegram app (Settings, Privacy and Security, Two-Step Verification), " +
@@ -31,6 +35,35 @@ func setup(ctx context.Context, term terminal) error {
 		return fmt.Errorf("open the folder of tgc: %w", err)
 	}
 
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("find the home folder: %w", err)
+	}
+
+	lock, wasLoaded, err := stopAndLock(ctx, term, dir, home, errTerminalSetup)
+	if err != nil {
+		return err
+	}
+
+	err = signInAndProvision(ctx, term, dir, options)
+
+	_ = lock.Release()
+
+	if err != nil {
+		return restoreBackground(ctx, term, home, wasLoaded, err)
+	}
+
+	err = startAtLogin(ctx, home, options)
+	if err != nil {
+		return err
+	}
+
+	return finishSetup(term, dir)
+}
+
+func signInAndProvision(
+	ctx context.Context, term terminal, dir store.Dir, options provision.Options,
+) error {
 	state, _, err := dir.LoadState()
 	if err != nil {
 		return fmt.Errorf("read the state: %w", err)
@@ -47,6 +80,28 @@ func setup(ctx context.Context, term terminal) error {
 
 	if err != nil {
 		return fmt.Errorf("setup failed: %w", err)
+	}
+
+	return nil
+}
+
+func finishSetup(term terminal, dir store.Dir) error {
+	state, _, err := dir.LoadState()
+	if err != nil {
+		return fmt.Errorf("read the state: %w", err)
+	}
+
+	_, err = fmt.Fprintf(
+		term.stdout,
+		"Setup is complete. tgc runs in the background and starts at each login.\n"+
+			"Main chat: https://t.me/%s\n"+
+			"See if it runs with: tgc status\n"+
+			"Stop it with: tgc stop\n"+
+			"Start it again with: tgc start\n",
+		state.BotUserName,
+	)
+	if err != nil {
+		return fmt.Errorf("write the result: %w", err)
 	}
 
 	return nil
@@ -84,15 +139,6 @@ func setupSteps(
 	err = dir.EnsureSettings()
 	if err != nil {
 		return fmt.Errorf("write the settings: %w", err)
-	}
-
-	_, err = fmt.Fprintf(
-		term.stdout,
-		"Setup is complete.\nMain chat: https://t.me/%s\nStart tgc with: tgc\n",
-		state.BotUserName,
-	)
-	if err != nil {
-		return fmt.Errorf("write the result: %w", err)
 	}
 
 	return nil
