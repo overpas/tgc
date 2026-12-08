@@ -29,9 +29,17 @@ type docCommunity struct {
 	Chats []docChat `json:"chats"`
 }
 
+type docPost struct {
+	GroupID   int64  `json:"groupId"`
+	ThreadID  int64  `json:"threadId"`
+	MessageID int64  `json:"messageId"`
+	Text      string `json:"text"`
+}
+
 type accountDoc struct {
 	SignedIn    bool           `json:"signedIn"`
 	Bots        []docBot       `json:"bots"`
 	Groups      []docGroup     `json:"groups"`
 	Communities []docCommunity `json:"communities"`
+	Posts       []docPost      `json:"posts"`
 }
