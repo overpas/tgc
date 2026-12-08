@@ -193,6 +193,18 @@ func TestDeskHookVerbEndsWhenStdinStaysOpen(t *testing.T) {
 		t.Fatalf("build failed: %v\n%s", buildErr, built)
 	}
 
+	warm := new(exec.Cmd)
+	warm.Path = binDir + "/tgc"
+	warm.Args = []string{warm.Path, hookVerb}
+
+	warm.Env = append(os.Environ(), "HOME="+t.TempDir())
+	warm.Stdin = strings.NewReader("")
+
+	warmErr := warm.Run()
+	if warmErr != nil {
+		t.Fatalf("first run failed: %v", warmErr)
+	}
+
 	hook := new(exec.Cmd)
 	hook.Path = binDir + "/tgc"
 	hook.Args = []string{hook.Path, hookVerb}
