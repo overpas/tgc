@@ -44,7 +44,7 @@ Facts measured on 2026-12-08 with Claude Code 2.1.337:
 - `tgc hook` always ends with the exit code 0, writes nothing to its output, and ends within a
   short deadline when the daemon does not answer. Why: Claude Code adds the output of some hooks to
   the conversation, an exit code 2 blocks the action, and a slow hook delays the owner (business
-  spec, criterion 24). Source: external: Claude Code hooks reference. Enforced by: an e2e test that
+  spec, criterion 26). Source: external: Claude Code hooks reference. Enforced by: an e2e test that
   runs the hook with no daemon and with a daemon, and checks the exit code, the output and the
   time.
 - The hooks of tgc never return a decision. Why: they only report the work of Claude Code (business
@@ -54,7 +54,7 @@ Facts measured on 2026-12-08 with Claude Code 2.1.337:
   mode of the socket.
 - The events of one session reach the loop in the order in which Claude Code ran the hooks. Why:
   a step after the answer, or an answer before the prompt, breaks the topic. Source: user
-  (business spec, criteria 12 to 15). Enforced by: a unit test of the socket server with events
+  (business spec, criteria 14 to 17). Enforced by: a unit test of the socket server with events
   that come one after another.
 - The settings keep each hook of other tools, and a second setup adds no second copy. Source: user
   (business spec, criteria 1 and 4). Enforced by: an e2e test of setup and uninstall on a settings

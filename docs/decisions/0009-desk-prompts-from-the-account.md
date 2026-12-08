@@ -28,10 +28,10 @@ invariant of [0001](0001-telegram-modules.md): the account sends the text of des
   prompt-sender). Enforced by: none.
 - An update of a message that the account posted for a desk prompt never reaches a session and
   gets no answer. Why: else a desk prompt comes back as a second prompt (business spec, criterion
-  13). Source: user. Enforced by: an e2e test that sends the update of a mirrored prompt into a desk
+  15). Source: user. Enforced by: an e2e test that sends the update of a mirrored prompt into a desk
   topic and sees no answer.
 - The prompt shows above the progress message and the answer of its turn. Source: user (business
-  spec, criterion 12). Enforced by: a unit test of the loop with a fake account and a fake bot.
+  spec, criterion 14). Enforced by: a unit test of the loop with a fake account and a fake bot.
 
 ## Left to code
 

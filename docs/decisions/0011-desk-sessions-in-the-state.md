@@ -8,8 +8,8 @@
 
 [0006](0006-sessions-in-the-state.md) keeps each session of tgc in the state file at version 2.
 Desk sessions need the same: a topic to reopen, a time of the end for the deletion, an entry in
-`/list`, and a progress message to mark after a crash (business spec, criteria 19, 20, 23 and
-27). A desk session differs: tgc did not start it, must never stop it, and never continues it. The
+`/list`, and a progress message to mark after a crash (business spec, criteria 21, 22, 25 and
+29). A desk session differs: tgc did not start it, must never stop it, and never continues it. The
 owner did not take part in the technical planning, so this record is an assumption.
 
 ## Decision

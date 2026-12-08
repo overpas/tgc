@@ -49,7 +49,7 @@ Feature 1 leaves these out, so that one run can finish it. Each one is in a late
 
 | # | Feature | Intent | Needs |
 |---|---|---|---|
-| 7 | See desk sessions in Telegram | A session that the owner starts in the terminal or in the desktop app gets a topic after its first prompt, in the group of the project that the desktop app shows for it. A session in a worktree goes to the group of its repository. The topic shows the prompts as messages of the owner, and the replies and tool use of Claude. When the session ends, the topic closes. | 5 |
+| 7 | See desk sessions in Telegram | Telegram mirrors each live session at the desk, in the terminal or in the desktop app: each project with a live session has its group, and each session that has a conversation has its topic at once, also a session that runs when tgc starts. The group is the project that the desktop app shows for the session. A session in a worktree goes to the group of its repository. The topic shows the prompts as messages of the owner, and the replies and tool use of Claude. When the session ends, the topic closes. | 5 |
 | 8 | Prompt a desk session from the phone | A message in the topic of a desk session runs in that live session, as if the owner typed it at the desk. | 7 |
 | 9 | Approve for a desk session from the phone | A permission request of a desk session shows in its topic with buttons. The first answer wins, from the phone or from the desk. | 7 |
 
