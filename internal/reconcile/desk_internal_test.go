@@ -487,13 +487,11 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
 
-	for range 1 {
-		current.handleDeskEvent(t.Context(), attached.Event{
-			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-			Name: betterName, ProcessID: 4242, Text: "",
-			Step: attached.Step{Tool: toolBash, Detail: stepMake},
-		})
-	}
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: betterName, ProcessID: 4242, Text: "",
+		Step: attached.Step{Tool: toolBash, Detail: stepMake},
+	})
 
 	deadline := time.Now().Add(5 * time.Second)
 
