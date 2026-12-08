@@ -33,7 +33,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 	l.state.Sessions = append(l.state.Sessions, store.Session{
 		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
 		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
-		ProcessID: 0, ProgressMessageID: 0, Prompted: false,
+		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
 	})
 	l.saveState()
 

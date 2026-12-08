@@ -10,6 +10,7 @@ import (
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -25,6 +26,7 @@ const (
 const (
 	removalList = "tgc removes this from the Mac:\n" +
 		"- the start at login\n" +
+		"- the hooks of tgc in the Claude Code settings\n" +
 		"- the sign-in of tgc in Telegram\n" +
 		"- the sign-in and the bot token in the keychain\n" +
 		"- the folder of tgc with the state, the settings and the log\n"
@@ -42,10 +44,11 @@ type leftover struct {
 	signedIn bool
 	token    bool
 	agent    bool
+	hooks    bool
 }
 
 func (l leftover) none() bool {
-	return !l.state && !l.signedIn && !l.token && !l.agent
+	return !l.state && !l.signedIn && !l.token && !l.agent && !l.hooks
 }
 
 func uninstall(ctx context.Context, term terminal) error {
@@ -149,7 +152,14 @@ func inventory(home string, stateFound bool) (leftover, error) {
 		return leftover{}, fmt.Errorf("read the start at login: %w", err)
 	}
 
-	return leftover{state: stateFound, signedIn: signedIn, token: token, agent: agent}, nil
+	hooks, err := attached.HasOwn(home)
+	if err != nil {
+		return leftover{}, fmt.Errorf("read the Claude Code settings: %w", err)
+	}
+
+	return leftover{
+		state: stateFound, signedIn: signedIn, token: token, agent: agent, hooks: hooks,
+	}, nil
 }
 
 func telegramItems(state store.State) []telegramItem {
@@ -296,7 +306,12 @@ func listOf(names []string) string {
 }
 
 func removeFromMac(home string, dir store.Dir) error {
-	err := deleteSecrets()
+	err := attached.Remove(home)
+	if err != nil {
+		return fmt.Errorf("remove the hooks of tgc: %w", err)
+	}
+
+	err = deleteSecrets()
 	if err != nil {
 		return err
 	}

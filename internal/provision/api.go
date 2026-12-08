@@ -157,3 +157,21 @@ func (c clientAPI) SendMessage(ctx context.Context, request *tg.MessagesSendMess
 
 	return nil
 }
+
+func (c clientAPI) SendMessageUpdates(
+	ctx context.Context, request *tg.MessagesSendMessageRequest,
+) ([]tg.UpdateClass, error) {
+	updates, err := c.client.MessagesSendMessage(ctx, request)
+	if err != nil {
+		return nil, fmt.Errorf("messages.sendMessage: %w", err)
+	}
+
+	switch value := updates.(type) {
+	case *tg.Updates:
+		return value.Updates, nil
+	case *tg.UpdatesCombined:
+		return value.Updates, nil
+	}
+
+	return nil, nil
+}

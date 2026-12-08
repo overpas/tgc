@@ -19,6 +19,7 @@ const (
 	settingsFile   = "settings"
 	lockFile       = "lock"
 	runFile        = "run.json"
+	socketFile     = "hook.sock"
 	dirMode        = 0o700
 	fileMode       = 0o600
 	minFolders     = 1
@@ -77,6 +78,7 @@ type Session struct {
 	ProcessID         int           `json:"processId"`
 	ProgressMessageID int64         `json:"progressMessageId"`
 	Prompted          bool          `json:"prompted"`
+	Desk              bool          `json:"desk,omitempty"`
 }
 
 type State struct {
@@ -124,6 +126,10 @@ func Open() (Dir, error) {
 	}
 
 	return Dir{path: filepath.Join(base, "tgc")}, nil
+}
+
+func (d Dir) SocketPath() string {
+	return filepath.Join(d.path, socketFile)
 }
 
 func (d Dir) LoadState() (State, bool, error) {

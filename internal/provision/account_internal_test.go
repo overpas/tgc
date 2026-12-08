@@ -425,3 +425,84 @@ func TestDeleteBotStopsWhenBotFatherDoesNotNameTheBot(t *testing.T) {
 		t.Fatalf("DeleteBot() = %v, sent %q, want an error, a cancel and no confirmation", err, api.sent)
 	}
 }
+
+type postingAPI struct {
+	rawAPI
+
+	requests []*tg.MessagesSendMessageRequest
+	floods   int
+}
+
+func (p *postingAPI) SendMessageUpdates(
+	_ context.Context, request *tg.MessagesSendMessageRequest,
+) ([]tg.UpdateClass, error) {
+	p.requests = append(p.requests, request)
+
+	if len(p.requests) <= p.floods {
+		return nil, fmt.Errorf("messages.sendMessage: %w", tgerr.New(420, "FLOOD_WAIT_6"))
+	}
+
+	mapping := new(tg.UpdateMessageID)
+	mapping.ID = 321
+	mapping.RandomID = request.RandomID
+
+	other := new(tg.UpdateMessageID)
+	other.ID = 5
+	other.RandomID = request.RandomID + 1
+
+	return []tg.UpdateClass{other, mapping}, nil
+}
+
+func TestPostToTopicSendsTheTextIntoTheTopicAndReturnsItsMessageId(t *testing.T) {
+	t.Parallel()
+
+	api := new(postingAPI)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	messageID, err := account.PostToTopic(
+		t.Context(), Group{ChannelID: 77, AccessHash: 5}, 12, "fix the bug",
+	)
+
+	peer, isChannel := api.requests[0].Peer.(*tg.InputPeerChannel)
+	reply, isReply := api.requests[0].ReplyTo.(*tg.InputReplyToMessage)
+
+	if err != nil || messageID != 321 || !isChannel || !isReply {
+		t.Fatalf("PostToTopic() = %d, %v, request %+v", messageID, err, api.requests[0])
+	}
+
+	if peer.ChannelID != 77 || peer.AccessHash != 5 || reply.ReplyToMsgID != 12 ||
+		reply.TopMsgID != 12 || api.requests[0].Message != "fix the bug" {
+		t.Fatalf("request = %+v, %+v, want the group, the topic and the text", peer, reply)
+	}
+}
+
+func TestPostToTopicWaitsOnFloodWaitAndRepeats(t *testing.T) {
+	t.Parallel()
+
+	api := new(postingAPI)
+	api.floods = 1
+
+	var waits []time.Duration
+
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(_ context.Context, wait time.Duration) error {
+			waits = append(waits, wait)
+
+			return nil
+		},
+	)
+
+	messageID, err := account.PostToTopic(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 12, "x")
+
+	if err != nil || messageID != 321 || len(api.requests) != 2 || len(waits) != 1 {
+		t.Fatalf("PostToTopic() = %d, %v after %d calls and %v", messageID, err, len(api.requests), waits)
+	}
+}

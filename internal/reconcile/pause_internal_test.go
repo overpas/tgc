@@ -30,7 +30,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
-				ProgressMessageID: 0, Prompted: false,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
@@ -71,7 +71,7 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-				ProgressMessageID: 0, Prompted: false,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: &out,
@@ -107,7 +107,7 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-				ProgressMessageID: 0, Prompted: false,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
@@ -133,7 +133,7 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-				ProgressMessageID: 0, Prompted: false,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
 			}},
 		},
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,

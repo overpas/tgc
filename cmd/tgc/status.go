@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/overpas/tgc/internal/background"
+	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
 
 const (
+	deskOffText = "Desk sessions are off. Run tgc setup to turn them on."
 	clockLayout = "15:04"
 	dateLayout  = "2006-01-02 15:04"
 )
@@ -65,6 +67,10 @@ func status(ctx context.Context, term terminal) error {
 		lines = append(lines, text)
 	}
 
+	if !deskOn(home) {
+		lines = append(lines, deskOffText)
+	}
+
 	lines = append(lines, "Log: "+background.LogPath(home))
 
 	for _, line := range lines {
@@ -75,6 +81,12 @@ func status(ctx context.Context, term terminal) error {
 	}
 
 	return nil
+}
+
+func deskOn(home string) bool {
+	installed, err := attached.Installed(home)
+
+	return err == nil && installed
 }
 
 func headline(ctx context.Context, dir store.Dir) (string, error) {

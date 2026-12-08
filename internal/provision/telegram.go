@@ -51,6 +51,9 @@ type directAPI interface {
 	) ([]tg.UserClass, error)
 	History(ctx context.Context, request *tg.MessagesGetHistoryRequest) ([]tg.MessageClass, error)
 	SendMessage(ctx context.Context, request *tg.MessagesSendMessageRequest) error
+	SendMessageUpdates(
+		ctx context.Context, request *tg.MessagesSendMessageRequest,
+	) ([]tg.UpdateClass, error)
 }
 
 type rawAPI interface {
@@ -448,6 +451,45 @@ func (a *telegramAccount) Link(ctx context.Context, communityID int64, peer Peer
 	return nil
 }
 
+func (a *telegramAccount) PostToTopic(
+	ctx context.Context, group Group, threadID int64, text string,
+) (int64, error) {
+	var reply tg.InputReplyToMessage
+
+	reply.ReplyToMsgID = int(threadID)
+	reply.SetTopMsgID(int(threadID))
+
+	var send tg.MessagesSendMessageRequest
+
+	send.Peer = &tg.InputPeerChannel{ChannelID: group.ChannelID, AccessHash: group.AccessHash}
+	send.Message = text
+	send.RandomID = randomID()
+	send.SetReplyTo(&reply)
+
+	var updates []tg.UpdateClass
+
+	err := a.retry(ctx, func() error {
+		var callErr error
+
+		updates, callErr = a.api.SendMessageUpdates(ctx, &send)
+		if callErr != nil {
+			return fmt.Errorf("send the message: %w", callErr)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("post to the topic: %w", err)
+	}
+
+	messageID, found := postedMessageID(updates, send.RandomID)
+	if !found {
+		return 0, fmt.Errorf("%w: the answer has no message id", errNotFound)
+	}
+
+	return messageID, nil
+}
+
 func (a *telegramAccount) DeleteGroup(ctx context.Context, group Group, communityID int64) error {
 	a.unlink(ctx, communityID, GroupPeer(group))
 
@@ -633,4 +675,15 @@ func (a *telegramAccount) promote(
 	}
 
 	return nil
+}
+
+func postedMessageID(updates []tg.UpdateClass, random int64) (int64, bool) {
+	for _, update := range updates {
+		mapped, isMapping := update.(*tg.UpdateMessageID)
+		if isMapping && mapped.RandomID == random {
+			return int64(mapped.ID), true
+		}
+	}
+
+	return 0, false
 }

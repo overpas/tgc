@@ -21,6 +21,7 @@ const (
 	firstStandinID       = 1000
 	standinPasswordTries = 2
 	standinHashFactor    = 31
+	firstPostID          = 900000
 )
 
 var errStandinRefused = errors.New("CHAT_SAVE_PMC_FAILED")
@@ -53,6 +54,13 @@ type standinCommunity struct {
 	Chats []standinChat `json:"chats"`
 }
 
+type standinPost struct {
+	GroupID   int64  `json:"groupId"`
+	ThreadID  int64  `json:"threadId"`
+	MessageID int64  `json:"messageId"`
+	Text      string `json:"text"`
+}
+
 type standinDoc struct {
 	TwoStep     bool               `json:"twoStep"`
 	Phrase      string             `json:"twoStepPhrase"`
@@ -63,6 +71,7 @@ type standinDoc struct {
 	Bots        []standinBot       `json:"bots"`
 	Groups      []standinGroup     `json:"groups"`
 	Communities []standinCommunity `json:"communities"`
+	Posts       []standinPost      `json:"posts"`
 }
 
 type standinAccount struct {
@@ -188,6 +197,23 @@ func (a *standinAccount) CreateGroup(
 	a.doc.Groups = append(a.doc.Groups, group)
 
 	return Group{ChannelID: group.ID, AccessHash: group.AccessHash}, a.save()
+}
+
+func (a *standinAccount) PostToTopic(
+	_ context.Context, group Group, threadID int64, text string,
+) (int64, error) {
+	_, err := a.groupIndex(group)
+	if err != nil {
+		return 0, err
+	}
+
+	post := standinPost{
+		GroupID: group.ChannelID, ThreadID: threadID,
+		MessageID: firstPostID + int64(len(a.doc.Posts)) + 1, Text: text,
+	}
+	a.doc.Posts = append(a.doc.Posts, post)
+
+	return post.MessageID, a.save()
 }
 
 func (a *standinAccount) groupIndex(group Group) (int, error) {
