@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/overpas/tgc/internal/session/owned"
 )
 
 const (
@@ -23,22 +21,6 @@ const (
 	followedLine = "Followed from now. The earlier work is at the desk."
 	listWait     = 6 * time.Second
 )
-
-func processStart(t *testing.T, pid string) string {
-	t.Helper()
-
-	number, err := strconv.Atoi(pid)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	process, seen := owned.ProcessOf(t.Context(), number)
-	if !seen {
-		t.Fatal("cannot read the start of the test process")
-	}
-
-	return process.Started
-}
 
 func TestDeskSessionThatRunsAtStartGetsItsTopicWithTheFollowedNoteAndKeepsIt(t *testing.T) {
 	t.Parallel()
@@ -62,6 +44,13 @@ func TestDeskSessionThatRunsAtStartGetsItsTopicWithTheFollowedNoteAndKeepsIt(t *
 
 	root, rootErr := os.OpenRoot(home)
 	pid := strconv.Itoa(os.Getpid())
+	startCommand := new(exec.Cmd)
+	startCommand.Path = "/bin/ps"
+	startCommand.Args = []string{"ps", "-o", "lstart=", "-p", pid}
+
+	startCommand.Env = append(os.Environ(), "TZ=UTC", "LC_ALL=C")
+	lstart, startErr := startCommand.Output()
+	procStart := strings.TrimSpace(string(lstart))
 	otherPID := strconv.Itoa(os.Getppid())
 	folder := strings.Map(func(char rune) rune {
 		if char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' {
@@ -72,7 +61,7 @@ func TestDeskSessionThatRunsAtStartGetsItsTopicWithTheFollowedNoteAndKeepsIt(t *
 	}, project)
 
 	err = errors.Join(
-		rootErr, os.MkdirAll(filepath.Join(project, ".git"), 0o750),
+		rootErr, startErr, os.MkdirAll(filepath.Join(project, ".git"), 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
 		root.MkdirAll(".claude/sessions", 0o750),
@@ -81,7 +70,7 @@ func TestDeskSessionThatRunsAtStartGetsItsTopicWithTheFollowedNoteAndKeepsIt(t *
 			".claude/sessions/"+pid+".json",
 			[]byte(`{"pid":`+pid+`,"sessionId":"s1","cwd":"`+project+`","kind":"interactive",`+
 				`"entrypoint":"claude-desktop","name":"`+idleDeskName+`","nameSource":"user",`+
-				`"hostSessionId":"local_y","status":"idle","procStart":"`+processStart(t, pid)+`"}`), 0o600,
+				`"hostSessionId":"local_y","status":"idle","procStart":"`+procStart+`"}`), 0o600,
 		),
 		root.WriteFile(".claude/projects/"+folder+"/s1.jsonl", []byte("{}\n"), 0o600),
 		root.WriteFile(
@@ -208,6 +197,13 @@ func TestDeskSessionThatRunsAtStartGetsNoTopicWhenTheHooksAreMissing(t *testing.
 
 	root, rootErr := os.OpenRoot(home)
 	pid := strconv.Itoa(os.Getpid())
+	startCommand := new(exec.Cmd)
+	startCommand.Path = "/bin/ps"
+	startCommand.Args = []string{"ps", "-o", "lstart=", "-p", pid}
+
+	startCommand.Env = append(os.Environ(), "TZ=UTC", "LC_ALL=C")
+	lstart, startErr := startCommand.Output()
+	procStart := strings.TrimSpace(string(lstart))
 	folder := strings.Map(func(char rune) rune {
 		if char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' {
 			return char
@@ -217,7 +213,7 @@ func TestDeskSessionThatRunsAtStartGetsNoTopicWhenTheHooksAreMissing(t *testing.
 	}, project)
 
 	err = errors.Join(
-		rootErr, os.MkdirAll(filepath.Join(project, ".git"), 0o750),
+		rootErr, startErr, os.MkdirAll(filepath.Join(project, ".git"), 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
 		root.MkdirAll(".claude/sessions", 0o750),
@@ -226,7 +222,7 @@ func TestDeskSessionThatRunsAtStartGetsNoTopicWhenTheHooksAreMissing(t *testing.
 			".claude/sessions/"+pid+".json",
 			[]byte(`{"pid":`+pid+`,"sessionId":"s1","cwd":"`+project+`","kind":"interactive",`+
 				`"entrypoint":"claude-desktop","name":"`+idleDeskName+`","nameSource":"user",`+
-				`"hostSessionId":"local_y","status":"idle","procStart":"`+processStart(t, pid)+`"}`), 0o600,
+				`"hostSessionId":"local_y","status":"idle","procStart":"`+procStart+`"}`), 0o600,
 		),
 		root.WriteFile(".claude/projects/"+folder+"/s1.jsonl", []byte("{}\n"), 0o600),
 	)

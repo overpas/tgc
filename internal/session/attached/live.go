@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/overpas/tgc/internal/session/owned"
@@ -35,8 +36,13 @@ func (d *Driver) Sessions(ctx context.Context) []Event {
 
 func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 	live, ok := d.read(pid)
-	if !ok || live.Kind != interactiveKind || live.SessionID == "" || live.Cwd == "" ||
-		!d.running(ctx, live, pid) {
+	if !ok || live.Kind != interactiveKind || live.SessionID == "" || live.Cwd == "" {
+		return dropped()
+	}
+
+	read := d.reading(ctx, pid)
+
+	if !running(live, pid, read) {
 		return dropped()
 	}
 
@@ -45,19 +51,19 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		return dropped()
 	}
 
-	desk, decided := d.isDesk(ctx, live, pid)
+	desk, decided := isDesk(live, read)
 	if !decided || !desk {
 		return dropped()
 	}
 
 	return Event{
-		Kind: EventFound, Key: live.key(), SessionID: live.SessionID, Folder: folder,
+		Kind: EventListed, Key: live.key(), SessionID: live.SessionID, Folder: folder,
 		Name: live.title(), ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
 		Busy: live.Status == busyStatus, PlaceholderName: live.placeholderName(),
 	}, true
 }
 
-func (d *Driver) running(ctx context.Context, live record, pid int) bool {
+func running(live record, pid int, read processRead) bool {
 	if !owned.ProcessAlive(pid) {
 		return false
 	}
@@ -66,35 +72,17 @@ func (d *Driver) running(ctx context.Context, live record, pid int) bool {
 		return true
 	}
 
-	process, seen := d.lookup(ctx, pid)
+	process, seen := read()
 
-	recorded := strings.Join(strings.Fields(live.ProcStart), " ")
+	recorded, err := time.Parse(time.ANSIC, strings.Join(strings.Fields(live.ProcStart), " "))
 
-	return !seen || process.Started == "" || process.Started == recorded
+	return !seen || err != nil || process.Started.IsZero() || process.Started.Equal(recorded)
 }
 
 func (d *Driver) hasConversation(live record) bool {
 	root := filepath.Join(d.home, projectsDir)
-	folder := conversationFolder(live.Cwd)
-	folders := []string{folder}
 
-	if len(folder) > maxFolderLength {
-		prefix := folder[:maxFolderLength] + string(folderSeparator)
-		folders = nil
-
-		entries, err := os.ReadDir(root)
-		if err != nil {
-			return false
-		}
-
-		for _, entry := range entries {
-			if entry.IsDir() && strings.HasPrefix(entry.Name(), prefix) {
-				folders = append(folders, entry.Name())
-			}
-		}
-	}
-
-	for _, name := range folders {
+	for _, name := range conversationFolders(root, live.Cwd) {
 		info, err := os.Stat(filepath.Join(root, name, live.SessionID+conversationExt))
 		if err == nil && info.Mode().IsRegular() {
 			return true
@@ -104,7 +92,31 @@ func (d *Driver) hasConversation(live record) bool {
 	return false
 }
 
-func conversationFolder(cwd string) string {
+func conversationFolders(root, cwd string) []string {
+	folder := folderName(cwd)
+	if len(folder) <= maxFolderLength {
+		return []string{folder}
+	}
+
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil
+	}
+
+	prefix := folder[:maxFolderLength] + string(folderSeparator)
+
+	var folders []string
+
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), prefix) {
+			folders = append(folders, entry.Name())
+		}
+	}
+
+	return folders
+}
+
+func folderName(cwd string) string {
 	var name strings.Builder
 
 	for _, char := range cwd {

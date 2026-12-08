@@ -19,12 +19,12 @@ const (
 	deskEndText    = "The session ended at the desk."
 	deskAnswerText = "This session runs at the desk. Type there. " +
 		"Prompts from Telegram come in a later version."
-	deskFollowedText = "Followed from now. The earlier work is at the desk."
-	deskPromptLabel  = "You at the desk"
-	deskPostWait     = 2 * time.Second
-	unconfirmedWait  = time.Minute
-	endedGrace       = 15 * time.Second
-	foundRetryWait   = time.Minute
+	deskFollowedText   = "Followed from now. The earlier work is at the desk."
+	deskPromptLabel    = "You at the desk"
+	deskPostWait       = 2 * time.Second
+	unconfirmedWait    = time.Minute
+	endedGrace         = 15 * time.Second
+	deskTopicRetryWait = time.Minute
 )
 
 type postedKey struct {
@@ -161,11 +161,11 @@ func (l *loop) listDesks(ctx context.Context) {
 	}
 
 	for _, event := range l.options.DeskSessions(ctx) {
-		l.handleFound(ctx, event)
+		l.handleListed(ctx, event)
 	}
 }
 
-func (l *loop) handleFound(ctx context.Context, event attached.Event) {
+func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
 		if desk.turn == nil {
@@ -194,7 +194,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	l.renameDesk(desk, desk.nameAfter(event))
 
 	switch event.Kind {
-	case attached.EventNone, attached.EventFound:
+	case attached.EventNone, attached.EventListed:
 	case attached.EventPrompt:
 		l.deskPrompt(ctx, desk, event.Text)
 	case attached.EventStep:
@@ -266,7 +266,7 @@ func (l *loop) startDesk(ctx context.Context, event attached.Event) {
 
 	switch {
 	case found == nil:
-		l.startFound(ctx, event, nil, false)
+		l.createDeskTopic(ctx, event, nil, false)
 	case found.Status == store.StatusOpen && found.Desk, l.probes.posted:
 		l.finishStart(ctx, []attached.Event{event})
 	default:
@@ -310,12 +310,12 @@ func fromFirstPrompt(events []attached.Event) []attached.Event {
 	return events[index:]
 }
 
-func (l *loop) startFound(
+func (l *loop) createDeskTopic(
 	ctx context.Context, event attached.Event, later []attached.Event, retried bool,
 ) {
 	chatID, err := l.groupFor(ctx, event.Folder)
 	if err != nil {
-		l.failFound(ctx, event, later, err)
+		l.deskTopicFailed(ctx, event, later, err)
 
 		return
 	}
@@ -327,14 +327,14 @@ func (l *loop) startFound(
 	})
 	if err != nil {
 		delete(l.desks.starts, event.Key)
-		l.failFound(ctx, event, later, err)
+		l.deskTopicFailed(ctx, event, later, err)
 	}
 }
 
-func (l *loop) failFound(
+func (l *loop) deskTopicFailed(
 	ctx context.Context, event attached.Event, later []attached.Event, err error,
 ) {
-	l.desks.retryAt[event.Key] = time.Now().Add(foundRetryWait)
+	l.desks.retryAt[event.Key] = time.Now().Add(deskTopicRetryWait)
 	l.reportf("Cannot make the topic of a desk session: %v", err)
 
 	l.finishStart(ctx, fromFirstPrompt(later))
@@ -347,13 +347,13 @@ func (l *loop) topicMade(
 
 	if errors.Is(err, bot.ErrChatGone) && !retried {
 		l.replaceGroup(event.Folder, chatID)
-		l.startFound(ctx, event, later, true)
+		l.createDeskTopic(ctx, event, later, true)
 
 		return
 	}
 
 	if err != nil {
-		l.failFound(ctx, event, later, fmt.Errorf("create the topic: %w", err))
+		l.deskTopicFailed(ctx, event, later, fmt.Errorf("create the topic: %w", err))
 
 		return
 	}
@@ -372,7 +372,7 @@ func (l *loop) topicMade(
 }
 
 func (l *loop) finishStart(ctx context.Context, events []attached.Event) {
-	if len(events) > 0 && events[0].Kind == attached.EventFound && !l.desks.listed(events[0].Key) {
+	if len(events) > 0 && events[0].Kind == attached.EventListed && !l.desks.listed(events[0].Key) {
 		events = fromFirstPrompt(events)
 	}
 
@@ -382,7 +382,7 @@ func (l *loop) finishStart(ctx context.Context, events []attached.Event) {
 
 	found := l.deskRecord(events[0])
 	if found == nil {
-		l.startFound(ctx, events[0], events[1:], false)
+		l.createDeskTopic(ctx, events[0], events[1:], false)
 
 		return
 	}
@@ -407,7 +407,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 
 	desk := newDeskSession(*l.record(event.Key))
 	desk.busy = event.Busy
-	desk.placeholder = event.Kind == attached.EventFound && event.Name == ""
+	desk.placeholder = event.Kind == attached.EventListed && event.Name == ""
 	l.desks.sessions[event.Key] = desk
 
 	return desk

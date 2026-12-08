@@ -64,7 +64,7 @@ func New(home string) *Driver {
 func (d *Driver) Alive(ctx context.Context, pid int, key string) bool {
 	found, ok := d.read(pid)
 
-	return ok && found.key() == key && d.running(ctx, found, pid)
+	return ok && found.key() == key && running(found, pid, d.reading(ctx, pid))
 }
 
 func unwrap(data []byte) (envelope, wire.Node, bool) {

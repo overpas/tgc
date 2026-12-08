@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/overpas/tgc/internal/session/owned"
 )
@@ -37,7 +38,7 @@ func (d *Driver) attachmentOf(ctx context.Context, hookPID int) (record, attachm
 		return found, none, false
 	}
 
-	desk, decided := d.isDesk(ctx, found, pid)
+	desk, decided := isDesk(found, d.reading(ctx, pid))
 	if !decided {
 		return found, none, false
 	}
@@ -81,12 +82,28 @@ func (d *Driver) findRecord(ctx context.Context, pid int) (record, int, bool) {
 	return none, 0, false
 }
 
-func (d *Driver) isDesk(ctx context.Context, found record, pid int) (bool, bool) {
+type processRead func() (owned.Process, bool)
+
+func (d *Driver) reading(ctx context.Context, pid int) processRead {
+	var (
+		once    sync.Once
+		process owned.Process
+		seen    bool
+	)
+
+	return func() (owned.Process, bool) {
+		once.Do(func() { process, seen = d.lookup(ctx, pid) })
+
+		return process, seen
+	}
+}
+
+func isDesk(found record, read processRead) (bool, bool) {
 	if found.HostSessionID != "" {
 		return true, true
 	}
 
-	running, seen := d.lookup(ctx, pid)
+	running, seen := read()
 	if !seen {
 		return false, false
 	}

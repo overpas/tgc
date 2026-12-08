@@ -10,7 +10,7 @@ const (
 	EventWaiting
 	EventAnswer
 	EventEnd
-	EventFound
+	EventListed
 )
 
 type Step struct {

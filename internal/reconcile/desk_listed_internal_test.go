@@ -18,14 +18,14 @@ import (
 )
 
 const (
-	foundKey      = "local_y"
+	listedKey     = "local_y"
 	oldTopicName  = "Old name"
 	madeUpName    = "made-up-1"
 	followedText  = "Followed from now. The earlier work is at the desk."
 	waitForFinish = 15 * time.Second
 )
 
-func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t *testing.T) {
+func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -65,13 +65,13 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 		running.Wait()
 	})
 
-	found := attached.Event{
+	listed := attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	}
 
-	current.handleFound(t.Context(), found)
+	current.handleListed(t.Context(), listed)
 
 	for len(current.desks.starts) > 0 {
 		select {
@@ -82,7 +82,7 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 		}
 	}
 
-	current.handleFound(t.Context(), found)
+	current.handleListed(t.Context(), listed)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == deskThread && call.text() == followedText
@@ -132,7 +132,7 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 	}
 }
 
-func TestFoundDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T) {
+func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -172,9 +172,9 @@ func TestFoundDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T) 
 		running.Wait()
 	})
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: madeUpName,
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
@@ -285,20 +285,20 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 		}
 	}
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: foundKey, SessionID: "s2", Folder: deskFolder,
+		Kind: attached.EventListed, Key: listedKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Other", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventPrompt, Key: foundKey, SessionID: "s2", Folder: deskFolder,
+		Kind: attached.EventPrompt, Key: listedKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Other", ProcessID: 4243, Text: "second", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
@@ -334,7 +334,7 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 	}
 }
 
-func TestFoundBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
+func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -374,9 +374,9 @@ func TestFoundBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		running.Wait()
 	})
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: true, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
@@ -425,7 +425,7 @@ func TestFoundBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 	}
 }
 
-func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testing.T) {
+func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -453,7 +453,7 @@ func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testin
 					Prompted: true, Desk: true,
 				},
 				{
-					ID: foundKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
+					ID: listedKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: "Just ended", Status: store.StatusEnded, StartedAt: time.Time{},
 					EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 					Desk: true,
@@ -478,14 +478,14 @@ func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testin
 		running.Wait()
 	})
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: oldTopicName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: foundKey, SessionID: "s2", Folder: deskFolder,
+		Kind: attached.EventListed, Key: listedKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Just ended", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
@@ -508,7 +508,7 @@ func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testin
 		len(fake.all("editForumTopic")) != 0 ||
 		current.record(deskKey).TopicName != oldTopicName ||
 		current.record(deskKey).Status != store.StatusOpen ||
-		current.record(foundKey).Status != store.StatusEnded {
+		current.record(listedKey).Status != store.StatusEnded {
 		t.Fatalf("reopened = %+v, sessions = %+v", reopened, current.state.Sessions)
 	}
 
@@ -519,7 +519,7 @@ func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testin
 	}
 }
 
-func TestFoundDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *testing.T) {
+func TestListedDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -560,23 +560,23 @@ func TestFoundDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *t
 	})
 
 	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
-		key: topicKey{chatID: deskChat, threadID: 9}, id: foundKey, changed: time.Time{},
+		key: topicKey{chatID: deskChat, threadID: 9}, id: listedKey, changed: time.Time{},
 		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil,
 		turns: 0, dropped: 0,
 	}
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: foundKey, SessionID: "s2", Folder: deskFolder,
+		Kind: attached.EventListed, Key: listedKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Own", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
-	found := attached.Event{
+	listed := attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	}
 
-	current.handleFound(t.Context(), found)
+	current.handleListed(t.Context(), listed)
 
 	for len(current.desks.starts) > 0 {
 		select {
@@ -588,7 +588,7 @@ func TestFoundDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *t
 	}
 
 	current.dropTopic(topicKey{chatID: deskChat, threadID: deskThread})
-	current.handleFound(t.Context(), found)
+	current.handleListed(t.Context(), listed)
 
 	skipped := len(fake.all(methodCreateTopic)) == 1 && len(current.desks.starts) == 0 &&
 		current.record(deskKey) == nil
@@ -616,7 +616,7 @@ func TestFoundDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *t
 	}
 }
 
-func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcWait(t *testing.T) {
+func TestListedDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcWait(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -645,7 +645,7 @@ func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcW
 	for index := range 30 {
 		listed = append(listed, attached.Event{
 			Busy: false, PlaceholderName: "",
-			Kind: attached.EventFound, Key: "local_" + strconv.Itoa(index),
+			Kind: attached.EventListed, Key: "local_" + strconv.Itoa(index),
 			SessionID: "s" + strconv.Itoa(index), Folder: deskFolder,
 			Name: "Session " + strconv.Itoa(index), ProcessID: 5000 + index, Text: "",
 			Step: attached.Step{Tool: "", Detail: ""},
@@ -709,7 +709,7 @@ func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcW
 	}
 }
 
-func TestFoundDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testing.T) {
+func TestListedDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testing.T) {
 	t.Parallel()
 
 	goneChat := int64(-1000000000555)
@@ -738,7 +738,7 @@ func TestFoundDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testin
 	for index := range 3 {
 		listed = append(listed, attached.Event{
 			Busy: false, PlaceholderName: "",
-			Kind: attached.EventFound, Key: "local_" + strconv.Itoa(index),
+			Kind: attached.EventListed, Key: "local_" + strconv.Itoa(index),
 			SessionID: "s" + strconv.Itoa(index), Folder: deskFolder,
 			Name: "Session " + strconv.Itoa(index), ProcessID: 5000 + index, Text: "",
 			Step: attached.Step{Tool: "", Detail: ""},
@@ -803,7 +803,7 @@ func TestFoundDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testin
 	}
 }
 
-func TestFoundBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T) {
+func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -834,7 +834,7 @@ func TestFoundBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T)
 		DeskSessions: func(context.Context) []attached.Event {
 			return []attached.Event{{
 				Busy: true, PlaceholderName: "",
-				Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			}}
 		},
@@ -865,7 +865,7 @@ func TestFoundBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T)
 	})
 }
 
-func TestFoundBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
+func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -910,9 +910,9 @@ func TestFoundBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 		running.Wait()
 	})
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: true, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
@@ -936,7 +936,7 @@ func TestFoundBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 	})
 }
 
-func TestFoundDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *testing.T) {
+func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -987,9 +987,9 @@ func TestFoundDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *testi
 		running.Wait()
 	})
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
@@ -1089,9 +1089,9 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 		running.Wait()
 	})
 
-	current.handleFound(t.Context(), attached.Event{
+	current.handleListed(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "",
-		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{

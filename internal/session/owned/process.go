@@ -29,7 +29,7 @@ func ProcessAlive(pid int) bool {
 
 type Process struct {
 	Parent      int
-	Started     string
+	Started     time.Time
 	CommandLine string
 }
 
@@ -59,9 +59,11 @@ func ProcessOf(ctx context.Context, pid int) (Process, bool) {
 			return none, false
 		}
 
+		started, _ := time.Parse(time.ANSIC, strings.Join(fields[startField:argsField], " "))
+
 		return Process{
 			Parent:      parentPID,
-			Started:     strings.Join(fields[startField:argsField], " "),
+			Started:     started,
 			CommandLine: strings.Join(fields[argsField:], " "),
 		}, true
 	}
