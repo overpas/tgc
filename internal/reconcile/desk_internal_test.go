@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http/httptest"
 	"os/exec"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -103,10 +102,28 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		return call.thread() == deskThread && call.text() == deskAnswerText
 	})
 
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
+	})
+
+	fake.waitFor(t, "sendMessage", func(call telegramCall) bool {
+		return call.thread() == 0 && strings.Contains(call.text(), "Desk work</a> · desk · Working")
+	})
+
+	answers := 0
+
 	for _, call := range fake.all("sendMessage") {
 		if call.text() == promptFixIt || strings.Contains(call.text(), deskPromptLabel) {
 			t.Fatalf("the mirrored prompt came back as %q", call.text())
 		}
+
+		if call.thread() == deskThread && call.text() == deskAnswerText {
+			answers++
+		}
+	}
+
+	if answers != 1 {
+		t.Fatalf("the desk answer was sent %d times, want once for the plain message", answers)
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
@@ -607,7 +624,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 			Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, Desk: nil, DeskAlive: func(int) bool { return alive },
+		Out: io.Discard, Desk: nil, DeskAlive: func(int, string) bool { return alive },
 	})
 
 	current.openQueue()
@@ -880,7 +897,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 	current.sends.Close()
 
 	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
-		return strings.Contains(call.text(), bot.NotFollowedText)
+		return strings.Contains(call.text(), notFollowedText)
 	})
 
 	if len(fake.all("closeForumTopic")) != 0 {
@@ -935,7 +952,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 			},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, Desk: nil, DeskAlive: func(pid int) bool { return pid == livePID },
+		Out: io.Discard, Desk: nil, DeskAlive: func(pid int, _ string) bool { return pid == livePID },
 	})
 
 	current.openQueue()
@@ -956,7 +973,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 	current.sends.Close()
 
 	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
-		return call.params["message_id"] == float64(55) && call.text() == bot.NotFollowedText
+		return call.params["message_id"] == float64(55) && call.text() == notFollowedText
 	})
 	fake.waitFor(t, "closeForumTopic", func(call telegramCall) bool {
 		return call.thread() == 12
@@ -976,6 +993,4 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 		syscall.Kill(livePID, 0) != nil {
 		t.Fatalf("live = %+v, gone = %+v, process error = %v", live, gone, syscall.Kill(livePID, 0))
 	}
-
-	_ = strconv.Itoa(livePID)
 }

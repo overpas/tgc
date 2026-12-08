@@ -293,7 +293,7 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 		level = levelPermission
 	}
 
-	parts := split(message.Text)
+	parts := SplitText(message.Text)
 
 	var blocks []block
 

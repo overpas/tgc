@@ -151,10 +151,6 @@ func cutLine(line string, limit int) []string {
 }
 
 func SplitText(text string) []string {
-	return split(text)
-}
-
-func split(text string) []string {
 	parts := make([]string, 0)
 	rest := []rune(text)
 

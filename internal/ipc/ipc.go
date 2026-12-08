@@ -8,17 +8,19 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 )
 
 const (
 	MaxEvent      = 1 << 20
-	MaxPath       = 103
+	maxPath       = 103
 	readWait      = time.Second
 	folderMode    = 0o700
 	socketMode    = 0o600
 	acceptBackoff = 10 * time.Millisecond
+	queueSize     = 256
 )
 
 var ErrPathTooLong = errors.New("the socket path is too long for this system")
@@ -28,7 +30,7 @@ type Server struct {
 }
 
 func Listen(ctx context.Context, path string) (*Server, error) {
-	if len(path) > MaxPath {
+	if len(path) > maxPath {
 		return nil, ErrPathTooLong
 	}
 
@@ -60,6 +62,19 @@ func Listen(ctx context.Context, path string) (*Server, error) {
 }
 
 func (s *Server) Serve(handle func(data []byte)) {
+	queue := make(chan []byte, queueSize)
+
+	var working sync.WaitGroup
+
+	working.Go(func() {
+		for data := range queue {
+			handle(data)
+		}
+	})
+
+	defer working.Wait()
+	defer close(queue)
+
 	for {
 		conn, err := s.listener.Accept()
 		if err != nil {
@@ -73,8 +88,13 @@ func (s *Server) Serve(handle func(data []byte)) {
 		}
 
 		data := readEvent(conn)
-		if data != nil {
-			handle(data)
+		if data == nil {
+			continue
+		}
+
+		select {
+		case queue <- data:
+		default:
 		}
 	}
 }

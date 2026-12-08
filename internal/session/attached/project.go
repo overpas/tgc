@@ -7,7 +7,7 @@ import (
 	"github.com/overpas/tgc/internal/session/owned"
 )
 
-func ProjectOf(folder string) string {
+func projectOf(folder string) string {
 	for current := folder; ; current = filepath.Dir(current) {
 		_, err := os.Stat(filepath.Join(current, ".git"))
 		if err == nil {

@@ -23,11 +23,23 @@ func hook(ctx context.Context, term terminal) {
 		return
 	}
 
-	_ = term.stdin.SetReadDeadline(time.Now().Add(hookReadWait))
-
 	limit := ipc.MaxEvent - envelopeSlack
+	read := make(chan []byte, 1)
 
-	data, _ := io.ReadAll(io.LimitReader(term.stdin, int64(limit)+1))
+	go func() {
+		data, _ := io.ReadAll(io.LimitReader(term.stdin, int64(limit)+1))
+
+		read <- data
+	}()
+
+	var data []byte
+
+	select {
+	case data = <-read:
+	case <-time.After(hookReadWait):
+		return
+	}
+
 	if len(data) == 0 || len(data) > limit {
 		return
 	}

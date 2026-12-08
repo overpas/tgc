@@ -187,11 +187,12 @@ func TestDeskSessionShowsTheTurnOfAnInteractiveSessionInItsOwnTopic(t *testing.T
 		texts = append(texts, call.Text())
 	}
 
-	answers := slices.Index(texts, deskAnswer)
+	answers := strings.Count("\x00"+strings.Join(texts, "\x00")+"\x00", "\x00"+deskAnswer+"\x00")
+
 	mirrored := slices.Contains(texts, deskPromptText)
 
-	if stopErr != nil || answers < 0 || mirrored {
-		t.Fatalf("stop hook = %v, answer at %d, mirrored = %v", stopErr, answers, mirrored)
+	if stopErr != nil || answers != 1 || mirrored {
+		t.Fatalf("stop hook = %v, answers = %d, mirrored = %v", stopErr, answers, mirrored)
 	}
 }
 

@@ -12,14 +12,13 @@ type Step struct {
 }
 
 const (
-	latestSteps    = 8
-	noteLimit      = 300
-	lineLimit      = 80
-	earlierReserve = 40
-	secondsInMin   = 60
-	ellipsis       = "…"
-
-	NotFollowedText = "Not followed: tgc stopped."
+	latestSteps     = 8
+	noteLimit       = 300
+	lineLimit       = 80
+	earlierReserve  = 40
+	secondsInMin    = 60
+	ellipsis        = "…"
+	notFollowedText = "Not followed: tgc stopped."
 )
 
 type ProgressState int
@@ -41,7 +40,7 @@ func (s ProgressState) label() string {
 	case ProgressWaitsAtDesk:
 		return "Waits for you at the desk"
 	case ProgressNotFollowed:
-		return NotFollowedText
+		return notFollowedText
 	case ProgressWorking:
 	}
 

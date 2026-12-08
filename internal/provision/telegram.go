@@ -50,8 +50,7 @@ type directAPI interface {
 		ctx context.Context, request *tg.ContactsResolveUsernameRequest,
 	) ([]tg.UserClass, error)
 	History(ctx context.Context, request *tg.MessagesGetHistoryRequest) ([]tg.MessageClass, error)
-	SendMessage(ctx context.Context, request *tg.MessagesSendMessageRequest) error
-	SendMessageUpdates(
+	SendMessage(
 		ctx context.Context, request *tg.MessagesSendMessageRequest,
 	) ([]tg.UpdateClass, error)
 }
@@ -471,7 +470,7 @@ func (a *telegramAccount) PostToTopic(
 	err := a.retry(ctx, func() error {
 		var callErr error
 
-		updates, callErr = a.api.SendMessageUpdates(ctx, &send)
+		updates, callErr = a.api.SendMessage(ctx, &send)
 		if callErr != nil {
 			return fmt.Errorf("send the message: %w", callErr)
 		}

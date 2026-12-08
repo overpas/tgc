@@ -17,6 +17,7 @@ const (
 		"then write here again."
 	tgcStoppedText  = "Not answered: tgc stopped."
 	crashedProgress = "Stopped: tgc ended unexpectedly."
+	notFollowedText = "Not followed: tgc stopped."
 )
 
 type pendingPause struct {

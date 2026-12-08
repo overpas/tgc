@@ -10,12 +10,21 @@ import (
 	"github.com/overpas/tgc/internal/session/attached"
 )
 
-const deskEventBuffer = 64
+const (
+	deskEventBuffer = 64
+	deskOffText     = "Desk sessions are off. Run tgc setup to turn them on."
+)
 
 type deskLink struct {
 	events <-chan attached.Event
-	alive  func(pid int) bool
+	alive  func(pid int, key string) bool
 	stop   func()
+}
+
+func deskOn(home string) bool {
+	installed, err := attached.Installed(home)
+
+	return err == nil && installed
 }
 
 func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {

@@ -10,6 +10,7 @@ import (
 const (
 	testPID    = 4242
 	testFolder = "/work/app"
+	deskHostID = "local_x"
 	deskRecord = `{"pid":4242,"sessionId":"s1","name":"Desk work","nameSource":"user",` +
 		`"hostSessionId":"local_x"}`
 	termRecord  = `{"pid":4242,"sessionId":"s1","name":"","nameSource":"derived"}`
@@ -147,7 +148,7 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 			}
 
 			if accepted && (got.Kind != test.wantKind || got.Text != test.wantText ||
-				got.Step != test.wantStep || got.Key != "local_x" || got.SessionID != "s1" ||
+				got.Step != test.wantStep || got.Key != deskHostID || got.SessionID != "s1" ||
 				got.Folder != testFolder || got.Name != "Desk work" || got.ProcessID != testPID) {
 				t.Fatalf("Handle() = %+v, want kind %d", got, test.wantKind)
 			}
@@ -221,7 +222,7 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 		wantOK  bool
 	}{
 		{
-			name: "desktop record", record: deskRecord, command: "anything", wantKey: "local_x",
+			name: "desktop record", record: deskRecord, command: "anything", wantKey: deskHostID,
 			wantOK: true,
 		},
 		{
@@ -245,6 +246,19 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 			name: "desktop-like command line with no desktop session id", record: termRecord,
 			command: "claude --output-format stream-json --verbose --input-format stream-json",
 			wantKey: "", wantOK: false,
+		},
+		{
+			name: "prompt argument that holds a print flag", record: termRecord,
+			command: `claude explain the -p option`, wantKey: "s1", wantOK: true,
+		},
+		{
+			name: "prompt after a flag with a value", record: termRecord,
+			command: `/Users/me/Application Support/claude --model opus explain the --print flag`,
+			wantKey: "s1", wantOK: true,
+		},
+		{
+			name: "print flag after a flag with a value", record: termRecord,
+			command: `claude --model opus -p fix`, wantKey: "", wantOK: false,
 		},
 		{
 			name: "output format with an equals sign", record: termRecord,
@@ -273,7 +287,9 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 			}
 
 			driver := New(home)
-			driver.commandLine = func(context.Context, int) string { return test.command }
+			driver.process = func(context.Context, int) (int, string, bool) {
+				return 0, test.command, true
+			}
 
 			got, ok := driver.Handle(context.Background(), wrapped)
 
@@ -281,6 +297,35 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 				t.Fatalf("Handle() key = %q, %v, want %q, %v", got.Key, ok, test.wantKey, test.wantOK)
 			}
 		})
+	}
+}
+
+func TestHandleDropsATerminalSessionWhoseCommandLineCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/sessions/4242.json", []byte(termRecord), 0o600)
+	}
+
+	wrapped, wrapErr := Wrap(testPID, []byte(stopPayload))
+	if err != nil || wrapErr != nil {
+		t.Fatalf("prepare failed: %v, %v", err, wrapErr)
+	}
+
+	driver := New(home)
+	driver.process = func(context.Context, int) (int, string, bool) { return 0, "", false }
+
+	_, ok := driver.Handle(context.Background(), wrapped)
+
+	if ok {
+		t.Fatal("Handle() accepted a session whose command line is unknown")
 	}
 }
 
@@ -363,12 +408,12 @@ func TestHandleFindsTheRecordOneParentUp(t *testing.T) {
 	}
 
 	driver := New(home)
-	driver.parentOf = func(_ context.Context, pid int) int {
+	driver.process = func(_ context.Context, pid int) (int, string, bool) {
 		if pid == 7000 {
-			return testPID
+			return testPID, "hook", true
 		}
 
-		return 0
+		return 0, "", false
 	}
 
 	got, ok := driver.Handle(context.Background(), wrapped)
@@ -382,7 +427,7 @@ func TestHandleDropsAPayloadWithNoRecord(t *testing.T) {
 	t.Parallel()
 
 	driver := New(t.TempDir())
-	driver.parentOf = func(context.Context, int) int { return 0 }
+	driver.process = func(context.Context, int) (int, string, bool) { return 0, "", false }
 
 	wrapped, wrapErr := Wrap(testPID, []byte(stopPayload))
 	if wrapErr != nil {
@@ -433,6 +478,89 @@ func TestHandleDropsInputThatIsNotAnEnvelope(t *testing.T) {
 
 		if ok {
 			t.Fatalf("Handle(%q) accepted the input", input)
+		}
+	}
+}
+
+func TestHandleReadsTheProcessTableOncePerProcess(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/sessions/4242.json", []byte(termRecord), 0o600)
+	}
+
+	wrapped, wrapErr := Wrap(testPID, []byte(stopPayload))
+	if err != nil || wrapErr != nil {
+		t.Fatalf("prepare failed: %v, %v", err, wrapErr)
+	}
+
+	calls := 0
+	driver := New(home)
+	driver.process = func(context.Context, int) (int, string, bool) {
+		calls++
+
+		return 0, termCommand, true
+	}
+
+	for range 3 {
+		_, ok := driver.Handle(context.Background(), wrapped)
+		if !ok {
+			t.Fatal("Handle() dropped an event of a desk session")
+		}
+	}
+
+	if calls != 1 {
+		t.Fatalf("the process table was read %d times, want 1", calls)
+	}
+}
+
+func TestAliveNeedsALiveRecordThatNamesTheSession(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	livePID := os.Getpid()
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(
+			".claude/sessions/"+strconv.Itoa(livePID)+".json",
+			[]byte(`{"pid":1,"sessionId":"s1","hostSessionId":"local_x"}`), 0o600,
+		)
+	}
+
+	if err != nil {
+		t.Fatalf("prepare failed: %v", err)
+	}
+
+	driver := New(home)
+
+	tests := []struct {
+		name string
+		pid  int
+		key  string
+		want bool
+	}{
+		{name: "session id", pid: livePID, key: "s1", want: true},
+		{name: "desktop session id", pid: livePID, key: deskHostID, want: true},
+		{name: "another session", pid: livePID, key: "s2", want: false},
+		{name: "no record for the process", pid: livePID + 1, key: "s1", want: false},
+	}
+
+	for _, test := range tests {
+		got := driver.Alive(test.pid, test.key)
+		if got != test.want {
+			t.Fatalf("%s: Alive() = %v, want %v", test.name, got, test.want)
 		}
 	}
 }

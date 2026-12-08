@@ -77,7 +77,7 @@ func TestListenReplacesAStaleSocketFile(t *testing.T) {
 func TestListenRefusesAPathOverTheLimit(t *testing.T) {
 	t.Parallel()
 
-	path := "/tmp/" + string(bytes.Repeat([]byte("a"), MaxPath)) + "/hook.sock"
+	path := "/tmp/" + string(bytes.Repeat([]byte("a"), maxPath)) + "/hook.sock"
 
 	_, err := Listen(t.Context(), path)
 
@@ -300,4 +300,70 @@ func TestSendEndsWithinItsDeadlineWhenTheServerDoesNotRead(t *testing.T) {
 	if sendErr == nil || elapsed > 2*time.Second {
 		t.Fatalf("Send() = %v after %v, want a timeout within the deadline", sendErr, elapsed)
 	}
+}
+
+func TestASlowConsumerDoesNotHoldTheSocket(t *testing.T) {
+	t.Parallel()
+
+	base := filepath.Join("/tmp", "ipc"+rand.Text()[:8])
+
+	err := os.Mkdir(base, 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+
+	path := filepath.Join(base, "hook.sock")
+
+	server, listenErr := Listen(t.Context(), path)
+	if listenErr != nil {
+		t.Fatal(listenErr)
+	}
+
+	const (
+		count = 8
+		size  = 256 << 10
+	)
+
+	sizes := make(chan int, count)
+
+	var done sync.WaitGroup
+
+	done.Go(func() {
+		server.Serve(func(data []byte) {
+			time.Sleep(300 * time.Millisecond)
+
+			sizes <- len(data)
+		})
+	})
+
+	payload := bytes.Repeat([]byte("x"), size)
+	started := time.Now()
+
+	for range count {
+		sendErr := Send(context.Background(), path, payload, 500*time.Millisecond)
+		if sendErr != nil {
+			t.Fatalf("Send() = %v, want the payload to reach the socket", sendErr)
+		}
+	}
+
+	if time.Since(started) > 2*time.Second {
+		t.Fatalf("the sends took %v, want them not to wait for the consumer", time.Since(started))
+	}
+
+	for range count {
+		select {
+		case got := <-sizes:
+			if got != size {
+				t.Fatalf("payload of %d bytes, want %d", got, size)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("a payload did not reach the consumer")
+		}
+	}
+
+	_ = server.Close()
+
+	done.Wait()
 }

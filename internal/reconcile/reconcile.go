@@ -40,7 +40,7 @@ type Options struct {
 	Home      string
 	Out       io.Writer
 	Desk      <-chan attached.Event
-	DeskAlive func(pid int) bool
+	DeskAlive func(pid int, key string) bool
 }
 
 type topicKey struct {

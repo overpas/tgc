@@ -21,13 +21,6 @@ const (
 	settingsRel = ".claude/settings.json"
 )
 
-func deskEvents() []string {
-	return []string{
-		"UserPromptSubmit", "PreToolUse", "MessageDisplay", "Stop", "SessionEnd", "Notification",
-		"PermissionRequest",
-	}
-}
-
 func TestDeskHooksSetupAddsOneHookForEachEventAndKeepsTheHooksOfOtherTools(t *testing.T) {
 	t.Parallel()
 
@@ -83,7 +76,10 @@ func TestDeskHooksSetupAddsOneHookForEachEventAndKeepsTheHooksOfOtherTools(t *te
 		t.Fatalf("settings = %q, %v, %v", data, readErr, jsonErr)
 	}
 
-	for _, event := range deskEvents() {
+	for _, event := range []string{
+		"UserPromptSubmit", "PreToolUse", "MessageDisplay", "Stop", "SessionEnd", "Notification",
+		"PermissionRequest",
+	} {
 		ours := 0
 
 		for _, group := range doc.Hooks[event] {

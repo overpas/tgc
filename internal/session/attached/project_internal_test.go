@@ -47,10 +47,10 @@ func TestProjectOfFindsTheMainFolderOfTheRepository(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := ProjectOf(test.folder)
+			got := projectOf(test.folder)
 
 			if got != test.want {
-				t.Fatalf("ProjectOf(%q) = %q, want %q", test.folder, got, test.want)
+				t.Fatalf("projectOf(%q) = %q, want %q", test.folder, got, test.want)
 			}
 		})
 	}

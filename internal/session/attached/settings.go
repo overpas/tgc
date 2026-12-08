@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -29,7 +31,7 @@ func neededEvents() []string {
 	}
 }
 
-func Command(program string) string {
+func commandFor(program string) string {
 	escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`").Replace(program)
 
 	return `"` + escaped + `" ` + hookVerb
@@ -125,32 +127,8 @@ func save(home string, doc document, mode os.FileMode) error {
 		return fmt.Errorf("make the Claude Code folder: %w", err)
 	}
 
-	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	err = store.WriteFileAtomic(path, out.Bytes(), mode)
 	if err != nil {
-		return fmt.Errorf("make a temporary file: %w", err)
-	}
-
-	_, err = temp.Write(out.Bytes())
-	if err == nil {
-		err = temp.Chmod(mode)
-	}
-
-	if err == nil {
-		err = temp.Sync()
-	}
-
-	closeErr := temp.Close()
-	if err == nil {
-		err = closeErr
-	}
-
-	if err == nil {
-		err = os.Rename(temp.Name(), path)
-	}
-
-	if err != nil {
-		_ = os.Remove(temp.Name())
-
 		return fmt.Errorf("write the Claude Code settings: %w", err)
 	}
 
@@ -265,7 +243,7 @@ func Install(home, program string) error {
 
 		hooks[event] = append(groups, map[string]any{
 			hooksKey: []any{map[string]any{
-				"type": "command", commandKey: Command(program), "timeout": hookTimeout,
+				"type": "command", commandKey: commandFor(program), "timeout": hookTimeout,
 			}},
 		})
 	}

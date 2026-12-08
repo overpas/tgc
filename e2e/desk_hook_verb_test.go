@@ -18,7 +18,8 @@ import (
 const (
 	hookPayload = `{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"%s",` +
 		`"prompt":"hello"}`
-	hookDeadline = 5 * time.Second
+	hookDeadline = 900 * time.Millisecond
+	hookOpenWait = 3 * time.Second
 	hookVerb     = "hook"
 )
 
@@ -32,6 +33,18 @@ func TestDeskHookVerbAnswersNothingAndEndsAtOnceWithNoDaemon(t *testing.T) {
 	built, buildErr := build.CombinedOutput()
 	if buildErr != nil {
 		t.Fatalf("build failed: %v\n%s", buildErr, built)
+	}
+
+	warm := new(exec.Cmd)
+	warm.Path = binDir + "/tgc"
+	warm.Args = []string{warm.Path, hookVerb}
+
+	warm.Env = append(os.Environ(), "HOME="+t.TempDir())
+	warm.Stdin = strings.NewReader("")
+
+	warmErr := warm.Run()
+	if warmErr != nil {
+		t.Fatalf("first run failed: %v", warmErr)
 	}
 
 	hook := new(exec.Cmd)
@@ -164,6 +177,53 @@ func TestDeskHookVerbAnswersNothingAndEndsAtOnceWithADaemon(t *testing.T) {
 		t.Fatalf(
 			"hook = %v after %v, stdout %q, stderr %q",
 			hookErr, elapsed, stdout.String(), stderr.String(),
+		)
+	}
+}
+
+func TestDeskHookVerbEndsWhenStdinStaysOpen(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(build.Args, "-o", binDir+"/", "../cmd/tgc")
+
+	built, buildErr := build.CombinedOutput()
+	if buildErr != nil {
+		t.Fatalf("build failed: %v\n%s", buildErr, built)
+	}
+
+	hook := new(exec.Cmd)
+	hook.Path = binDir + "/tgc"
+	hook.Args = []string{hook.Path, hookVerb}
+
+	hook.Env = append(os.Environ(), "HOME="+t.TempDir())
+
+	stdin, pipeErr := hook.StdinPipe()
+	if pipeErr != nil {
+		t.Fatal(pipeErr)
+	}
+
+	var stdout, stderr bytes.Buffer
+
+	hook.Stdout = &stdout
+	hook.Stderr = &stderr
+
+	started := time.Now()
+
+	startErr := hook.Start()
+	if startErr != nil {
+		t.Fatal(startErr)
+	}
+
+	_, _ = stdin.Write([]byte(`{"hook_event_name":"Stop"`))
+
+	err := hook.Wait()
+	elapsed := time.Since(started)
+
+	if err != nil || stdout.Len() != 0 || stderr.Len() != 0 || elapsed > hookOpenWait {
+		t.Fatalf(
+			"hook = %v after %v, stdout %q, stderr %q", err, elapsed, stdout.String(), stderr.String(),
 		)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -22,6 +23,7 @@ const (
 	permissionKind = "permission_prompt"
 	clearReason    = "clear"
 	maxOpenNotes   = 64
+	maxAttachments = 256
 )
 
 type envelope struct {
@@ -46,21 +48,27 @@ func Wrap(pid int, payload []byte) ([]byte, error) {
 
 type Driver struct {
 	home        string
-	commandLine func(ctx context.Context, pid int) string
-	parentOf    func(ctx context.Context, pid int) int
+	process     process
 	mutex       sync.Mutex
 	notes       map[string]*strings.Builder
+	attachments map[int]attachment
 }
 
 func New(home string) *Driver {
 	return &Driver{
-		home: home, commandLine: systemCommandLine, parentOf: systemParent, mutex: sync.Mutex{},
-		notes: map[string]*strings.Builder{},
+		home: home, process: owned.ProcessOf, mutex: sync.Mutex{},
+		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
 	}
 }
 
-func (d *Driver) Alive(pid int) bool {
-	return owned.ProcessAlive(pid)
+func (d *Driver) Alive(pid int, key string) bool {
+	if !owned.ProcessAlive(pid) {
+		return false
+	}
+
+	found, ok := d.read(pid)
+
+	return ok && (found.SessionID == key || found.HostSessionID == key)
 }
 
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
@@ -80,16 +88,18 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 	sessionID := payload.Key("session_id").Text()
 	cwd := payload.Key("cwd").Text()
 
-	if !wanted(name) || sessionID == "" || cwd == "" {
+	if !slices.Contains(neededEvents(), name) || sessionID == "" || cwd == "" {
 		return dropped()
 	}
 
-	found, pid, ok := d.findRecord(ctx, wrapped.PID)
-	if !ok || !d.isDesk(ctx, found, pid) {
+	found, link, ok := d.attachmentOf(ctx, wrapped.PID)
+	if !ok || !link.desk {
 		return dropped()
 	}
 
-	folder := ProjectOf(cwd)
+	pid := link.pid
+	folder := projectOf(cwd)
+
 	if owned.IsTemporary(folder) {
 		return dropped()
 	}
@@ -110,15 +120,6 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 	}
 
 	return event, true
-}
-
-func wanted(name string) bool {
-	switch name {
-	case hookPrompt, hookToolUse, hookDisplay, hookStop, hookEnd, hookNotify, hookPermission:
-		return true
-	}
-
-	return false
 }
 
 func (d *Driver) translate(
@@ -156,15 +157,17 @@ func (d *Driver) translate(
 		base.Text = payload.Key("last_assistant_message").Text()
 
 		return base, true
+	case hookEnd:
+		d.forgetNotes(base.Key)
+
+		base.Kind = EventEnd
+
+		keepsTopic := found.HostSessionID != "" && payload.Key("reason").Text() == clearReason
+
+		return base, !keepsTopic
 	}
 
-	d.forgetNotes(base.Key)
-
-	base.Kind = EventEnd
-
-	keepsTopic := found.HostSessionID != "" && payload.Key("reason").Text() == clearReason
-
-	return base, !keepsTopic
+	return dropped()
 }
 
 func (d *Driver) assemble(payload wire.Node, base Event) (Event, bool) {

@@ -361,12 +361,14 @@ func (f *fatherAPI) History(
 	return f.incoming, nil
 }
 
-func (f *fatherAPI) SendMessage(_ context.Context, request *tg.MessagesSendMessageRequest) error {
+func (f *fatherAPI) SendMessage(
+	_ context.Context, request *tg.MessagesSendMessageRequest,
+) ([]tg.UpdateClass, error) {
 	f.sent = append(f.sent, request.Message)
 
 	reply, answered := f.replies[request.Message]
 	if !answered {
-		return nil
+		return nil, nil
 	}
 
 	message := new(tg.Message)
@@ -374,7 +376,7 @@ func (f *fatherAPI) SendMessage(_ context.Context, request *tg.MessagesSendMessa
 	message.Message = reply
 	f.incoming = append([]tg.MessageClass{message}, f.incoming...)
 
-	return nil
+	return nil, nil
 }
 
 func TestDeleteBotFollowsTheConversationWithBotFather(t *testing.T) {
@@ -433,7 +435,7 @@ type postingAPI struct {
 	floods   int
 }
 
-func (p *postingAPI) SendMessageUpdates(
+func (p *postingAPI) SendMessage(
 	_ context.Context, request *tg.MessagesSendMessageRequest,
 ) ([]tg.UpdateClass, error) {
 	p.requests = append(p.requests, request)

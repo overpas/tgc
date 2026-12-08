@@ -86,7 +86,7 @@ func (a *telegramAccount) ask(
 	send.RandomID = randomID()
 
 	err = a.retry(ctx, func() error {
-		callErr := a.api.SendMessage(ctx, &send)
+		_, callErr := a.api.SendMessage(ctx, &send)
 		if callErr != nil {
 			return fmt.Errorf("send the message: %w", callErr)
 		}

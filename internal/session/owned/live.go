@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"syscall"
 )
 
@@ -13,9 +14,32 @@ const (
 	liveRecordsDir = ".claude/sessions"
 )
 
-type liveRecord struct {
-	SessionID string `json:"sessionId"`
-	PID       int    `json:"pid"`
+type LiveRecord struct {
+	SessionID     string `json:"sessionId"`
+	PID           int    `json:"pid"`
+	Name          string `json:"name"`
+	NameSource    string `json:"nameSource"`
+	HostSessionID string `json:"hostSessionId"`
+}
+
+func ReadLiveRecord(home string, pid int) (LiveRecord, bool) {
+	var found LiveRecord
+
+	root, err := os.OpenRoot(filepath.Join(home, liveRecordsDir))
+	if err != nil {
+		return found, false
+	}
+
+	defer func() { _ = root.Close() }()
+
+	data, err := root.ReadFile(strconv.Itoa(pid) + ".json")
+	if err != nil {
+		return found, false
+	}
+
+	err = json.Unmarshal(data, &found)
+
+	return found, err == nil
 }
 
 func OpenElsewhere(home, sessionID string) bool {
@@ -37,7 +61,7 @@ func OpenElsewhere(home, sessionID string) bool {
 			continue
 		}
 
-		var record liveRecord
+		var record LiveRecord
 
 		if json.Unmarshal(data, &record) != nil {
 			continue

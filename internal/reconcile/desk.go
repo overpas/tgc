@@ -18,8 +18,7 @@ const (
 	deskAnswerText = "This session runs at the desk. Type there. " +
 		"Prompts from Telegram come in a later version."
 	deskPromptLabel = "You at the desk"
-	deskPostWait    = 15 * time.Second
-	topicTitleLimit = 128
+	deskPostWait    = 2 * time.Second
 )
 
 type postedKey struct {
@@ -28,22 +27,18 @@ type postedKey struct {
 }
 
 type deskSession struct {
-	key       string
-	topic     topicKey
-	name      string
-	processID int
-	busy      bool
-	waiting   bool
-	changed   time.Time
-	turn      *turn
-	turns     int
+	key     string
+	topic   topicKey
+	waiting bool
+	changed time.Time
+	turn    *turn
+	turns   int
 }
 
-func newDeskSession(found store.Session, processID int) *deskSession {
+func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
-		name: found.TopicName, processID: processID, busy: false, waiting: false,
-		changed: time.Now(), turn: nil, turns: 0,
+		waiting: false, changed: time.Now(), turn: nil, turns: 0,
 	}
 }
 
@@ -68,8 +63,8 @@ func (l *loop) ownsKey(event attached.Event) bool {
 	return false
 }
 
-func (l *loop) deskAlive(pid int) bool {
-	return l.options.DeskAlive == nil || l.options.DeskAlive(pid)
+func (l *loop) deskAlive(pid int, key string) bool {
+	return l.options.DeskAlive == nil || l.options.DeskAlive(pid, key)
 }
 
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
@@ -115,14 +110,13 @@ func (l *loop) followProcess(desk *deskSession, processID int) {
 		return
 	}
 
-	desk.processID = processID
 	found.ProcessID = processID
 
 	l.saveState()
 }
 
 func deskTitle(event attached.Event) string {
-	name := truncate(strings.Join(strings.Fields(event.Name), " "), topicTitleLimit)
+	name := topicTitle(event.Name)
 	if name != "" {
 		return name
 	}
@@ -156,7 +150,7 @@ func (l *loop) startDesk(ctx context.Context, event attached.Event) *deskSession
 	})
 	l.saveState()
 
-	desk := newDeskSession(*l.record(event.Key), event.ProcessID)
+	desk := newDeskSession(*l.record(event.Key))
 	l.desks[event.Key] = desk
 
 	return desk
@@ -177,15 +171,17 @@ func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSessi
 	applyStatus(found, store.StatusOpen, event.ProcessID)
 	l.saveState()
 
-	desk := newDeskSession(*found, event.ProcessID)
+	desk := newDeskSession(*found)
 	l.desks[event.Key] = desk
 
 	return desk
 }
 
 func (l *loop) renameDesk(desk *deskSession, title string) {
-	name := truncate(strings.Join(strings.Fields(title), " "), topicTitleLimit)
-	if name == "" || name == desk.name {
+	name := topicTitle(title)
+
+	found := l.record(desk.key)
+	if name == "" || found == nil || name == found.TopicName {
 		return
 	}
 
@@ -196,14 +192,9 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 		return
 	}
 
-	desk.name = name
+	found.TopicName = name
 
-	found := l.record(desk.key)
-	if found != nil {
-		found.TopicName = name
-
-		l.saveState()
-	}
+	l.saveState()
 }
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
@@ -212,7 +203,6 @@ func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
 
 	desk.turns++
 	desk.turn = newTurn(desk.turns, nil)
-	desk.busy = true
 	desk.waiting = false
 	desk.changed = time.Now()
 
@@ -292,7 +282,6 @@ func (l *loop) deskAnswer(desk *deskSession, text string) {
 		return
 	}
 
-	desk.busy = false
 	desk.waiting = false
 	desk.changed = time.Now()
 
@@ -324,7 +313,8 @@ func (l *loop) endDesk(desk *deskSession) {
 
 func (l *loop) sweepDesks() {
 	for _, desk := range slices.Collect(maps.Values(l.desks)) {
-		if desk.processID != 0 && !l.deskAlive(desk.processID) {
+		found := l.record(desk.key)
+		if found != nil && found.ProcessID != 0 && !l.deskAlive(found.ProcessID, found.ID) {
 			l.endDesk(desk)
 		}
 	}
@@ -343,7 +333,7 @@ func (l *loop) recoverDesks() {
 		}
 
 		if found.ProgressMessageID != 0 {
-			err := l.sends.EditMessage(found.ChatID, found.ProgressMessageID, bot.NotFollowedText)
+			err := l.sends.EditMessage(found.ChatID, found.ProgressMessageID, notFollowedText)
 			if err != nil {
 				l.reportf("Cannot edit the progress message: %v", err)
 			}
@@ -351,10 +341,10 @@ func (l *loop) recoverDesks() {
 			l.clearProgress(found.ID)
 		}
 
-		desk := newDeskSession(found, found.ProcessID)
+		desk := newDeskSession(found)
 		l.desks[found.ID] = desk
 
-		if found.ProcessID != 0 && !l.deskAlive(found.ProcessID) {
+		if found.ProcessID != 0 && !l.deskAlive(found.ProcessID, found.ID) {
 			l.endDesk(desk)
 		}
 	}

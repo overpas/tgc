@@ -33,7 +33,7 @@ const (
 	noTextNote          = "The session sent no text."
 	newSessionTitle     = "New session"
 	topicNameLimit      = 40
-	groupTitleLimit     = 128
+	titleLimit          = 128
 	hashLength          = 8
 	refuseMessage       = "The owner refused this."
 	sessionEndedOutcome = "Not answered: the session ended."
@@ -459,6 +459,10 @@ func truncate(text string, limit int) string {
 
 func topicName(text string) string {
 	return truncate(strings.Join(strings.Fields(text), " "), topicNameLimit)
+}
+
+func topicTitle(text string) string {
+	return truncate(strings.Join(strings.Fields(text), " "), titleLimit)
 }
 
 func topicLink(chatID, threadID int64) string {

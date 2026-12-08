@@ -143,7 +143,7 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 	project := l.state.Projects[folder]
 
 	spec := provision.GroupSpec{
-		Title:    truncate(filepath.Base(folder), groupTitleLimit),
+		Title:    truncate(filepath.Base(folder), titleLimit),
 		About:    folder,
 		Forum:    true,
 		BotAdmin: true,

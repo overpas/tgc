@@ -382,12 +382,20 @@ func (d Dir) writeAtomic(name string, data []byte) error {
 		return err
 	}
 
-	temp, err := os.CreateTemp(d.path, name+".tmp-*")
+	return WriteFileAtomic(filepath.Join(d.path, name), data, fileMode)
+}
+
+func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
+	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("make a temporary file: %w", err)
 	}
 
 	_, err = temp.Write(data)
+	if err == nil {
+		err = temp.Chmod(mode)
+	}
+
 	if err == nil {
 		err = temp.Sync()
 	}
@@ -398,13 +406,13 @@ func (d Dir) writeAtomic(name string, data []byte) error {
 	}
 
 	if err == nil {
-		err = os.Rename(temp.Name(), filepath.Join(d.path, name))
+		err = os.Rename(temp.Name(), path)
 	}
 
 	if err != nil {
 		_ = os.Remove(temp.Name())
 
-		return fmt.Errorf("write %s: %w", name, err)
+		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
 	}
 
 	return nil
