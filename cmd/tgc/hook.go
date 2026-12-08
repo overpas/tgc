@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	hookReadWait = time.Second
+	hookReadWait = 300 * time.Millisecond
 	hookSendWait = 500 * time.Millisecond
 )
 
