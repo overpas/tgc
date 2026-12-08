@@ -16,6 +16,8 @@ const (
 	projectsDir     = ".claude/projects"
 	conversationExt = ".jsonl"
 	folderSeparator = '-'
+	maxFolderLength = 200
+	maxBasicPlane   = 0xFFFF
 )
 
 func (d *Driver) Sessions(ctx context.Context) []Event {
@@ -34,7 +36,7 @@ func (d *Driver) Sessions(ctx context.Context) []Event {
 func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 	live, ok := d.read(pid)
 	if !ok || live.Kind != interactiveKind || live.SessionID == "" || live.Cwd == "" ||
-		!d.Alive(pid, live.key()) {
+		!owned.ProcessAlive(pid) || reusedPID(ctx, live, pid) {
 		return dropped()
 	}
 
@@ -43,38 +45,78 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		return dropped()
 	}
 
-	_, link, attachedOK := d.attachmentOf(ctx, pid)
-	if !attachedOK || !link.desk {
+	desk, decided := d.isDesk(ctx, live, pid)
+	if !decided || !desk {
 		return dropped()
 	}
 
-	derived := ""
+	placeholder := ""
 	if live.title() == "" {
-		derived = strings.TrimSpace(live.Name)
+		placeholder = strings.TrimSpace(live.Name)
 	}
 
 	return Event{
 		Kind: EventFound, Key: live.key(), SessionID: live.SessionID, Folder: folder,
 		Name: live.title(), ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
-		Busy: live.Status == busyStatus, Derived: derived,
+		Busy: live.Status == busyStatus, PlaceholderName: placeholder,
 	}, true
 }
 
-func (d *Driver) hasConversation(live record) bool {
-	path := filepath.Join(
-		d.home, projectsDir, conversationFolder(live.Cwd), live.SessionID+conversationExt,
-	)
-	info, err := os.Stat(path)
+func reusedPID(ctx context.Context, live record, pid int) bool {
+	if live.ProcStart == "" {
+		return false
+	}
 
-	return err == nil && info.Mode().IsRegular()
+	start, known := owned.ProcessStart(ctx, pid)
+
+	return known && strings.Join(strings.Fields(live.ProcStart), " ") != start
+}
+
+func (d *Driver) hasConversation(live record) bool {
+	root := filepath.Join(d.home, projectsDir)
+	folder := conversationFolder(live.Cwd)
+	folders := []string{folder}
+
+	if len(folder) > maxFolderLength {
+		prefix := folder[:maxFolderLength] + string(folderSeparator)
+		folders = nil
+
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			return false
+		}
+
+		for _, entry := range entries {
+			if entry.IsDir() && strings.HasPrefix(entry.Name(), prefix) {
+				folders = append(folders, entry.Name())
+			}
+		}
+	}
+
+	for _, name := range folders {
+		info, err := os.Stat(filepath.Join(root, name, live.SessionID+conversationExt))
+		if err == nil && info.Mode().IsRegular() {
+			return true
+		}
+	}
+
+	return false
 }
 
 func conversationFolder(cwd string) string {
-	return strings.Map(func(char rune) rune {
-		if char < unicode.MaxASCII && (unicode.IsLetter(char) || unicode.IsDigit(char)) {
-			return char
-		}
+	var name strings.Builder
 
-		return folderSeparator
-	}, cwd)
+	for _, char := range cwd {
+		switch {
+		case char < unicode.MaxASCII && (unicode.IsLetter(char) || unicode.IsDigit(char)):
+			name.WriteRune(char)
+		case char > maxBasicPlane:
+			name.WriteRune(folderSeparator)
+			name.WriteRune(folderSeparator)
+		default:
+			name.WriteRune(folderSeparator)
+		}
+	}
+
+	return name.String()
 }

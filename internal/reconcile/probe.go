@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/store"
 )
 
 type probeTracker struct {
@@ -17,6 +18,7 @@ func newProbeTracker() probeTracker {
 func (l *loop) applyProbeResult(id string, chatID int64, err error) {
 	switch {
 	case errors.Is(err, bot.ErrTopicGone):
+		l.unlistDesks(func(found store.Session) bool { return found.ID == id })
 		l.forget(id)
 	case errors.Is(err, bot.ErrChatGone):
 		l.dropChat(chatID)

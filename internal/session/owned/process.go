@@ -57,3 +57,22 @@ func ProcessOf(ctx context.Context, pid int) (Process, bool) {
 
 	return none, false
 }
+
+func ProcessStart(ctx context.Context, pid int) (string, bool) {
+	waitCtx, cancel := context.WithTimeout(ctx, processWait)
+	defer cancel()
+
+	out, err := exec.CommandContext(waitCtx, "ps", "-ax", "-o", "pid=,lstart=").Output()
+	if err != nil {
+		return "", false
+	}
+
+	for line := range strings.SplitSeq(string(out), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 1 && fields[0] == strconv.Itoa(pid) {
+			return strings.Join(fields[1:], " "), true
+		}
+	}
+
+	return "", false
+}

@@ -91,6 +91,10 @@ func (c *Client) probeTopic(ctx context.Context, chatID, threadID int64) error {
 	return err
 }
 
+func (c *Client) createTopic(ctx context.Context, chatID int64, name string) (int64, error) {
+	return c.createTopicWith(ctx, chatID, name, retryQueuedNoDuplicate)
+}
+
 func (c *Client) deliver(ctx context.Context, item delivery) (int64, error) {
 	method := methodSend
 	if item.messageID != 0 {

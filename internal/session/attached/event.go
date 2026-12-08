@@ -19,14 +19,14 @@ type Step struct {
 }
 
 type Event struct {
-	Kind      EventKind
-	Key       string
-	SessionID string
-	Folder    string
-	Name      string
-	ProcessID int
-	Text      string
-	Step      Step
-	Busy      bool
-	Derived   string
+	Kind            EventKind
+	Key             string
+	SessionID       string
+	Folder          string
+	Name            string
+	ProcessID       int
+	Text            string
+	Step            Step
+	Busy            bool
+	PlaceholderName string
 }

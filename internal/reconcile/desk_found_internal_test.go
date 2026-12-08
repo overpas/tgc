@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
@@ -65,7 +66,7 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 	})
 
 	found := attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	}
@@ -83,7 +84,7 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 
 	current.handleFound(t.Context(), found)
 
-	fake.waitFor(t, "sendMessage", func(call telegramCall) bool {
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == deskThread && call.text() == followedText
 	})
 
@@ -91,17 +92,26 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 	})
 
-	fake.waitFor(t, "sendMessage", func(call telegramCall) bool {
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == 0 && strings.Contains(call.text(), "Desk work</a> · desk · Ready")
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 	})
 
-	topics := fake.all("createForumTopic")
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	topics := fake.all(methodCreateTopic)
 	posted := account.posted()
 
 	if len(topics) != 1 || topics[0].name() != deskName || len(posted) != 1 ||
@@ -111,7 +121,7 @@ func TestFoundDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t 
 
 	notes := 0
 
-	for _, call := range fake.all("sendMessage") {
+	for _, call := range fake.all(methodSendMessage) {
 		if call.thread() == deskThread && call.text() == followedText {
 			notes++
 		}
@@ -163,7 +173,7 @@ func TestFoundDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T) 
 	})
 
 	current.handleFound(t.Context(), attached.Event{
-		Busy: false, Derived: madeUpName,
+		Busy: false, PlaceholderName: madeUpName,
 		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -178,22 +188,41 @@ func TestFoundDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T) 
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "fix the build please",
 		Step: attached.Step{Tool: "", Detail: ""},
 	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "other prompt", Step: attached.Step{Tool: "", Detail: ""},
 	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
 
 	fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 		return call.thread() == deskThread && call.name() == "fix the build please"
 	})
 
-	topics := fake.all("createForumTopic")
+	topics := fake.all(methodCreateTopic)
 	renames := fake.all(editTopicMethod)
 
 	if len(topics) != 1 || topics[0].name() != madeUpName || len(renames) != 1 {
@@ -242,23 +271,33 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
 	current.handleFound(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
 	current.handleFound(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventFound, Key: foundKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Other", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventPrompt, Key: foundKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Other", ProcessID: 4243, Text: "second", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -272,14 +311,23 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 		}
 	}
 
-	posted := account.posted()
-
-	if len(fake.all("createForumTopic")) != 2 || len(posted) != 2 {
-		t.Fatalf("topics = %d, posts = %+v, want two topics and two prompts",
-			len(fake.all("createForumTopic")), posted)
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
 	}
 
-	for _, call := range fake.all("sendMessage") {
+	posted := account.posted()
+
+	if len(fake.all(methodCreateTopic)) != 2 || len(posted) != 2 {
+		t.Fatalf("topics = %d, posts = %+v, want two topics and two prompts",
+			len(fake.all(methodCreateTopic)), posted)
+	}
+
+	for _, call := range fake.all(methodSendMessage) {
 		if call.text() == followedText {
 			t.Fatalf("a topic that a prompt makes got %q", call.text())
 		}
@@ -327,7 +375,7 @@ func TestFoundBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 	})
 
 	current.handleFound(t.Context(), attached.Event{
-		Busy: true, Derived: "",
+		Busy: true, PlaceholderName: "",
 		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -345,27 +393,27 @@ func TestFoundBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 	})
 
-	fake.waitFor(t, "sendMessage", func(call telegramCall) bool {
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == 0 && strings.Contains(call.text(), "Desk work</a> · desk · Working")
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 	})
 
-	fake.waitFor(t, "sendMessage", func(call telegramCall) bool {
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "All done", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
-	fake.waitFor(t, "sendMessage", func(call telegramCall) bool {
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == deskThread && strings.Contains(call.text(), "All done")
 	})
 	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
@@ -431,12 +479,12 @@ func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testin
 	})
 
 	current.handleFound(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: "New name", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Name: oldTopicName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 	current.handleFound(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventFound, Key: foundKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Just ended", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -456,14 +504,15 @@ func TestFoundEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testin
 
 	reopened := fake.all("reopenForumTopic")
 
-	if len(reopened) != 1 || len(fake.all("createForumTopic")) != 0 ||
+	if len(reopened) != 1 || len(fake.all(methodCreateTopic)) != 0 ||
+		len(fake.all("editForumTopic")) != 0 ||
 		current.record(deskKey).TopicName != oldTopicName ||
 		current.record(deskKey).Status != store.StatusOpen ||
 		current.record(foundKey).Status != store.StatusEnded {
 		t.Fatalf("reopened = %+v, sessions = %+v", reopened, current.state.Sessions)
 	}
 
-	for _, call := range fake.all("sendMessage") {
+	for _, call := range fake.all(methodSendMessage) {
 		if strings.Contains(call.text(), deskEndText) || call.text() == followedText {
 			t.Fatalf("reopening sent %q", call.text())
 		}
@@ -517,14 +566,12 @@ func TestFoundDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *t
 	}
 
 	current.handleFound(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventFound, Key: foundKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Own", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
-	current.listDesks(t.Context())
-
 	found := attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	}
@@ -543,19 +590,28 @@ func TestFoundDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *t
 	current.dropTopic(topicKey{chatID: deskChat, threadID: deskThread})
 	current.handleFound(t.Context(), found)
 
-	skipped := len(fake.all("createForumTopic")) == 1 && len(current.desks.starts) == 0 &&
+	skipped := len(fake.all(methodCreateTopic)) == 1 && len(current.desks.starts) == 0 &&
 		current.record(deskKey) == nil
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, Derived: "",
+		Busy: false, PlaceholderName: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "again", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
-	if !skipped || len(fake.all("createForumTopic")) != 2 || current.record(deskKey) == nil {
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	if !skipped || len(fake.all(methodCreateTopic)) != 2 || current.record(deskKey) == nil {
 		t.Fatalf(
 			"skipped = %v, topics = %d, sessions = %+v",
-			skipped, len(fake.all("createForumTopic")), current.state.Sessions,
+			skipped, len(fake.all(methodCreateTopic)), current.state.Sessions,
 		)
 	}
 }
@@ -572,7 +628,7 @@ func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcW
 	fake.server = httptest.NewServer(refusingTelegram{
 		fakeTelegram: fake,
 		refuses: func(method string, _ map[string]any) bool {
-			return method == "createForumTopic" && refused.CompareAndSwap(false, true)
+			return method == methodCreateTopic && refused.CompareAndSwap(false, true)
 		},
 		code: 429, description: "Too Many Requests: retry after 1",
 	})
@@ -588,7 +644,7 @@ func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcW
 
 	for index := range 30 {
 		listed = append(listed, attached.Event{
-			Busy: false, Derived: "",
+			Busy: false, PlaceholderName: "",
 			Kind: attached.EventFound, Key: "local_" + strconv.Itoa(index),
 			SessionID: "s" + strconv.Itoa(index), Folder: deskFolder,
 			Name: "Session " + strconv.Itoa(index), ProcessID: 5000 + index, Text: "",
@@ -635,7 +691,7 @@ func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcW
 		}
 	}
 
-	topics := fake.all("createForumTopic")
+	topics := fake.all(methodCreateTopic)
 	ordered := len(topics) == 30
 
 	for index := range 30 {
@@ -649,6 +705,417 @@ func TestFoundDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgcW
 		t.Fatalf(
 			"waiting = %d, topic calls = %d, sessions = %d, want 30 topics in order after the wait",
 			waiting, len(topics), len(current.state.Sessions),
+		)
+	}
+}
+
+func TestFoundDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testing.T) {
+	t.Parallel()
+
+	goneChat := int64(-1000000000555)
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusBadRequest, description: "Bad Request: chat not found",
+		refuses: func(_ string, params map[string]any) bool {
+			chat, _ := params["chat_id"].(float64)
+
+			return int64(chat) == goneChat
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+
+	listed := make([]attached.Event, 0, 3)
+
+	for index := range 3 {
+		listed = append(listed, attached.Event{
+			Busy: false, PlaceholderName: "",
+			Kind: attached.EventFound, Key: "local_" + strconv.Itoa(index),
+			SessionID: "s" + strconv.Itoa(index), Folder: deskFolder,
+			Name: "Session " + strconv.Itoa(index), ProcessID: 5000 + index, Text: "",
+			Step: attached.Step{Tool: "", Detail: ""},
+		})
+	}
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{
+				deskFolder: {
+					Group:  store.Group{ChannelID: 555, AccessHash: 9, BotAdded: true},
+					Linked: true,
+				},
+			},
+			Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: func(context.Context) []attached.Event { return listed },
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.listDesks(t.Context())
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topics were never made")
+		}
+	}
+
+	chats := map[int64]bool{}
+
+	for _, found := range current.state.Sessions {
+		chats[found.ChatID] = true
+	}
+
+	if account.created != 1 || len(current.state.Sessions) != 3 || len(chats) != 1 ||
+		!chats[deskChat] {
+		t.Fatalf(
+			"groups = %d, sessions = %+v, want one new group with the three topics",
+			account.created, current.state.Sessions,
+		)
+	}
+}
+
+func TestFoundBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: []store.Session{{
+				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
+				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
+				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: func(context.Context) []attached.Event {
+			return []attached.Event{{
+				Busy: true, PlaceholderName: "",
+				Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+			}}
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.recoverDesks()
+	current.listDesks(t.Context())
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.thread() == 0 && strings.Contains(call.text(), "Desk work</a> · desk · Working")
+	})
+}
+
+func TestFoundBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: []store.Session{{
+				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
+				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
+				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
+				Prompted: true, Desk: true,
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleFound(t.Context(), attached.Event{
+		Busy: true, PlaceholderName: "",
+		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the probe of the topic never finished")
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "",
+		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "All done", Step: attached.Step{Tool: "", Detail: ""},
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.thread() == deskThread && strings.Contains(call.text(), "All done")
+	})
+}
+
+func TestFoundDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusBadRequest,
+		description: "Bad Request: message thread not found",
+		refuses: func(method string, params map[string]any) bool {
+			return method == methodSendMessage && params["text"] == "probe"
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: []store.Session{{
+				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
+				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
+				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
+				Prompted: true, Desk: true,
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleFound(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "",
+		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+	})
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "",
+		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the probe of the topic never finished")
+		}
+	}
+
+	noTopicForTheStep := len(fake.all(methodCreateTopic)) == 0 && current.record(deskKey) == nil
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "",
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	posted := account.posted()
+
+	if !noTopicForTheStep || len(fake.all(methodCreateTopic)) != 1 || len(posted) != 1 ||
+		posted[0].text != promptFixIt {
+		t.Fatalf(
+			"no topic for the step = %v, topics = %d, posts = %+v, want one topic at the prompt",
+			noTopicForTheStep, len(fake.all(methodCreateTopic)), posted,
+		)
+	}
+
+	for _, call := range fake.all(methodSendMessage) {
+		if call.text() == followedText {
+			t.Fatalf("the topic of a prompt got %q", call.text())
+		}
+	}
+}
+
+func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
+	t.Parallel()
+
+	var refused atomic.Bool
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusBadRequest,
+		description: "Bad Request: not enough rights to create a topic",
+		refuses: func(method string, _ map[string]any) bool {
+			return method == methodCreateTopic && refused.CompareAndSwap(false, true)
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: func(int, string) bool { return true },
+		DeskSessions: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleFound(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "",
+		Kind: attached.EventFound, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+	})
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "",
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	posted := account.posted()
+
+	if len(fake.all(methodCreateTopic)) != 1 || len(posted) != 1 || posted[0].text != promptFixIt ||
+		current.record(deskKey) == nil {
+		t.Fatalf(
+			"topics = %d, posts = %+v, want the prompt in a topic after the failed start",
+			len(fake.all(methodCreateTopic)), posted,
 		)
 	}
 }

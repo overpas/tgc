@@ -22,9 +22,14 @@ type LiveRecord struct {
 	Cwd           string `json:"cwd"`
 	Kind          string `json:"kind"`
 	Status        string `json:"status"`
+	ProcStart     string `json:"procStart"`
 }
 
 func ReadLiveRecord(home string, pid int) (LiveRecord, bool) {
+	return readLiveRecordFile(home, strconv.Itoa(pid)+".json")
+}
+
+func readLiveRecordFile(home, name string) (LiveRecord, bool) {
 	var found LiveRecord
 
 	root, err := os.OpenRoot(filepath.Join(home, liveRecordsDir))
@@ -34,7 +39,7 @@ func ReadLiveRecord(home string, pid int) (LiveRecord, bool) {
 
 	defer func() { _ = root.Close() }()
 
-	data, err := root.ReadFile(strconv.Itoa(pid) + ".json")
+	data, err := root.ReadFile(name)
 	if err != nil {
 		return found, false
 	}
@@ -44,7 +49,7 @@ func ReadLiveRecord(home string, pid int) (LiveRecord, bool) {
 	return found, err == nil
 }
 
-func LiveRecordPIDs(home string) []int {
+func liveRecordFiles(home string) []string {
 	root, err := os.OpenRoot(filepath.Join(home, liveRecordsDir))
 	if err != nil {
 		return nil
@@ -57,6 +62,11 @@ func LiveRecordPIDs(home string) []int {
 		return nil
 	}
 
+	return names
+}
+
+func LiveRecordPIDs(home string) []int {
+	names := liveRecordFiles(home)
 	pids := make([]int, 0, len(names))
 
 	for _, name := range names {
@@ -70,31 +80,9 @@ func LiveRecordPIDs(home string) []int {
 }
 
 func OpenElsewhere(home, sessionID string) bool {
-	root, err := os.OpenRoot(filepath.Join(home, liveRecordsDir))
-	if err != nil {
-		return false
-	}
-
-	defer func() { _ = root.Close() }()
-
-	names, err := fs.Glob(root.FS(), "*.json")
-	if err != nil {
-		return false
-	}
-
-	for _, name := range names {
-		data, readErr := root.ReadFile(name)
-		if readErr != nil {
-			continue
-		}
-
-		var record LiveRecord
-
-		if json.Unmarshal(data, &record) != nil {
-			continue
-		}
-
-		if record.SessionID == sessionID && ProcessAlive(record.PID) {
+	for _, name := range liveRecordFiles(home) {
+		record, ok := readLiveRecordFile(home, name)
+		if ok && record.SessionID == sessionID && ProcessAlive(record.PID) {
 			return true
 		}
 	}

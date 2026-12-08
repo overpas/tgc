@@ -218,16 +218,15 @@ func serve(
 	defer link.stop()
 
 	err := reconcile.Run(ctx, reconcile.Options{
-		Bot:        bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
-		Account:    account,
-		SaveState:  prepared.dir.SaveState,
-		State:      prepared.state,
-		Settings:   prepared.settings,
-		Home:       prepared.home,
-		Out:        term.stdout,
-		DeskEvents: link.events,
-		DeskAlive:  link.alive,
-
+		Bot:          bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
+		Account:      account,
+		SaveState:    prepared.dir.SaveState,
+		State:        prepared.state,
+		Settings:     prepared.settings,
+		Home:         prepared.home,
+		Out:          term.stdout,
+		DeskEvents:   link.events,
+		DeskAlive:    link.alive,
 		DeskSessions: link.sessions,
 	})
 	if err != nil {

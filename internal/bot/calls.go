@@ -56,10 +56,6 @@ func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (in
 	return c.createTopicWith(ctx, chatID, name, retryNoDuplicate)
 }
 
-func (c *Client) createTopic(ctx context.Context, chatID int64, name string) (int64, error) {
-	return c.createTopicWith(ctx, chatID, name, retryQueuedNoDuplicate)
-}
-
 func (c *Client) createTopicWith(
 	ctx context.Context, chatID int64, name string, policy retryPolicy,
 ) (int64, error) {

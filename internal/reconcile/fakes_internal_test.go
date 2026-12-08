@@ -67,10 +67,10 @@ func (f *fakeTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	var result any = true
 
 	switch method {
-	case "sendMessage":
+	case methodSendMessage:
 		f.nextMessage++
 		result = map[string]any{"message_id": f.nextMessage}
-	case "createForumTopic":
+	case methodCreateTopic:
 		f.nextThread++
 		result = map[string]any{"message_thread_id": f.nextThread}
 	case "editMessageText":

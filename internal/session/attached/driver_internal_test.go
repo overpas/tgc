@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -633,63 +634,71 @@ func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
 			`"cwd":%q,"kind":"interactive","status":"idle"}`, livePID, project,
 	)
 	goneRecord := strings.Replace(desktop, strconv.Itoa(livePID), "2147483646", 1)
+	reusedRecord := strings.Replace(
+		desktop, `"kind"`, `"procStart":"Mon Jan  1 00:00:00 2001","kind"`, 1,
+	)
 
 	tests := []struct {
-		name         string
-		fileName     string
-		record       string
-		conversation bool
-		command      string
-		wantListed   bool
-		wantTitle    string
-		wantDerived  string
-		wantBusy     bool
-		wantKey      string
+		name            string
+		fileName        string
+		record          string
+		conversation    bool
+		command         string
+		wantListed      bool
+		wantTitle       string
+		wantPlaceholder string
+		wantBusy        bool
+		wantKey         string
 	}{
 		{
 			name: "desktop record with a conversation", fileName: strconv.Itoa(livePID) + ".json",
 			record: desktop, conversation: true, command: anyCommand, wantListed: true, wantKey: deskHostID,
-			wantTitle: deskTitle, wantDerived: "", wantBusy: true,
+			wantTitle: deskTitle, wantPlaceholder: "", wantBusy: true,
 		},
 		{
 			name: "derived name gives an empty title", fileName: strconv.Itoa(livePID) + ".json",
 			record: derived, conversation: true, command: anyCommand, wantListed: true, wantKey: deskHostID,
-			wantTitle: "", wantDerived: "made-up-1", wantBusy: false,
+			wantTitle: "", wantPlaceholder: "made-up-1", wantBusy: false,
 		},
 		{
 			name: "no conversation file", fileName: strconv.Itoa(livePID) + ".json",
 			record: desktop, conversation: false, command: anyCommand, wantListed: false,
-			wantTitle: "", wantDerived: "", wantBusy: false, wantKey: "",
+			wantTitle: "", wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "other kind", fileName: strconv.Itoa(livePID) + ".json", record: worker,
 			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
-			wantDerived: "", wantBusy: false, wantKey: "",
+			wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "process gone", fileName: "2147483646.json", record: goneRecord,
 			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
-			wantDerived: "", wantBusy: false, wantKey: "",
+			wantPlaceholder: "", wantBusy: false, wantKey: "",
+		},
+		{
+			name: "pid now belongs to another process", fileName: strconv.Itoa(livePID) + ".json",
+			record: reusedRecord, conversation: true, command: anyCommand, wantListed: false,
+			wantTitle: "", wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "invalid json", fileName: strconv.Itoa(livePID) + ".json", record: "{",
 			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
-			wantDerived: "", wantBusy: false, wantKey: "",
+			wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "terminal one-shot run", fileName: strconv.Itoa(livePID) + ".json",
 			record: terminal, conversation: true, command: "claude -p fix", wantListed: false,
-			wantTitle: "", wantDerived: "", wantBusy: false, wantKey: "",
+			wantTitle: "", wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 		{
 			name: "terminal session", fileName: strconv.Itoa(livePID) + ".json",
 			record: terminal, conversation: true, command: termCommand, wantListed: true, wantKey: "s1",
-			wantTitle: "Term work", wantDerived: "", wantBusy: false,
+			wantTitle: "Term work", wantPlaceholder: "", wantBusy: false,
 		},
 		{
 			name: "file name is not a pid", fileName: "notes.json", record: desktop,
 			conversation: true, command: anyCommand, wantListed: false, wantTitle: "",
-			wantDerived: "", wantBusy: false, wantKey: "",
+			wantPlaceholder: "", wantBusy: false, wantKey: "",
 		},
 	}
 
@@ -708,7 +717,7 @@ func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
 				err = root.WriteFile(".claude/sessions/"+test.fileName, []byte(test.record), 0o600)
 			}
 
-			folder := ".claude/projects/" + conversationFolder(project)
+			folder := ".claude/projects/-work-app"
 
 			if err == nil && test.conversation {
 				err = root.MkdirAll(folder, 0o750)
@@ -739,9 +748,80 @@ func TestSessionsListsLiveDeskSessionsThatHaveAConversation(t *testing.T) {
 
 			if len(got) != 1 || got[0].Kind != EventFound || got[0].Key != test.wantKey ||
 				got[0].SessionID != "s1" || got[0].Folder != project || got[0].ProcessID != livePID ||
-				got[0].Name != test.wantTitle || got[0].Derived != test.wantDerived ||
+				got[0].Name != test.wantTitle || got[0].PlaceholderName != test.wantPlaceholder ||
 				got[0].Busy != test.wantBusy {
 				t.Fatalf("Sessions() = %+v, want one found session", got)
+			}
+		})
+	}
+}
+
+func TestSessionsFindsTheConversationFolderThatClaudeCodeNames(t *testing.T) {
+	t.Parallel()
+
+	long := "/work/" + strings.Repeat("a", 250)
+
+	tests := []struct {
+		name       string
+		cwd        string
+		folder     string
+		wantListed bool
+	}{
+		{
+			name: "dot underscore and space", cwd: "/work/my.app_v2 x",
+			folder: "-work-my-app-v2-x", wantListed: true,
+		},
+		{name: "non-ASCII letter", cwd: "/work/café", folder: "-work-caf-", wantListed: true},
+		{name: "letter beyond the basic plane", cwd: "/work/a😀", folder: "-work-a--", wantListed: true},
+		{name: "wrong folder name", cwd: "/work/my.app", folder: "-work-my.app", wantListed: false},
+		{
+			name: "long path with a hash suffix", cwd: long,
+			folder: "-work-" + strings.Repeat("a", 194) + "-1x2y3z", wantListed: true,
+		},
+		{
+			name: "long path with another prefix", cwd: long,
+			folder: "-work-" + strings.Repeat("a", 193) + "b-1x2y3z", wantListed: false,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+			record := fmt.Sprintf(
+				`{"pid":%d,"sessionId":"s1","name":"Desk work","nameSource":"user",`+
+					`"hostSessionId":"local_x","cwd":%q,"kind":"interactive","status":"idle"}`,
+				os.Getpid(), test.cwd,
+			)
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(
+					".claude/sessions/"+strconv.Itoa(os.Getpid())+".json", []byte(record), 0o600,
+				)
+			}
+
+			if err == nil {
+				err = root.MkdirAll(".claude/projects/"+test.folder, 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/projects/"+test.folder+"/s1.jsonl", []byte("{}"), 0o600)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := New(home).Sessions(context.Background())
+
+			if (len(got) == 1) != test.wantListed {
+				t.Fatalf("Sessions() = %+v, want listed = %v", got, test.wantListed)
 			}
 		})
 	}
@@ -769,7 +849,7 @@ func TestSessionsSkipsASessionInATemporaryFolder(t *testing.T) {
 		)
 	}
 
-	folder := ".claude/projects/" + conversationFolder(cwd)
+	folder := ".claude/projects/" + regexp.MustCompile("[^a-zA-Z0-9]").ReplaceAllString(cwd, "-")
 
 	if err == nil {
 		err = root.MkdirAll(folder, 0o750)

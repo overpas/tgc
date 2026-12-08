@@ -618,15 +618,13 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 		topicCall = q.sender.deleteTopic
 	case kindProbeTopic:
 		topicCall = q.sender.probeTopic
-	case kindMessage, kindCreateTopic:
-	}
-
-	if next.kind == kindCreateTopic {
+	case kindCreateTopic:
 		chatID, name := next.chatID, next.parts[0]
 
 		return func(ctx context.Context) (int64, error) {
 			return q.sender.createTopic(ctx, chatID, name)
 		}
+	case kindMessage:
 	}
 
 	if topicCall != nil {
@@ -740,7 +738,7 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 	topicGone := errors.Is(err, ErrTopicGone)
 
 	switch {
-	case done.kind == kindProbeTopic:
+	case done.kind == kindProbeTopic, done.kind == kindCreateTopic:
 	case done.kind == kindDeleteTopic && (topicGone || errors.Is(err, ErrChatGone)):
 	case errors.Is(err, ErrChatGone):
 		chatID, handler := done.chatID, q.chatGone
@@ -750,7 +748,6 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 		chatID, threadID := done.chatID, done.threadID
 
 		q.notices = append(q.notices, func() { q.gone(chatID, threadID) })
-	case done.kind == kindCreateTopic:
 	default:
 		q.notices = append(q.notices, func() { q.report(err) })
 	}

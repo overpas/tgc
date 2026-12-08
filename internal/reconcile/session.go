@@ -446,7 +446,17 @@ func (l *loop) closeTopic(chatID, threadID int64) {
 	}
 }
 
+func (l *loop) unlistDesks(match func(store.Session) bool) {
+	for _, found := range l.state.Sessions {
+		if found.Desk && match(found) {
+			l.desks.unlist(found.ID)
+		}
+	}
+}
+
 func (l *loop) dropChat(chatID int64) {
+	l.unlistDesks(func(found store.Session) bool { return found.ChatID == chatID })
+
 	for key, live := range maps.All(l.live) {
 		if key.chatID == chatID {
 			l.dropLive(live)
@@ -461,6 +471,10 @@ func (l *loop) dropChat(chatID int64) {
 }
 
 func (l *loop) dropTopic(key topicKey) {
+	l.unlistDesks(func(found store.Session) bool {
+		return topicKey{chatID: found.ChatID, threadID: found.ThreadID} == key
+	})
+
 	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
 		return desk.topic == key
 	})

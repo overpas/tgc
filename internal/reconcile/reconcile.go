@@ -33,16 +33,15 @@ type projectAccount interface {
 }
 
 type Options struct {
-	Bot        *bot.Client
-	Account    projectAccount
-	SaveState  func(store.State) error
-	State      store.State
-	Settings   store.Settings
-	Home       string
-	Out        io.Writer
-	DeskEvents <-chan attached.Event
-	DeskAlive  func(pid int, key string) bool
-
+	Bot          *bot.Client
+	Account      projectAccount
+	SaveState    func(store.State) error
+	State        store.State
+	Settings     store.Settings
+	Home         string
+	Out          io.Writer
+	DeskEvents   <-chan attached.Event
+	DeskAlive    func(pid int, key string) bool
 	DeskSessions func(ctx context.Context) []attached.Event
 }
 
