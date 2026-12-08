@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -20,11 +19,18 @@ const (
 		"Prompts from Telegram come in a later version."
 	deskPromptLabel = "You at the desk"
 	deskPostWait    = 2 * time.Second
+	unconfirmedWait = time.Minute
 )
 
 type postedKey struct {
 	chatID    int64
 	messageID int64
+}
+
+type unconfirmedPrompt struct {
+	topic topicKey
+	text  string
+	until time.Time
 }
 
 type deskSession struct {
@@ -45,13 +51,36 @@ func newDeskSession(found store.Session) *deskSession {
 
 func (l *loop) takeMirrored(message bot.Message) bool {
 	key := postedKey{chatID: message.ChatID, messageID: message.ID}
-	if message.ID == 0 || !l.mirrored[key] {
-		return false
+	if message.ID != 0 && l.mirrored[key] {
+		delete(l.mirrored, key)
+
+		return true
 	}
 
-	delete(l.mirrored, key)
+	return l.takeUnconfirmed(message)
+}
 
-	return true
+func (l *loop) takeUnconfirmed(message bot.Message) bool {
+	now := time.Now()
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+	text := strings.TrimSpace(message.Text)
+	taken := false
+
+	l.unconfirmed = slices.DeleteFunc(l.unconfirmed, func(prompt unconfirmedPrompt) bool {
+		if !prompt.until.After(now) {
+			return true
+		}
+
+		if !taken && prompt.topic == topic && prompt.text == text {
+			taken = true
+
+			return true
+		}
+
+		return false
+	})
+
+	return taken
 }
 
 func (l *loop) ownsKey(event attached.Event) bool {
@@ -64,28 +93,31 @@ func (l *loop) ownsKey(event attached.Event) bool {
 	return false
 }
 
-func (l *loop) deskAlive(pid int, key string) bool {
-	return l.options.DeskAlive == nil || l.options.DeskAlive(pid, key)
-}
-
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 	if l.ownsKey(event) {
 		return
 	}
 
-	desk := l.desks[event.Key]
+	queued, starting := l.deskStarts[event.Key]
+	if starting {
+		l.deskStarts[event.Key] = append(queued, event)
 
-	if desk == nil {
-		if event.Kind != attached.EventPrompt {
-			return
-		}
-
-		desk = l.startDesk(ctx, event)
-		if desk == nil {
-			return
-		}
+		return
 	}
 
+	desk := l.desks[event.Key]
+	if desk != nil {
+		l.applyDeskEvent(ctx, desk, event)
+
+		return
+	}
+
+	if event.Kind == attached.EventPrompt {
+		l.startDesk(ctx, event)
+	}
+}
+
+func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event attached.Event) {
 	l.followProcess(desk, event.ProcessID)
 	l.renameDesk(desk, event.Name)
 
@@ -126,18 +158,61 @@ func deskTitle(event attached.Event) string {
 	return strings.TrimSpace(topicName(event.Text))
 }
 
-func (l *loop) startDesk(ctx context.Context, event attached.Event) *deskSession {
+func (l *loop) deskRecord(event attached.Event) *store.Session {
 	found := l.record(event.Key)
 	if found == nil {
 		found = l.record(event.SessionID)
 	}
 
-	if found != nil && l.deskTopicGone(ctx, found) {
-		l.forget(found.ID)
+	return found
+}
 
-		found = nil
+func (l *loop) startDesk(ctx context.Context, event attached.Event) {
+	found := l.deskRecord(event)
+
+	if found == nil || found.Status == store.StatusOpen && found.Desk || l.pauses.probePosted {
+		l.finishStart(ctx, []attached.Event{event})
+
+		return
 	}
 
+	l.deskStarts[event.Key] = []attached.Event{event}
+
+	id, chatID := found.ID, found.ChatID
+
+	err := l.sends.ProbeTopic(found.ChatID, found.ThreadID, func(err error) {
+		l.post(func() {
+			l.applyProbeResult(id, chatID, err)
+			l.finishStart(ctx, l.takeStart(event.Key))
+		})
+	})
+	if err != nil {
+		delete(l.deskStarts, event.Key)
+		l.reportf("Cannot probe the topic of a desk session: %v", err)
+	}
+}
+
+func (l *loop) takeStart(key string) []attached.Event {
+	queued := l.deskStarts[key]
+
+	delete(l.deskStarts, key)
+
+	return queued
+}
+
+func (l *loop) finishStart(ctx context.Context, events []attached.Event) {
+	desk := l.beginDesk(ctx, events[0])
+	if desk == nil {
+		return
+	}
+
+	for _, event := range events {
+		l.applyDeskEvent(ctx, desk, event)
+	}
+}
+
+func (l *loop) beginDesk(ctx context.Context, event attached.Event) *deskSession {
+	found := l.deskRecord(event)
 	if found != nil {
 		return l.resumeDesk(found, event)
 	}
@@ -162,16 +237,6 @@ func (l *loop) startDesk(ctx context.Context, event attached.Event) *deskSession
 	l.desks[event.Key] = desk
 
 	return desk
-}
-
-func (l *loop) deskTopicGone(ctx context.Context, found *store.Session) bool {
-	if found.Status == store.StatusOpen && found.Desk {
-		return false
-	}
-
-	err := l.options.Bot.ProbeTopic(ctx, found.ChatID, found.ThreadID)
-
-	return errors.Is(err, bot.ErrTopicGone)
 }
 
 func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSession {
@@ -246,6 +311,10 @@ func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
 
 		messageID, err := l.options.Account.PostToTopic(postCtx, group, desk.topic.threadID, part)
 		if err != nil {
+			l.unconfirmed = append(l.unconfirmed, unconfirmedPrompt{
+				topic: desk.topic, text: strings.TrimSpace(part),
+				until: time.Now().Add(unconfirmedWait),
+			})
 			l.send(desk.topic, deskPromptLabel+":\n"+strings.Join(parts[index:], "\n"))
 
 			return
@@ -321,7 +390,7 @@ func (l *loop) endDesk(desk *deskSession) {
 func (l *loop) sweepDesks() {
 	for _, desk := range slices.Collect(maps.Values(l.desks)) {
 		found := l.record(desk.key)
-		if found != nil && found.ProcessID != 0 && !l.deskAlive(found.ProcessID, found.ID) {
+		if found != nil && found.ProcessID != 0 && !l.options.DeskAlive(found.ProcessID, found.ID) {
 			l.endDesk(desk)
 		}
 	}
@@ -351,7 +420,7 @@ func (l *loop) recoverDesks() {
 		desk := newDeskSession(found)
 		l.desks[found.ID] = desk
 
-		if found.ProcessID != 0 && !l.deskAlive(found.ProcessID, found.ID) {
+		if found.ProcessID != 0 && !l.options.DeskAlive(found.ProcessID, found.ID) {
 			l.endDesk(desk)
 		}
 	}

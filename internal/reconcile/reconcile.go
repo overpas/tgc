@@ -86,6 +86,8 @@ type loop struct {
 	keyToken      string
 	desks         map[string]*deskSession
 	mirrored      map[postedKey]bool
+	unconfirmed   []unconfirmedPrompt
+	deskStarts    map[string][]attached.Event
 	inbox         chan sessionEvent
 	calls         chan func()
 	deletions     deletionTracker
@@ -116,6 +118,8 @@ func newLoop(options Options) *loop {
 		keyToken:      rand.Text()[:keyTokenLength],
 		desks:         map[string]*deskSession{},
 		mirrored:      map[postedKey]bool{},
+		unconfirmed:   nil,
+		deskStarts:    map[string][]attached.Event{},
 		inbox:         make(chan sessionEvent, inboxSize),
 		calls:         make(chan func(), inboxSize),
 		deletions:     newDeletionTracker(),
@@ -199,6 +203,10 @@ func (l *loop) openQueue() {
 			l.post(func() { l.dropTopic(topicKey{chatID: chatID, threadID: threadID}) })
 		},
 	)
+
+	l.sends.OnChatGone(func(chatID int64) {
+		l.post(func() { l.dropChat(chatID) })
+	})
 }
 
 func (l *loop) poll(ctx context.Context, updates chan<- []bot.Update, fatal chan<- error) {

@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,6 +21,7 @@ const (
 	deskAnswer   = "This session runs at the desk. Type there. " +
 		"Prompts from Telegram come in a later version."
 	deskPromptText = "fix the bug"
+	deskTopicName  = "Desk work"
 	hookSocketPath = "Library/Application Support/tgc/hook.sock"
 )
 
@@ -119,10 +119,8 @@ func TestDeskSessionShowsTheTurnOfAnInteractiveSessionInItsOwnTopic(t *testing.T
 	bot.WaitCall(t, "createForumTopic", func(call fakeCall) bool {
 		name, _ := call.Params["name"].(string)
 
-		return name == "Desk work"
+		return name == deskTopicName
 	})
-
-	group := bot.Calls("createForumTopic")[0].Chat()
 
 	step := new(exec.Cmd)
 	step.Path = binDir + "/tgc"
@@ -170,6 +168,113 @@ func TestDeskSessionShowsTheTurnOfAnInteractiveSessionInItsOwnTopic(t *testing.T
 		return strings.Contains(call.Text(), "Done · 1 step")
 	})
 
+	if stopErr != nil {
+		t.Fatalf("stop hook = %v", stopErr)
+	}
+}
+
+func TestDeskSessionIgnoresTheMirroredPromptAndAnswersAPlainMessageAtTheDesk(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(build.Args, "-o", binDir+"/", "../cmd/tgc")
+
+	built, buildErr := build.CombinedOutput()
+	home := filepath.Join("/tmp", "tgc"+rand.Text()[:8])
+	homeErr := os.Mkdir(home, 0o700)
+	project, absErr := filepath.Abs("tmp-project-" + strings.ToLower(t.Name()))
+
+	err := errors.Join(buildErr, homeErr, absErr)
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s", err, built)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+	t.Cleanup(func() { _ = os.RemoveAll(project) })
+
+	root, rootErr := os.OpenRoot(home)
+	pid := strconv.Itoa(os.Getpid())
+
+	err = errors.Join(
+		rootErr, os.MkdirAll(filepath.Join(project, ".git"), 0o750),
+		root.MkdirAll(".tgc-standin", 0o750),
+		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+		root.MkdirAll(".claude/sessions", 0o750),
+		root.WriteFile(
+			".claude/sessions/"+pid+".json",
+			[]byte(`{"pid":`+pid+`,"sessionId":"s1","cwd":"`+project+`","kind":"interactive",`+
+				`"entrypoint":"claude-desktop","name":"Desk work","nameSource":"user",`+
+				`"hostSessionId":"local_x"}`), 0o600,
+		),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+
+	setup.Env = append(os.Environ(), "HOME="+home, appEnvID, appEnvHash)
+	setup.Stdin = strings.NewReader("hunter2\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+	if setupErr != nil {
+		t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
+	}
+
+	bot := newFakeBotAPI()
+
+	defer bot.Close()
+
+	tgc := new(exec.Cmd)
+	tgc.Path = binDir + "/tgc"
+	tgc.Args = []string{tgc.Path}
+
+	tgc.Env = append(
+		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
+	)
+
+	err = tgc.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() {
+		_ = tgc.Process.Kill()
+		_ = tgc.Wait()
+	}()
+
+	for range 500 {
+		_, statErr := root.Stat(hookSocketPath)
+		if statErr == nil {
+			break
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	prompt := new(exec.Cmd)
+	prompt.Path = binDir + "/tgc"
+	prompt.Args = []string{prompt.Path, hookVerb}
+	prompt.Env = tgc.Env
+	prompt.Stdin = strings.NewReader(`{"hook_event_name":"UserPromptSubmit","session_id":"s1",` +
+		`"cwd":"` + project + `","prompt":"` + deskPromptText + `"}`)
+
+	promptErr := prompt.Run()
+	if promptErr != nil {
+		t.Fatal(promptErr)
+	}
+
+	bot.WaitCall(t, "createForumTopic", func(call fakeCall) bool {
+		name, _ := call.Params["name"].(string)
+
+		return name == deskTopicName
+	})
+
+	group := bot.Calls("createForumTopic")[0].Chat()
+
 	bot.SayWithID(group, deskThreadID, ownerID, firstPostID, deskPromptText)
 	bot.SayWithID(group, deskThreadID, ownerID, 7, "can you hear me")
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
@@ -178,21 +283,23 @@ func TestDeskSessionShowsTheTurnOfAnInteractiveSessionInItsOwnTopic(t *testing.T
 
 	bot.Say(mainChat, 0, ownerID, "/list")
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == 0 && strings.Contains(call.Text(), "Desk work") &&
+		return call.Thread() == 0 && strings.Contains(call.Text(), deskTopicName) &&
 			strings.Contains(call.Text(), "· desk ·")
 	})
 
-	texts := make([]string, 0, len(bot.Calls(methodSend)))
+	answers := 0
+	mirrored := false
+
 	for _, call := range bot.Calls(methodSend) {
-		texts = append(texts, call.Text())
+		if call.Thread() == deskThreadID && call.Text() == deskAnswer {
+			answers++
+		}
+
+		mirrored = mirrored || call.Text() == deskPromptText
 	}
 
-	answers := countDeskAnswers(bot)
-
-	mirrored := slices.Contains(texts, deskPromptText)
-
-	if stopErr != nil || answers != 1 || mirrored {
-		t.Fatalf("stop hook = %v, answers = %d, mirrored = %v", stopErr, answers, mirrored)
+	if answers != 1 || mirrored {
+		t.Fatalf("answers = %d, mirrored = %v", answers, mirrored)
 	}
 }
 
@@ -289,7 +396,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	bot.WaitCall(t, "createForumTopic", func(call fakeCall) bool {
 		name, _ := call.Params["name"].(string)
 
-		return name == "Desk work"
+		return name == deskTopicName
 	})
 
 	end := new(exec.Cmd)
@@ -328,16 +435,4 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	if hookErr != nil || topics != 1 {
 		t.Fatalf("hooks = %v, topics = %d", hookErr, topics)
 	}
-}
-
-func countDeskAnswers(bot *fakeBotAPI) int {
-	answers := 0
-
-	for _, call := range bot.Calls(methodSend) {
-		if call.Thread() == deskThreadID && call.Text() == deskAnswer {
-			answers++
-		}
-	}
-
-	return answers
 }

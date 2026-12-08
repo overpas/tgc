@@ -64,13 +64,6 @@ func (c *Client) CreateTopic(ctx context.Context, chatID int64, name string) (in
 	return result.Key(keyThreadID).Int(), nil
 }
 
-func (c *Client) ProbeTopic(ctx context.Context, chatID, threadID int64) error {
-	return c.probeTopic(ctx, chatID, threadID)
-}
-
 func (c *Client) RenameTopic(ctx context.Context, chatID, threadID int64, name string) error {
-	params := map[string]any{keyChatID: chatID, keyThreadID: threadID, keyName: name}
-	_, err := c.call(ctx, "editForumTopic", params)
-
-	return err
+	return c.renameTopic(ctx, chatID, threadID, name)
 }

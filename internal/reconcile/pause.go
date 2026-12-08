@@ -124,6 +124,10 @@ func (l *loop) probeTopic(found store.Session) {
 func (l *loop) finishProbe(id string, chatID int64, err error) {
 	delete(l.pauses.probing, id)
 
+	l.applyProbeResult(id, chatID, err)
+}
+
+func (l *loop) applyProbeResult(id string, chatID int64, err error) {
 	switch {
 	case errors.Is(err, bot.ErrTopicGone):
 		l.forget(id)

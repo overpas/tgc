@@ -15,7 +15,10 @@ import (
 	"github.com/overpas/tgc/internal/provision"
 )
 
-var errPostRefused = errors.New("the post is refused")
+var (
+	errPostRefused = errors.New("the post is refused")
+	errNetwork     = errors.New("network down")
+)
 
 type telegramCall struct {
 	method string
@@ -128,33 +131,54 @@ type deskPost struct {
 	text     string
 }
 
-type deskAccount struct {
+type fakeAccount struct {
 	mutex      sync.Mutex
+	created    int
+	addFails   int
+	added      int
+	linked     int
+	lastTitle  string
 	posts      []deskPost
 	failOnPost int
-	groups     int
 }
 
-func (a *deskAccount) CreateGroup(
-	_ context.Context, _, _ string, _ bool,
+func (a *fakeAccount) CreateGroup(
+	_ context.Context, title, _ string, _ bool,
 ) (provision.Group, error) {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 
-	a.groups++
+	a.created++
+	a.lastTitle = title
 
-	return provision.Group{ChannelID: int64(700 + a.groups), AccessHash: 9}, nil
+	return provision.Group{ChannelID: int64(700 + a.created), AccessHash: 9}, nil
 }
 
-func (a *deskAccount) AddBot(context.Context, provision.Group, string, bool) error {
+func (a *fakeAccount) AddBot(context.Context, provision.Group, string, bool) error {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	if a.addFails > 0 {
+		a.addFails--
+
+		return errNetwork
+	}
+
+	a.added++
+
 	return nil
 }
 
-func (a *deskAccount) Link(context.Context, int64, provision.Peer) error {
+func (a *fakeAccount) Link(context.Context, int64, provision.Peer) error {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	a.linked++
+
 	return nil
 }
 
-func (a *deskAccount) PostToTopic(
+func (a *fakeAccount) PostToTopic(
 	_ context.Context, group provision.Group, threadID int64, text string,
 ) (int64, error) {
 	a.mutex.Lock()
@@ -171,7 +195,7 @@ func (a *deskAccount) PostToTopic(
 	return int64(900000 + len(a.posts)), nil
 }
 
-func (a *deskAccount) posted() []deskPost {
+func (a *fakeAccount) posted() []deskPost {
 	a.mutex.Lock()
 	defer a.mutex.Unlock()
 

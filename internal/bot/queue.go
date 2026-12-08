@@ -259,6 +259,7 @@ type SendQueue struct {
 	report    func(error)
 	notices   []func()
 	gone      func(chatID, threadID int64)
+	chatGone  func(chatID int64)
 }
 
 func NewSendQueue(
@@ -274,7 +275,7 @@ func newSendQueue(
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
 		closeOnce: sync.Once{}, report: report, notices: nil,
-		gone: gone,
+		gone: gone, chatGone: nil,
 	}
 }
 
@@ -378,6 +379,13 @@ func (q *SendQueue) DeleteTopic(chatID, threadID int64, done func(error)) error 
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) OnChatGone(handler func(chatID int64)) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+
+	q.chatGone = handler
+}
+
 func (q *SendQueue) ProbeTopic(chatID, threadID int64, done func(error)) error {
 	queued := newItem(chatID, threadID, nil, levelProbe)
 	queued.kind = kindProbeTopic
@@ -396,8 +404,7 @@ func (q *SendQueue) Update(
 		return
 	}
 
-	live := state == ProgressWorking || state == ProgressWaitsAtDesk
-	firstOrFinal := !live || (progress.messageID == 0 && !progress.sending)
+	firstOrFinal := !state.live() || (progress.messageID == 0 && !progress.sending)
 
 	if waiting := progress.pending; waiting != nil {
 		waiting.parts[0] = markup
@@ -718,6 +725,10 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 	switch {
 	case done.kind == kindProbeTopic:
 	case done.finished != nil && (topicGone || errors.Is(err, ErrChatGone)):
+	case q.chatGone != nil && errors.Is(err, ErrChatGone):
+		chatID, handler := done.chatID, q.chatGone
+
+		q.notices = append(q.notices, func() { handler(chatID) })
 	case topicGone:
 		chatID, threadID := done.chatID, done.threadID
 

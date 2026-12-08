@@ -1,56 +1,12 @@
 package reconcile
 
 import (
-	"context"
-	"errors"
+	"sync"
 	"testing"
 
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/store"
 )
-
-var errNetwork = errors.New("network down")
-
-type fakeAccount struct {
-	created   int
-	addFails  int
-	added     int
-	linked    int
-	lastTitle string
-}
-
-func (f *fakeAccount) CreateGroup(
-	_ context.Context, title, _ string, _ bool,
-) (provision.Group, error) {
-	f.created++
-	f.lastTitle = title
-
-	return provision.Group{ChannelID: int64(500 + f.created), AccessHash: 9}, nil
-}
-
-func (f *fakeAccount) AddBot(_ context.Context, _ provision.Group, _ string, _ bool) error {
-	if f.addFails > 0 {
-		f.addFails--
-
-		return errNetwork
-	}
-
-	f.added++
-
-	return nil
-}
-
-func (f *fakeAccount) Link(_ context.Context, _ int64, _ provision.Peer) error {
-	f.linked++
-
-	return nil
-}
-
-func (f *fakeAccount) PostToTopic(
-	context.Context, provision.Group, int64, string,
-) (int64, error) {
-	return 0, nil
-}
 
 func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	t.Parallel()
@@ -63,7 +19,10 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		return nil
 	}
 
-	account := &fakeAccount{created: 0, addFails: 1, added: 0, linked: 0, lastTitle: ""}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 1, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
 	state := store.State{
 		Version: 0, OwnerID: 0, BotUserName: botUserName, CommunityChannelID: 7,
 		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
@@ -72,7 +31,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	options := Options{
 		Bot: nil, Account: account, SaveState: save, State: state,
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
-		Desk: nil, DeskAlive: nil,
+		Desk: nil, DeskAlive: func(int, string) bool { return true },
 	}
 	current := newLoop(options)
 
@@ -91,7 +50,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	}
 
 	if account.created != 1 || account.added != 1 || account.linked != 1 ||
-		chatID != provision.BotChatID(501) || account.lastTitle != "alpha" {
+		chatID != provision.BotChatID(701) || account.lastTitle != "alpha" {
 		t.Fatalf("calls = %+v, chat %d, want one group, one bot add and one link", account, chatID)
 	}
 }

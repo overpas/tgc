@@ -1276,6 +1276,32 @@ func TestQueueTellsWhenAMessageGoesToATopicThatIsGone(t *testing.T) {
 	}
 }
 
+func TestQueueTellsWhenAMessageGoesToAChatThatIsGone(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+
+	var reported []error
+
+	var goneChats []int64
+
+	queue := newSendQueue(
+		sent, timeSource, func(err error) { reported = append(reported, err) }, func(int64, int64) {},
+	)
+	queue.OnChatGone(func(chatID int64) { goneChats = append(goneChats, chatID) })
+
+	sent.failures[0] = &apiError{code: 400, description: textChatGone}
+
+	_ = queue.enqueue(newItem(5, 9, []string{textMessage}, levelMessage))
+	queue.process(t.Context())
+
+	if len(goneChats) != 1 || goneChats[0] != 5 || len(reported) != 0 {
+		t.Fatalf("gone chats = %v and reports = %v, want the chat once and no report",
+			goneChats, reported)
+	}
+}
+
 func TestQueueReportsAGoneChatToTheCallerOfADeletionOnly(t *testing.T) {
 	t.Parallel()
 

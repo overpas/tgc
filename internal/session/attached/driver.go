@@ -71,32 +71,31 @@ func (d *Driver) Alive(pid int, key string) bool {
 	return ok && (found.SessionID == key || found.HostSessionID == key)
 }
 
-func Discardable(data []byte) bool {
+func unwrap(data []byte) (envelope, wire.Node, bool) {
 	var wrapped envelope
 
 	err := json.Unmarshal(data, &wrapped)
 	if err != nil {
-		return false
+		return wrapped, wire.Node{}, false
 	}
 
 	payload, err := wire.Parse(wrapped.Payload)
 	if err != nil {
-		return false
+		return wrapped, payload, false
 	}
 
-	return payload.Key("hook_event_name").Text() == hookDisplay && !payload.Key("final").Bool()
+	return wrapped, payload, true
+}
+
+func Discardable(data []byte) bool {
+	_, payload, ok := unwrap(data)
+
+	return ok && payload.Key("hook_event_name").Text() == hookDisplay && !payload.Key("final").Bool()
 }
 
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
-	var wrapped envelope
-
-	err := json.Unmarshal(data, &wrapped)
-	if err != nil {
-		return dropped()
-	}
-
-	payload, err := wire.Parse(wrapped.Payload)
-	if err != nil {
+	wrapped, payload, valid := unwrap(data)
+	if !valid {
 		return dropped()
 	}
 

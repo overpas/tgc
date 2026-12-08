@@ -119,7 +119,7 @@ func TestEventsOneAfterAnotherReachTheHandlerInOrder(t *testing.T) {
 			defer mutex.Unlock()
 
 			got = append(got, string(data))
-		}, keepAll, ignoreReport)
+		}, func([]byte) bool { return false }, func(error) {})
 	})
 
 	const count = 50
@@ -193,7 +193,8 @@ func TestAnEventOverTheLimitIsDroppedAndTheServerContinues(t *testing.T) {
 
 	done.Go(func() {
 		server.Serve(
-			func(data []byte) { received <- string(data[:min(len(data), 5)]) }, keepAll, ignoreReport,
+			func(data []byte) { received <- string(data[:min(len(data), 5)]) },
+			func([]byte) bool { return false }, func(error) {},
 		)
 	})
 
@@ -339,7 +340,7 @@ func TestASlowConsumerDoesNotHoldTheSocket(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 
 			sizes <- len(data)
-		}, keepAll, ignoreReport)
+		}, func([]byte) bool { return false }, func(error) {})
 	})
 
 	payload := bytes.Repeat([]byte("x"), size)
@@ -371,12 +372,6 @@ func TestASlowConsumerDoesNotHoldTheSocket(t *testing.T) {
 
 	done.Wait()
 }
-
-func keepAll([]byte) bool {
-	return false
-}
-
-func ignoreReport(error) {}
 
 func TestAFullQueueDropsOnlyDiscardableEventsAndKeepsTheAnswer(t *testing.T) {
 	t.Parallel()

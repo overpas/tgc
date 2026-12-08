@@ -159,6 +159,17 @@ func ownEntries(group any) ([]any, int) {
 	return list, own
 }
 
+func ownCount(groups []any) int {
+	total := 0
+
+	for _, group := range groups {
+		_, own := ownEntries(group)
+		total += own
+	}
+
+	return total
+}
+
 func dropOwn(groups []any) ([]any, int) {
 	kept := make([]any, 0, len(groups))
 	removed := 0
@@ -271,8 +282,7 @@ func Installed(home string) (bool, error) {
 	}
 
 	for _, event := range neededEvents() {
-		_, own := dropOwn(groupsOf(doc, event))
-		if own == 0 {
+		if ownCount(groupsOf(doc, event)) == 0 {
 			return false, nil
 		}
 	}
@@ -288,9 +298,10 @@ func HasOwn(home string) (bool, error) {
 
 	hooks, _ := doc[hooksKey].(map[string]any)
 
-	for event := range hooks {
-		_, own := dropOwn(groupsOf(doc, event))
-		if own > 0 {
+	for _, value := range hooks {
+		groups, _ := value.([]any)
+
+		if ownCount(groups) > 0 {
 			return true, nil
 		}
 	}

@@ -12,7 +12,7 @@ import (
 
 const (
 	processWait = 2 * time.Second
-	psFields    = 3
+	argsField   = 2
 )
 
 func ProcessAlive(pid int) bool {
@@ -43,7 +43,7 @@ func ProcessOf(ctx context.Context, pid int) (Process, bool) {
 
 	for line := range strings.SplitSeq(string(out), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) < psFields-1 || fields[0] != strconv.Itoa(pid) {
+		if len(fields) < argsField || fields[0] != strconv.Itoa(pid) {
 			continue
 		}
 
@@ -52,7 +52,7 @@ func ProcessOf(ctx context.Context, pid int) (Process, bool) {
 			return none, false
 		}
 
-		return Process{Parent: parentPID, CommandLine: strings.Join(fields[psFields-1:], " ")}, true
+		return Process{Parent: parentPID, CommandLine: strings.Join(fields[argsField:], " ")}, true
 	}
 
 	return none, false

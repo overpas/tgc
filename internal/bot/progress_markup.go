@@ -31,6 +31,10 @@ const (
 	ProgressNotFollowed
 )
 
+func (s ProgressState) live() bool {
+	return s == ProgressWorking || s == ProgressWaitsAtDesk
+}
+
 func (s ProgressState) label() string {
 	switch s {
 	case ProgressDone:
@@ -60,7 +64,7 @@ func ProgressMarkup(
 		seconds%secondsInMin)
 	header := "<b>" + escapeHTML(plainHeader) + "</b>"
 
-	if state == ProgressWorking || state == ProgressWaitsAtDesk {
+	if state.live() {
 		return workingText(header, steps, note)
 	}
 
