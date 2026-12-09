@@ -101,6 +101,7 @@ type recordingAPI struct {
 	invited  []*tg.ChannelsInviteToChannelRequest
 	promoted []*tg.ChannelsEditAdminRequest
 	linked   []*tg.CommunitiesTogglePeerLinkRequest
+	linkErrs []error
 }
 
 func (r *recordingAPI) ResolveUsername(
@@ -142,7 +143,11 @@ func (r *recordingAPI) TogglePeerLink(
 ) error {
 	r.linked = append(r.linked, request)
 
-	return nil
+	if len(r.linked) > len(r.linkErrs) {
+		return nil
+	}
+
+	return r.linkErrs[len(r.linked)-1]
 }
 
 func TestGroupOfAnEarlierRunIsUsableFromItsSavedValue(t *testing.T) {
@@ -172,6 +177,53 @@ func TestGroupOfAnEarlierRunIsUsableFromItsSavedValue(t *testing.T) {
 	if !isChannel || invitedTo.ChannelID != 77 || invitedTo.AccessHash != 5 ||
 		!isPeer || linkedPeer.ChannelID != 77 || linkedPeer.AccessHash != 5 || len(api.promoted) != 1 {
 		t.Fatalf("calls = %+v, %+v, want the saved group id and access hash", api.invited, api.linked)
+	}
+}
+
+func TestLinkCountsAGroupThatIsAlreadyLinkedAsLinked(t *testing.T) {
+	t.Parallel()
+
+	notModified := fmt.Errorf("communities.togglePeerLink: %w",
+		tgerr.New(400, "PEER_LINK_NOT_MODIFIED"))
+	refused := fmt.Errorf("communities.togglePeerLink: %w", tgerr.New(400, "CHAT_ADMIN_REQUIRED"))
+
+	cases := []struct {
+		name      string
+		linkErrs  []error
+		wantCalls int
+		wantErr   bool
+	}{
+		{
+			name: "first request not modified", linkErrs: []error{notModified},
+			wantCalls: 1, wantErr: false,
+		},
+		{
+			name: "visible request not modified", linkErrs: []error{refused, notModified},
+			wantCalls: 2, wantErr: false,
+		},
+		{name: "both requests refused", linkErrs: []error{refused, refused}, wantCalls: 2, wantErr: true},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			api := new(recordingAPI)
+			api.linkErrs = test.linkErrs
+			account := newTelegramAccount(
+				api,
+				func(context.Context, UI) (int64, error) { return 0, nil },
+				func(string) {},
+				func(context.Context, time.Duration) error { return nil },
+			)
+
+			err := account.Link(t.Context(), 88, GroupPeer(Group{ChannelID: 77, AccessHash: 5}))
+
+			if (err != nil) != test.wantErr || len(api.linked) != test.wantCalls {
+				t.Fatalf("Link() = %v after %d calls, want error %v after %d calls",
+					err, len(api.linked), test.wantErr, test.wantCalls)
+			}
+		})
 	}
 }
 
@@ -218,6 +270,7 @@ type deletingAPI struct {
 	deleted   []*tg.InputChannel
 	deleteErr error
 	unlinked  []*tg.CommunitiesTogglePeerLinkRequest
+	unlinkErr error
 }
 
 func (d *deletingAPI) DeleteChannel(_ context.Context, channel tg.InputChannelClass) error {
@@ -243,7 +296,7 @@ func (d *deletingAPI) TogglePeerLink(
 ) error {
 	d.unlinked = append(d.unlinked, request)
 
-	return nil
+	return d.unlinkErr
 }
 
 func TestDeleteGroupUnlinksItAndCallsDeleteChannel(t *testing.T) {
@@ -266,6 +319,28 @@ func TestDeleteGroupUnlinksItAndCallsDeleteChannel(t *testing.T) {
 
 	if len(api.unlinked) != 1 || !api.unlinked[0].Deleted {
 		t.Fatalf("unlinked = %+v, want the group removed from the Community first", api.unlinked)
+	}
+}
+
+func TestDeleteGroupDeletesAGroupThatIsAlreadyUnlinked(t *testing.T) {
+	t.Parallel()
+
+	api := new(deletingAPI)
+	api.unlinkErr = fmt.Errorf("communities.togglePeerLink: %w",
+		tgerr.New(400, "PEER_LINK_NOT_MODIFIED"))
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 88)
+
+	if err != nil || len(api.unlinked) != 1 || len(api.deleted) != 1 ||
+		api.deleted[0].ChannelID != 77 {
+		t.Fatalf("DeleteGroup() = %v, unlinked %d, deleted %+v, want group 77 deleted",
+			err, len(api.unlinked), api.deleted)
 	}
 }
 
