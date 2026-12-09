@@ -99,6 +99,7 @@ type item struct {
 	sending   bool
 	receipt   *Receipt
 	editOf    *Receipt
+	replyTo   int64
 	kind      itemKind
 	finished  func(error)
 	created   func(threadID int64, err error)
@@ -112,7 +113,7 @@ func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
-		kind: kindMessage, finished: nil, created: nil,
+		replyTo: 0, kind: kindMessage, finished: nil, created: nil,
 	}
 }
 
@@ -131,7 +132,7 @@ func (i *item) delivery() delivery {
 	last := i.next == len(i.parts)-1
 	next := delivery{
 		chatID: i.chatID, threadID: i.threadID, messageID: i.target(), text: i.parts[i.next],
-		formatted: i.formatted, silent: i.next > 0, rows: nil,
+		formatted: i.formatted, silent: i.next > 0 || i.replyTo != 0, replyTo: i.replyTo, rows: nil,
 	}
 
 	if last {
@@ -317,6 +318,22 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	queued.receipt = &Receipt{
 		chatID: message.ChatID, id: atomic.Int64{}, lastPart: parts[len(parts)-1],
 		lastBlocks: blocks, formatted: message.Markdown,
+	}
+
+	return queued.receipt, q.enqueue(queued)
+}
+
+func (q *SendQueue) Reply(chatID, threadID, messageID int64, text string) (*Receipt, error) {
+	parts := SplitText(text)
+	if len(parts) == 0 {
+		return nil, ErrNoText
+	}
+
+	queued := newItem(chatID, threadID, parts, levelMessage)
+	queued.replyTo = messageID
+	queued.receipt = &Receipt{
+		chatID: chatID, id: atomic.Int64{}, lastPart: parts[len(parts)-1], lastBlocks: nil,
+		formatted: false,
 	}
 
 	return queued.receipt, q.enqueue(queued)

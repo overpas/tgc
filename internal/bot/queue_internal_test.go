@@ -93,7 +93,7 @@ func (f *fakeSender) closeTopic(_ context.Context, chatID, threadID int64) error
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textClose, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return nil
@@ -105,7 +105,7 @@ func (f *fakeSender) reopenTopic(_ context.Context, chatID, threadID int64) erro
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textReopen, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return nil
@@ -117,7 +117,7 @@ func (f *fakeSender) renameTopic(_ context.Context, chatID, threadID int64, name
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textRename + name, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return nil
@@ -131,7 +131,7 @@ func (f *fakeSender) deleteTopic(_ context.Context, chatID, threadID int64) erro
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textDelete, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return f.failures[index]
@@ -145,7 +145,7 @@ func (f *fakeSender) probeTopic(_ context.Context, chatID, threadID int64) error
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textProbe, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return f.failures[index]
@@ -159,7 +159,7 @@ func (f *fakeSender) createTopic(_ context.Context, chatID int64, name string) (
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: 0, messageID: 0, text: textCreate + name, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	err := f.failures[index]
@@ -1485,5 +1485,29 @@ func TestQueueDoesNotSendAQueuedTopicCreationWhenItCloses(t *testing.T) {
 	texts := sent.texts()
 	if !errors.Is(got, errQueueClosed) || len(texts) != 1 || texts[0] != textMessage {
 		t.Fatalf("sent %q, caller error %v, want the message only and errQueueClosed", texts, got)
+	}
+}
+
+func TestQueueRepliesSilentlyToTheMessageThatItNames(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_, err := queue.Reply(-1001, 55, 777, "Waits")
+
+	queue.process(t.Context())
+
+	sent.mutex.Lock()
+	defer sent.mutex.Unlock()
+
+	if err != nil || len(sent.calls) != 1 {
+		t.Fatalf("Reply() = %v, calls = %d", err, len(sent.calls))
+	}
+
+	got := sent.calls[0]
+	if got.replyTo != 777 || !got.silent || got.threadID != 55 || got.text != "Waits" {
+		t.Fatalf("delivery = %+v, want a silent reply to 777 in thread 55", got)
 	}
 }

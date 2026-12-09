@@ -34,7 +34,7 @@ func TestDeliverSendsHTMLAndSilentFlagsOnTheWire(t *testing.T) {
 
 	messageID, err := client.deliver(t.Context(), delivery{
 		chatID: -1001, threadID: 5, messageID: 0, text: "<b>hi</b>",
-		formatted: true, silent: true, rows: nil,
+		formatted: true, silent: true, replyTo: 0, rows: nil,
 	})
 
 	mutex.Lock()
@@ -81,7 +81,7 @@ func TestDeliverSendsPlainTextAgainWhenTelegramRefusesTheFormat(t *testing.T) {
 
 	messageID, err := client.deliver(t.Context(), delivery{
 		chatID: -1001, threadID: 0, messageID: 0, text: "<b>a &lt; b</b>",
-		formatted: true, silent: false, rows: nil,
+		formatted: true, silent: false, replyTo: 0, rows: nil,
 	})
 
 	mutex.Lock()
@@ -112,7 +112,7 @@ func TestDeliverCountsAnEditThatChangesNothingAsDone(t *testing.T) {
 
 	messageID, err := client.deliver(t.Context(), delivery{
 		chatID: -1001, threadID: 0, messageID: 9, text: "same",
-		formatted: false, silent: false, rows: nil,
+		formatted: false, silent: false, replyTo: 0, rows: nil,
 	})
 
 	if err != nil || messageID != 9 {
@@ -136,7 +136,7 @@ func TestRequestReturnsTheWaitOfTooManyRequestsWhenQueued(t *testing.T) {
 
 	_, err := client.deliver(t.Context(), delivery{
 		chatID: 1, threadID: 0, messageID: 0, text: "x", formatted: false, silent: false,
-		rows: nil,
+		replyTo: 0, rows: nil,
 	})
 
 	var waiting *tooManyError
@@ -299,5 +299,41 @@ func TestCreateTopicForTheQueueReturnsATelegramWaitInsteadOfWaitingForIt(t *test
 
 	if !limited || waiting.wait != 35*time.Second || calls != 1 {
 		t.Fatalf("createTopic() = %v after %d calls, want a wait of 35s after one call", err, calls)
+	}
+}
+
+func TestDeliverSendsTheReplyParametersOfAReply(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var body map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		_ = json.Unmarshal(data, &body)
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":8}}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	_, err := client.deliver(t.Context(), delivery{
+		chatID: -1001, threadID: 5, messageID: 0, text: "Waits", formatted: false, silent: true,
+		replyTo: 777, rows: nil,
+	})
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	reply, _ := body["reply_parameters"].(map[string]any)
+
+	if err != nil || reply["message_id"] != float64(777) || body["disable_notification"] != true {
+		t.Fatalf("deliver() = %v with body %v", err, body)
 	}
 }

@@ -28,6 +28,7 @@ type delivery struct {
 	text      string
 	formatted bool
 	silent    bool
+	replyTo   int64
 	rows      [][]Button
 }
 
@@ -132,6 +133,12 @@ func (d delivery) params() map[string]any {
 		params["reply_markup"] = map[string]any{"inline_keyboard": [][]any{}}
 	} else if d.silent {
 		params["disable_notification"] = true
+	}
+
+	if d.replyTo != 0 && d.messageID == 0 {
+		params["reply_parameters"] = map[string]any{
+			"message_id": d.replyTo, "allow_sending_without_reply": true,
+		}
 	}
 
 	if d.threadID != 0 && d.messageID == 0 {
