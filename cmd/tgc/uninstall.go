@@ -27,6 +27,7 @@ const (
 	removalList = "tgc removes this from the Mac:\n" +
 		"- the start at login\n" +
 		"- the hooks of tgc in the Claude Code settings\n" +
+		"- the add-on of tgc in Claude Code, with its copy in the plugin folder\n" +
 		"- the sign-in of tgc in Telegram\n" +
 		"- the sign-in and the bot token in the keychain\n" +
 		"- the folder of tgc with the state, the settings and the log\n"
@@ -45,10 +46,11 @@ type leftover struct {
 	token    bool
 	agent    bool
 	hooks    bool
+	addOn    bool
 }
 
 func (l leftover) none() bool {
-	return !l.state && !l.signedIn && !l.token && !l.agent && !l.hooks
+	return !l.state && !l.signedIn && !l.token && !l.agent && !l.hooks && !l.addOn
 }
 
 func uninstall(ctx context.Context, term terminal) error {
@@ -72,7 +74,7 @@ func uninstall(ctx context.Context, term terminal) error {
 		return fmt.Errorf("read the state: %w", err)
 	}
 
-	found, err := inventory(term, home, stateFound)
+	found, err := inventory(ctx, term, home, stateFound)
 	if err != nil {
 		return err
 	}
@@ -124,7 +126,7 @@ func uninstallAll(
 		}
 	}
 
-	return true, removeFromMac(term, home, dir)
+	return true, removeFromMac(ctx, term, home, dir)
 }
 
 func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
@@ -141,7 +143,7 @@ func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
 	return askDelete(term, items), true
 }
 
-func inventory(term terminal, home string, stateFound bool) (leftover, error) {
+func inventory(ctx context.Context, term terminal, home string, stateFound bool) (leftover, error) {
 	signedIn, token, err := storedSecrets()
 	if err != nil {
 		return leftover{}, err
@@ -157,8 +159,15 @@ func inventory(term terminal, home string, stateFound bool) (leftover, error) {
 		_, _ = fmt.Fprintf(term.stderr, "Cannot read the Claude Code settings: %v\n", err)
 	}
 
+	run, _ := attached.ClaudeRunner()
+
+	addOn, err := attached.HasAddOn(ctx, run, home)
+	if err != nil {
+		_, _ = fmt.Fprintf(term.stderr, "Cannot read the plugins of Claude Code: %v\n", err)
+	}
+
 	return leftover{
-		state: stateFound, signedIn: signedIn, token: token, agent: agent, hooks: hooks,
+		state: stateFound, signedIn: signedIn, token: token, agent: agent, hooks: hooks, addOn: addOn,
 	}, nil
 }
 
@@ -305,10 +314,17 @@ func listOf(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-func removeFromMac(term terminal, home string, dir store.Dir) error {
+func removeFromMac(ctx context.Context, term terminal, home string, dir store.Dir) error {
 	err := attached.Remove(home)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the hooks of tgc: %v\n", err)
+	}
+
+	run, _ := attached.ClaudeRunner()
+
+	err = attached.RemoveAddOn(ctx, run, home)
+	if err != nil {
+		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the add-on of tgc: %v\n", err)
 	}
 
 	err = deleteSecrets()

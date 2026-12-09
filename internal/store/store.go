@@ -21,6 +21,7 @@ const (
 	runFile          = "run.json"
 	socketFile       = "hook.sock"
 	promptSocketFile = "prompt.sock"
+	addOnFolder      = "addon"
 	dirMode          = 0o700
 	fileMode         = 0o600
 	minFolders       = 1
@@ -135,6 +136,10 @@ func (d Dir) SocketPath() string {
 
 func (d Dir) PromptSocketPath() string {
 	return filepath.Join(d.path, promptSocketFile)
+}
+
+func (d Dir) AddOnPath() string {
+	return filepath.Join(d.path, addOnFolder)
 }
 
 func (d Dir) LoadState() (State, bool, error) {

@@ -13,9 +13,12 @@ import (
 )
 
 const (
-	communityTitle = "Claude Code"
-	groupTitle     = "tgc"
-	groupAbout     = "The group of tgc. It holds no session."
+	communityTitle  = "Claude Code"
+	groupTitle      = "tgc"
+	groupAbout      = "The group of tgc. It holds no session."
+	addOnOffText    = "Prompts from Telegram are off."
+	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
+		"/reload-plugins at the desk or a new start of the session."
 )
 
 const errTerminalSetup notice = "tgc runs in a terminal. Stop it with Ctrl+C first, " +
@@ -51,6 +54,11 @@ func setup(ctx context.Context, term terminal) error {
 		err = installHooks(home)
 	}
 
+	addOn := false
+	if err == nil {
+		addOn = installAddOn(ctx, term, dir)
+	}
+
 	_ = lock.Release()
 
 	if err != nil {
@@ -62,7 +70,7 @@ func setup(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	return finishSetup(term, dir)
+	return finishSetup(term, dir, addOn)
 }
 
 func installHooks(home string) error {
@@ -77,6 +85,24 @@ func installHooks(home string) error {
 	}
 
 	return nil
+}
+
+func installAddOn(ctx context.Context, term terminal, dir store.Dir) bool {
+	run, found := attached.ClaudeRunner()
+	if !found {
+		_, _ = fmt.Fprintln(term.stdout, addOnOffText+" The claude command is not on the PATH.")
+
+		return false
+	}
+
+	err := attached.InstallAddOn(ctx, run, dir.AddOnPath(), dir.PromptSocketPath())
+	if err != nil {
+		_, _ = fmt.Fprintf(term.stderr, "%s %v\n", addOnOffText, err)
+
+		return false
+	}
+
+	return true
 }
 
 func signInAndProvision(
@@ -103,7 +129,7 @@ func signInAndProvision(
 	return nil
 }
 
-func finishSetup(term terminal, dir store.Dir) error {
+func finishSetup(term terminal, dir store.Dir, addOn bool) error {
 	state, _, err := dir.LoadState()
 	if err != nil {
 		return fmt.Errorf("read the state: %w", err)
@@ -120,6 +146,13 @@ func finishSetup(term terminal, dir store.Dir) error {
 	)
 	if err != nil {
 		return fmt.Errorf("write the result: %w", err)
+	}
+
+	if addOn {
+		_, err = fmt.Fprintln(term.stdout, addOnReloadText)
+		if err != nil {
+			return fmt.Errorf("write the result: %w", err)
+		}
 	}
 
 	return nil
