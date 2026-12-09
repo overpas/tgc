@@ -52,12 +52,14 @@ type Driver struct {
 	mutex       sync.Mutex
 	notes       map[string]*strings.Builder
 	attachments map[int]attachment
+	prompts     *promptQueues
 }
 
 func New(home string) *Driver {
 	return &Driver{
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
+		prompts: newPromptQueues(defaultTiming()),
 	}
 }
 
