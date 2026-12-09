@@ -50,6 +50,7 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -157,6 +158,7 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -255,6 +257,7 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -359,6 +362,7 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -463,6 +467,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -513,7 +518,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 	}
 
 	for _, call := range fake.all(methodSendMessage) {
-		if strings.Contains(call.text(), deskEndText) || call.text() == followedText {
+		if strings.Contains(call.text(), deskEndNoticeText) || call.text() == followedText {
 			t.Fatalf("reopening sent %q", call.text())
 		}
 	}
@@ -544,6 +549,7 @@ func TestListedDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -663,6 +669,7 @@ func TestListedDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgc
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: func(context.Context) []attached.Event { return listed },
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -762,6 +769,7 @@ func TestListedDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testi
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: func(context.Context) []attached.Event { return listed },
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -830,7 +838,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskHandOver: nil,
 		DeskSessions: func(context.Context) []attached.Event {
 			return []attached.Event{{
 				Busy: true, PlaceholderName: "",
@@ -895,6 +903,7 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -972,6 +981,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1074,6 +1084,7 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()

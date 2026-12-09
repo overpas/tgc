@@ -40,6 +40,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	}
 	current := newLoop(options)
 
@@ -96,6 +97,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -167,6 +169,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()

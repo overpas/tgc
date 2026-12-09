@@ -1,0 +1,112 @@
+package attached
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/overpas/tgc/internal/ipc"
+)
+
+const (
+	nextRoute      = "POST /next"
+	resultRoute    = "POST /result"
+	maxRequestBody = 1 << 16
+	headerWait     = 5 * time.Second
+)
+
+type nextRequest struct {
+	Session string `json:"session"`
+}
+
+type nextAnswer struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
+type resultRequest struct {
+	Session string `json:"session"`
+	ID      string `json:"id"`
+	Entered bool   `json:"entered"`
+}
+
+func (d *Driver) promptHandler(lifetime context.Context) http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc(nextRoute, func(writer http.ResponseWriter, request *http.Request) {
+		var body nextRequest
+		if !decodeBody(writer, request, &body) || body.Session == "" {
+			http.Error(writer, "bad request", http.StatusBadRequest)
+
+			return
+		}
+
+		prompt, found := d.prompts.next(request.Context(), lifetime, body.Session)
+		if !found {
+			writer.WriteHeader(http.StatusNoContent)
+
+			return
+		}
+
+		writer.Header().Set("Content-Type", "application/json")
+
+		_ = json.NewEncoder(writer).Encode(nextAnswer{ID: prompt.id, Text: prompt.text})
+	})
+
+	mux.HandleFunc(resultRoute, func(writer http.ResponseWriter, request *http.Request) {
+		var body resultRequest
+		if !decodeBody(writer, request, &body) {
+			http.Error(writer, "bad request", http.StatusBadRequest)
+
+			return
+		}
+
+		d.prompts.report(body.Session, body.ID, body.Entered)
+		writer.WriteHeader(http.StatusNoContent)
+	})
+
+	return mux
+}
+
+func decodeBody(writer http.ResponseWriter, request *http.Request, target any) bool {
+	err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxRequestBody)).Decode(target)
+
+	return err == nil
+}
+
+type PromptServer struct {
+	server  *http.Server
+	serving sync.WaitGroup
+}
+
+func (d *Driver) ServePrompts(ctx context.Context, path string) (*PromptServer, error) {
+	listener, err := ipc.Bind(ctx, path)
+	if err != nil {
+		return nil, fmt.Errorf("open the prompt socket: %w", err)
+	}
+
+	server := new(http.Server)
+	server.Handler = d.promptHandler(ctx)
+	server.ReadHeaderTimeout = headerWait
+
+	current := &PromptServer{server: server, serving: sync.WaitGroup{}}
+
+	current.serving.Go(func() { _ = current.server.Serve(listener) })
+
+	return current, nil
+}
+
+func (s *PromptServer) Close() error {
+	err := s.server.Close()
+
+	s.serving.Wait()
+
+	if err != nil {
+		return fmt.Errorf("close the prompt socket: %w", err)
+	}
+
+	return nil
+}

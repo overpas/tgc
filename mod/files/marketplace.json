@@ -1,0 +1,7 @@
+{
+  "name": "tgc-local",
+  "owner": { "name": "tgc" },
+  "plugins": [
+    { "name": "tgc", "source": "./tgc", "description": "Takes the messages of the owner from Telegram into this session." }
+  ]
+}

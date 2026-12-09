@@ -13,24 +13,26 @@ import (
 )
 
 const (
-	stateVersion   = 2
-	firstVersion   = 1
-	stateFile      = "state.json"
-	settingsFile   = "settings"
-	lockFile       = "lock"
-	runFile        = "run.json"
-	socketFile     = "hook.sock"
-	dirMode        = 0o700
-	fileMode       = 0o600
-	minFolders     = 1
-	maxFolders     = 100
-	defaultFolders = 10
-	foldersName    = "folders"
-	keepDaysName   = "keep days"
-	keepNever      = "never"
-	minKeepDays    = 1
-	maxKeepDays    = 365
-	defaultKeep    = 14
+	stateVersion     = 2
+	firstVersion     = 1
+	stateFile        = "state.json"
+	settingsFile     = "settings"
+	lockFile         = "lock"
+	runFile          = "run.json"
+	socketFile       = "hook.sock"
+	promptSocketFile = "prompt.sock"
+	addOnFolder      = "addon"
+	dirMode          = 0o700
+	fileMode         = 0o600
+	minFolders       = 1
+	maxFolders       = 100
+	defaultFolders   = 10
+	foldersName      = "folders"
+	keepDaysName     = "keep days"
+	keepNever        = "never"
+	minKeepDays      = 1
+	maxKeepDays      = 365
+	defaultKeep      = 14
 )
 
 var (
@@ -130,6 +132,14 @@ func Open() (Dir, error) {
 
 func (d Dir) SocketPath() string {
 	return filepath.Join(d.path, socketFile)
+}
+
+func (d Dir) PromptSocketPath() string {
+	return filepath.Join(d.path, promptSocketFile)
+}
+
+func (d Dir) AddOnPath() string {
+	return filepath.Join(d.path, addOnFolder)
 }
 
 func (d Dir) LoadState() (State, bool, error) {

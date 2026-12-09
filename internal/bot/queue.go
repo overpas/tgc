@@ -99,6 +99,8 @@ type item struct {
 	sending   bool
 	receipt   *Receipt
 	editOf    *Receipt
+	replyTo   int64
+	silent    bool
 	kind      itemKind
 	finished  func(error)
 	created   func(threadID int64, err error)
@@ -112,7 +114,7 @@ func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
-		kind: kindMessage, finished: nil, created: nil,
+		replyTo: 0, silent: false, kind: kindMessage, finished: nil, created: nil,
 	}
 }
 
@@ -131,7 +133,7 @@ func (i *item) delivery() delivery {
 	last := i.next == len(i.parts)-1
 	next := delivery{
 		chatID: i.chatID, threadID: i.threadID, messageID: i.target(), text: i.parts[i.next],
-		formatted: i.formatted, silent: i.next > 0, rows: nil,
+		formatted: i.formatted, silent: i.next > 0 || i.silent, replyTo: i.replyTo, rows: nil,
 	}
 
 	if last {
@@ -290,6 +292,8 @@ type Outgoing struct {
 	Text     string
 	Markdown bool
 	Urgent   bool
+	Silent   bool
+	ReplyTo  int64
 	Rows     [][]Button
 }
 
@@ -314,6 +318,8 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
 	queued.formatted = message.Markdown
 	queued.rows = message.Rows
+	queued.silent = message.Silent
+	queued.replyTo = message.ReplyTo
 	queued.receipt = &Receipt{
 		chatID: message.ChatID, id: atomic.Int64{}, lastPart: parts[len(parts)-1],
 		lastBlocks: blocks, formatted: message.Markdown,

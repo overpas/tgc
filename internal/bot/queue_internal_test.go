@@ -17,6 +17,7 @@ import (
 )
 
 const (
+	waitsText      = "Waits"
 	textAnswer     = "answer"
 	textMessage    = "message"
 	textPermission = "permission"
@@ -93,7 +94,7 @@ func (f *fakeSender) closeTopic(_ context.Context, chatID, threadID int64) error
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textClose, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return nil
@@ -105,7 +106,7 @@ func (f *fakeSender) reopenTopic(_ context.Context, chatID, threadID int64) erro
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textReopen, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return nil
@@ -117,7 +118,7 @@ func (f *fakeSender) renameTopic(_ context.Context, chatID, threadID int64, name
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textRename + name, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return nil
@@ -131,7 +132,7 @@ func (f *fakeSender) deleteTopic(_ context.Context, chatID, threadID int64) erro
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textDelete, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return f.failures[index]
@@ -145,7 +146,7 @@ func (f *fakeSender) probeTopic(_ context.Context, chatID, threadID int64) error
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: threadID, messageID: 0, text: textProbe, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	return f.failures[index]
@@ -159,7 +160,7 @@ func (f *fakeSender) createTopic(_ context.Context, chatID int64, name string) (
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: 0, messageID: 0, text: textCreate + name, formatted: false,
-		silent: false, rows: nil,
+		silent: false, replyTo: 0, rows: nil,
 	})
 
 	err := f.failures[index]
@@ -563,7 +564,8 @@ func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *
 	queue.Update(progress, "change", ProgressWorking, nil)
 
 	_, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -581,7 +583,8 @@ func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *
 	}
 
 	_, err = queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: "late", Markdown: false, Urgent: false, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: "late", Markdown: false, Urgent: false,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if !errors.Is(err, errQueueClosed) {
 		t.Fatalf("Send() after Close() = %v, want errQueueClosed", err)
@@ -606,10 +609,12 @@ func TestQueueSendsAPermissionRequestBeforeAnAnswerThatWaitsForTheWindow(t *test
 	queue.order = []int64{1}
 
 	answer, answerErr := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	request, requestErr := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 
 	wait := queue.process(t.Context())
@@ -641,7 +646,8 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -677,7 +683,8 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 	)
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -779,7 +786,8 @@ func TestSendQueueCarriesThreadAndKeyboardOnTheWire(t *testing.T) {
 	rows := [][]Button{{{Text: "Allow", Data: "a:1"}, {Text: "Refuse", Data: "r:1"}}}
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: -1001, ThreadID: 55, Text: "hello", Markdown: false, Urgent: true, Rows: rows,
+		ChatID: -1001, ThreadID: 55, Text: "hello", Markdown: false, Urgent: true,
+		Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -843,6 +851,7 @@ func TestSendQueueSplitsLongTextAtLineBreakWithTheKeyboardOnTheLastPart(t *testi
 
 	_, err := queue.Send(Outgoing{
 		ChatID: -1001, ThreadID: 55, Text: first + "\n" + second, Markdown: false, Urgent: false,
+		Silent: false, ReplyTo: 0,
 		Rows: rows,
 	})
 	if err != nil {
@@ -877,7 +886,8 @@ func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testin
 	progress.messageID = 50
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: "question", Markdown: false, Urgent: true, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: "question", Markdown: false, Urgent: true,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -936,7 +946,8 @@ func TestNoteEditsTheLastPartWithTheNoteAndNoButtons(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: "**Plan** <b>", Markdown: true, Urgent: false, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: "**Plan** <b>", Markdown: true, Urgent: false,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -974,7 +985,8 @@ func TestNoteCutsALongLastPartSoThatItFitsWithTheNote(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1015,7 +1027,8 @@ func TestNoteKeepsTheLastSentPartWhenAnEmptyFenceFollowsIt(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1115,7 +1128,8 @@ func TestQueueSendsAMessageBeforeTheProbesQueuedAheadOfIt(t *testing.T) {
 	}
 
 	_, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textMessage, Markdown: false, Urgent: false, Rows: nil,
+		ChatID: 1, ThreadID: 0, Text: textMessage, Markdown: false, Urgent: false,
+		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1376,6 +1390,7 @@ func TestQueueSplitsALongMarkdownTextWithLinksAndKeepsEachLink(t *testing.T) {
 
 	_, err := queue.Send(Outgoing{
 		ChatID: 1, ThreadID: 0, Text: strings.Join(lines, "\n"), Markdown: true, Urgent: false,
+		Silent: false, ReplyTo: 0,
 		Rows: nil,
 	})
 	if err != nil {
@@ -1485,5 +1500,32 @@ func TestQueueDoesNotSendAQueuedTopicCreationWhenItCloses(t *testing.T) {
 	texts := sent.texts()
 	if !errors.Is(got, errQueueClosed) || len(texts) != 1 || texts[0] != textMessage {
 		t.Fatalf("sent %q, caller error %v, want the message only and errQueueClosed", texts, got)
+	}
+}
+
+func TestQueueSendsASilentReplyToTheMessageThatItNames(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_, err := queue.Send(Outgoing{
+		ChatID: -1001, ThreadID: 55, Text: waitsText, Markdown: false, Urgent: false, Silent: true,
+		ReplyTo: 777, Rows: nil,
+	})
+
+	queue.process(t.Context())
+
+	sent.mutex.Lock()
+	defer sent.mutex.Unlock()
+
+	if err != nil || len(sent.calls) != 1 {
+		t.Fatalf("Send() = %v, calls = %d", err, len(sent.calls))
+	}
+
+	got := sent.calls[0]
+	if got.replyTo != 777 || !got.silent || got.threadID != 55 || got.text != "Waits" {
+		t.Fatalf("delivery = %+v, want a silent reply to 777 in thread 55", got)
 	}
 }

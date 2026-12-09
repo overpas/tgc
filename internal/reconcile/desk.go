@@ -16,9 +16,7 @@ import (
 )
 
 const (
-	deskEndText    = "The session ended at the desk."
-	deskAnswerText = "This session runs at the desk. Type there. " +
-		"Prompts from Telegram come in a later version."
+	deskEndNoticeText  = "The session ended at the desk."
 	deskFollowedText   = "Followed from now. The earlier work is at the desk."
 	deskPromptLabel    = "You at the desk"
 	deskPostWait       = 2 * time.Second
@@ -48,6 +46,7 @@ type deskSession struct {
 	changed       time.Time
 	turn          *turn
 	turns         int
+	handed        []handedText
 }
 
 type deskTracker struct {
@@ -83,7 +82,7 @@ func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
 		requestedName: "", waiting: false, busy: false, placeholder: false, changed: time.Now(),
-		turn: nil, turns: 0,
+		turn: nil, turns: 0, handed: nil,
 	}
 }
 
@@ -449,14 +448,23 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 }
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
+	posted := !desk.takeHanded(text)
+
 	l.endDeskTurn(desk, bot.ProgressStopped)
-	l.postPrompt(ctx, desk, text)
+
+	if posted {
+		l.postPrompt(ctx, desk, text)
+	}
 
 	desk.openTurn()
 	desk.waiting = false
 	desk.changed = time.Now()
 
 	l.markPrompted(desk.key)
+}
+
+func (d *deskSession) working() bool {
+	return d.turn != nil || d.busy
 }
 
 func (d *deskSession) openTurn() {
@@ -528,7 +536,9 @@ func (l *loop) deskWaits(desk *deskSession) {
 }
 
 func (l *loop) deskAnswer(desk *deskSession, text string) {
-	if desk.turn == nil && !desk.busy {
+	desk.forgetEnteredHanded()
+
+	if !desk.working() {
 		return
 	}
 
@@ -556,7 +566,7 @@ func (l *loop) endDesk(desk *deskSession) {
 
 	found := l.record(desk.key)
 	if found != nil {
-		l.send(desk.topic, deskEndText+deletionSentence(*found, l.options.Settings))
+		l.send(desk.topic, deskEndNoticeText+deletionSentence(*found, l.options.Settings))
 	}
 
 	l.closeTopic(desk.topic.chatID, desk.topic.threadID)

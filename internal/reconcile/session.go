@@ -268,6 +268,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 func (l *loop) sendMarkdown(reply topicKey, text string) {
 	_, err := l.sends.Send(bot.Outgoing{
 		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text, Markdown: true, Urgent: false,
+		Silent: false, ReplyTo: 0,
 		Rows: nil,
 	})
 
@@ -322,7 +323,7 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
-		Markdown: false, Urgent: true, Rows: rows,
+		Markdown: false, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
 		l.reportf("Cannot send a permission request: %v", err)

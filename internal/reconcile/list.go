@@ -148,7 +148,7 @@ func (l *loop) deskStateOf(found store.Session) (string, time.Time) {
 		return stateReady, time.Time{}
 	case desk.waiting:
 		return stateWaits, desk.changed
-	case desk.turn != nil || desk.busy:
+	case desk.working():
 		return stateWorking, desk.changed
 	}
 

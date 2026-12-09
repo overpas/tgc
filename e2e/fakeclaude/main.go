@@ -21,6 +21,7 @@ const (
 	openTries    = 50
 	openWait     = 10 * time.Millisecond
 	keyEvent     = "event"
+	keyArgs      = "args"
 	keyText      = "text"
 	keyFilePath  = "file_path"
 	keyCommand   = "command"
@@ -96,6 +97,10 @@ func main() {
 		os.Exit(1)
 	}
 
+	if len(os.Args) > 1 && os.Args[1] == "plugin" {
+		os.Exit(runPlugin(logFile, root, filepath.Base(logPath)+".plugins"))
+	}
+
 	markerName := filepath.Base(logPath) + ".marker"
 
 	err = root.WriteFile(markerName, []byte(os.Getenv("TGC_BACKGROUND")), logMode)
@@ -137,7 +142,7 @@ func (f *fake) start() int {
 
 	folder, _ := os.Getwd()
 	f.record(map[string]any{
-		keyEvent: "args", "args": os.Args[1:], "cwd": folder, "pid": os.Getpid(),
+		keyEvent: "args", keyArgs: os.Args[1:], "cwd": folder, "pid": os.Getpid(),
 	})
 
 	if resuming && !f.served() {
@@ -751,4 +756,76 @@ func (f *fake) setEffort(requestID any, request map[string]any) {
 	f.effort = level
 
 	f.respond(requestID, nil)
+}
+
+type pluginState struct {
+	Marketplace     string `json:"marketplace"`
+	MarketplacePath string `json:"marketplacePath"`
+	Plugin          string `json:"plugin"`
+}
+
+func runPlugin(logFile *os.File, root *os.Root, stateName string) int {
+	args := os.Args[2:]
+
+	_, _ = logFile.WriteString(encode(map[string]any{keyEvent: "plugin", keyArgs: args}) + "\n")
+
+	var state pluginState
+
+	data, readErr := root.ReadFile(stateName)
+	if readErr == nil {
+		_ = json.Unmarshal(data, &state)
+	}
+
+	command := strings.Join(args, " ")
+
+	switch {
+	case command == "marketplace list --json":
+		listed := []map[string]string{}
+		if state.Marketplace != "" {
+			listed = append(listed, map[string]string{
+				keyName: state.Marketplace, "path": state.MarketplacePath,
+			})
+		}
+
+		return printJSON(listed)
+	case command == "list --json":
+		listed := []map[string]string{}
+		if state.Plugin != "" {
+			listed = append(listed, map[string]string{"id": state.Plugin, "scope": "user"})
+		}
+
+		return printJSON(listed)
+	case len(args) >= 3 && args[0] == "marketplace" && args[1] == "add":
+		state.MarketplacePath = args[2]
+		state.Marketplace = "tgc-local"
+	case len(args) >= 3 && args[0] == "marketplace" && args[1] == "remove":
+		state.Marketplace = ""
+		state.MarketplacePath = ""
+	case len(args) >= 2 && args[0] == "install":
+		state.Plugin = args[1]
+	case len(args) >= 2 && args[0] == "uninstall":
+		state.Plugin = ""
+	}
+
+	data, err := json.Marshal(state)
+	if err == nil {
+		err = root.WriteFile(stateName, data, logMode)
+	}
+
+	if err != nil {
+		return 1
+	}
+
+	return 0
+}
+
+func printJSON(value any) int {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return 1
+	}
+
+	_, _ = fmt.Fprintln(os.Stdout, string(data))
+
+	return 0
 }

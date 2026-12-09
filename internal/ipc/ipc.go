@@ -32,7 +32,7 @@ type Server struct {
 	listener net.Listener
 }
 
-func Listen(ctx context.Context, path string) (*Server, error) {
+func Bind(ctx context.Context, path string) (net.Listener, error) {
 	if len(path) > maxPath {
 		return nil, ErrPathTooLong
 	}
@@ -59,6 +59,15 @@ func Listen(ctx context.Context, path string) (*Server, error) {
 		_ = listener.Close()
 
 		return nil, fmt.Errorf("protect the socket: %w", err)
+	}
+
+	return listener, nil
+}
+
+func Listen(ctx context.Context, path string) (*Server, error) {
+	listener, err := Bind(ctx, path)
+	if err != nil {
+		return nil, err
 	}
 
 	return &Server{listener: listener}, nil
