@@ -68,7 +68,3 @@ embedded mod in the module, and how setup checks an existing registration.
 - A prompt that waits behind a long turn enters late; the waiting note covers what the owner sees.
 - After a restart of tgc, a message in the first seconds can get the answer that the session cannot
   take messages, until the mods ask again.
-- When the owner types at the desk the same text as a phone message that still waits, the account
-  can skip the post of the desk prompt. Why: the prompt event does not say where a prompt came
-  from, so tgc matches by text (measured 2026-12-09). Assumed: a known limit, until the user
-  confirms it.
