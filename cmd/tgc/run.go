@@ -134,6 +134,8 @@ func runTgc(ctx context.Context, term terminal, dir store.Dir, inBackground bool
 		return err
 	}
 
+	options.AnswerWait = 0
+
 	err = dir.SaveRun(store.Run{StartedAt: time.Now(), Problem: ""})
 	if err != nil {
 		return fmt.Errorf("write the run file: %w", err)
