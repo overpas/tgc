@@ -16,9 +16,7 @@ import (
 )
 
 const (
-	deskEndText    = "The session ended at the desk."
-	deskAnswerText = "This session runs at the desk. Type there. " +
-		"Prompts from Telegram come in a later version."
+	deskEndText        = "The session ended at the desk."
 	deskFollowedText   = "Followed from now. The earlier work is at the desk."
 	deskPromptLabel    = "You at the desk"
 	deskPostWait       = 2 * time.Second
@@ -57,13 +55,14 @@ type deskTracker struct {
 	starts      map[string][]attached.Event
 	unlisted    map[string]bool
 	retryAt     map[string]time.Time
+	handed      map[string][]string
 }
 
 func newDeskTracker() deskTracker {
 	return deskTracker{
 		sessions: map[string]*deskSession{}, mirrored: map[postedKey]bool{},
 		unconfirmed: nil, starts: map[string][]attached.Event{},
-		unlisted: map[string]bool{}, retryAt: map[string]time.Time{},
+		unlisted: map[string]bool{}, retryAt: map[string]time.Time{}, handed: map[string][]string{},
 	}
 }
 
@@ -450,7 +449,10 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
 	l.endDeskTurn(desk, bot.ProgressStopped)
-	l.postPrompt(ctx, desk, text)
+
+	if !l.takeHanded(desk.key, text) {
+		l.postPrompt(ctx, desk, text)
+	}
 
 	desk.openTurn()
 	desk.waiting = false
@@ -551,6 +553,7 @@ func (l *loop) endDesk(desk *deskSession) {
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
 	delete(l.desks.sessions, desk.key)
+	delete(l.desks.handed, desk.key)
 
 	l.setStatus(desk.key, store.StatusEnded)
 

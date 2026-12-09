@@ -228,6 +228,7 @@ func serve(
 		DeskEvents:   link.events,
 		DeskAlive:    link.alive,
 		DeskSessions: link.sessions,
+		DeskHandOver: link.handOver,
 	})
 	if err != nil {
 		return fmt.Errorf("run the loop: %w", err)

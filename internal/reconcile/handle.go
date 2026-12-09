@@ -203,7 +203,7 @@ func (l *loop) handleOutsideSession(
 
 	switch {
 	case found != nil && found.Desk:
-		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, deskAnswerText)
+		l.handleDeskMessage(*found, message)
 	case found == nil:
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	case found.Status == store.StatusPaused:

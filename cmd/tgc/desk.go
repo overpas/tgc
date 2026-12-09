@@ -19,6 +19,7 @@ type deskLink struct {
 	events   <-chan attached.Event
 	alive    func(ctx context.Context, pid int, key string) bool
 	sessions func(ctx context.Context) []attached.Event
+	handOver func(key, text string, done func(attached.PromptResult)) error
 	stop     func()
 }
 
@@ -30,7 +31,9 @@ func deskOn(home string) bool {
 
 func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	driver := attached.New(prepared.home)
-	link := deskLink{events: nil, alive: driver.Alive, sessions: nil, stop: func() {}}
+	link := deskLink{
+		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, stop: func() {},
+	}
 
 	if !deskOn(prepared.home) {
 		_, _ = fmt.Fprintln(term.stdout, deskOffText)

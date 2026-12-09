@@ -63,6 +63,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -122,7 +123,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == deskAnswerText
+		return call.thread() == deskThread && call.text() == deskNoAddOnText
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -140,7 +141,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 			t.Fatalf("the mirrored prompt came back as %q", call.text())
 		}
 
-		if call.thread() == deskThread && call.text() == deskAnswerText {
+		if call.thread() == deskThread && call.text() == deskNoAddOnText {
 			answers++
 		}
 	}
@@ -193,6 +194,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -292,6 +294,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -387,6 +390,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -467,6 +471,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -558,6 +563,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -646,6 +652,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -709,6 +716,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -821,6 +829,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -863,7 +872,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		answers := 0
 
 		for _, call := range fake.all(methodSendMessage) {
-			if call.text() == deskAnswerText {
+			if call.text() == deskNoAddOnText || call.text() == deskCommandText {
 				answers++
 			}
 		}
@@ -881,18 +890,23 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		t.Fatalf("record = %+v, want the desk session still open after /close", found)
 	}
 
-	answers := 0
+	commandAnswers := 0
+	noAddOnAnswers := 0
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == deskAnswerText {
-			answers++
+		if call.text() == deskCommandText {
+			commandAnswers++
+		}
+
+		if call.text() == deskNoAddOnText {
+			noAddOnAnswers++
 		}
 	}
 
-	if answers != 5 || len(fake.all("closeForumTopic")) != 0 {
+	if commandAnswers != 4 || noAddOnAnswers != 1 || len(fake.all("closeForumTopic")) != 0 {
 		t.Fatalf(
-			"answers = %d, closes = %d, want 5 answers and no close",
-			answers, len(fake.all("closeForumTopic")),
+			"command answers = %d, no add-on answers = %d, closes = %d, want 4, 1 and no close",
+			commandAnswers, noAddOnAnswers, len(fake.all("closeForumTopic")),
 		)
 	}
 }
@@ -925,6 +939,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil,
 		DeskAlive:    func(context.Context, int, string) bool { return alive },
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1003,6 +1018,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1090,6 +1106,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1161,6 +1178,7 @@ func TestDeskEventOfALiveSessionOfTgcIsDropped(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1222,6 +1240,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1325,7 +1344,8 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
-		DeskAlive: func(_ context.Context, pid int, _ string) bool { return pid == livePID },
+		DeskHandOver: nil,
+		DeskAlive:    func(_ context.Context, pid int, _ string) bool { return pid == livePID },
 	})
 
 	current.openQueue()
@@ -1405,6 +1425,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1490,6 +1511,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1597,6 +1619,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1682,6 +1705,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
@@ -1724,13 +1748,13 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == deskAnswerText
+		return call.thread() == deskThread && call.text() == deskNoAddOnText
 	})
 
 	answers := 0
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.thread() == deskThread && call.text() == deskAnswerText {
+		if call.thread() == deskThread && call.text() == deskNoAddOnText {
 			answers++
 		}
 	}
@@ -1765,6 +1789,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
+		DeskHandOver: nil,
 	})
 
 	current.openQueue()
