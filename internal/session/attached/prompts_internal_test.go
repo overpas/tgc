@@ -33,9 +33,9 @@ func TestNextHandsOutThePromptsOfOneSessionInOrderAndNeverToAnother(t *testing.T
 	_, _ = queues.next(t.Context(), t.Context(), "b")
 
 	errs := []error{
-		queues.offer(t.Context(), "a", "a1", func(PromptResult) {}),
-		queues.offer(t.Context(), "b", "b1", func(PromptResult) {}),
-		queues.offer(t.Context(), "a", "a2", func(PromptResult) {}),
+		queues.offer("a", "a1", func(PromptResult) {}),
+		queues.offer("b", "b1", func(PromptResult) {}),
+		queues.offer("a", "a2", func(PromptResult) {}),
 	}
 
 	firstA, foundFirstA := queues.next(t.Context(), t.Context(), "a")
@@ -77,7 +77,7 @@ func TestNextReturnsAPromptThatArrivesWhileItWaits(t *testing.T) {
 	var offerErr error
 
 	for range 500 {
-		offerErr = queues.offer(t.Context(), "a", "hello", func(PromptResult) {})
+		offerErr = queues.offer("a", "hello", func(PromptResult) {})
 		if offerErr == nil {
 			break
 		}
@@ -99,18 +99,25 @@ func TestOfferRefusesASessionWhoseAddOnIsGone(t *testing.T) {
 	t.Parallel()
 
 	queues := newPromptQueues(promptTiming{
-		pollWait: time.Millisecond, presence: quickWait, takeWait: longWait, liveCheck: longWait,
+		pollWait: time.Millisecond, presence: 10 * quickWait, takeWait: longWait, liveCheck: longWait,
 	}, func(context.Context, string) bool { return false })
 
-	neverAsked := queues.offer(t.Context(), "unknown", "x", func(PromptResult) {})
+	neverAsked := queues.offer("unknown", "x", func(PromptResult) {})
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 
-	justAsked := queues.offer(t.Context(), "a", "x", func(PromptResult) {})
+	justAsked := queues.offer("a", "x", func(PromptResult) {})
 
-	time.Sleep(3 * quickWait)
+	var askedLongAgo error
 
-	askedLongAgo := queues.offer(t.Context(), "a", "x", func(PromptResult) {})
+	for range 1000 {
+		askedLongAgo = queues.offer("a", "x", func(PromptResult) {})
+		if askedLongAgo != nil {
+			break
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
 
 	if !errors.Is(neverAsked, errNoAddOn) || justAsked != nil || !errors.Is(askedLongAgo, errNoAddOn) {
 		t.Fatalf("errors = %v, %v, %v", neverAsked, justAsked, askedLongAgo)
@@ -127,7 +134,7 @@ func TestOfferReportsFailureForAPromptThatNobodyTakes(t *testing.T) {
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 
-	err := queues.offer(t.Context(), "a", "x", func(result PromptResult) { results <- result })
+	err := queues.offer("a", "x", func(result PromptResult) { results <- result })
 
 	select {
 	case got := <-results:
@@ -143,22 +150,24 @@ func TestAPromptBehindATakenOneDoesNotExpireWhileTheTakenOneWaitsToEnter(t *test
 	t.Parallel()
 
 	queues := newPromptQueues(promptTiming{
-		pollWait: time.Millisecond, presence: longWait, takeWait: quickWait, liveCheck: longWait,
+		pollWait: time.Millisecond, presence: longWait, takeWait: longWait, liveCheck: longWait,
 	}, func(context.Context, string) bool { return false })
 	results := make(chan PromptResult, 2)
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 
 	errs := errors.Join(
-		queues.offer(t.Context(), "a", "one", func(result PromptResult) { results <- result }),
-		queues.offer(t.Context(), "a", "two", func(result PromptResult) { results <- result }),
+		queues.offer("a", "one", func(result PromptResult) { results <- result }),
+		queues.offer("a", "two", func(result PromptResult) { results <- result }),
 	)
 
 	one, _ := queues.next(t.Context(), t.Context(), "a")
 
-	time.Sleep(4 * quickWait)
+	queues.mutex.Lock()
+	behindArmed := len(queues.lanes["a"].pending) == 1 && queues.lanes["a"].pending[0].timer != nil
+	queues.mutex.Unlock()
 
-	queues.report(t.Context(), "a", one.id, true)
+	queues.report("a", one.id, true)
 
 	two, foundTwo := queues.next(t.Context(), t.Context(), "a")
 
@@ -172,11 +181,11 @@ func TestAPromptBehindATakenOneDoesNotExpireWhileTheTakenOneWaitsToEnter(t *test
 		second = PromptEntered
 	}
 
-	if errs != nil || !foundTwo || two.text != "two" || first != PromptEntered ||
+	if errs != nil || behindArmed || !foundTwo || two.text != "two" || first != PromptEntered ||
 		second == PromptFailed {
 		t.Fatalf(
-			"errors = %v, found = %v, results = %v %v, want the second handed out",
-			errs, foundTwo, first, second,
+			"errors = %v, armed = %v, found = %v, results = %v %v, want the second handed out unarmed",
+			errs, behindArmed, foundTwo, first, second,
 		)
 	}
 }
@@ -188,7 +197,7 @@ func TestATakenPromptOfARunningSessionIsNotFailedWhileItWaitsToEnter(t *testing.
 
 	alive.Store(true)
 
-	checked := make(chan struct{}, 1)
+	checked := make(chan struct{}, 16)
 
 	queues := newPromptQueues(promptTiming{
 		pollWait: time.Millisecond, presence: longWait, takeWait: longWait, liveCheck: quickWait,
@@ -205,13 +214,15 @@ func TestATakenPromptOfARunningSessionIsNotFailedWhileItWaitsToEnter(t *testing.
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 
-	err := queues.offer(t.Context(), "a", "x", func(result PromptResult) { results <- result })
+	err := queues.offer("a", "x", func(result PromptResult) { results <- result })
 	taken, found := queues.next(t.Context(), t.Context(), "a")
 
-	select {
-	case <-checked:
-	case <-time.After(resultWait):
-		t.Fatal("the session was never checked")
+	for range 2 {
+		select {
+		case <-checked:
+		case <-time.After(resultWait):
+			t.Fatal("the session was not checked again after a true answer")
+		}
 	}
 
 	var early PromptResult
@@ -287,7 +298,7 @@ func TestANewRequestOfASessionEndsTheEarlierWaitingOneAndGetsTheNextPrompt(t *te
 	}
 
 	for range 500 {
-		offerErr = queues.offer(t.Context(), "a", "hello", func(PromptResult) {})
+		offerErr = queues.offer("a", "hello", func(PromptResult) {})
 		if offerErr == nil {
 			break
 		}
@@ -316,15 +327,15 @@ func TestReportPassesTheSubmitResultToTheCaller(t *testing.T) {
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 
 	errs := errors.Join(
-		queues.offer(t.Context(), "a", "one", func(result PromptResult) { results <- result }),
-		queues.offer(t.Context(), "a", "two", func(result PromptResult) { results <- result }),
+		queues.offer("a", "one", func(result PromptResult) { results <- result }),
+		queues.offer("a", "two", func(result PromptResult) { results <- result }),
 	)
 
 	one, _ := queues.next(t.Context(), t.Context(), "a")
 	two, _ := queues.next(t.Context(), t.Context(), "a")
 
-	queues.report(t.Context(), "a", one.id, true)
-	queues.report(t.Context(), "a", two.id, false)
+	queues.report("a", one.id, true)
+	queues.report("a", two.id, false)
 
 	entered := <-results
 	failed := <-results
@@ -342,12 +353,22 @@ func TestOfferKeepsAnAddOnWithATakenPromptPresent(t *testing.T) {
 	}, func(context.Context, string) bool { return false })
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
-	_ = queues.offer(t.Context(), "a", "running", func(PromptResult) {})
+	_ = queues.offer("a", "running", func(PromptResult) {})
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 
-	time.Sleep(3 * quickWait)
+	for range 1000 {
+		queues.mutex.Lock()
+		expired := time.Since(queues.lanes["a"].seen) >= queues.timing.presence
+		queues.mutex.Unlock()
 
-	err := queues.offer(t.Context(), "a", "behind it", func(PromptResult) {})
+		if expired {
+			break
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	err := queues.offer("a", "behind it", func(PromptResult) {})
 	if err != nil {
 		t.Fatalf("offer = %v, want nil while the first prompt waits to enter", err)
 	}
@@ -509,13 +530,15 @@ func TestATakenPromptWhoseRequesterIsGoneFailsAfterANewRequestArrives(t *testing
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 
-	err := queues.offer(t.Context(), "a", "x", func(result PromptResult) { results <- result })
+	err := queues.offer("a", "x", func(result PromptResult) { results <- result })
 	taken, found := queues.next(t.Context(), t.Context(), "a")
 
-	select {
-	case <-results:
-		t.Fatal("the taken prompt failed before a new request arrived")
-	case <-time.After(3 * quickWait):
+	queues.mutex.Lock()
+	armed := taken.stale
+	queues.mutex.Unlock()
+
+	if armed {
+		t.Fatal("the take wait of the taken prompt started before a new request arrived")
 	}
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")

@@ -12,18 +12,11 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	os.Exit(runWithFakeClaude(m))
-}
-
-func runWithFakeClaude(m *testing.M) int {
 	binDir, err := os.MkdirTemp("", "tgc-e2e-bin")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "cannot make the folder of the fake claude:", err)
-
-		return 1
+		os.Exit(1)
 	}
-
-	defer func() { _ = os.RemoveAll(binDir) }()
 
 	build := exec.CommandContext(context.Background(), "go", "build", "-tags", "standin")
 	build.Args = append(build.Args, "-o", filepath.Join(binDir, "claude"), "./fakeclaude")
@@ -32,7 +25,9 @@ func runWithFakeClaude(m *testing.M) int {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "cannot build the fake claude: %v\n%s", err, built)
 
-		return 1
+		_ = os.RemoveAll(binDir)
+
+		os.Exit(1)
 	}
 
 	err = os.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -43,8 +38,12 @@ func runWithFakeClaude(m *testing.M) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "cannot set the environment:", err)
 
-		return 1
+		_ = os.RemoveAll(binDir)
+
+		os.Exit(1)
 	}
 
-	return m.Run()
+	m.Run()
+
+	_ = os.RemoveAll(binDir)
 }

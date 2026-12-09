@@ -64,7 +64,7 @@ func (d *Driver) promptHandler(lifetime context.Context) http.Handler {
 			return
 		}
 
-		d.prompts.report(lifetime, body.Session, body.ID, body.Entered)
+		d.prompts.report(body.Session, body.ID, body.Entered)
 		writer.WriteHeader(http.StatusNoContent)
 	})
 
