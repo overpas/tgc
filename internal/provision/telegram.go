@@ -421,28 +421,14 @@ func (a *telegramAccount) Link(ctx context.Context, communityID int64, peer Peer
 		ChannelID: community.ID, AccessHash: community.AccessHash,
 	}
 
-	err = a.retry(ctx, func() error {
-		callErr := a.api.TogglePeerLink(ctx, &request)
-		if callErr != nil {
-			return fmt.Errorf("toggle the link: %w", callErr)
-		}
-
-		return nil
-	})
+	err = a.toggleLink(ctx, &request)
 	if err == nil {
 		return nil
 	}
 
 	request.Visible = true
 
-	err = a.retry(ctx, func() error {
-		callErr := a.api.TogglePeerLink(ctx, &request)
-		if callErr != nil {
-			return fmt.Errorf("toggle the link: %w", callErr)
-		}
-
-		return nil
-	})
+	err = a.toggleLink(ctx, &request)
 	if err != nil {
 		return fmt.Errorf("link the chat into the Community: %w", err)
 	}
@@ -532,6 +518,21 @@ func (a *telegramAccount) deleteChannel(ctx context.Context, channel *tg.InputCh
 	return nil
 }
 
+func (a *telegramAccount) toggleLink(
+	ctx context.Context, request *tg.CommunitiesTogglePeerLinkRequest,
+) error {
+	err := a.retry(ctx, func() error { return a.api.TogglePeerLink(ctx, request) })
+	if tgerr.Is(err, "PEER_LINK_NOT_MODIFIED") {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("toggle the link: %w", err)
+	}
+
+	return nil
+}
+
 func (a *telegramAccount) unlink(ctx context.Context, communityID int64, peer Peer) {
 	if communityID == 0 {
 		return
@@ -552,7 +553,7 @@ func (a *telegramAccount) unlink(ctx context.Context, communityID int64, peer Pe
 		return
 	}
 
-	_ = a.retry(ctx, func() error { return a.api.TogglePeerLink(ctx, &request) })
+	_ = a.toggleLink(ctx, &request)
 }
 
 func (a *telegramAccount) botUser(ctx context.Context, userName string) (*tg.User, error) {
