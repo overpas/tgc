@@ -518,7 +518,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 	}
 
 	for _, call := range fake.all(methodSendMessage) {
-		if strings.Contains(call.text(), deskEndText) || call.text() == followedText {
+		if strings.Contains(call.text(), deskEndNoticeText) || call.text() == followedText {
 			t.Fatalf("reopening sent %q", call.text())
 		}
 	}

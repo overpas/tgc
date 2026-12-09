@@ -19,7 +19,7 @@ type deskLink struct {
 	events   <-chan attached.Event
 	alive    func(ctx context.Context, pid int, key string) bool
 	sessions func(ctx context.Context) []attached.Event
-	handOver func(key, text string, done func(attached.PromptResult)) error
+	handOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
 	stop     func()
 }
 
@@ -90,7 +90,7 @@ func openPrompts(
 ) *attached.PromptServer {
 	prompts, err := driver.ServePrompts(ctx, path)
 	if err != nil {
-		_, _ = fmt.Fprintf(term.stdout, "Prompts from Telegram are off: %v\n", err)
+		_, _ = fmt.Fprintf(term.stdout, "%s %v\n", addOnOffText, err)
 
 		return nil
 	}

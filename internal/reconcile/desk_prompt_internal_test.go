@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -14,10 +15,14 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
+var errGone = errors.New("the session is not running")
+
 const (
 	keyOther      = "local_other"
 	phoneText     = "ship it"
 	commandCompat = "/compact"
+	refusalText   = "Nothing takes this message."
+	answerDone    = "done"
 )
 
 type handedOffer struct {
@@ -32,7 +37,9 @@ type fakeHandOver struct {
 	answer error
 }
 
-func (f *fakeHandOver) offer(key, text string, done func(attached.PromptResult)) error {
+func (f *fakeHandOver) offer(
+	_ context.Context, key, text string, done func(attached.PromptResult),
+) error {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
@@ -160,11 +167,12 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 		{name: "close", text: "/close", answer: nil, wantText: deskCommandText, wantOffers: 0},
 		{name: "no text", text: "", answer: nil, wantText: onlyTextText, wantOffers: 0},
 		{
-			name: "no add-on", text: phoneText, answer: attached.ErrNoAddOn, wantText: deskNoAddOnText,
+			name: "no add-on", text: phoneText, answer: attached.RefusalError{Text: refusalText},
+			wantText:   refusalText,
 			wantOffers: 1,
 		},
 		{
-			name: "gone session", text: phoneText, answer: attached.ErrSessionGone,
+			name: "gone session", text: phoneText, answer: errGone,
 			wantText: deskNotReachedText, wantOffers: 1,
 		},
 	}
@@ -435,10 +443,13 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				}
 			}
 
+			if note == nil {
+				t.Fatalf("no waiting note was sent")
+			}
+
 			reply, _ := note.params["reply_parameters"].(map[string]any)
 
-			if note == nil || reply["message_id"] != float64(11) ||
-				note.params["disable_notification"] != true {
+			if reply["message_id"] != float64(11) || note.params["disable_notification"] != true {
 				t.Fatalf("note = %+v, want a silent reply to message 11", note)
 			}
 		})
@@ -509,7 +520,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 	}
 	answer := attached.Event{
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "done", Step: attached.Step{Tool: "", Detail: ""},
+		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "",
 	}
 
@@ -533,6 +544,157 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 			afterPhone, afterDesk, turnOpen,
 		)
 	}
+}
+
+func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: port.offer,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleListed(t.Context(), attached.Event{
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "",
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record(deskKey)
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+	})
+
+	port.finish(0, attached.PromptEntered)
+
+	select {
+	case call := <-current.calls:
+		call()
+	case <-time.After(waitForFinish):
+		t.Fatal("the entered report never reached the loop")
+	}
+
+	beforeStop := len(current.desks.sessions[deskKey].handed)
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "",
+	})
+
+	afterStop := len(current.desks.sessions[deskKey].handed)
+
+	if beforeStop != 1 || afterStop != 0 {
+		t.Fatalf("handed texts = %d before the stop and %d after, want 1 and 0", beforeStop, afterStop)
+	}
+}
+
+func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleListed(t.Context(), attached.Event{
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "",
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record(deskKey)
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.thread() == found.ThreadID && call.text() == deskNotReachedText
+	})
 }
 
 func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T) {
@@ -689,7 +851,7 @@ func TestDeskMessageToAnEndedSessionGetsTheEndedAnswer(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == found.ThreadID && call.text() == deskEndedText
+		return call.thread() == found.ThreadID && call.text() == deskEndedAnswerText
 	})
 
 	if len(port.taken()) != 0 {

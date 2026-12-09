@@ -324,7 +324,7 @@ func TestDeliverSendsTheReplyParametersOfAReply(t *testing.T) {
 	client := New(server.URL, "123:tok", 7, nil)
 
 	_, err := client.deliver(t.Context(), delivery{
-		chatID: -1001, threadID: 5, messageID: 0, text: "Waits", formatted: false, silent: true,
+		chatID: -1001, threadID: 5, messageID: 0, text: waitsText, formatted: false, silent: true,
 		replyTo: 777, rows: nil,
 	})
 

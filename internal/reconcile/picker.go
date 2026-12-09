@@ -96,7 +96,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
-		Markdown: false, Urgent: true, Rows: rows,
+		Markdown: false, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
 		l.reportf("Cannot send a choice: %v", err)

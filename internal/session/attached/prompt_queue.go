@@ -3,22 +3,12 @@ package attached
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"net/http"
 	"sync"
 	"time"
-
-	"github.com/overpas/tgc/internal/ipc"
-	"github.com/overpas/tgc/internal/session/owned"
 )
 
 const (
-	nextRoute       = "POST /next"
-	resultRoute     = "POST /result"
-	maxRequestBody  = 1 << 16
-	headerWait      = 5 * time.Second
 	idLength        = 12
 	defaultPollWait = 20 * time.Second
 	defaultPresence = 15 * time.Second
@@ -26,9 +16,20 @@ const (
 	defaultEnterMax = time.Hour
 )
 
+type RefusalError struct {
+	Text string
+}
+
+func (r RefusalError) Error() string {
+	return r.Text
+}
+
 var (
-	ErrNoAddOn     = errors.New("the session has no add-on that takes messages")
-	ErrSessionGone = errors.New("the session is not running")
+	errNoAddOn = RefusalError{
+		Text: "This session cannot take messages from Telegram yet. " +
+			"At the desk, type /reload-plugins or start the session again.",
+	}
+	errSessionGone = errors.New("the session is not running")
 )
 
 type PromptResult int
@@ -53,25 +54,43 @@ func defaultTiming() promptTiming {
 }
 
 type offeredPrompt struct {
-	id    string
-	text  string
-	done  func(PromptResult)
-	timer *time.Timer
+	id         string
+	text       string
+	done       func(PromptResult)
+	timer      *time.Timer
+	generation int
+}
+
+func (p *offeredPrompt) disarm() {
+	p.generation++
+
+	if p.timer != nil {
+		p.timer.Stop()
+
+		p.timer = nil
+	}
 }
 
 type promptLane struct {
 	pending []*offeredPrompt
 	taken   map[string]*offeredPrompt
 	waiting int
+	poller  int
 	seen    time.Time
 	wake    chan struct{}
 }
 
 func newPromptLane() *promptLane {
 	return &promptLane{
-		pending: nil, taken: map[string]*offeredPrompt{}, waiting: 0, seen: time.Time{},
+		pending: nil, taken: map[string]*offeredPrompt{}, waiting: 0, poller: 0, seen: time.Time{},
 		wake: make(chan struct{}),
 	}
+}
+
+func (l *promptLane) signal() {
+	close(l.wake)
+
+	l.wake = make(chan struct{})
 }
 
 func (l *promptLane) present(now time.Time, timing promptTiming) bool {
@@ -111,34 +130,57 @@ func (q *promptQueues) prune(now time.Time) {
 	}
 }
 
+func (q *promptQueues) armPending(sessionID string, current *promptLane) {
+	if len(current.taken) > 0 {
+		return
+	}
+
+	for _, prompt := range current.pending {
+		q.armTake(sessionID, prompt)
+	}
+}
+
+func (q *promptQueues) armTake(sessionID string, prompt *offeredPrompt) {
+	prompt.disarm()
+
+	generation := prompt.generation
+
+	prompt.timer = time.AfterFunc(
+		q.timing.takeWait, func() { q.expire(sessionID, prompt, generation) },
+	)
+}
+
 func (q *promptQueues) offer(sessionID, text string, done func(PromptResult)) error {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
 	current := q.lanes[sessionID]
 	if current == nil || !current.present(time.Now(), q.timing) {
-		return ErrNoAddOn
+		return errNoAddOn
 	}
 
-	prompt := &offeredPrompt{id: rand.Text()[:idLength], text: text, done: done, timer: nil}
-	prompt.timer = time.AfterFunc(q.timing.takeWait, func() { q.expire(sessionID, prompt) })
+	prompt := &offeredPrompt{
+		id: rand.Text()[:idLength], text: text, done: done, timer: nil, generation: 0,
+	}
 
 	current.pending = append(current.pending, prompt)
 
-	close(current.wake)
+	if len(current.taken) == 0 {
+		q.armTake(sessionID, prompt)
+	}
 
-	current.wake = make(chan struct{})
+	current.signal()
 
 	return nil
 }
 
-func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt) {
+func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt, generation int) {
 	q.mutex.Lock()
 
 	current := q.lanes[sessionID]
 	lost := false
 
-	if current != nil {
+	if current != nil && prompt.generation == generation {
 		before := len(current.pending)
 
 		current.pending = removePrompt(current.pending, prompt)
@@ -148,6 +190,8 @@ func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt) {
 			delete(current.taken, prompt.id)
 
 			lost = true
+
+			q.armPending(sessionID, current)
 		}
 	}
 
@@ -177,6 +221,10 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 
 	current := q.laneOf(sessionID)
 	current.waiting++
+	current.poller++
+	mine := current.poller
+
+	current.signal()
 
 	defer func() {
 		current.waiting--
@@ -186,14 +234,12 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 	}()
 
 	for {
+		if current.poller != mine {
+			return nil, false
+		}
+
 		if len(current.pending) > 0 {
-			prompt := current.pending[0]
-			current.pending = current.pending[1:]
-			current.taken[prompt.id] = prompt
-
-			prompt.timer.Reset(q.timing.enterLimit)
-
-			return prompt, true
+			return q.take(sessionID, current), true
 		}
 
 		wake := current.wake
@@ -215,6 +261,26 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 	}
 }
 
+func (q *promptQueues) take(sessionID string, current *promptLane) *offeredPrompt {
+	prompt := current.pending[0]
+	current.pending = current.pending[1:]
+	current.taken[prompt.id] = prompt
+
+	for _, waiting := range current.pending {
+		waiting.disarm()
+	}
+
+	prompt.disarm()
+
+	generation := prompt.generation
+
+	prompt.timer = time.AfterFunc(
+		q.timing.enterLimit, func() { q.expire(sessionID, prompt, generation) },
+	)
+
+	return prompt
+}
+
 func (q *promptQueues) report(sessionID, promptID string, entered bool) {
 	q.mutex.Lock()
 
@@ -228,6 +294,11 @@ func (q *promptQueues) report(sessionID, promptID string, entered bool) {
 		delete(current.taken, promptID)
 
 		current.seen = time.Now()
+
+		if prompt != nil {
+			prompt.disarm()
+			q.armPending(sessionID, current)
+		}
 	}
 
 	q.mutex.Unlock()
@@ -236,8 +307,6 @@ func (q *promptQueues) report(sessionID, promptID string, entered bool) {
 		return
 	}
 
-	prompt.timer.Stop()
-
 	if entered {
 		prompt.done(PromptEntered)
 	} else {
@@ -245,115 +314,11 @@ func (q *promptQueues) report(sessionID, promptID string, entered bool) {
 	}
 }
 
-func (d *Driver) liveSessionID(key string) (string, bool) {
-	for _, pid := range owned.LiveRecordPIDs(d.home) {
-		found, ok := d.read(pid)
-		if ok && found.SessionID != "" && found.key() == key && owned.ProcessAlive(pid) {
-			return found.SessionID, true
-		}
-	}
-
-	return "", false
-}
-
-func (d *Driver) Offer(key, text string, done func(PromptResult)) error {
-	sessionID, ok := d.liveSessionID(key)
+func (d *Driver) Offer(ctx context.Context, key, text string, done func(PromptResult)) error {
+	sessionID, ok := d.liveSessionID(ctx, key)
 	if !ok {
-		return ErrSessionGone
+		return errSessionGone
 	}
 
 	return d.prompts.offer(sessionID, text, done)
-}
-
-type nextRequest struct {
-	Session string `json:"session"`
-}
-
-type nextAnswer struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
-}
-
-type resultRequest struct {
-	Session string `json:"session"`
-	ID      string `json:"id"`
-	Entered bool   `json:"entered"`
-}
-
-func (d *Driver) promptHandler() http.Handler {
-	mux := http.NewServeMux()
-
-	mux.HandleFunc(nextRoute, func(writer http.ResponseWriter, request *http.Request) {
-		var body nextRequest
-		if !decodeBody(writer, request, &body) || body.Session == "" {
-			http.Error(writer, "bad request", http.StatusBadRequest)
-
-			return
-		}
-
-		prompt, found := d.prompts.next(request.Context(), body.Session)
-		if !found {
-			writer.WriteHeader(http.StatusNoContent)
-
-			return
-		}
-
-		writer.Header().Set("Content-Type", "application/json")
-
-		_ = json.NewEncoder(writer).Encode(nextAnswer{ID: prompt.id, Text: prompt.text})
-	})
-
-	mux.HandleFunc(resultRoute, func(writer http.ResponseWriter, request *http.Request) {
-		var body resultRequest
-		if !decodeBody(writer, request, &body) {
-			http.Error(writer, "bad request", http.StatusBadRequest)
-
-			return
-		}
-
-		d.prompts.report(body.Session, body.ID, body.Entered)
-		writer.WriteHeader(http.StatusNoContent)
-	})
-
-	return mux
-}
-
-func decodeBody(writer http.ResponseWriter, request *http.Request, target any) bool {
-	err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxRequestBody)).Decode(target)
-
-	return err == nil
-}
-
-type PromptServer struct {
-	server  *http.Server
-	serving sync.WaitGroup
-}
-
-func (d *Driver) ServePrompts(ctx context.Context, path string) (*PromptServer, error) {
-	listener, err := ipc.Bind(ctx, path)
-	if err != nil {
-		return nil, fmt.Errorf("open the prompt socket: %w", err)
-	}
-
-	server := new(http.Server)
-	server.Handler = d.promptHandler()
-	server.ReadHeaderTimeout = headerWait
-
-	current := &PromptServer{server: server, serving: sync.WaitGroup{}}
-
-	current.serving.Go(func() { _ = current.server.Serve(listener) })
-
-	return current, nil
-}
-
-func (s *PromptServer) Close() error {
-	err := s.server.Close()
-
-	s.serving.Wait()
-
-	if err != nil {
-		return fmt.Errorf("close the prompt socket: %w", err)
-	}
-
-	return nil
 }

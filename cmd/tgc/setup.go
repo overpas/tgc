@@ -88,7 +88,7 @@ func installHooks(home string) error {
 }
 
 func installAddOn(ctx context.Context, term terminal, dir store.Dir) bool {
-	run, found := attached.ClaudeRunner()
+	run, found := attached.FindClaude()
 	if !found {
 		_, _ = fmt.Fprintln(term.stdout, addOnOffText+" The claude command is not on the PATH.")
 

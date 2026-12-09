@@ -5,6 +5,7 @@ const origin = 'http://tgc'
 const pollTimeoutMs = 35000
 const answerTimeoutMs = 10000
 const retryDelayMs = 4000
+const generation = Math.random().toString(36).slice(2)
 
 let running = false
 
@@ -18,6 +19,18 @@ export const register: Register = (on) => {
 
     running = true
 
+    const loopKey = 'tgc-loop-' + (await $.session.id())
+
+    await $.store.set(loopKey, generation)
+
+    const current = async () => {
+      try {
+        return (await $.store.get(loopKey)) === generation
+      } catch {
+        return false
+      }
+    }
+
     const ask = (route: string, body: object, timeoutMs: number) =>
       $.http.fetch(origin + route, {
         socketPath,
@@ -27,7 +40,7 @@ export const register: Register = (on) => {
       })
 
     const serve = async () => {
-      for (;;) {
+      while (await current()) {
         try {
           const session = await $.session.id()
           const answer = await ask('/next', { session }, pollTimeoutMs)

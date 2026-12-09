@@ -57,7 +57,7 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingNoteAndRunsInOrder(t *testing.T
 
 	env := slices.Concat(os.Environ(), []string{
 		"HOME=" + home, appEnvID, appEnvHash, "PATH=" + binDir + ":" + os.Getenv("PATH"),
-		"TGC_STANDIN_CLAUDE=" + binDir + "/claude", "FAKECLAUDE_LOG=" + filepath.Join(home, "claude.log"),
+		"FAKECLAUDE_LOG=" + filepath.Join(home, "claude.log"),
 	})
 
 	setup := new(exec.Cmd)

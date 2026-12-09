@@ -43,7 +43,7 @@ type Options struct {
 	DeskEvents   <-chan attached.Event
 	DeskAlive    func(ctx context.Context, pid int, key string) bool
 	DeskSessions func(ctx context.Context) []attached.Event
-	DeskHandOver func(key, text string, done func(attached.PromptResult)) error
+	DeskHandOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
 }
 
 type topicKey struct {

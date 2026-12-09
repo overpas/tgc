@@ -159,11 +159,16 @@ func inventory(ctx context.Context, term terminal, home string, stateFound bool)
 		_, _ = fmt.Fprintf(term.stderr, "Cannot read the Claude Code settings: %v\n", err)
 	}
 
-	run, _ := attached.ClaudeRunner()
+	addOn := attached.HasAddOnCache(home)
 
-	addOn, err := attached.HasAddOn(ctx, run, home)
-	if err != nil {
-		_, _ = fmt.Fprintf(term.stderr, "Cannot read the plugins of Claude Code: %v\n", err)
+	run, found := attached.FindClaude()
+	if found {
+		registered, addOnErr := attached.HasAddOn(ctx, run)
+		if addOnErr != nil {
+			_, _ = fmt.Fprintf(term.stderr, "Cannot read the plugins of Claude Code: %v\n", addOnErr)
+		}
+
+		addOn = addOn || registered
 	}
 
 	return leftover{
@@ -320,9 +325,15 @@ func removeFromMac(ctx context.Context, term terminal, home string, dir store.Di
 		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the hooks of tgc: %v\n", err)
 	}
 
-	run, _ := attached.ClaudeRunner()
+	run, found := attached.FindClaude()
+	if found {
+		err = attached.RemoveAddOn(ctx, run)
+		if err != nil {
+			_, _ = fmt.Fprintf(term.stderr, "Cannot remove the add-on of tgc: %v\n", err)
+		}
+	}
 
-	err = attached.RemoveAddOn(ctx, run, home)
+	err = attached.RemoveAddOnCache(home)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the add-on of tgc: %v\n", err)
 	}

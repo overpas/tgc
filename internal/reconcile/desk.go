@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	deskEndText        = "The session ended at the desk."
+	deskEndNoticeText  = "The session ended at the desk."
 	deskFollowedText   = "Followed from now. The earlier work is at the desk."
 	deskPromptLabel    = "You at the desk"
 	deskPostWait       = 2 * time.Second
@@ -46,6 +46,7 @@ type deskSession struct {
 	changed       time.Time
 	turn          *turn
 	turns         int
+	handed        []handedText
 }
 
 type deskTracker struct {
@@ -55,14 +56,13 @@ type deskTracker struct {
 	starts      map[string][]attached.Event
 	unlisted    map[string]bool
 	retryAt     map[string]time.Time
-	handed      map[string][]string
 }
 
 func newDeskTracker() deskTracker {
 	return deskTracker{
 		sessions: map[string]*deskSession{}, mirrored: map[postedKey]bool{},
 		unconfirmed: nil, starts: map[string][]attached.Event{},
-		unlisted: map[string]bool{}, retryAt: map[string]time.Time{}, handed: map[string][]string{},
+		unlisted: map[string]bool{}, retryAt: map[string]time.Time{},
 	}
 }
 
@@ -82,7 +82,7 @@ func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
 		requestedName: "", waiting: false, busy: false, placeholder: false, changed: time.Now(),
-		turn: nil, turns: 0,
+		turn: nil, turns: 0, handed: nil,
 	}
 }
 
@@ -450,7 +450,7 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
-	if !l.takeHanded(desk.key, text) {
+	if !l.takeHanded(desk, text) {
 		l.postPrompt(ctx, desk, text)
 	}
 
@@ -530,6 +530,8 @@ func (l *loop) deskWaits(desk *deskSession) {
 }
 
 func (l *loop) deskAnswer(desk *deskSession, text string) {
+	desk.forgetEnteredHanded()
+
 	if desk.turn == nil && !desk.busy {
 		return
 	}
@@ -553,13 +555,12 @@ func (l *loop) endDesk(desk *deskSession) {
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
 	delete(l.desks.sessions, desk.key)
-	delete(l.desks.handed, desk.key)
 
 	l.setStatus(desk.key, store.StatusEnded)
 
 	found := l.record(desk.key)
 	if found != nil {
-		l.send(desk.topic, deskEndText+deletionSentence(*found, l.options.Settings))
+		l.send(desk.topic, deskEndNoticeText+deletionSentence(*found, l.options.Settings))
 	}
 
 	l.closeTopic(desk.topic.chatID, desk.topic.threadID)

@@ -9,7 +9,7 @@ import (
 
 const (
 	MarketplaceName = "tgc-local"
-	PluginName      = "tgc"
+	pluginName      = "tgc"
 	socketMarker    = "__SOCKET_PATH__"
 )
 
@@ -17,7 +17,7 @@ const (
 var embedded embed.FS
 
 func PluginID() string {
-	return PluginName + "@" + MarketplaceName
+	return pluginName + "@" + MarketplaceName
 }
 
 func Files(socketPath string) (map[string][]byte, error) {

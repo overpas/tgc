@@ -32,10 +32,26 @@ func identityArgs(resume bool, sessionID string) []string {
 	return []string{"--session-id", sessionID}
 }
 
-func launch(ctx context.Context, folder string, resume bool, sessionID string) (*Session, error) {
+func CheckClaude() error {
 	_, err := exec.LookPath(program)
 	if err != nil {
-		return nil, fmt.Errorf("find claude on the PATH: %w", err)
+		return fmt.Errorf("find claude on the PATH: %w", err)
+	}
+
+	return nil
+}
+
+func ClaudeCommand(ctx context.Context, args ...string) *exec.Cmd {
+	command := exec.CommandContext(ctx, program)
+	command.Args = append(command.Args, args...)
+
+	return command
+}
+
+func launch(ctx context.Context, folder string, resume bool, sessionID string) (*Session, error) {
+	err := CheckClaude()
+	if err != nil {
+		return nil, err
 	}
 
 	cmd := exec.CommandContext(

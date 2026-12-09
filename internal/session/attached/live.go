@@ -63,6 +63,17 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 	}, true
 }
 
+func (d *Driver) liveSessionID(ctx context.Context, key string) (string, bool) {
+	for _, pid := range owned.LiveRecordPIDs(d.home) {
+		found, ok := d.read(pid)
+		if ok && found.SessionID != "" && found.key() == key && running(found, pid, d.reading(ctx, pid)) {
+			return found.SessionID, true
+		}
+	}
+
+	return "", false
+}
+
 func running(live record, pid int, read processRead) bool {
 	if !owned.ProcessAlive(pid) {
 		return false

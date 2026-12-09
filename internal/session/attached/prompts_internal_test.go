@@ -111,7 +111,7 @@ func TestOfferRefusesASessionWhoseAddOnIsGone(t *testing.T) {
 
 	askedLongAgo := queues.offer("a", "x", func(PromptResult) {})
 
-	if !errors.Is(neverAsked, ErrNoAddOn) || justAsked != nil || !errors.Is(askedLongAgo, ErrNoAddOn) {
+	if !errors.Is(neverAsked, errNoAddOn) || justAsked != nil || !errors.Is(askedLongAgo, errNoAddOn) {
 		t.Fatalf("errors = %v, %v, %v", neverAsked, justAsked, askedLongAgo)
 	}
 }
@@ -135,6 +135,114 @@ func TestOfferReportsFailureForAPromptThatNobodyTakes(t *testing.T) {
 		}
 	case <-time.After(resultWait):
 		t.Fatal("no result for a prompt that nobody took")
+	}
+}
+
+func TestAPromptBehindATakenOneDoesNotExpireWhileTheTakenOneWaitsToEnter(t *testing.T) {
+	t.Parallel()
+
+	queues := newPromptQueues(promptTiming{
+		pollWait: time.Millisecond, presence: longWait, takeWait: quickWait, enterLimit: longWait,
+	})
+	results := make(chan PromptResult, 2)
+
+	_, _ = queues.next(t.Context(), "a")
+
+	errs := errors.Join(
+		queues.offer("a", "one", func(result PromptResult) { results <- result }),
+		queues.offer("a", "two", func(result PromptResult) { results <- result }),
+	)
+
+	one, _ := queues.next(t.Context(), "a")
+
+	time.Sleep(4 * quickWait)
+
+	queues.report("a", one.id, true)
+
+	two, foundTwo := queues.next(t.Context(), "a")
+
+	first := <-results
+
+	var second PromptResult
+
+	select {
+	case second = <-results:
+	default:
+		second = PromptEntered
+	}
+
+	if errs != nil || !foundTwo || two.text != "two" || first != PromptEntered ||
+		second == PromptFailed {
+		t.Fatalf(
+			"errors = %v, found = %v, results = %v %v, want the second handed out",
+			errs, foundTwo, first, second,
+		)
+	}
+}
+
+func TestANewRequestOfASessionEndsTheEarlierWaitingOneAndGetsTheNextPrompt(t *testing.T) {
+	t.Parallel()
+
+	queues := newPromptQueues(promptTiming{
+		pollWait: resultWait, presence: longWait, takeWait: longWait, enterLimit: longWait,
+	})
+	earlier := make(chan bool, 1)
+
+	go func() {
+		_, found := queues.next(t.Context(), "a")
+		earlier <- found
+	}()
+
+	var offerErr error
+
+	for range 500 {
+		queues.mutex.Lock()
+		waiting := queues.lanes["a"] != nil && queues.lanes["a"].waiting > 0
+		queues.mutex.Unlock()
+
+		if waiting {
+			break
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	later := make(chan string, 1)
+
+	go func() {
+		prompt, found := queues.next(t.Context(), "a")
+		if found {
+			later <- prompt.text
+		} else {
+			later <- ""
+		}
+	}()
+
+	select {
+	case found := <-earlier:
+		if found {
+			t.Fatal("the earlier request took a prompt, want it ended empty")
+		}
+	case <-time.After(resultWait):
+		t.Fatal("the earlier request still waits after a new request of the same session")
+	}
+
+	for range 500 {
+		offerErr = queues.offer("a", "hello", func(PromptResult) {})
+		if offerErr == nil {
+			break
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	select {
+	case got := <-later:
+		if got != "hello" {
+			t.Fatalf("later request got %q, want hello", got)
+		}
+	case <-time.After(resultWait):
+		t.Fatal("the later request got no prompt")
 	}
 }
 
@@ -288,7 +396,9 @@ func TestServePromptsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T)
 	var offerErr error
 
 	for range 500 {
-		offerErr = driver.Offer("local_x", "fix it", func(result PromptResult) { results <- result })
+		offerErr = driver.Offer(
+			t.Context(), "local_x", "fix it", func(result PromptResult) { results <- result },
+		)
 		if offerErr == nil {
 			break
 		}
@@ -314,7 +424,7 @@ func TestServePromptsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T)
 		_ = response.Body.Close()
 	}
 
-	elsewhere := driver.Offer("local_other", "x", func(PromptResult) {})
+	elsewhere := driver.Offer(t.Context(), "local_other", "x", func(PromptResult) {})
 
 	select {
 	case result := <-results:
@@ -325,7 +435,7 @@ func TestServePromptsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T)
 		t.Fatal("the caller got no result")
 	}
 
-	if !errors.Is(elsewhere, ErrSessionGone) {
+	if !errors.Is(elsewhere, errSessionGone) {
 		t.Fatalf("other key = %v, want a gone session", elsewhere)
 	}
 }

@@ -51,13 +51,13 @@ func TestFilesHoldTheManifestTheHooksAndARegisterModuleWithTheSocketPath(t *test
 		}
 	}
 
-	if plugin.Name != mod.PluginName || len(hooks.Modules) != 1 ||
+	if plugin.Name != "tgc" || len(hooks.Modules) != 1 ||
 		hooks.Modules[0] != "./register.ts" {
 		t.Fatalf("plugin = %+v, hooks = %+v", plugin, hooks)
 	}
 
 	if market.Name != mod.MarketplaceName || len(market.Plugins) != 1 ||
-		market.Plugins[0].Name != mod.PluginName || market.Plugins[0].Source != "./tgc" {
+		market.Plugins[0].Name != "tgc" || market.Plugins[0].Source != "./tgc" {
 		t.Fatalf("marketplace = %+v, want the plugin with a relative source", market)
 	}
 

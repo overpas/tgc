@@ -123,7 +123,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == deskNoAddOnText
+		return call.thread() == deskThread && call.text() == deskNotReachedText
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -141,7 +141,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 			t.Fatalf("the mirrored prompt came back as %q", call.text())
 		}
 
-		if call.thread() == deskThread && call.text() == deskNoAddOnText {
+		if call.thread() == deskThread && call.text() == deskNotReachedText {
 			answers++
 		}
 	}
@@ -872,7 +872,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		answers := 0
 
 		for _, call := range fake.all(methodSendMessage) {
-			if call.text() == deskNoAddOnText || call.text() == deskCommandText {
+			if call.text() == deskNotReachedText || call.text() == deskCommandText {
 				answers++
 			}
 		}
@@ -898,7 +898,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 			commandAnswers++
 		}
 
-		if call.text() == deskNoAddOnText {
+		if call.text() == deskNotReachedText {
 			noAddOnAnswers++
 		}
 	}
@@ -979,7 +979,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 	current.sweepDesks(t.Context())
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.HasPrefix(call.text(), deskEndText)
+		return strings.HasPrefix(call.text(), deskEndNoticeText)
 	})
 	fake.waitFor(t, "closeForumTopic", func(call telegramCall) bool {
 		return call.thread() == deskThread
@@ -1748,13 +1748,13 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == deskNoAddOnText
+		return call.thread() == deskThread && call.text() == deskNotReachedText
 	})
 
 	answers := 0
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.thread() == deskThread && call.text() == deskNoAddOnText {
+		if call.thread() == deskThread && call.text() == deskNotReachedText {
 			answers++
 		}
 	}

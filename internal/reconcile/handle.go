@@ -60,7 +60,7 @@ func (l *loop) send(target topicKey, text string) {
 func (l *loop) sendReceipt(target topicKey, text string) *bot.Receipt {
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: target.chatID, ThreadID: target.threadID, Text: text,
-		Markdown: false, Urgent: false, Rows: nil,
+		Markdown: false, Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
 		l.reportf("Cannot send a message: %v", err)
@@ -203,7 +203,7 @@ func (l *loop) handleOutsideSession(
 
 	switch {
 	case found != nil && found.Desk:
-		l.handleDeskMessage(*found, message)
+		l.handleDeskMessage(ctx, *found, message)
 	case found == nil:
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	case found.Status == store.StatusPaused:
@@ -311,7 +311,7 @@ func (l *loop) showFolders(reply topicKey) {
 
 	_, err = l.sends.Send(bot.Outgoing{
 		ChatID: reply.chatID, ThreadID: reply.threadID, Text: "Recent projects:", Markdown: false,
-		Urgent: false, Rows: rows,
+		Urgent: false, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
 		l.reportf("Cannot send the folder list: %v", err)
