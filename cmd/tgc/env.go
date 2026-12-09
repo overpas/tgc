@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
@@ -11,6 +12,7 @@ import (
 const (
 	appIDName   = "TGC_API_ID"
 	appHashName = "TGC_API_HASH"
+	answerWait  = 30 * time.Second
 )
 
 const errNoAPIID notice = "TGC_API_ID and TGC_API_HASH are not set. " +
@@ -45,7 +47,7 @@ func accountOptions(term terminal) (provision.Options, error) {
 	}
 
 	return provision.Options{
-		APIID: appID, APIHash: hash, Notify: term.notify, NoUpdates: false,
+		APIID: appID, APIHash: hash, Notify: term.notify, NoUpdates: false, AnswerWait: answerWait,
 	}, nil
 }
 

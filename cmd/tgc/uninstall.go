@@ -274,6 +274,10 @@ func endInTelegram(
 
 	telegramChanged := len(done) > 0 || signedOut
 
+	if failure == nil && deleteThem && errors.Is(err, provision.ErrNoAnswer) {
+		failure, err = err, nil
+	}
+
 	if err != nil {
 		return telegramChanged, fmt.Errorf("uninstall failed: %w", err)
 	}

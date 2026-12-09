@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gotd/td/bin"
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/auth"
@@ -113,21 +114,46 @@ func (keychainStorage) StoreSession(_ context.Context, data []byte) error {
 func Run(
 	ctx context.Context, options Options, work func(ctx context.Context, account Account) error,
 ) error {
+	var clientOptions telegram.Options
+
+	clientOptions.SessionStorage = keychainStorage{}
+
+	return connect(ctx, options, clientOptions, work)
+}
+
+func connect(
+	ctx context.Context,
+	options Options,
+	clientOptions telegram.Options,
+	work func(ctx context.Context, account Account) error,
+) error {
 	dispatcher := tg.NewUpdateDispatcher()
 	loggedIn := qrlogin.OnLoginToken(dispatcher)
 
-	var clientOptions telegram.Options
-
 	clientOptions.UpdateHandler = dispatcher
-	clientOptions.SessionStorage = keychainStorage{}
 	clientOptions.NoUpdates = options.NoUpdates
 	clientOptions.Device.DeviceModel = "tgc"
 	clientOptions.Device.SystemVersion = "macOS"
 	clientOptions.Device.AppVersion = "tgc"
 
+	if options.AnswerWait > 0 {
+		clientOptions.Middlewares = []telegram.Middleware{answerWithin(options.AnswerWait)}
+		clientOptions.ExchangeTimeout = options.AnswerWait
+		clientOptions.DialTimeout = options.AnswerWait
+	}
+
 	client := telegram.NewClient(options.APIID, options.APIHash, clientOptions)
 
-	err := client.Run(ctx, func(ctx context.Context) error {
+	connected, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+
+	inTime := silenceAfter(options.AnswerWait, stop)
+
+	err := client.Run(connected, func(ctx context.Context) error {
+		if !inTime() {
+			return context.Cause(connected)
+		}
+
 		login := func(ctx context.Context, prompts UI) (int64, error) {
 			return signIn(ctx, client, options, loggedIn, prompts)
 		}
@@ -136,11 +162,49 @@ func Run(
 
 		return work(ctx, newTelegramAccount(api, login, options.Notify, pause))
 	})
+
+	inTime()
+
+	silence := context.Cause(connected)
+	if errors.Is(silence, ErrNoAnswer) {
+		err = silence
+	}
+
 	if err != nil {
 		return fmt.Errorf("run the account connection: %w", endedSignIn(err))
 	}
 
 	return nil
+}
+
+func silenceAfter(wait time.Duration, stop context.CancelCauseFunc) func() bool {
+	if wait == 0 {
+		return func() bool { return true }
+	}
+
+	timer := time.AfterFunc(wait, func() { stop(noAnswer(wait)) })
+
+	return timer.Stop
+}
+
+func answerWithin(wait time.Duration) telegram.MiddlewareFunc {
+	return func(next tg.Invoker) telegram.InvokeFunc {
+		return func(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
+			bounded, cancel := context.WithTimeoutCause(ctx, wait, noAnswer(wait))
+			defer cancel()
+
+			err := next.Invoke(bounded, input, output)
+			if err == nil {
+				return nil
+			}
+
+			if ctx.Err() == nil && bounded.Err() != nil {
+				return context.Cause(bounded)
+			}
+
+			return fmt.Errorf("call telegram: %w", err)
+		}
+	}
 }
 
 func endedSignIn(err error) error {

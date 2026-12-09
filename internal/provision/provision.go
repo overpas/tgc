@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"time"
 )
 
 type peerKind int
@@ -17,6 +18,7 @@ const (
 var (
 	ErrNoTwoStep     = errors.New("the account has no two-step password")
 	ErrSignInEnded   = errors.New("telegram ended the sign-in of tgc")
+	ErrNoAnswer      = errors.New("telegram does not answer")
 	errWrongPassword = errors.New("the two-step password is not correct")
 	errNoBotToken    = errors.New("BotFather gave no token")
 	errNotFound      = errors.New("not found in the account")
@@ -72,10 +74,15 @@ type deleter interface {
 }
 
 type Options struct {
-	APIID     int
-	APIHash   string
-	Notify    func(message string)
-	NoUpdates bool
+	APIID      int
+	APIHash    string
+	Notify     func(message string)
+	NoUpdates  bool
+	AnswerWait time.Duration
+}
+
+func noAnswer(wait time.Duration) error {
+	return fmt.Errorf("%w in %s", ErrNoAnswer, wait)
 }
 
 func newBotUserName() (string, error) {

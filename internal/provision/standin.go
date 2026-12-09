@@ -62,6 +62,7 @@ type standinPost struct {
 }
 
 type standinDoc struct {
+	Silent      bool               `json:"silent"`
 	TwoStep     bool               `json:"twoStep"`
 	Phrase      string             `json:"twoStepPhrase"`
 	OwnerID     int64              `json:"ownerId"`
@@ -80,7 +81,7 @@ type standinAccount struct {
 }
 
 func Run(
-	ctx context.Context, _ Options, work func(ctx context.Context, account Account) error,
+	ctx context.Context, options Options, work func(ctx context.Context, account Account) error,
 ) error {
 	dir, err := standin.Dir()
 	if err != nil {
@@ -107,6 +108,10 @@ func Run(
 	err = json.Unmarshal(data, &account.doc)
 	if err != nil {
 		return fmt.Errorf("parse the stand-in account: %w", err)
+	}
+
+	if account.doc.Silent {
+		return fmt.Errorf("run the account connection: %w", noAnswer(options.AnswerWait))
 	}
 
 	if account.doc.NextID == 0 {
