@@ -18,11 +18,11 @@ import (
 var errGone = errors.New("the session is not running")
 
 const (
-	keyOther      = "local_other"
-	phoneText     = "ship it"
-	commandCompat = "/compact"
-	refusalText   = "Nothing takes this message."
-	answerDone    = "done"
+	keyOther       = "local_other"
+	phoneText      = "ship it"
+	compactCommand = "/compact"
+	refusalText    = "Nothing takes this message."
+	answerDone     = "done"
 )
 
 type handedOffer struct {
@@ -157,7 +157,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 		wantOffers int
 	}{
 		{
-			name: "slash text", text: commandCompat, answer: nil, wantText: deskCommandText,
+			name: "slash text", text: compactCommand, answer: nil, wantText: deskCommandText,
 			wantOffers: 0,
 		},
 		{name: "stop", text: "/stop", answer: nil, wantText: deskCommandText, wantOffers: 0},
@@ -313,7 +313,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 	})
 	current.handleMessage(t.Context(), bot.Message{
-		ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: commandCompat,
+		ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: compactCommand,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -428,7 +428,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 			})
 			current.handleMessage(t.Context(), bot.Message{
-				ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: commandCompat,
+				ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: compactCommand,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -874,7 +874,7 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 	desk.markEntered(phoneText)
 	desk.forgetEnteredHanded()
 
-	if !desk.takeHanded(phoneText, true) {
+	if !desk.takeHanded(phoneText) {
 		t.Fatal("the stop of the earlier turn dropped the entered text of the next prompt")
 	}
 }
@@ -884,18 +884,18 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 
 	desk := &deskSession{
 		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, requestedName: "", waiting: false,
-		busy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
+		busy: true, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 
 	desk.handed = []handedText{{text: phoneText, entered: false, forgetAtTurn: 0}}
 
-	if desk.takeHanded(phoneText, false) {
+	if desk.takeHanded(phoneText) {
 		t.Fatal("a desk prompt took a phone message that had not entered yet")
 	}
 
 	desk.markEntered(phoneText)
 
-	if !desk.takeHanded(phoneText, false) {
+	if !desk.takeHanded(phoneText) {
 		t.Fatal("the entered phone message was not taken by its prompt")
 	}
 }

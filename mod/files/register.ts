@@ -21,14 +21,6 @@ export const register: Register = (on) => {
 
     const owner = { plugin: 'tgc', key: 'loop' } as const
 
-    try {
-      await $.state.set(owner, generation)
-    } catch {
-      running = false
-
-      return result
-    }
-
     const ask = (route: string, body: object, timeoutMs: number) =>
       $.http.fetch(origin + route, {
         socketPath,
@@ -38,8 +30,16 @@ export const register: Register = (on) => {
       })
 
     const serve = async () => {
+      let claimed = false
+
       while (true) {
         try {
+          if (!claimed) {
+            await $.state.set(owner, generation)
+
+            claimed = true
+          }
+
           const held = await $.state.get(owner)
 
           if (held.value !== undefined && held.value !== generation) {

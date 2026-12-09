@@ -180,6 +180,63 @@ func TestAPromptBehindATakenOneDoesNotExpireWhileTheTakenOneWaitsToEnter(t *test
 	}
 }
 
+func TestATakenPromptOfARunningSessionIsNotFailedWhileItWaitsToEnter(t *testing.T) {
+	t.Parallel()
+
+	queues := newPromptQueues(promptTiming{
+		pollWait: time.Millisecond, presence: longWait, takeWait: longWait, enterLimit: quickWait,
+	})
+	running := make(chan bool, 1)
+
+	running <- true
+
+	queues.alive = func(string) bool {
+		select {
+		case now := <-running:
+			running <- now
+
+			return now
+		default:
+			return false
+		}
+	}
+
+	results := make(chan PromptResult, 1)
+
+	_, _ = queues.next(t.Context(), "a")
+
+	err := queues.offer("a", "x", func(result PromptResult) { results <- result })
+	taken, found := queues.next(t.Context(), "a")
+
+	time.Sleep(5 * quickWait)
+
+	var early PromptResult
+
+	waited := true
+
+	select {
+	case early = <-results:
+		waited = false
+	default:
+	}
+
+	<-running
+
+	running <- false
+
+	var late PromptResult
+
+	select {
+	case late = <-results:
+	case <-time.After(resultWait):
+		t.Fatal("no result after the session ended")
+	}
+
+	if err != nil || !found || taken.text != "x" || !waited || late != PromptFailed {
+		t.Fatalf("error = %v, found = %v, waited = %v (%v), late = %v", err, found, waited, early, late)
+	}
+}
+
 func TestANewRequestOfASessionEndsTheEarlierWaitingOneAndGetsTheNextPrompt(t *testing.T) {
 	t.Parallel()
 

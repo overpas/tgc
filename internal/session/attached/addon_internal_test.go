@@ -118,9 +118,8 @@ func TestRemoveAddOnUnregistersItAndDeletesTheCacheFolder(t *testing.T) {
 
 	mkErr := os.MkdirAll(filepath.Join(cache, "tgc"), 0o700)
 
-	found, foundErr := HasAddOn(t.Context(), fake.run)
-	err := RemoveAddOn(t.Context(), fake.run)
-	cacheErr := RemoveAddOnCache(home)
+	found, foundErr := HasAddOn(t.Context(), fake.run, home)
+	err := RemoveAddOn(t.Context(), fake.run, home)
 
 	_, statErr := os.Stat(cache)
 
@@ -130,7 +129,7 @@ func TestRemoveAddOnUnregistersItAndDeletesTheCacheFolder(t *testing.T) {
 	}
 	got := fake.changes()
 
-	if mkErr != nil || foundErr != nil || !found || err != nil || cacheErr != nil ||
+	if mkErr != nil || foundErr != nil || !found || err != nil ||
 		!errors.Is(statErr, os.ErrNotExist) || strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf(
 			"found = %v, remove = %v, cache = %v, changes = %q, want %q",
@@ -139,17 +138,18 @@ func TestRemoveAddOnUnregistersItAndDeletesTheCacheFolder(t *testing.T) {
 	}
 }
 
-func TestRemoveAddOnCacheDeletesTheCacheFolder(t *testing.T) {
+func TestRemoveAddOnDeletesTheCacheFolderWithoutClaude(t *testing.T) {
 	t.Parallel()
 
 	home := t.TempDir()
 	mkErr := os.MkdirAll(filepath.Join(cacheFolder(home), "tgc"), 0o700)
 
-	err := RemoveAddOnCache(home)
+	found, foundErr := HasAddOn(t.Context(), nil, home)
+	err := RemoveAddOn(t.Context(), nil, home)
 
 	_, statErr := os.Stat(cacheFolder(home))
 
-	if mkErr != nil || err != nil || !errors.Is(statErr, os.ErrNotExist) {
-		t.Fatalf("remove = %v, cache = %v", err, statErr)
+	if mkErr != nil || foundErr != nil || !found || err != nil || !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("found = %v, remove = %v, cache = %v", found, err, statErr)
 	}
 }

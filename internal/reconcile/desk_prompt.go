@@ -111,10 +111,6 @@ func (d *deskSession) markEntered(text string) {
 	}
 }
 
-func (d *deskSession) working() bool {
-	return d.turn != nil || d.busy
-}
-
 func (d *deskSession) forgetTurnOfEntered() int {
 	if d.working() {
 		return d.turns + 1
@@ -130,13 +126,13 @@ func (d *deskSession) dropHanded(text string) {
 	}
 }
 
-func (d *deskSession) takeHanded(text string, idle bool) bool {
+func (d *deskSession) takeHanded(text string) bool {
 	text = strings.TrimSpace(text)
 
 	index := slices.IndexFunc(d.handed, func(handed handedText) bool {
 		return handed.text == text && handed.entered
 	})
-	if index < 0 && idle {
+	if index < 0 && !d.working() {
 		index = d.firstNotEntered(text)
 	}
 

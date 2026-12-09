@@ -448,11 +448,11 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 }
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
-	idle := !desk.working()
+	posted := !desk.takeHanded(text)
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
-	if !desk.takeHanded(text, idle) {
+	if posted {
 		l.postPrompt(ctx, desk, text)
 	}
 
@@ -461,6 +461,10 @@ func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
 	desk.changed = time.Now()
 
 	l.markPrompted(desk.key)
+}
+
+func (d *deskSession) working() bool {
+	return d.turn != nil || d.busy
 }
 
 func (d *deskSession) openTurn() {

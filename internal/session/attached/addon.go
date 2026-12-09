@@ -134,47 +134,49 @@ func cacheFolder(home string) string {
 	return filepath.Join(home, pluginCacheDir, mod.MarketplaceName)
 }
 
-func HasAddOnCache(home string) bool {
-	_, err := os.Stat(cacheFolder(home))
+func HasAddOn(ctx context.Context, run ClaudeRunner, home string) (bool, error) {
+	_, statErr := os.Stat(cacheFolder(home))
+	cached := statErr == nil
 
-	return err == nil
-}
+	if run == nil {
+		return cached, nil
+	}
 
-func HasAddOn(ctx context.Context, run ClaudeRunner) (bool, error) {
 	plugin, err := hasPlugin(ctx, run)
 	if err != nil {
-		return false, err
+		return cached, err
 	}
 
 	_, market, err := ownMarketplace(ctx, run)
 
-	return plugin || market, err
+	return cached || plugin || market, err
 }
 
-func RemoveAddOn(ctx context.Context, run ClaudeRunner) error {
-	plugin, failure := hasPlugin(ctx, run)
+func RemoveAddOn(ctx context.Context, run ClaudeRunner, home string) error {
+	var failure error
 
-	if plugin {
-		_, err := run(ctx, "plugin", "uninstall", mod.PluginID(), "--scope", userScope)
+	if run != nil {
+		plugin, listErr := hasPlugin(ctx, run)
+		failure = listErr
+
+		if plugin {
+			_, err := run(ctx, "plugin", "uninstall", mod.PluginID(), "--scope", userScope)
+			failure = errors.Join(failure, err)
+		}
+
+		_, market, err := ownMarketplace(ctx, run)
 		failure = errors.Join(failure, err)
+
+		if market {
+			_, err = run(ctx, "plugin", "marketplace", "remove", mod.MarketplaceName)
+			failure = errors.Join(failure, err)
+		}
 	}
 
-	_, market, err := ownMarketplace(ctx, run)
-	failure = errors.Join(failure, err)
-
-	if market {
-		_, err = run(ctx, "plugin", "marketplace", "remove", mod.MarketplaceName)
-		failure = errors.Join(failure, err)
+	err := os.RemoveAll(cacheFolder(home))
+	if err != nil {
+		failure = errors.Join(failure, fmt.Errorf("remove the plugin cache of tgc: %w", err))
 	}
 
 	return failure
-}
-
-func RemoveAddOnCache(home string) error {
-	err := os.RemoveAll(cacheFolder(home))
-	if err != nil {
-		return fmt.Errorf("remove the plugin cache of tgc: %w", err)
-	}
-
-	return nil
 }

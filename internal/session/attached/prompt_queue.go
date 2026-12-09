@@ -107,10 +107,13 @@ type promptQueues struct {
 	mutex  sync.Mutex
 	lanes  map[string]*promptLane
 	timing promptTiming
+	alive  func(sessionID string) bool
 }
 
 func newPromptQueues(timing promptTiming) *promptQueues {
-	return &promptQueues{mutex: sync.Mutex{}, lanes: map[string]*promptLane{}, timing: timing}
+	return &promptQueues{
+		mutex: sync.Mutex{}, lanes: map[string]*promptLane{}, timing: timing, alive: nil,
+	}
 }
 
 func (q *promptQueues) laneOf(sessionID string) *promptLane {
@@ -189,6 +192,17 @@ func (q *promptQueues) offer(sessionID, text string, done func(PromptResult)) er
 }
 
 func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt, generation int) {
+	if q.stillRunning(sessionID, prompt, generation) {
+		q.mutex.Lock()
+		defer q.mutex.Unlock()
+
+		if prompt.generation == generation {
+			q.armTimer(sessionID, prompt, q.timing.enterLimit)
+		}
+
+		return
+	}
+
 	q.mutex.Lock()
 
 	current := q.lanes[sessionID]
@@ -214,6 +228,18 @@ func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt, generatio
 	if lost {
 		prompt.done(PromptFailed)
 	}
+}
+
+func (q *promptQueues) stillRunning(sessionID string, prompt *offeredPrompt, generation int) bool {
+	q.mutex.Lock()
+
+	current := q.lanes[sessionID]
+	waiting := current != nil && prompt.generation == generation && !prompt.stale &&
+		current.taken[prompt.id] == prompt
+
+	q.mutex.Unlock()
+
+	return waiting && q.alive != nil && q.alive(sessionID)
 }
 
 func removePrompt(list []*offeredPrompt, prompt *offeredPrompt) []*offeredPrompt {

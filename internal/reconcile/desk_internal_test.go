@@ -891,7 +891,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 	}
 
 	commandAnswers := 0
-	noAddOnAnswers := 0
+	notReachedAnswers := 0
 
 	for _, call := range fake.all(methodSendMessage) {
 		if call.text() == deskCommandText {
@@ -899,14 +899,14 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		}
 
 		if call.text() == deskNotReachedText {
-			noAddOnAnswers++
+			notReachedAnswers++
 		}
 	}
 
-	if commandAnswers != 4 || noAddOnAnswers != 1 || len(fake.all("closeForumTopic")) != 0 {
+	if commandAnswers != 4 || notReachedAnswers != 1 || len(fake.all("closeForumTopic")) != 0 {
 		t.Fatalf(
 			"command answers = %d, no add-on answers = %d, closes = %d, want 4, 1 and no close",
-			commandAnswers, noAddOnAnswers, len(fake.all("closeForumTopic")),
+			commandAnswers, notReachedAnswers, len(fake.all("closeForumTopic")),
 		)
 	}
 }
