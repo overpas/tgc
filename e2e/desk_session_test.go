@@ -18,8 +18,8 @@ import (
 const (
 	deskThreadID = 501
 	firstPostID  = 900001
-	deskAnswer   = "This session runs at the desk. Type there. " +
-		"Prompts from Telegram come in a later version."
+	deskAnswer   = "This session cannot take messages from Telegram yet. " +
+		"At the desk, type /reload-plugins or start the session again."
 	deskPromptText = "fix the bug"
 	deskTopicName  = "Desk work"
 	hookSocketPath = "Library/Application Support/tgc/hook.sock"

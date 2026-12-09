@@ -56,26 +56,17 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 		return link
 	}
 
+	prompts := openPrompts(ctx, term, driver, prepared.dir.PromptSocketPath())
+	if prompts != nil {
+		link.handOver = driver.Offer
+	}
+
 	events := make(chan attached.Event, deskEventBuffer)
 	stopped := make(chan struct{})
 
 	var serving sync.WaitGroup
 
-	serving.Go(func() {
-		server.Serve(func(data []byte) {
-			event, accepted := driver.Handle(ctx, data)
-			if !accepted {
-				return
-			}
-
-			select {
-			case events <- event:
-			case <-stopped:
-			}
-		}, attached.Discardable, func(reason error) {
-			_, _ = fmt.Fprintf(term.stderr, "Desk event dropped: %v\n", reason)
-		})
-	})
+	serving.Go(func() { serveHooks(ctx, term, driver, server, events, stopped) })
 
 	link.events = events
 	link.sessions = driver.Sessions
@@ -85,7 +76,43 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 		_ = server.Close()
 
 		serving.Wait()
+
+		if prompts != nil {
+			_ = prompts.Close()
+		}
 	}
 
 	return link
+}
+
+func openPrompts(
+	ctx context.Context, term terminal, driver *attached.Driver, path string,
+) *attached.PromptServer {
+	prompts, err := driver.ServePrompts(ctx, path)
+	if err != nil {
+		_, _ = fmt.Fprintf(term.stdout, "Prompts from Telegram are off: %v\n", err)
+
+		return nil
+	}
+
+	return prompts
+}
+
+func serveHooks(
+	ctx context.Context, term terminal, driver *attached.Driver, server *ipc.Server,
+	events chan<- attached.Event, stopped <-chan struct{},
+) {
+	server.Serve(func(data []byte) {
+		event, accepted := driver.Handle(ctx, data)
+		if !accepted {
+			return
+		}
+
+		select {
+		case events <- event:
+		case <-stopped:
+		}
+	}, attached.Discardable, func(reason error) {
+		_, _ = fmt.Fprintf(term.stderr, "Desk event dropped: %v\n", reason)
+	})
 }
