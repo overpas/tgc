@@ -1,5 +1,6 @@
 {
   "name": "tgc",
   "version": "0.1.0",
-  "description": "Takes the messages of the owner from Telegram into this session."
+  "description": "Takes the messages of the owner from Telegram into this session.",
+  "types": "./types/index.d.ts"
 }

@@ -19,37 +19,14 @@ export const register: Register = (on) => {
 
     running = true
 
-    const claimed = new Set<string>()
+    const owner = { plugin: 'tgc', key: 'loop' } as const
 
-    const current = async () => {
-      try {
-        const key = 'tgc-loop-' + (await $.session.id())
-        const held = await $.store.get(key)
+    try {
+      await $.state.set(owner, generation)
+    } catch {
+      running = false
 
-        if (held === undefined) {
-          await $.store.set(key, generation)
-        } else if (held !== generation) {
-          return false
-        }
-
-        claimed.add(key)
-
-        return true
-      } catch {
-        return false
-      }
-    }
-
-    const release = async () => {
-      for (const key of claimed) {
-        try {
-          if ((await $.store.get(key)) === generation) {
-            await $.store.delete(key)
-          }
-        } catch {
-          continue
-        }
-      }
+      return result
     }
 
     const ask = (route: string, body: object, timeoutMs: number) =>
@@ -61,8 +38,14 @@ export const register: Register = (on) => {
       })
 
     const serve = async () => {
-      while (await current()) {
+      while (true) {
         try {
+          const held = await $.state.get(owner)
+
+          if (held.value !== undefined && held.value !== generation) {
+            return
+          }
+
           const session = await $.session.id()
           const answer = await ask('/next', { session }, pollTimeoutMs)
 
@@ -87,13 +70,7 @@ export const register: Register = (on) => {
       }
     }
 
-    const firstKey = 'tgc-loop-' + (await $.session.id())
-
-    await $.store.set(firstKey, generation)
-
-    claimed.add(firstKey)
-
-    void serve().finally(release)
+    void serve()
 
     return result
   })

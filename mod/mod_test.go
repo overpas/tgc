@@ -61,6 +61,14 @@ func TestFilesHoldTheManifestTheHooksAndARegisterModuleWithTheSocketPath(t *test
 		t.Fatalf("marketplace = %+v, want the plugin with a relative source", market)
 	}
 
+	manifest := string(files["tgc/.claude-plugin/plugin.json"])
+
+	if !strings.Contains(manifest, `"types": "./types/index.d.ts"`) ||
+		!strings.Contains(string(files["tgc/types/index.d.ts"]), "tgc: { loop: string }") ||
+		strings.Contains(register, "$.store") {
+		t.Fatal("the plugin must declare its loop guard in the state contract and not use the store")
+	}
+
 	if !strings.Contains(register, "const socketPath = "+string(literal)+"\n") ||
 		strings.Contains(register, "__SOCKET_PATH__") {
 		t.Fatalf("register module = %q, want the socket path as a JSON string", register)

@@ -142,7 +142,7 @@ func (q *promptQueues) retime(sessionID string, current *promptLane) {
 	}
 }
 
-func (q *promptQueues) staleTaken(sessionID string, current *promptLane) {
+func (q *promptQueues) startTakeWaitOfTaken(sessionID string, current *promptLane) {
 	for _, prompt := range current.taken {
 		if prompt.stale {
 			continue
@@ -150,7 +150,7 @@ func (q *promptQueues) staleTaken(sessionID string, current *promptLane) {
 
 		prompt.stale = true
 
-		q.armTimer(sessionID, prompt, q.timing.takeWait)
+		q.armTake(sessionID, prompt)
 	}
 }
 
@@ -238,7 +238,7 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 	current.requestSeq++
 	mine := current.requestSeq
 
-	q.staleTaken(sessionID, current)
+	q.startTakeWaitOfTaken(sessionID, current)
 
 	current.signal()
 
@@ -281,8 +281,6 @@ func (q *promptQueues) take(sessionID string, current *promptLane) *offeredPromp
 	prompt := current.pending[0]
 	current.pending = current.pending[1:]
 	current.taken[prompt.id] = prompt
-
-	prompt.disarm()
 
 	q.armTimer(sessionID, prompt, q.timing.enterLimit)
 	q.retime(sessionID, current)

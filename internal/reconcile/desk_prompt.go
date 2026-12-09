@@ -19,9 +19,9 @@ const (
 )
 
 type handedText struct {
-	text        string
-	entered     bool
-	forgetAfter int
+	text         string
+	entered      bool
+	forgetAtTurn int
 }
 
 func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, message bot.Message) {
@@ -49,9 +49,9 @@ func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int6
 	}
 
 	key := desk.key
-	queued := desk.turn != nil || desk.busy || desk.waiting || len(desk.handed) > 0
+	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 
-	desk.handed = append(desk.handed, handedText{text: text, entered: false, forgetAfter: 0})
+	desk.handed = append(desk.handed, handedText{text: text, entered: false, forgetAtTurn: 0})
 
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
 		l.post(func() { l.handedResult(key, text, result) })
@@ -107,12 +107,20 @@ func (d *deskSession) markEntered(text string) {
 	index := d.firstNotEntered(text)
 	if index >= 0 {
 		d.handed[index].entered = true
-		d.handed[index].forgetAfter = d.turns
-
-		if d.turn == nil && !d.busy {
-			d.handed[index].forgetAfter--
-		}
+		d.handed[index].forgetAtTurn = d.forgetTurnOfEntered()
 	}
+}
+
+func (d *deskSession) working() bool {
+	return d.turn != nil || d.busy
+}
+
+func (d *deskSession) forgetTurnOfEntered() int {
+	if d.working() {
+		return d.turns + 1
+	}
+
+	return d.turns
 }
 
 func (d *deskSession) dropHanded(text string) {
@@ -143,6 +151,6 @@ func (d *deskSession) takeHanded(text string, idle bool) bool {
 
 func (d *deskSession) forgetEnteredHanded() {
 	d.handed = slices.DeleteFunc(d.handed, func(handed handedText) bool {
-		return handed.entered && d.turns > handed.forgetAfter
+		return handed.entered && d.turns >= handed.forgetAtTurn
 	})
 }

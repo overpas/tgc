@@ -862,11 +862,14 @@ func TestDeskMessageToAnEndedSessionGetsTheEndedAnswer(t *testing.T) {
 func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testing.T) {
 	t.Parallel()
 
-	desk := newTestDesk()
+	desk := &deskSession{
+		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, requestedName: "", waiting: false,
+		busy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
+	}
 
 	desk.openTurn()
 
-	desk.handed = []handedText{{text: phoneText, entered: false, forgetAfter: 0}}
+	desk.handed = []handedText{{text: phoneText, entered: false, forgetAtTurn: 0}}
 
 	desk.markEntered(phoneText)
 	desk.forgetEnteredHanded()
@@ -879,9 +882,12 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testing.T) {
 	t.Parallel()
 
-	desk := newTestDesk()
+	desk := &deskSession{
+		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, requestedName: "", waiting: false,
+		busy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
+	}
 
-	desk.handed = []handedText{{text: phoneText, entered: false, forgetAfter: 0}}
+	desk.handed = []handedText{{text: phoneText, entered: false, forgetAtTurn: 0}}
 
 	if desk.takeHanded(phoneText, false) {
 		t.Fatal("a desk prompt took a phone message that had not entered yet")
@@ -891,12 +897,5 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 
 	if !desk.takeHanded(phoneText, false) {
 		t.Fatal("the entered phone message was not taken by its prompt")
-	}
-}
-
-func newTestDesk() *deskSession {
-	return &deskSession{
-		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, requestedName: "", waiting: false,
-		busy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 }

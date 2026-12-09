@@ -30,6 +30,7 @@ func Files(socketPath string) (map[string][]byte, error) {
 		".claude-plugin/marketplace.json": "files/marketplace.json",
 		"tgc/.claude-plugin/plugin.json":  "files/plugin.json",
 		"tgc/hooks/hooks.json":            "files/hooks.json",
+		"tgc/types/index.d.ts":            "files/index.d.ts",
 		"tgc/hooks/register.ts":           "files/register.ts",
 	}
 

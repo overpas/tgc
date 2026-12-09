@@ -448,7 +448,7 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 }
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
-	idle := desk.turn == nil && !desk.busy
+	idle := !desk.working()
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
@@ -534,7 +534,7 @@ func (l *loop) deskWaits(desk *deskSession) {
 func (l *loop) deskAnswer(desk *deskSession, text string) {
 	desk.forgetEnteredHanded()
 
-	if desk.turn == nil && !desk.busy {
+	if !desk.working() {
 		return
 	}
 
