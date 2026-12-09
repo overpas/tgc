@@ -11,9 +11,9 @@ import (
 
 type ClaudeRunner func(ctx context.Context, args ...string) ([]byte, error)
 
-func FindClaude() (ClaudeRunner, bool) {
+func FindClaude() ClaudeRunner {
 	if owned.CheckClaude() != nil {
-		return nil, false
+		return nil
 	}
 
 	return func(ctx context.Context, args ...string) ([]byte, error) {
@@ -30,5 +30,5 @@ func FindClaude() (ClaudeRunner, bool) {
 		}
 
 		return out, nil
-	}, true
+	}
 }

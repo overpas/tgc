@@ -33,7 +33,7 @@ type resultRequest struct {
 	Entered bool   `json:"entered"`
 }
 
-func (d *Driver) promptHandler() http.Handler {
+func (d *Driver) promptHandler(lifetime context.Context) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc(nextRoute, func(writer http.ResponseWriter, request *http.Request) {
@@ -44,7 +44,7 @@ func (d *Driver) promptHandler() http.Handler {
 			return
 		}
 
-		prompt, found := d.prompts.next(request.Context(), body.Session)
+		prompt, found := d.prompts.next(request.Context(), lifetime, body.Session)
 		if !found {
 			writer.WriteHeader(http.StatusNoContent)
 
@@ -64,7 +64,7 @@ func (d *Driver) promptHandler() http.Handler {
 			return
 		}
 
-		d.prompts.report(body.Session, body.ID, body.Entered)
+		d.prompts.report(lifetime, body.Session, body.ID, body.Entered)
 		writer.WriteHeader(http.StatusNoContent)
 	})
 
@@ -89,7 +89,7 @@ func (d *Driver) ServePrompts(ctx context.Context, path string) (*PromptServer, 
 	}
 
 	server := new(http.Server)
-	server.Handler = d.promptHandler()
+	server.Handler = d.promptHandler(ctx)
 	server.ReadHeaderTimeout = headerWait
 
 	current := &PromptServer{server: server, serving: sync.WaitGroup{}}

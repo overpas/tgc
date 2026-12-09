@@ -18,6 +18,8 @@ const (
 	userScope      = "user"
 )
 
+var errNoClaude = errors.New("the claude command is not on the PATH")
+
 type marketplaceEntry struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
@@ -67,6 +69,10 @@ func writeAddOn(folder, socketPath string) error {
 }
 
 func InstallAddOn(ctx context.Context, run ClaudeRunner, folder, socketPath string) error {
+	if run == nil {
+		return errNoClaude
+	}
+
 	err := writeAddOn(folder, socketPath)
 	if err != nil {
 		return err

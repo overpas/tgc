@@ -59,10 +59,10 @@ func New(home string) *Driver {
 	driver := &Driver{
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
-		prompts: newPromptQueues(defaultTiming()),
+		prompts: nil,
 	}
 
-	driver.prompts.alive = driver.sessionRunning
+	driver.prompts = newPromptQueues(defaultTiming(), driver.sessionRunning)
 
 	return driver
 }

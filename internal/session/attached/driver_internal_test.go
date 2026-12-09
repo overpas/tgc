@@ -636,6 +636,57 @@ func TestAliveDropsARecordWhoseProcessIdBelongsToAnotherProcess(t *testing.T) {
 	}
 }
 
+func TestSessionRunningNeedsARunningRecordWithThatSessionId(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	livePID := os.Getpid()
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(
+			".claude/sessions/"+strconv.Itoa(livePID)+".json",
+			[]byte(`{"pid":1,"sessionId":"s1","hostSessionId":"local_x"}`), 0o600,
+		)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	driver := New(home)
+
+	tests := []struct {
+		name      string
+		sessionID string
+		want      bool
+	}{
+		{name: "session of the running record", sessionID: "s1", want: true},
+		{name: "another session", sessionID: "s2", want: false},
+		{name: "no session id", sessionID: "", want: false},
+	}
+
+	for _, test := range tests {
+		got := driver.sessionRunning(t.Context(), test.sessionID)
+		if got != test.want {
+			t.Fatalf("%s: sessionRunning() = %v, want %v", test.name, got, test.want)
+		}
+	}
+
+	err = root.Remove(".claude/sessions/" + strconv.Itoa(livePID) + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if driver.sessionRunning(t.Context(), "s1") {
+		t.Fatal("sessionRunning() = true after the record is gone, want false")
+	}
+}
+
 func TestSessionsListsARecordWithTheProcessStartThatClaudeCodeWrites(t *testing.T) {
 	t.Setenv("TZ", "Asia/Tokyo")
 

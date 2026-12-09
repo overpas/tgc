@@ -9,11 +9,11 @@ import (
 )
 
 const (
-	idLength          = 12
-	defaultPollWait   = 20 * time.Second
-	defaultPresence   = 15 * time.Second
-	defaultTakeWait   = 30 * time.Second
-	defaultEnterLimit = time.Hour
+	idLength         = 12
+	defaultPollWait  = 20 * time.Second
+	defaultPresence  = 15 * time.Second
+	defaultTakeWait  = 30 * time.Second
+	defaultLiveCheck = time.Hour
 )
 
 type RefusalError struct {
@@ -40,16 +40,16 @@ const (
 )
 
 type promptTiming struct {
-	pollWait   time.Duration
-	presence   time.Duration
-	takeWait   time.Duration
-	enterLimit time.Duration
+	pollWait  time.Duration
+	presence  time.Duration
+	takeWait  time.Duration
+	liveCheck time.Duration
 }
 
 func defaultTiming() promptTiming {
 	return promptTiming{
 		pollWait: defaultPollWait, presence: defaultPresence, takeWait: defaultTakeWait,
-		enterLimit: defaultEnterLimit,
+		liveCheck: defaultLiveCheck,
 	}
 }
 
@@ -107,12 +107,14 @@ type promptQueues struct {
 	mutex  sync.Mutex
 	lanes  map[string]*promptLane
 	timing promptTiming
-	alive  func(sessionID string) bool
+	alive  func(ctx context.Context, sessionID string) bool
 }
 
-func newPromptQueues(timing promptTiming) *promptQueues {
+func newPromptQueues(
+	timing promptTiming, alive func(ctx context.Context, sessionID string) bool,
+) *promptQueues {
 	return &promptQueues{
-		mutex: sync.Mutex{}, lanes: map[string]*promptLane{}, timing: timing, alive: nil,
+		mutex: sync.Mutex{}, lanes: map[string]*promptLane{}, timing: timing, alive: alive,
 	}
 }
 
@@ -134,18 +136,20 @@ func (q *promptQueues) prune(now time.Time) {
 	}
 }
 
-func (q *promptQueues) retime(sessionID string, current *promptLane) {
+func (q *promptQueues) retime(ctx context.Context, sessionID string, current *promptLane) {
 	for _, prompt := range current.pending {
 		switch {
 		case len(current.taken) > 0:
 			prompt.disarm()
 		case prompt.timer == nil:
-			q.armTake(sessionID, prompt)
+			q.armTake(ctx, sessionID, prompt)
 		}
 	}
 }
 
-func (q *promptQueues) startTakeWaitOfTaken(sessionID string, current *promptLane) {
+func (q *promptQueues) startTakeWaitOfTaken(
+	ctx context.Context, sessionID string, current *promptLane,
+) {
 	for _, prompt := range current.taken {
 		if prompt.stale {
 			continue
@@ -153,23 +157,27 @@ func (q *promptQueues) startTakeWaitOfTaken(sessionID string, current *promptLan
 
 		prompt.stale = true
 
-		q.armTake(sessionID, prompt)
+		q.armTake(ctx, sessionID, prompt)
 	}
 }
 
-func (q *promptQueues) armTake(sessionID string, prompt *offeredPrompt) {
-	q.armTimer(sessionID, prompt, q.timing.takeWait)
+func (q *promptQueues) armTake(ctx context.Context, sessionID string, prompt *offeredPrompt) {
+	q.armTimer(ctx, sessionID, prompt, q.timing.takeWait)
 }
 
-func (q *promptQueues) armTimer(sessionID string, prompt *offeredPrompt, after time.Duration) {
+func (q *promptQueues) armTimer(
+	ctx context.Context, sessionID string, prompt *offeredPrompt, after time.Duration,
+) {
 	prompt.disarm()
 
 	generation := prompt.generation
 
-	prompt.timer = time.AfterFunc(after, func() { q.expire(sessionID, prompt, generation) })
+	prompt.timer = time.AfterFunc(after, func() { q.expire(ctx, sessionID, prompt, generation) })
 }
 
-func (q *promptQueues) offer(sessionID, text string, done func(PromptResult)) error {
+func (q *promptQueues) offer(
+	ctx context.Context, sessionID, text string, done func(PromptResult),
+) error {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
@@ -184,20 +192,22 @@ func (q *promptQueues) offer(sessionID, text string, done func(PromptResult)) er
 
 	current.pending = append(current.pending, prompt)
 
-	q.retime(sessionID, current)
+	q.retime(ctx, sessionID, current)
 
 	current.signal()
 
 	return nil
 }
 
-func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt, generation int) {
-	if q.stillRunning(sessionID, prompt, generation) {
+func (q *promptQueues) expire(
+	ctx context.Context, sessionID string, prompt *offeredPrompt, generation int,
+) {
+	if q.keepsTaken(ctx, sessionID, prompt, generation) {
 		q.mutex.Lock()
 		defer q.mutex.Unlock()
 
 		if prompt.generation == generation {
-			q.armTimer(sessionID, prompt, q.timing.enterLimit)
+			q.armTimer(ctx, sessionID, prompt, q.timing.liveCheck)
 		}
 
 		return
@@ -219,7 +229,7 @@ func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt, generatio
 
 			lost = true
 
-			q.retime(sessionID, current)
+			q.retime(ctx, sessionID, current)
 		}
 	}
 
@@ -230,7 +240,9 @@ func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt, generatio
 	}
 }
 
-func (q *promptQueues) stillRunning(sessionID string, prompt *offeredPrompt, generation int) bool {
+func (q *promptQueues) keepsTaken(
+	ctx context.Context, sessionID string, prompt *offeredPrompt, generation int,
+) bool {
 	q.mutex.Lock()
 
 	current := q.lanes[sessionID]
@@ -239,7 +251,7 @@ func (q *promptQueues) stillRunning(sessionID string, prompt *offeredPrompt, gen
 
 	q.mutex.Unlock()
 
-	return waiting && q.alive != nil && q.alive(sessionID)
+	return waiting && q.alive(ctx, sessionID)
 }
 
 func removePrompt(list []*offeredPrompt, prompt *offeredPrompt) []*offeredPrompt {
@@ -252,7 +264,9 @@ func removePrompt(list []*offeredPrompt, prompt *offeredPrompt) []*offeredPrompt
 	return list
 }
 
-func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredPrompt, bool) {
+func (q *promptQueues) next(
+	ctx, lifetime context.Context, sessionID string,
+) (*offeredPrompt, bool) {
 	deadline := time.NewTimer(q.timing.pollWait)
 	defer deadline.Stop()
 
@@ -264,7 +278,7 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 	current.requestSeq++
 	mine := current.requestSeq
 
-	q.startTakeWaitOfTaken(sessionID, current)
+	q.startTakeWaitOfTaken(lifetime, sessionID, current)
 
 	current.signal()
 
@@ -281,7 +295,7 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 		}
 
 		if len(current.pending) > 0 {
-			return q.take(sessionID, current), true
+			return q.take(lifetime, sessionID, current), true
 		}
 
 		wake := current.wake
@@ -303,18 +317,20 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 	}
 }
 
-func (q *promptQueues) take(sessionID string, current *promptLane) *offeredPrompt {
+func (q *promptQueues) take(
+	ctx context.Context, sessionID string, current *promptLane,
+) *offeredPrompt {
 	prompt := current.pending[0]
 	current.pending = current.pending[1:]
 	current.taken[prompt.id] = prompt
 
-	q.armTimer(sessionID, prompt, q.timing.enterLimit)
-	q.retime(sessionID, current)
+	q.armTimer(ctx, sessionID, prompt, q.timing.liveCheck)
+	q.retime(ctx, sessionID, current)
 
 	return prompt
 }
 
-func (q *promptQueues) report(sessionID, promptID string, entered bool) {
+func (q *promptQueues) report(ctx context.Context, sessionID, promptID string, entered bool) {
 	q.mutex.Lock()
 
 	current := q.lanes[sessionID]
@@ -330,7 +346,7 @@ func (q *promptQueues) report(sessionID, promptID string, entered bool) {
 
 		if prompt != nil {
 			prompt.disarm()
-			q.retime(sessionID, current)
+			q.retime(ctx, sessionID, current)
 		}
 	}
 
@@ -353,5 +369,5 @@ func (d *Driver) Offer(ctx context.Context, key, text string, done func(PromptRe
 		return errSessionGone
 	}
 
-	return d.prompts.offer(sessionID, text, done)
+	return d.prompts.offer(ctx, sessionID, text, done)
 }

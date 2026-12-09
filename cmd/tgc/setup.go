@@ -88,14 +88,7 @@ func installHooks(home string) error {
 }
 
 func installAddOn(ctx context.Context, term terminal, dir store.Dir) bool {
-	run, found := attached.FindClaude()
-	if !found {
-		_, _ = fmt.Fprintln(term.stdout, addOnOffText+" The claude command is not on the PATH.")
-
-		return false
-	}
-
-	err := attached.InstallAddOn(ctx, run, dir.AddOnPath(), dir.PromptSocketPath())
+	err := attached.InstallAddOn(ctx, attached.FindClaude(), dir.AddOnPath(), dir.PromptSocketPath())
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stderr, "%s %v\n", addOnOffText, err)
 

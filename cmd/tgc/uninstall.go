@@ -159,7 +159,7 @@ func inventory(ctx context.Context, term terminal, home string, stateFound bool)
 		_, _ = fmt.Fprintf(term.stderr, "Cannot read the Claude Code settings: %v\n", err)
 	}
 
-	run, _ := attached.FindClaude()
+	run := attached.FindClaude()
 
 	addOn, addOnErr := attached.HasAddOn(ctx, run, home)
 	if addOnErr != nil {
@@ -320,7 +320,7 @@ func removeFromMac(ctx context.Context, term terminal, home string, dir store.Di
 		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the hooks of tgc: %v\n", err)
 	}
 
-	run, _ := attached.FindClaude()
+	run := attached.FindClaude()
 
 	err = attached.RemoveAddOn(ctx, run, home)
 	if err != nil {

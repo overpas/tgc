@@ -63,10 +63,12 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 	}, true
 }
 
-func (d *Driver) liveSessionID(ctx context.Context, key string) (string, bool) {
+func (d *Driver) runningSessionID(
+	ctx context.Context, match func(record) bool,
+) (string, bool) {
 	for _, pid := range owned.LiveRecordPIDs(d.home) {
 		found, ok := d.read(pid)
-		if ok && found.SessionID != "" && found.key() == key && running(found, pid, d.reading(ctx, pid)) {
+		if ok && found.SessionID != "" && match(found) && running(found, pid, d.reading(ctx, pid)) {
 			return found.SessionID, true
 		}
 	}
@@ -74,19 +76,14 @@ func (d *Driver) liveSessionID(ctx context.Context, key string) (string, bool) {
 	return "", false
 }
 
-func (d *Driver) sessionRunning(sessionID string) bool {
-	for _, pid := range owned.LiveRecordPIDs(d.home) {
-		found, ok := d.read(pid)
-		if !ok || found.SessionID != sessionID {
-			continue
-		}
+func (d *Driver) liveSessionID(ctx context.Context, key string) (string, bool) {
+	return d.runningSessionID(ctx, func(found record) bool { return found.key() == key })
+}
 
-		if running(found, pid, d.reading(context.Background(), pid)) {
-			return true
-		}
-	}
+func (d *Driver) sessionRunning(ctx context.Context, sessionID string) bool {
+	_, ok := d.runningSessionID(ctx, func(found record) bool { return found.SessionID == sessionID })
 
-	return false
+	return ok
 }
 
 func running(live record, pid int, read processRead) bool {
