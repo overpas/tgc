@@ -9,9 +9,9 @@ import (
 	"github.com/overpas/tgc/internal/session/owned"
 )
 
-type ClaudeCommand func(ctx context.Context, args ...string) ([]byte, error)
+type ClaudeRunner func(ctx context.Context, args ...string) ([]byte, error)
 
-func FindClaude() (ClaudeCommand, bool) {
+func FindClaude() (ClaudeRunner, bool) {
 	if owned.CheckClaude() != nil {
 		return nil, false
 	}

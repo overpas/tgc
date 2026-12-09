@@ -439,3 +439,34 @@ func TestServePromptsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T)
 		t.Fatalf("other key = %v, want a gone session", elsewhere)
 	}
 }
+
+func TestATakenPromptWhoseRequesterIsGoneFailsAfterANewRequestArrives(t *testing.T) {
+	t.Parallel()
+
+	queues := newPromptQueues(promptTiming{
+		pollWait: time.Millisecond, presence: longWait, takeWait: quickWait, enterLimit: longWait,
+	})
+	results := make(chan PromptResult, 1)
+
+	_, _ = queues.next(t.Context(), "a")
+
+	err := queues.offer("a", "x", func(result PromptResult) { results <- result })
+	taken, found := queues.next(t.Context(), "a")
+
+	select {
+	case <-results:
+		t.Fatal("the taken prompt failed before a new request arrived")
+	case <-time.After(3 * quickWait):
+	}
+
+	_, _ = queues.next(t.Context(), "a")
+
+	select {
+	case got := <-results:
+		if err != nil || !found || taken.text != "x" || got != PromptFailed {
+			t.Fatalf("offer = %v, found = %v, result = %v, want failed", err, found, got)
+		}
+	case <-time.After(resultWait):
+		t.Fatal("a taken prompt of a gone requester stayed taken")
+	}
+}

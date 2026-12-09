@@ -58,10 +58,14 @@ func (l *loop) send(target topicKey, text string) {
 }
 
 func (l *loop) sendReceipt(target topicKey, text string) *bot.Receipt {
-	receipt, err := l.sends.Send(bot.Outgoing{
+	return l.sendOutgoing(bot.Outgoing{
 		ChatID: target.chatID, ThreadID: target.threadID, Text: text,
 		Markdown: false, Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
 	})
+}
+
+func (l *loop) sendOutgoing(outgoing bot.Outgoing) *bot.Receipt {
+	receipt, err := l.sends.Send(outgoing)
 	if err != nil {
 		l.reportf("Cannot send a message: %v", err)
 

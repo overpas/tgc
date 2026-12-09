@@ -9,11 +9,11 @@ import (
 )
 
 const (
-	idLength        = 12
-	defaultPollWait = 20 * time.Second
-	defaultPresence = 15 * time.Second
-	defaultTakeWait = 30 * time.Second
-	defaultEnterMax = time.Hour
+	idLength          = 12
+	defaultPollWait   = 20 * time.Second
+	defaultPresence   = 15 * time.Second
+	defaultTakeWait   = 30 * time.Second
+	defaultEnterLimit = time.Hour
 )
 
 type RefusalError struct {
@@ -49,7 +49,7 @@ type promptTiming struct {
 func defaultTiming() promptTiming {
 	return promptTiming{
 		pollWait: defaultPollWait, presence: defaultPresence, takeWait: defaultTakeWait,
-		enterLimit: defaultEnterMax,
+		enterLimit: defaultEnterLimit,
 	}
 }
 
@@ -59,6 +59,7 @@ type offeredPrompt struct {
 	done       func(PromptResult)
 	timer      *time.Timer
 	generation int
+	stale      bool
 }
 
 func (p *offeredPrompt) disarm() {
@@ -72,17 +73,17 @@ func (p *offeredPrompt) disarm() {
 }
 
 type promptLane struct {
-	pending []*offeredPrompt
-	taken   map[string]*offeredPrompt
-	waiting int
-	poller  int
-	seen    time.Time
-	wake    chan struct{}
+	pending    []*offeredPrompt
+	taken      map[string]*offeredPrompt
+	waiting    int
+	requestSeq int
+	seen       time.Time
+	wake       chan struct{}
 }
 
 func newPromptLane() *promptLane {
 	return &promptLane{
-		pending: nil, taken: map[string]*offeredPrompt{}, waiting: 0, poller: 0, seen: time.Time{},
+		pending: nil, taken: map[string]*offeredPrompt{}, waiting: 0, requestSeq: 0, seen: time.Time{},
 		wake: make(chan struct{}),
 	}
 }
@@ -130,24 +131,39 @@ func (q *promptQueues) prune(now time.Time) {
 	}
 }
 
-func (q *promptQueues) armPending(sessionID string, current *promptLane) {
-	if len(current.taken) > 0 {
-		return
-	}
-
+func (q *promptQueues) retime(sessionID string, current *promptLane) {
 	for _, prompt := range current.pending {
-		q.armTake(sessionID, prompt)
+		switch {
+		case len(current.taken) > 0:
+			prompt.disarm()
+		case prompt.timer == nil:
+			q.armTake(sessionID, prompt)
+		}
+	}
+}
+
+func (q *promptQueues) staleTaken(sessionID string, current *promptLane) {
+	for _, prompt := range current.taken {
+		if prompt.stale {
+			continue
+		}
+
+		prompt.stale = true
+
+		q.armTimer(sessionID, prompt, q.timing.takeWait)
 	}
 }
 
 func (q *promptQueues) armTake(sessionID string, prompt *offeredPrompt) {
+	q.armTimer(sessionID, prompt, q.timing.takeWait)
+}
+
+func (q *promptQueues) armTimer(sessionID string, prompt *offeredPrompt, after time.Duration) {
 	prompt.disarm()
 
 	generation := prompt.generation
 
-	prompt.timer = time.AfterFunc(
-		q.timing.takeWait, func() { q.expire(sessionID, prompt, generation) },
-	)
+	prompt.timer = time.AfterFunc(after, func() { q.expire(sessionID, prompt, generation) })
 }
 
 func (q *promptQueues) offer(sessionID, text string, done func(PromptResult)) error {
@@ -160,14 +176,12 @@ func (q *promptQueues) offer(sessionID, text string, done func(PromptResult)) er
 	}
 
 	prompt := &offeredPrompt{
-		id: rand.Text()[:idLength], text: text, done: done, timer: nil, generation: 0,
+		id: rand.Text()[:idLength], text: text, done: done, timer: nil, generation: 0, stale: false,
 	}
 
 	current.pending = append(current.pending, prompt)
 
-	if len(current.taken) == 0 {
-		q.armTake(sessionID, prompt)
-	}
+	q.retime(sessionID, current)
 
 	current.signal()
 
@@ -191,7 +205,7 @@ func (q *promptQueues) expire(sessionID string, prompt *offeredPrompt, generatio
 
 			lost = true
 
-			q.armPending(sessionID, current)
+			q.retime(sessionID, current)
 		}
 	}
 
@@ -221,8 +235,10 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 
 	current := q.laneOf(sessionID)
 	current.waiting++
-	current.poller++
-	mine := current.poller
+	current.requestSeq++
+	mine := current.requestSeq
+
+	q.staleTaken(sessionID, current)
 
 	current.signal()
 
@@ -234,7 +250,7 @@ func (q *promptQueues) next(ctx context.Context, sessionID string) (*offeredProm
 	}()
 
 	for {
-		if current.poller != mine {
+		if current.requestSeq != mine {
 			return nil, false
 		}
 
@@ -266,17 +282,10 @@ func (q *promptQueues) take(sessionID string, current *promptLane) *offeredPromp
 	current.pending = current.pending[1:]
 	current.taken[prompt.id] = prompt
 
-	for _, waiting := range current.pending {
-		waiting.disarm()
-	}
-
 	prompt.disarm()
 
-	generation := prompt.generation
-
-	prompt.timer = time.AfterFunc(
-		q.timing.enterLimit, func() { q.expire(sessionID, prompt, generation) },
-	)
+	q.armTimer(sessionID, prompt, q.timing.enterLimit)
+	q.retime(sessionID, current)
 
 	return prompt
 }
@@ -297,7 +306,7 @@ func (q *promptQueues) report(sessionID, promptID string, entered bool) {
 
 		if prompt != nil {
 			prompt.disarm()
-			q.armPending(sessionID, current)
+			q.retime(sessionID, current)
 		}
 	}
 

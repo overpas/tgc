@@ -14,13 +14,14 @@ import (
 const (
 	deskCommandText     = "This command works only at the desk for this session."
 	deskNotReachedText  = "The message did not reach the session."
-	deskWaitsText       = "Waits: Claude finishes the current turn first."
+	deskQueuedText      = "Waits: Claude finishes the current turn first."
 	deskEndedAnswerText = "This session ended at the desk."
 )
 
 type handedText struct {
-	text    string
-	entered bool
+	text        string
+	entered     bool
+	forgetAfter int
 }
 
 func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, message bot.Message) {
@@ -48,15 +49,15 @@ func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int6
 	}
 
 	key := desk.key
-	waits := desk.turn != nil || desk.busy || desk.waiting || len(desk.handed) > 0
+	queued := desk.turn != nil || desk.busy || desk.waiting || len(desk.handed) > 0
 
-	desk.handed = append(desk.handed, handedText{text: text, entered: false})
+	desk.handed = append(desk.handed, handedText{text: text, entered: false, forgetAfter: 0})
 
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
 		l.post(func() { l.handedResult(key, text, result) })
 	})
 	if err != nil {
-		l.dropHanded(desk, text)
+		desk.dropHanded(text)
 
 		refusal, refused := errors.AsType[attached.RefusalError](err)
 		if refused {
@@ -68,19 +69,16 @@ func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int6
 		return
 	}
 
-	if waits {
-		l.reply(desk.topic, messageID, deskWaitsText)
+	if queued {
+		l.replySilently(desk.topic, messageID, deskQueuedText)
 	}
 }
 
-func (l *loop) reply(target topicKey, messageID int64, text string) {
-	_, err := l.sends.Send(bot.Outgoing{
+func (l *loop) replySilently(target topicKey, messageID int64, text string) {
+	l.sendOutgoing(bot.Outgoing{
 		ChatID: target.chatID, ThreadID: target.threadID, Text: text, Markdown: false,
 		Urgent: false, Silent: true, ReplyTo: messageID, Rows: nil,
 	})
-	if err != nil {
-		l.reportf("Cannot send a message: %v", err)
-	}
 }
 
 func (l *loop) handedResult(key, text string, result attached.PromptResult) {
@@ -90,42 +88,61 @@ func (l *loop) handedResult(key, text string, result attached.PromptResult) {
 	}
 
 	if result == attached.PromptEntered {
-		index := slices.IndexFunc(desk.handed, func(handed handedText) bool {
-			return handed.text == text && !handed.entered
-		})
-		if index >= 0 {
-			desk.handed[index].entered = true
-		}
+		desk.markEntered(text)
 
 		return
 	}
 
-	l.dropHanded(desk, text)
+	desk.dropHanded(text)
 	l.send(desk.topic, deskNotReachedText)
 }
 
-func (l *loop) dropHanded(desk *deskSession, text string) {
-	index := slices.IndexFunc(desk.handed, func(handed handedText) bool {
+func (d *deskSession) firstNotEntered(text string) int {
+	return slices.IndexFunc(d.handed, func(handed handedText) bool {
 		return handed.text == text && !handed.entered
 	})
+}
+
+func (d *deskSession) markEntered(text string) {
+	index := d.firstNotEntered(text)
 	if index >= 0 {
-		desk.handed = slices.Delete(desk.handed, index, index+1)
+		d.handed[index].entered = true
+		d.handed[index].forgetAfter = d.turns
+
+		if d.turn == nil && !d.busy {
+			d.handed[index].forgetAfter--
+		}
 	}
 }
 
-func (l *loop) takeHanded(desk *deskSession, text string) bool {
-	index := slices.IndexFunc(desk.handed, func(handed handedText) bool {
-		return handed.text == strings.TrimSpace(text)
+func (d *deskSession) dropHanded(text string) {
+	index := d.firstNotEntered(text)
+	if index >= 0 {
+		d.handed = slices.Delete(d.handed, index, index+1)
+	}
+}
+
+func (d *deskSession) takeHanded(text string, idle bool) bool {
+	text = strings.TrimSpace(text)
+
+	index := slices.IndexFunc(d.handed, func(handed handedText) bool {
+		return handed.text == text && handed.entered
 	})
+	if index < 0 && idle {
+		index = d.firstNotEntered(text)
+	}
+
 	if index < 0 {
 		return false
 	}
 
-	desk.handed = slices.Delete(desk.handed, index, index+1)
+	d.handed = slices.Delete(d.handed, index, index+1)
 
 	return true
 }
 
 func (d *deskSession) forgetEnteredHanded() {
-	d.handed = slices.DeleteFunc(d.handed, func(handed handedText) bool { return handed.entered })
+	d.handed = slices.DeleteFunc(d.handed, func(handed handedText) bool {
+		return handed.entered && d.turns > handed.forgetAfter
+	})
 }

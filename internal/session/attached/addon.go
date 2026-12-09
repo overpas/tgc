@@ -28,7 +28,7 @@ type listedPlugin struct {
 	Scope string `json:"scope"`
 }
 
-func listed[T any](ctx context.Context, run ClaudeCommand, args ...string) ([]T, error) {
+func claudeList[T any](ctx context.Context, run ClaudeRunner, args ...string) ([]T, error) {
 	out, err := run(ctx, args...)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func writeAddOn(folder, socketPath string) error {
 	return nil
 }
 
-func InstallAddOn(ctx context.Context, run ClaudeCommand, folder, socketPath string) error {
+func InstallAddOn(ctx context.Context, run ClaudeRunner, folder, socketPath string) error {
 	err := writeAddOn(folder, socketPath)
 	if err != nil {
 		return err
@@ -103,8 +103,8 @@ func InstallAddOn(ctx context.Context, run ClaudeCommand, folder, socketPath str
 	return err
 }
 
-func hasPlugin(ctx context.Context, run ClaudeCommand) (bool, error) {
-	plugins, err := listed[listedPlugin](ctx, run, "plugin", "list", "--json")
+func hasPlugin(ctx context.Context, run ClaudeRunner) (bool, error) {
+	plugins, err := claudeList[listedPlugin](ctx, run, "plugin", "list", "--json")
 	if err != nil {
 		return false, err
 	}
@@ -114,8 +114,8 @@ func hasPlugin(ctx context.Context, run ClaudeCommand) (bool, error) {
 	}), nil
 }
 
-func ownMarketplace(ctx context.Context, run ClaudeCommand) (marketplaceEntry, bool, error) {
-	markets, err := listed[marketplaceEntry](ctx, run, "plugin", "marketplace", "list", "--json")
+func ownMarketplace(ctx context.Context, run ClaudeRunner) (marketplaceEntry, bool, error) {
+	markets, err := claudeList[marketplaceEntry](ctx, run, "plugin", "marketplace", "list", "--json")
 	if err != nil {
 		return marketplaceEntry{Name: "", Path: ""}, false, err
 	}
@@ -140,7 +140,7 @@ func HasAddOnCache(home string) bool {
 	return err == nil
 }
 
-func HasAddOn(ctx context.Context, run ClaudeCommand) (bool, error) {
+func HasAddOn(ctx context.Context, run ClaudeRunner) (bool, error) {
 	plugin, err := hasPlugin(ctx, run)
 	if err != nil {
 		return false, err
@@ -151,7 +151,7 @@ func HasAddOn(ctx context.Context, run ClaudeCommand) (bool, error) {
 	return plugin || market, err
 }
 
-func RemoveAddOn(ctx context.Context, run ClaudeCommand) error {
+func RemoveAddOn(ctx context.Context, run ClaudeRunner) error {
 	plugin, failure := hasPlugin(ctx, run)
 
 	if plugin {

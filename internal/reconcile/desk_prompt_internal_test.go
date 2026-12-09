@@ -321,7 +321,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 	})
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == deskWaitsText {
+		if call.text() == deskQueuedText {
 			t.Fatalf("note = %+v, want none for an idle session", call)
 		}
 	}
@@ -438,7 +438,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 			var note *telegramCall
 
 			for _, call := range fake.all(methodSendMessage) {
-				if call.text() == deskWaitsText {
+				if call.text() == deskQueuedText {
 					note = &call
 				}
 			}
@@ -856,5 +856,47 @@ func TestDeskMessageToAnEndedSessionGetsTheEndedAnswer(t *testing.T) {
 
 	if len(port.taken()) != 0 {
 		t.Fatalf("offers = %+v, want none for an ended session", port.taken())
+	}
+}
+
+func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testing.T) {
+	t.Parallel()
+
+	desk := newTestDesk()
+
+	desk.openTurn()
+
+	desk.handed = []handedText{{text: phoneText, entered: false, forgetAfter: 0}}
+
+	desk.markEntered(phoneText)
+	desk.forgetEnteredHanded()
+
+	if !desk.takeHanded(phoneText, true) {
+		t.Fatal("the stop of the earlier turn dropped the entered text of the next prompt")
+	}
+}
+
+func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testing.T) {
+	t.Parallel()
+
+	desk := newTestDesk()
+
+	desk.handed = []handedText{{text: phoneText, entered: false, forgetAfter: 0}}
+
+	if desk.takeHanded(phoneText, false) {
+		t.Fatal("a desk prompt took a phone message that had not entered yet")
+	}
+
+	desk.markEntered(phoneText)
+
+	if !desk.takeHanded(phoneText, false) {
+		t.Fatal("the entered phone message was not taken by its prompt")
+	}
+}
+
+func newTestDesk() *deskSession {
+	return &deskSession{
+		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, requestedName: "", waiting: false,
+		busy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 }

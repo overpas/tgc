@@ -19,15 +19,36 @@ export const register: Register = (on) => {
 
     running = true
 
-    const loopKey = 'tgc-loop-' + (await $.session.id())
-
-    await $.store.set(loopKey, generation)
+    const claimed = new Set<string>()
 
     const current = async () => {
       try {
-        return (await $.store.get(loopKey)) === generation
+        const key = 'tgc-loop-' + (await $.session.id())
+        const held = await $.store.get(key)
+
+        if (held === undefined) {
+          await $.store.set(key, generation)
+        } else if (held !== generation) {
+          return false
+        }
+
+        claimed.add(key)
+
+        return true
       } catch {
         return false
+      }
+    }
+
+    const release = async () => {
+      for (const key of claimed) {
+        try {
+          if ((await $.store.get(key)) === generation) {
+            await $.store.delete(key)
+          }
+        } catch {
+          continue
+        }
       }
     }
 
@@ -66,7 +87,13 @@ export const register: Register = (on) => {
       }
     }
 
-    void serve()
+    const firstKey = 'tgc-loop-' + (await $.session.id())
+
+    await $.store.set(firstKey, generation)
+
+    claimed.add(firstKey)
+
+    void serve().finally(release)
 
     return result
   })
