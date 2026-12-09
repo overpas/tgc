@@ -90,7 +90,7 @@ func installHooks(home string) error {
 func installAddOn(ctx context.Context, term terminal, dir store.Dir) bool {
 	err := attached.InstallAddOn(ctx, attached.FindClaude(), dir.AddOnPath(), dir.PromptSocketPath())
 	if err != nil {
-		_, _ = fmt.Fprintf(term.stderr, "%s %v\n", addOnOffText, err)
+		_, _ = fmt.Fprintf(term.stderr, "%s Reason: %v.\n", addOnOffText, err)
 
 		return false
 	}

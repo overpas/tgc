@@ -19,7 +19,7 @@ export const register: Register = (on) => {
 
     running = true
 
-    const owner = { plugin: 'tgc', key: 'loop' } as const
+    const loopKey = { plugin: 'tgc', key: 'loop' } as const
 
     const ask = (route: string, body: object, timeoutMs: number) =>
       $.http.fetch(origin + route, {
@@ -35,12 +35,12 @@ export const register: Register = (on) => {
       while (true) {
         try {
           if (!claimed) {
-            await $.state.set(owner, generation)
+            await $.state.set(loopKey, generation)
 
             claimed = true
           }
 
-          const held = await $.state.get(owner)
+          const held = await $.state.get(loopKey)
 
           if (held.value !== undefined && held.value !== generation) {
             return

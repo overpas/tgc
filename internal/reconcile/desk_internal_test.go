@@ -905,7 +905,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 
 	if commandAnswers != 4 || notReachedAnswers != 1 || len(fake.all("closeForumTopic")) != 0 {
 		t.Fatalf(
-			"command answers = %d, no add-on answers = %d, closes = %d, want 4, 1 and no close",
+			"command answers = %d, not-reached answers = %d, closes = %d, want 4, 1 and no close",
 			commandAnswers, notReachedAnswers, len(fake.all("closeForumTopic")),
 		)
 	}

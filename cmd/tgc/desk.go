@@ -90,7 +90,7 @@ func openPrompts(
 ) *attached.PromptServer {
 	prompts, err := driver.ServePrompts(ctx, path)
 	if err != nil {
-		_, _ = fmt.Fprintf(term.stdout, "%s %v\n", addOnOffText, err)
+		_, _ = fmt.Fprintf(term.stdout, "%s Reason: %v.\n", addOnOffText, err)
 
 		return nil
 	}

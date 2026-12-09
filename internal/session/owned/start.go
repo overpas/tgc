@@ -54,8 +54,8 @@ func launch(ctx context.Context, folder string, resume bool, sessionID string) (
 		return nil, err
 	}
 
-	cmd := exec.CommandContext(
-		context.WithoutCancel(ctx), program, "-p",
+	cmd := ClaudeCommand(
+		context.WithoutCancel(ctx), "-p",
 		"--input-format", "stream-json",
 		"--output-format", "stream-json",
 		"--verbose",
