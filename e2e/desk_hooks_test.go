@@ -19,6 +19,9 @@ const (
 		`"command":"/usr/bin/other-tool stop"}]}]}}`
 	deskOffLine = "Desk sessions are off. Run tgc setup to turn them on."
 	settingsRel = ".claude/settings.json"
+
+	approvalsReloadLine = "Sessions that are open now show permission buttons in Telegram " +
+		"after a new start of the session."
 )
 
 func TestDeskHooksSetupAddsOneHookForEachEventAndKeepsTheHooksOfOtherTools(t *testing.T) {
@@ -56,7 +59,7 @@ func TestDeskHooksSetupAddsOneHookForEachEventAndKeepsTheHooksOfOtherTools(t *te
 		setup.Stdin = strings.NewReader("hunter2\n")
 
 		output, setupErr := setup.CombinedOutput()
-		if setupErr != nil {
+		if setupErr != nil || !strings.Contains(string(output), approvalsReloadLine) {
 			t.Fatalf("setup failed: %v\n%s", setupErr, output)
 		}
 	}
