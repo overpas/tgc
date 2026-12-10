@@ -16,8 +16,7 @@ The owner is the only user, as in [feature 1](../session-topic/business-spec.md)
 - Turn it on:
   1. The owner runs `tgc setup` one time after the update. Setup changes the hooks of tgc in the
      Claude Code settings.
-  2. Setup says that the sessions that are open now show the buttons after a new start of the
-     session.
+  2. The sessions that are open then show the buttons from their next request, with no new start.
 - An answer from the phone:
   1. Claude, in a desk session, asks to do an action. The desk shows its dialog.
   2. The topic of the session shows the request with the buttons "Allow" and "Refuse", and the
@@ -35,8 +34,9 @@ Turn it on:
 1. `tgc setup` changes the hooks of tgc in the Claude Code settings so that a permission request
    of a desk session can wait for an answer from tgc, also on a Mac where tgc was set up before.
    The hooks of other tools stay, and a second setup adds no second copy (feature 7, criterion 1).
-2. At its end, setup says: "Sessions that are open now show permission buttons in Telegram after a
-   new start of the session."
+2. A desk session that is open when setup ends shows the buttons from its next permission request,
+   with no new start, and setup says nothing about a new start for them. Why: Claude Code reads
+   changed hooks of its settings in a running session (manual check, 2026-12-10).
 3. When tgc starts and the settings have the hooks of feature 7 but not the hooks of this feature,
    it says "Desk approvals are off. Run tgc setup to turn them on." `tgc status` says the same.
    Desk sessions then show as in features 7 and 8, with "Waits for you at the desk" and no
@@ -172,6 +172,4 @@ has no screen of its own, only messages in Telegram.
   stopped." below it.
 - Progress message while a request waits: "Waits for you". After the answer: "Working".
 - Tap on a closed request: the notice "This request is no longer open."
-- Setup: "Sessions that are open now show permission buttons in Telegram after a new start of the
-  session."
 - Start and status without the new hooks: "Desk approvals are off. Run tgc setup to turn them on."

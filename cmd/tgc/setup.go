@@ -19,8 +19,6 @@ const (
 	addOnOffText    = "Prompts from Telegram are off."
 	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
 		"/reload-plugins at the desk or a new start of the session."
-	approvalsReloadText = "Sessions that are open now show permission buttons in Telegram " +
-		"after a new start of the session."
 )
 
 const errTerminalSetup notice = "tgc runs in a terminal. Stop it with Ctrl+C first, " +
@@ -139,11 +137,6 @@ func finishSetup(term terminal, dir store.Dir, addOn bool) error {
 			"Start it again with: tgc start\n",
 		state.BotUserName,
 	)
-	if err != nil {
-		return fmt.Errorf("write the result: %w", err)
-	}
-
-	_, err = fmt.Fprintln(term.stdout, approvalsReloadText)
 	if err != nil {
 		return fmt.Errorf("write the result: %w", err)
 	}

@@ -94,8 +94,8 @@ whether a request that ended before its message left the send queue still shows.
 
 ## Consequences
 
-- The owner must run `tgc setup` again, and sessions that are open then show buttons only after a
-  new start.
+- The owner must run `tgc setup` again. Sessions that are open then show buttons with no new start,
+  because Claude Code reads changed hooks in a running session (manual check, 2026-12-10).
 - Each tool call of a desk session starts one more hook process.
 - In the desktop app, tgc learns of a refusal at the desk only when Claude continues; until then
   the buttons stay, and a tap on them changes nothing at the desk.
