@@ -705,7 +705,7 @@ func (l *loop) recoverDesks(ctx context.Context) {
 
 func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
 	found := l.record(live.id)
-	if found == nil {
+	if found == nil || l.deskKeyTaken(live.id, event.Key) {
 		return
 	}
 
@@ -715,4 +715,8 @@ func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
 
 	desk := l.followAtDesk(found, event)
 	desk.seenName = cleanTopicName(event.Name)
+}
+
+func (l *loop) deskKeyTaken(liveID, key string) bool {
+	return key != liveID && (l.desks.sessions[key] != nil || l.record(key) != nil)
 }

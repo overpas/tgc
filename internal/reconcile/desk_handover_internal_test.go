@@ -654,3 +654,88 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		t.Fatalf("results = %v, want no rename at the hand-over, after %q", got, renamed.name())
 	}
 }
+
+func TestHandOverIsRefusedWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *testing.T) {
+	t.Parallel()
+
+	const sessionID = "tgc-to-desk-taken"
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: []store.Session{
+				{
+					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+					Desk: false, ConversationID: "",
+				},
+				{
+					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
+					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
+					Desk: true, ConversationID: "",
+				},
+			},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.desks.sessions[hostKey] = newDeskSession(*current.record(hostKey))
+
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}
+
+	t.Cleanup(session.Stop)
+
+	topic := topicKey{chatID: deskChat, threadID: deskThread}
+
+	current.adopt(topic, session, true)
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
+		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
+		Name: otherTopicName, ProcessID: 4242, Text: "",
+		Step: attached.Step{Tool: toolBash, Detail: testDetail},
+	})
+
+	if current.live[topic] == nil {
+		t.Fatal("the session of tgc was handed over although the key belongs to another desk session")
+	}
+
+	if got := current.record(sessionID); got == nil || got.Desk {
+		t.Fatalf("record of the session of tgc = %+v, want it unchanged", got)
+	}
+
+	followed := current.record(hostKey)
+	if followed == nil || followed.ThreadID != deskThread+1 || followed.ConversationID != sessionID {
+		t.Fatalf("record of the followed desk session = %+v, want it in its own topic", followed)
+	}
+}

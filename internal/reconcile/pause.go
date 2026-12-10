@@ -17,7 +17,6 @@ const (
 	tgcStoppedText  = "Not answered: tgc stopped."
 	crashedProgress = "Stopped: tgc ended unexpectedly."
 	staysPausedText = " The session stays paused."
-	staysEndedText  = " The session stays ended."
 )
 
 type pendingPause struct {
@@ -36,10 +35,7 @@ func newPauseTracker() pauseTracker {
 }
 
 func (l *loop) pauseSession(live *liveSession) {
-	delete(l.live, live.key)
-
-	l.closeRequests(live, tgcStoppedText)
-	l.endProgress(live, bot.ProgressStopped)
+	l.releaseLive(live, tgcStoppedText)
 
 	receipt := l.sendReceipt(live.key, pausedText+droppedText(live.dropped+len(live.queue)))
 

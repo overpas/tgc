@@ -11,6 +11,7 @@ const (
 	endedCommandText   = "This session ended. Write a message here to continue it."
 	noConversationText = "This session cannot continue from Telegram. Open it at the desk."
 	runsInTgcText      = "This session now runs in tgc. To continue at the desk, open it there again."
+	staysEndedText     = " The session stays ended."
 )
 
 func (l *loop) handleEndedMessage(
@@ -51,23 +52,24 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 
 	live := l.adopt(topic, resumed.session, prompted)
 
-	l.reopenRecord(ended, conversationID)
-	l.markRunning(conversationID, resumed.session.ProcessID())
-
 	if ended.Desk {
+		l.takeFromDesk(ended.ID, conversationID)
+		l.markRunning(conversationID, resumed.session.ProcessID())
 		l.send(topic, runsInTgcText)
+	} else {
+		l.markRunning(ended.ID, resumed.session.ProcessID())
 	}
 
 	l.prompt(live, text)
 }
 
-func (l *loop) reopenRecord(ended store.Session, conversationID string) {
-	found := l.record(ended.ID)
-	if found == nil || !ended.Desk {
+func (l *loop) takeFromDesk(deskID, conversationID string) {
+	found := l.record(deskID)
+	if found == nil {
 		return
 	}
 
-	l.desks.clearRetry(ended.ID)
+	l.desks.clearRetry(deskID)
 
 	found.ID = conversationID
 	found.Desk = false
