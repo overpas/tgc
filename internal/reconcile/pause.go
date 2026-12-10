@@ -126,30 +126,8 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 }
 
 func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
-	_, statErr := os.Stat(paused.Folder)
-	if statErr != nil {
-		l.send(
-			topicKey{chatID: paused.ChatID, threadID: paused.ThreadID},
-			"Cannot continue this session. "+folderGoneText(paused.Folder)+
-				" The session stays paused.",
-		)
-
-		return
-	}
-
-	if owned.OpenElsewhere(l.options.Home, paused.ID) {
-		l.send(topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, deskText)
-
-		return
-	}
-
-	resumed, err := owned.Continue(ctx, paused.Folder, paused.ID, paused.Prompted)
-	if err != nil {
-		l.send(
-			topicKey{chatID: paused.ChatID, threadID: paused.ThreadID},
-			"Cannot continue this session: "+err.Error()+". The session stays paused.",
-		)
-
+	resumed := l.openContinued(ctx, paused, paused.ID, paused.Prompted)
+	if resumed == nil {
 		return
 	}
 
@@ -160,4 +138,37 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text s
 
 	l.markRunning(paused.ID, resumed.ProcessID())
 	l.prompt(live, text)
+}
+
+func (l *loop) openContinued(
+	ctx context.Context, found store.Session, conversationID string, resume bool,
+) *owned.Session {
+	topic := topicKey{chatID: found.ChatID, threadID: found.ThreadID}
+	stays := string(found.Status)
+
+	_, statErr := os.Stat(found.Folder)
+	if statErr != nil {
+		l.send(
+			topic,
+			"Cannot continue this session. "+folderGoneText(found.Folder)+
+				" The session stays "+stays+".",
+		)
+
+		return nil
+	}
+
+	if owned.OpenElsewhere(l.options.Home, conversationID) {
+		l.send(topic, deskText)
+
+		return nil
+	}
+
+	resumed, err := owned.Continue(ctx, found.Folder, conversationID, resume)
+	if err != nil {
+		l.send(topic, "Cannot continue this session: "+err.Error()+". The session stays "+stays+".")
+
+		return nil
+	}
+
+	return resumed
 }

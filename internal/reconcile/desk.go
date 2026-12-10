@@ -16,13 +16,16 @@ import (
 )
 
 const (
-	deskEndNoticeText  = "The session ended at the desk."
-	deskFollowedText   = "Followed from now. The earlier work is at the desk."
-	deskPromptLabel    = "You at the desk"
-	deskPostWait       = 2 * time.Second
-	unconfirmedWait    = time.Minute
-	endedGrace         = 15 * time.Second
-	deskTopicRetryWait = time.Minute
+	deskEndNoticeText      = "The session ended at the desk."
+	writeToContinueText    = " Write here to continue it from Telegram."
+	continuesAtDeskText    = "This session continues at the desk."
+	continuesAtDeskOutcome = "Not answered: the session continues at the desk."
+	deskFollowedText       = "Followed from now. The earlier work is at the desk."
+	deskPromptLabel        = "You at the desk"
+	deskPostWait           = 2 * time.Second
+	unconfirmedWait        = time.Minute
+	endedGrace             = 15 * time.Second
+	deskTopicRetryWait     = time.Minute
 )
 
 type postedKey struct {
@@ -122,14 +125,14 @@ func (l *loop) takeUnconfirmed(message bot.Message) bool {
 	return taken
 }
 
-func (l *loop) ownsKey(event attached.Event) bool {
+func (l *loop) liveOf(event attached.Event) *liveSession {
 	for _, live := range l.live {
 		if live.id == event.Key || live.id == event.SessionID {
-			return true
+			return live
 		}
 	}
 
-	return false
+	return nil
 }
 
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
@@ -139,8 +142,11 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
-	if l.ownsKey(event) {
-		return false
+	if event.Kind != attached.EventEnd {
+		live := l.liveOf(event)
+		if live != nil {
+			l.handOverToDesk(live, event)
+		}
 	}
 
 	queued, starting := l.desks.starts[event.Key]
@@ -177,6 +183,11 @@ func (l *loop) listDesks(ctx context.Context) {
 }
 
 func (l *loop) handleListed(ctx context.Context, event attached.Event) {
+	live := l.liveOf(event)
+	if live != nil {
+		l.handOverToDesk(live, event)
+	}
+
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
 		if desk.turn == nil {
@@ -187,7 +198,7 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 	}
 
 	_, starting := l.desks.starts[event.Key]
-	if starting || l.ownsKey(event) || !l.desks.listed(event.Key) ||
+	if starting || !l.desks.listed(event.Key) ||
 		time.Now().Before(l.desks.retryAt[event.Key]) {
 		return
 	}
@@ -202,6 +213,7 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 
 func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event attached.Event) {
 	l.followProcess(desk, event.ProcessID)
+	l.followConversation(desk, event.SessionID)
 	l.renameDesk(desk, desk.nameAfter(event))
 
 	switch event.Kind {
@@ -253,6 +265,17 @@ func (l *loop) followProcess(desk *deskSession, processID int) {
 	}
 
 	found.ProcessID = processID
+
+	l.saveState()
+}
+
+func (l *loop) followConversation(desk *deskSession, sessionID string) {
+	found := l.record(desk.key)
+	if sessionID == "" || found == nil || found.ConversationID == sessionID {
+		return
+	}
+
+	found.ConversationID = sessionID
 
 	l.saveState()
 }
@@ -424,7 +447,8 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true,
+		Desk:           true,
+		ConversationID: event.SessionID,
 	})
 	l.saveState()
 
@@ -448,6 +472,7 @@ func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSessi
 
 	found.ID = event.Key
 	found.Desk = true
+	found.ConversationID = event.SessionID
 	found.EndedAt = time.Time{}
 
 	applyStatus(found, store.StatusOpen, event.ProcessID)
@@ -622,7 +647,10 @@ func (l *loop) endDesk(desk *deskSession) {
 
 	found := l.record(desk.key)
 	if found != nil {
-		l.send(desk.topic, deskEndNoticeText+deletionSentence(*found, l.options.Settings))
+		l.send(
+			desk.topic,
+			deskEndNoticeText+deletionSentence(*found, l.options.Settings)+writeToContinueText,
+		)
 	}
 
 	l.closeTopic(desk.topic.chatID, desk.topic.threadID)
@@ -667,4 +695,31 @@ func (l *loop) recoverDesks(ctx context.Context) {
 			l.endDesk(desk)
 		}
 	}
+}
+
+func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
+	found := l.record(live.id)
+	if found == nil {
+		return
+	}
+
+	live.closing = true
+	live.session.Stop()
+
+	delete(l.live, live.key)
+
+	l.closeRequests(live, continuesAtDeskOutcome)
+	l.endProgress(live, bot.ProgressStopped)
+	l.send(live.key, continuesAtDeskText)
+
+	found.ID = event.Key
+	found.Desk = true
+	found.ConversationID = event.SessionID
+
+	applyStatus(found, store.StatusOpen, event.ProcessID)
+	l.saveState()
+
+	desk := newDeskSession(*found)
+	desk.busy = event.Busy
+	l.desks.sessions[event.Key] = desk
 }

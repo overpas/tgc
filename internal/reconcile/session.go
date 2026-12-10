@@ -34,6 +34,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
 		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
 		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
+		ConversationID: "",
 	})
 	l.saveState()
 

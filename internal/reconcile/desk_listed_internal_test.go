@@ -459,12 +459,14 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 					TopicName: oldTopicName, Status: store.StatusEnded, StartedAt: time.Time{},
 					EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 					Prompted: true, Desk: true,
+					ConversationID: "",
 				},
 				{
 					ID: listedKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: "Just ended", Status: store.StatusEnded, StartedAt: time.Time{},
 					EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-					Desk: true,
+					Desk:           true,
+					ConversationID: "",
 				},
 			},
 		},
@@ -571,17 +573,6 @@ func TestListedDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *
 		running.Wait()
 	})
 
-	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
-		key: topicKey{chatID: deskChat, threadID: 9}, id: listedKey, changed: time.Time{},
-		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil,
-		turns: 0, dropped: 0,
-	}
-
-	current.handleListed(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
-		Kind: attached.EventListed, Key: listedKey, SessionID: "s2", Folder: deskFolder,
-		Name: "Own", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-	})
 	listed := attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
@@ -843,6 +834,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
+				ConversationID: "",
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
@@ -907,6 +899,7 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
 				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 				Prompted: true, Desk: true,
+				ConversationID: "",
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
@@ -986,6 +979,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
 				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 				Prompted: true, Desk: true,
+				ConversationID: "",
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",

@@ -295,8 +295,9 @@ func TestSessionThatEndsByItselfClosesItsTopic(t *testing.T) {
 	})
 	bot.WaitCall(t, "closeForumTopic", func(call fakeCall) bool { return call.Thread() == 501 })
 
-	bot.Say(group, 501, ownerID, "hello again")
+	bot.Say(group, 501, ownerID, "/stop")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.Contains(call.Text(), "ended") && call.Thread() == 501
+		return call.Text() == "This session ended. Write a message here to continue it." &&
+			call.Thread() == 501
 	})
 }

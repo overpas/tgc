@@ -861,7 +861,9 @@ func TestDeskMessageToAnEndedSessionGetsTheEndedAnswer(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == found.ThreadID && call.text() == deskEndedAnswerText
+		return call.thread() == found.ThreadID && call.text() ==
+			"Cannot continue this session. The folder "+deskFolder+
+				" no longer exists. The session stays ended."
 	})
 
 	if len(port.taken()) != 0 {
