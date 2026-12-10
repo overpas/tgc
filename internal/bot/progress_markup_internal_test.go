@@ -79,6 +79,12 @@ func TestProgressTextShowsTheTurnInEachState(t *testing.T) {
 				"<blockquote>Need a permission</blockquote>\n<code>Bash go test</code>",
 		},
 		{
+			"waits for you shows the steps", ProgressWaitsForYou,
+			[]Step{{Tool: toolBash, Detail: "go test"}},
+			"", 5 * time.Second,
+			"<b>Waits for you · 1 step · 0:05</b>\n<code>Bash go test</code>",
+		},
+		{
 			"not followed folds all steps", ProgressNotFollowed,
 			[]Step{{Tool: toolRead, Detail: fileA}},
 			"", 20 * time.Second,
