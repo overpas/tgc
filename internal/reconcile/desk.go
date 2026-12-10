@@ -16,16 +16,14 @@ import (
 )
 
 const (
-	deskEndNoticeText      = "The session ended at the desk."
-	writeToContinueText    = " Write here to continue it from Telegram."
-	continuesAtDeskText    = "This session continues at the desk."
-	continuesAtDeskOutcome = "Not answered: the session continues at the desk."
-	deskFollowedText       = "Followed from now. The earlier work is at the desk."
-	deskPromptLabel        = "You at the desk"
-	deskPostWait           = 2 * time.Second
-	unconfirmedWait        = time.Minute
-	endedGrace             = 15 * time.Second
-	deskTopicRetryWait     = time.Minute
+	deskEndNoticeText   = "The session ended at the desk."
+	writeToContinueText = " Write here to continue it from Telegram."
+	deskFollowedText    = "Followed from now. The earlier work is at the desk."
+	deskPromptLabel     = "You at the desk"
+	deskPostWait        = 2 * time.Second
+	unconfirmedWait     = time.Minute
+	endedGrace          = 15 * time.Second
+	deskTopicRetryWait  = time.Minute
 )
 
 type postedKey struct {
@@ -129,46 +127,6 @@ func (l *loop) takeUnconfirmed(message bot.Message) bool {
 	return taken
 }
 
-func (l *loop) liveOf(event attached.Event) *liveSession {
-	for _, live := range l.live {
-		if live.id == event.Key || live.id == event.SessionID {
-			return live
-		}
-	}
-
-	return nil
-}
-
-func (l *loop) ownProcess(event attached.Event) bool {
-	if event.ProcessID == 0 {
-		return false
-	}
-
-	for _, live := range l.live {
-		if live.session != nil && live.session.ProcessID() == event.ProcessID {
-			return true
-		}
-
-		found := l.record(live.id)
-		if found != nil && found.ProcessID == event.ProcessID {
-			return true
-		}
-	}
-
-	return false
-}
-
-func (l *loop) takeOverLive(event attached.Event) {
-	if event.Kind == attached.EventEnd {
-		return
-	}
-
-	live := l.liveOf(event)
-	if live != nil {
-		l.handOverToDesk(live, event)
-	}
-}
-
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 	if !l.routeDeskEvent(ctx, event) {
 		l.releaseUnseen(event)
@@ -176,11 +134,9 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
-	if l.ownProcess(event) {
+	if l.fromOwnProcess(event) {
 		return false
 	}
-
-	l.takeOverLive(event)
 
 	queued, starting := l.desks.starts[event.Key]
 	if starting {
@@ -216,11 +172,9 @@ func (l *loop) listDesks(ctx context.Context) {
 }
 
 func (l *loop) handleListed(ctx context.Context, event attached.Event) {
-	if l.ownProcess(event) {
+	if l.fromOwnProcess(event) {
 		return
 	}
-
-	l.takeOverLive(event)
 
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
@@ -494,10 +448,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 
 func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSession {
 	if found.Status != store.StatusOpen || !found.Desk {
-		err := l.sends.ReopenTopic(found.ChatID, found.ThreadID)
-		if err != nil {
-			l.reportf("Cannot reopen the topic: %v", err)
-		}
+		l.reopenTopic(found.ChatID, found.ThreadID)
 	}
 
 	return l.followAtDesk(found, event)
@@ -728,22 +679,4 @@ func (l *loop) recoverDesks(ctx context.Context) {
 			l.endDesk(desk)
 		}
 	}
-}
-
-func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
-	found := l.record(live.id)
-	if found == nil || l.deskKeyTaken(live.id, event.Key) {
-		return
-	}
-
-	l.stopProcess(live)
-	l.releaseLive(live, continuesAtDeskOutcome)
-	l.send(live.key, continuesAtDeskText+droppedText(live.dropped+len(live.queue)))
-
-	desk := l.followAtDesk(found, event)
-	desk.seenName = cleanTopicName(event.Name)
-}
-
-func (l *loop) deskKeyTaken(liveID, key string) bool {
-	return key != liveID && (l.desks.sessions[key] != nil || l.record(key) != nil)
 }

@@ -38,26 +38,23 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 		conversationID, prompted = ended.ConversationID, true
 	}
 
-	resumed := l.openContinued(ctx, ended, conversationID, prompted, staysEndedText)
-	if resumed.session == nil {
+	live := l.openContinued(ctx, ended, conversationID, prompted, staysEndedText)
+	if live == nil {
 		return
 	}
 
 	topic := topicKey{chatID: ended.ChatID, threadID: ended.ThreadID}
 
-	err := l.sends.ReopenTopic(topic.chatID, topic.threadID)
-	if err != nil {
-		l.reportf("Cannot reopen the topic: %v", err)
-	}
-
-	live := l.adopt(topic, resumed.session, prompted)
+	l.reopenTopic(topic.chatID, topic.threadID)
 
 	if ended.Desk {
 		l.takeFromDesk(ended.ID, conversationID)
-		l.markRunning(conversationID, resumed.session.ProcessID())
+	}
+
+	l.markRunning(conversationID, live.session.ProcessID())
+
+	if ended.Desk {
 		l.send(topic, runsInTgcText)
-	} else {
-		l.markRunning(ended.ID, resumed.session.ProcessID())
 	}
 
 	l.prompt(live, text)

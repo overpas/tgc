@@ -23,6 +23,7 @@ const (
 	testDetail     = "go test"
 	ownName        = "Own"
 	fromDeskText   = "from the desk"
+	markerText     = "marker"
 )
 
 func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
@@ -852,11 +853,16 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				return
 			}
 
+			current.send(topic, markerText)
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.text() == markerText
+			})
+
 			found := current.record(sessionID)
 			got := []any{
 				current.live[topic] != nil, session.stops, len(current.desks.sessions),
 				len(current.desks.starts), current.record(hostKey) == nil,
-				found.Desk, found.ProcessID, len(fake.all(methodSendMessage)),
+				found.Desk, found.ProcessID, len(fake.all(methodSendMessage)) - 1,
 				len(fake.all(methodCreateTopic)),
 			}
 
@@ -875,5 +881,101 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *testing.T) {
+	t.Parallel()
+
+	const (
+		sessionID = "tgc-stopped"
+		stoppedID = 5555
+	)
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: []store.Session{
+				{
+					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+					EndedAt: time.Time{}, ProcessID: stoppedID, ProgressMessageID: 0,
+					Prompted: true, Desk: false, ConversationID: "",
+				},
+				{
+					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
+					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
+					Desk: true, ConversationID: "",
+				},
+			},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.desks.sessions[hostKey] = newDeskSession(*current.record(hostKey))
+
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: sessionID, pid: stoppedID, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}
+
+	topic := topicKey{chatID: deskChat, threadID: deskThread}
+
+	live := current.adopt(topic, session, true)
+
+	current.closeSession(live, "closed")
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
+		Kind: attached.EventEnd, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
+		Name: otherTopicName, ProcessID: stoppedID, Text: "",
+		Step: attached.Step{Tool: "", Detail: ""},
+	})
+
+	followed := current.record(hostKey)
+	if followed == nil || followed.Status != store.StatusOpen {
+		t.Fatalf("record of the followed desk session = %+v, want it open", followed)
+	}
+
+	if current.desks.sessions[hostKey] == nil {
+		t.Fatal("the followed desk session was ended by the late end event of the process of tgc")
+	}
+
+	current.send(topicKey{chatID: deskChat, threadID: deskThread + 1}, markerText)
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == markerText
+	})
+
+	for _, call := range fake.all(methodSendMessage) {
+		thread, _ := call.params["message_thread_id"].(float64)
+		if thread == float64(deskThread+1) && call.text() != markerText {
+			t.Fatalf("the topic of the followed desk session got a message: %v", call.text())
+		}
 	}
 }

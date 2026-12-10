@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"os"
 	"slices"
 
 	"github.com/overpas/tgc/internal/bot"
@@ -125,41 +124,10 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 
 func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
 	resumed := l.openContinued(ctx, paused, paused.ID, paused.Prompted, staysPausedText)
-	if resumed.session == nil {
+	if resumed == nil {
 		return
 	}
 
-	live := l.adopt(
-		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, resumed.session,
-		paused.Prompted,
-	)
-
 	l.markRunning(paused.ID, resumed.session.ProcessID())
-	l.prompt(live, text)
-}
-
-func (l *loop) openContinued(
-	ctx context.Context, found store.Session, conversationID string, prompted bool, stays string,
-) continued {
-	topic := topicKey{chatID: found.ChatID, threadID: found.ThreadID}
-
-	_, statErr := os.Stat(found.Folder)
-	if statErr != nil {
-		l.send(topic, "Cannot continue this session. "+folderGoneText(found.Folder)+stays)
-
-		return continued{session: nil, err: nil}
-	}
-
-	if owned.OpenElsewhere(l.options.Home, conversationID) {
-		l.send(topic, deskText)
-
-		return continued{session: nil, err: nil}
-	}
-
-	resumed := l.startContinued(ctx, found.Folder, conversationID, prompted)
-	if resumed.err != nil {
-		l.send(topic, "Cannot continue this session: "+resumed.err.Error()+"."+stays)
-	}
-
-	return resumed
+	l.prompt(resumed, text)
 }

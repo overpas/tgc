@@ -13,6 +13,7 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/attached"
+	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -1119,9 +1120,14 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 		running.Wait()
 	})
 
+	own := &fakeSession{
+		mutex: sync.Mutex{}, id: deskKey, pid: 4242, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}
+
 	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
 		key: topicKey{chatID: deskChat, threadID: 9}, id: deskKey, changed: time.Time{},
-		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil,
+		session: own, named: false, busy: false, closing: false, queue: nil, turn: nil,
 		turns: 0, dropped: 0,
 	}
 

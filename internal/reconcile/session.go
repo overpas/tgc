@@ -348,6 +348,11 @@ func (l *loop) closeSession(live *liveSession, reason string) {
 func (l *loop) stopProcess(live *liveSession) {
 	live.closing = true
 
+	processID := live.session.ProcessID()
+	if processID != 0 {
+		l.stopped[processID] = time.Now().Add(stoppedProcessWait)
+	}
+
 	live.session.Stop()
 }
 
@@ -466,6 +471,13 @@ func (l *loop) closeTopic(chatID, threadID int64) {
 	err := l.sends.CloseTopic(chatID, threadID)
 	if err != nil {
 		l.reportf("Cannot close the topic: %v", err)
+	}
+}
+
+func (l *loop) reopenTopic(chatID, threadID int64) {
+	err := l.sends.ReopenTopic(chatID, threadID)
+	if err != nil {
+		l.reportf("Cannot reopen the topic: %v", err)
 	}
 }
 

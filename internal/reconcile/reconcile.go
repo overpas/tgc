@@ -96,6 +96,7 @@ type loop struct {
 	calls          chan func()
 	deletions      deletionTracker
 	pauses         pauseTracker
+	stopped        map[int]time.Time
 	quit           chan struct{}
 	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
 	forwarders     sync.WaitGroup
@@ -127,6 +128,7 @@ func newLoop(options Options) *loop {
 		calls:          make(chan func(), inboxSize),
 		deletions:      newDeletionTracker(),
 		pauses:         newPauseTracker(),
+		stopped:        map[int]time.Time{},
 		quit:           make(chan struct{}),
 		startContinued: continueOwned,
 		forwarders:     sync.WaitGroup{},
