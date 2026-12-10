@@ -23,6 +23,7 @@ var (
 	errNoBotToken    = errors.New("BotFather gave no token")
 	errNotFound      = errors.New("not found in the account")
 	errBotKept       = errors.New("BotFather did not delete the bot")
+	errCommunityKept = errors.New("telegram still has the Community after its deletion")
 )
 
 type Group struct {

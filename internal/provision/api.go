@@ -91,6 +91,17 @@ func (c clientAPI) JoinedCommunities(ctx context.Context) ([]tg.ChatClass, error
 	return nil, nil
 }
 
+func (c clientAPI) FullChannel(
+	ctx context.Context, channel tg.InputChannelClass,
+) (*tg.MessagesChatFull, error) {
+	full, err := c.client.ChannelsGetFullChannel(ctx, channel)
+	if err != nil {
+		return nil, fmt.Errorf("channels.getFullChannel: %w", err)
+	}
+
+	return full, nil
+}
+
 func (c clientAPI) TogglePeerLink(
 	ctx context.Context, request *tg.CommunitiesTogglePeerLinkRequest,
 ) error {

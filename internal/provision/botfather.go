@@ -194,7 +194,10 @@ func (a *telegramAccount) DeleteBot(ctx context.Context, userName string, commun
 		return err
 	}
 
-	a.unlink(ctx, communityID, BotPeer(userName))
+	err = a.unlink(ctx, communityID, BotPeer(userName))
+	if err != nil {
+		return err
+	}
 
 	father, err := a.father(ctx)
 	if err != nil {
