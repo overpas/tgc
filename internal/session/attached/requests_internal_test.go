@@ -98,7 +98,13 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 
 			go func() { reply, _ := Ask(ctx, path, wrapped); replies <- reply }()
 
-			asked := nextEvent(ctx, t, events)
+			var asked Event
+
+			select {
+			case asked = <-events:
+			case <-ctx.Done():
+				t.Fatal("the request gave no event in time")
+			}
 
 			early := false
 
@@ -172,7 +178,14 @@ func TestAskRequestEndsWithNoDecisionWhenTheServerCloses(t *testing.T) {
 
 	go func() { reply, _ := Ask(ctx, path, wrapped); replies <- reply }()
 
-	asked := nextEvent(ctx, t, events)
+	var asked Event
+
+	select {
+	case asked = <-events:
+	case <-ctx.Done():
+		t.Fatal("the request gave no event in time")
+	}
+
 	closeErr := server.Close()
 	reply := <-replies
 	again := driver.Release(asked.RequestID)
@@ -228,11 +241,23 @@ func TestAskRequestEndsWithAGoneEventWhenTheHookGoesAway(t *testing.T) {
 
 	go func() { reply, _ := Ask(hookCtx, path, wrapped); replies <- reply }()
 
-	asked := nextEvent(ctx, t, events)
+	var asked Event
+
+	select {
+	case asked = <-events:
+	case <-ctx.Done():
+		t.Fatal("the request gave no event in time")
+	}
 
 	hookGone()
 
-	ended := nextEvent(ctx, t, events)
+	var ended Event
+
+	select {
+	case ended = <-events:
+	case <-ctx.Done():
+		t.Fatal("the request gave no event in time")
+	}
 
 	answerErr := driver.Allow(asked.RequestID)
 
@@ -282,8 +307,22 @@ func TestAskRequestEndsWithNoDecisionAndAnExpiredEventAtTheTimeLimitOfTgc(t *tes
 	defer cancel()
 
 	reply, _ := Ask(ctx, path, wrapped)
-	asked := nextEvent(ctx, t, events)
-	ended := nextEvent(ctx, t, events)
+
+	var asked Event
+
+	select {
+	case asked = <-events:
+	case <-ctx.Done():
+		t.Fatal("the request gave no event in time")
+	}
+
+	var ended Event
+
+	select {
+	case ended = <-events:
+	case <-ctx.Done():
+		t.Fatal("the request gave no event in time")
+	}
 
 	if reply != nil || asked.Kind != EventRequest || ended.Kind != EventRequestExpired ||
 		ended.RequestID != asked.RequestID {
@@ -320,6 +359,16 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 		{
 			name: "request with no tool", record: deskRecord, command: anyCommand, raw: "",
 			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app"}`,
+		},
+		{
+			name: "question with options", record: deskRecord, command: anyCommand, raw: "",
+			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
+				`"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`,
+		},
+		{
+			name: "plan approval", record: deskRecord, command: anyCommand, raw: "",
+			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
+				`"tool_name":"ExitPlanMode","tool_input":{"plan":"Do it"}}`,
 		},
 	}
 
@@ -379,19 +428,4 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 			}
 		})
 	}
-}
-
-func nextEvent(ctx context.Context, t *testing.T, events <-chan Event) Event {
-	t.Helper()
-
-	select {
-	case event := <-events:
-		return event
-	case <-ctx.Done():
-		t.Fatal("the request gave no event in time")
-	}
-
-	var none Event
-
-	return none
 }

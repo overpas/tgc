@@ -231,7 +231,8 @@ func serve(
 		DeskAlive:    link.alive,
 		DeskSessions: link.sessions,
 		DeskHandOver: link.handOver,
-		DeskAnswer:   link.answer,
+		DeskAllow:    link.allow,
+		DeskRefuse:   link.refuse,
 		DeskRelease:  link.release,
 	})
 	if err != nil {

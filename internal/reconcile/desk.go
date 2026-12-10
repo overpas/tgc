@@ -310,6 +310,23 @@ func (l *loop) probeThenStart(ctx context.Context, found *store.Session, event a
 	}
 }
 
+func isPrompt(event attached.Event) bool {
+	return event.Kind == attached.EventPrompt
+}
+
+func (l *loop) skipToFirstPrompt(events []attached.Event) []attached.Event {
+	index := slices.IndexFunc(events, isPrompt)
+	if index < 0 {
+		index = len(events)
+	}
+
+	for _, skipped := range events[:index] {
+		l.releaseUnseen(skipped)
+	}
+
+	return events[index:]
+}
+
 func (l *loop) takeStart(key string) []attached.Event {
 	queued := l.desks.starts[key]
 

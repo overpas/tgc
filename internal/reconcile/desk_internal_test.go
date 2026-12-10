@@ -64,7 +64,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -196,7 +196,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -297,7 +297,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -394,7 +394,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -476,7 +476,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -569,7 +569,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -659,7 +659,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -724,7 +724,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -838,7 +838,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -949,7 +949,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		DeskAlive:    func(context.Context, int, string) bool { return alive },
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1029,7 +1029,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1118,7 +1118,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1191,7 +1191,7 @@ func TestDeskEventOfALiveSessionOfTgcIsDropped(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1254,7 +1254,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1359,7 +1359,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		DeskAlive: func(_ context.Context, pid int, _ string) bool { return pid == livePID },
 	})
 
@@ -1441,7 +1441,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1528,7 +1528,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1637,7 +1637,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1724,7 +1724,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1809,7 +1809,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()

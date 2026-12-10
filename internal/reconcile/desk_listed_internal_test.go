@@ -51,7 +51,7 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -160,7 +160,7 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -260,7 +260,7 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -366,7 +366,7 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -472,7 +472,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -555,7 +555,7 @@ func TestListedDeskSessionIsSkippedForALiveSessionOfTgcAndForAForgottenTopic(t *
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -676,7 +676,7 @@ func TestListedDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgc
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: func(context.Context) []attached.Event { return listed },
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -777,7 +777,7 @@ func TestListedDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testi
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: func(context.Context) []attached.Event { return listed },
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -847,7 +847,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskHandOver: nil,
-		DeskAnswer: nil, DeskRelease: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		DeskSessions: func(context.Context) []attached.Event {
 			return []attached.Event{{
 				Busy: true, PlaceholderName: "", RequestID: "", InputKey: "",
@@ -913,7 +913,7 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -992,7 +992,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1096,7 +1096,7 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()

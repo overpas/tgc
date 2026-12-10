@@ -130,35 +130,55 @@ func TestDeskApprovalsOffWithTheHooksOfDeskSessionsOnlyGiveANoticeAndChangeNothi
 
 	_, hookSocketErr := root.Stat(hookSocketPath)
 
-	runHook := func(payload string) {
-		send := new(exec.Cmd)
-		send.Path = binDir + "/tgc"
-		send.Args = []string{send.Path, hookVerb}
-		send.Env = tgc.Env
-		send.Stdin = strings.NewReader(payload)
+	promptHook := new(exec.Cmd)
+	promptHook.Path = binDir + "/tgc"
+	promptHook.Args = []string{promptHook.Path, hookVerb}
+	promptHook.Env = tgc.Env
+	promptHook.Stdin = strings.NewReader(
+		`{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"` +
+			project + `","prompt":"` + deskPromptText + `"}`)
 
-		hookErr := send.Run()
-		if hookErr != nil {
-			t.Fatalf("hook failed: %v", hookErr)
-		}
+	promptErr := promptHook.Run()
+	if promptErr != nil {
+		t.Fatalf("prompt hook failed: %v", promptErr)
 	}
 
-	runHook(`{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"` + project +
-		`","prompt":"` + deskPromptText + `"}`)
 	bot.WaitCall(t, "createForumTopic", func(call fakeCall) bool {
 		name, _ := call.Params["name"].(string)
 
 		return name == deskTopicName
 	})
 
-	runHook(`{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"` + project +
-		`","tool_name":"Bash","tool_input":{"command":"go test"}}`)
+	stepHook := new(exec.Cmd)
+	stepHook.Path = binDir + "/tgc"
+	stepHook.Args = []string{stepHook.Path, hookVerb}
+	stepHook.Env = tgc.Env
+	stepHook.Stdin = strings.NewReader(
+		`{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"` +
+			project + `","tool_name":"Bash","tool_input":{"command":"go test"}}`)
+
+	stepErr := stepHook.Run()
+	if stepErr != nil {
+		t.Fatalf("step hook failed: %v", stepErr)
+	}
+
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
-	runHook(`{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"` + project +
-		`","tool_name":"Bash","tool_input":{"command":"go test"}}`)
+	askHook := new(exec.Cmd)
+	askHook.Path = binDir + "/tgc"
+	askHook.Args = []string{askHook.Path, hookVerb}
+	askHook.Env = tgc.Env
+	askHook.Stdin = strings.NewReader(
+		`{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"` +
+			project + `","tool_name":"Bash","tool_input":{"command":"go test"}}`)
+
+	askErr := askHook.Run()
+	if askErr != nil {
+		t.Fatalf("ask hook failed: %v", askErr)
+	}
+
 	bot.WaitCall(t, methodEdit, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Waits for you at the desk")
 	})

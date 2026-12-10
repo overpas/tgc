@@ -14,6 +14,7 @@ const (
 	deskEventBuffer  = 64
 	deskOffText      = "Desk sessions are off. Run tgc setup to turn them on."
 	approvalsOffText = "Desk approvals are off. Run tgc setup to turn them on."
+	requestsOffText  = "Prompts and approvals from Telegram are off."
 )
 
 type deskLink struct {
@@ -21,7 +22,8 @@ type deskLink struct {
 	alive    func(ctx context.Context, pid int, key string) bool
 	sessions func(ctx context.Context) []attached.Event
 	handOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
-	answer   func(id string, allow bool, reason string) error
+	allow    func(id string) error
+	refuse   func(id, reason string) error
 	release  func(id string) error
 	stop     func()
 }
@@ -41,8 +43,9 @@ func approvalsOn(home string) bool {
 func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	driver := attached.New(prepared.home)
 	link := deskLink{
-		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, answer: nil, release: nil,
-		stop: func() {},
+		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, allow: nil, refuse: nil,
+		release: nil,
+		stop:    func() {},
 	}
 
 	if !deskOn(prepared.home) {
@@ -64,11 +67,12 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	)
 	if requests != nil {
 		link.handOver = driver.Offer
-		link.answer = answerRequest(driver)
+		link.allow = driver.Allow
+		link.refuse = driver.Refuse
 		link.release = driver.Release
 	}
 
-	if requests == nil || !approvalsOn(prepared.home) {
+	if requests != nil && !approvalsOn(prepared.home) {
 		_, _ = fmt.Fprintln(term.stdout, approvalsOffText)
 	}
 
@@ -121,23 +125,13 @@ func emitTo(events chan<- attached.Event, stopped <-chan struct{}) func(attached
 	}
 }
 
-func answerRequest(driver *attached.Driver) func(id string, allow bool, reason string) error {
-	return func(id string, allow bool, reason string) error {
-		if allow {
-			return driver.Allow(id)
-		}
-
-		return driver.Refuse(id, reason)
-	}
-}
-
 func openRequests(
 	ctx context.Context, term terminal, driver *attached.Driver, path string,
 	emit func(attached.Event),
 ) *attached.RequestServer {
 	requests, err := driver.ServeRequests(ctx, path, emit)
 	if err != nil {
-		_, _ = fmt.Fprintf(term.stdout, "%s Reason: %v.\n", addOnOffText, err)
+		_, _ = fmt.Fprintf(term.stdout, "%s Reason: %v.\n", requestsOffText, err)
 
 		return nil
 	}

@@ -41,7 +41,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	}
 	current := newLoop(options)
 
@@ -99,7 +99,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -172,7 +172,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()

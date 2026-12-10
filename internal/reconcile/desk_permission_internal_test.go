@@ -2,10 +2,10 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +15,8 @@ import (
 	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
+
+var errNoTopic = errors.New("no topic")
 
 const (
 	requestFirst  = "r1"
@@ -77,8 +79,13 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil,
-				DeskAnswer: func(id string, allow bool, reason string) error {
-					answered = append(answered, id+":"+strconv.FormatBool(allow)+":"+reason)
+				DeskAllow: func(id string) error {
+					answered = append(answered, id+":true:")
+
+					return nil
+				},
+				DeskRefuse: func(id, reason string) error {
+					answered = append(answered, id+":false:"+reason)
 
 					return nil
 				},
@@ -232,8 +239,13 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer: func(id string, allow bool, reason string) error {
-			answered = append(answered, id+":"+strconv.FormatBool(allow)+":"+reason)
+		DeskAllow: func(id string) error {
+			answered = append(answered, id+":true:")
+
+			return nil
+		},
+		DeskRefuse: func(id, reason string) error {
+			answered = append(answered, id+":false:"+reason)
 
 			return nil
 		},
@@ -313,7 +325,23 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 		return strings.Contains(call.text(), "Waits for you · 0 steps")
 	})
 
-	waitForAsked(t, fake, 2)
+	deadline := time.After(waitForFinish)
+
+	for sent := 0; sent < 2; {
+		sent = 0
+
+		for _, call := range fake.all(methodSendMessage) {
+			if call.text() == askedText {
+				sent++
+			}
+		}
+
+		select {
+		case <-deadline:
+			t.Fatal("fewer than 2 permission requests were sent")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
 
 	if desk.turn == nil || !desk.waiting || len(current.desks.requests) != 2 {
 		t.Fatalf("turn = %v, waiting = %v, requests = %d", desk.turn, desk.waiting,
@@ -358,8 +386,13 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer: func(id string, allow bool, reason string) error {
-			answered = append(answered, id+":"+strconv.FormatBool(allow)+":"+reason)
+		DeskAllow: func(id string) error {
+			answered = append(answered, id+":true:")
+
+			return nil
+		},
+		DeskRefuse: func(id, reason string) error {
+			answered = append(answered, id+":false:"+reason)
 
 			return nil
 		},
@@ -433,8 +466,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 		event       attached.Event
 		wantNote    string
 		wantRelease bool
-		wantWorking bool
-		wantAtDesk  bool
+		wantShown   string
 	}{
 		{
 			name: "request gone", event: attached.Event{
@@ -442,7 +474,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Kind: attached.EventRequestGone, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			},
-			wantNote: answeredAtDeskText, wantRelease: false, wantWorking: true, wantAtDesk: false,
+			wantNote: answeredAtDeskText, wantRelease: false, wantShown: workingAgain,
 		},
 		{
 			name: "request expired", event: attached.Event{
@@ -450,7 +482,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Kind: attached.EventRequestExpired, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			},
-			wantNote: notAnsweredInTimeText, wantRelease: false, wantWorking: false, wantAtDesk: true,
+			wantNote: notAnsweredInTimeText, wantRelease: false, wantShown: "Waits for you at the desk",
 		},
 		{
 			name: "finished tool with the same input", event: attached.Event{
@@ -459,7 +491,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step: attached.Step{Tool: toolBash, Detail: requestText},
 			},
-			wantNote: answeredAtDeskText, wantRelease: true, wantWorking: true, wantAtDesk: false,
+			wantNote: answeredAtDeskText, wantRelease: true, wantShown: workingAgain,
 		},
 		{
 			name: "answer of the turn", event: attached.Event{
@@ -467,7 +499,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
 			},
-			wantNote: answeredAtDeskText, wantRelease: true, wantWorking: false, wantAtDesk: false,
+			wantNote: answeredAtDeskText, wantRelease: true, wantShown: "",
 		},
 		{
 			name: "next prompt", event: attached.Event{
@@ -475,7 +507,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "next", Step: attached.Step{Tool: "", Detail: ""},
 			},
-			wantNote: answeredAtDeskText, wantRelease: true, wantWorking: false, wantAtDesk: false,
+			wantNote: answeredAtDeskText, wantRelease: true, wantShown: "",
 		},
 		{
 			name: "end of the session", event: attached.Event{
@@ -483,7 +515,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			},
-			wantNote: sessionEndedOutcome, wantRelease: true, wantWorking: false, wantAtDesk: false,
+			wantNote: sessionEndedOutcome, wantRelease: true, wantShown: "",
 		},
 	}
 
@@ -519,8 +551,13 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil,
-				DeskAnswer: func(id string, allow bool, reason string) error {
-					answered = append(answered, id+":"+strconv.FormatBool(allow)+":"+reason)
+				DeskAllow: func(id string) error {
+					answered = append(answered, id)
+
+					return nil
+				},
+				DeskRefuse: func(id, _ string) error {
+					answered = append(answered, id)
 
 					return nil
 				},
@@ -601,15 +638,9 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 					strings.HasSuffix(call.text(), test.wantNote)
 			})
 
-			if test.wantWorking {
+			if test.wantShown != "" {
 				fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
-					return strings.Contains(call.text(), workingAgain)
-				})
-			}
-
-			if test.wantAtDesk {
-				fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
-					return strings.Contains(call.text(), "Waits for you at the desk")
+					return strings.Contains(call.text(), test.wantShown)
 				})
 			}
 
@@ -658,8 +689,13 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAnswer: func(id string, allow bool, reason string) error {
-			answered = append(answered, id+":"+strconv.FormatBool(allow)+":"+reason)
+		DeskAllow: func(id string) error {
+			answered = append(answered, id+":true:")
+
+			return nil
+		},
+		DeskRefuse: func(id, reason string) error {
+			answered = append(answered, id+":false:"+reason)
 
 			return nil
 		},
@@ -788,8 +824,13 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil,
-				DeskAnswer: func(id string, allow bool, reason string) error {
-					answered = append(answered, id+":"+strconv.FormatBool(allow)+":"+reason)
+				DeskAllow: func(id string) error {
+					answered = append(answered, id+":true:")
+
+					return nil
+				},
+				DeskRefuse: func(id, reason string) error {
+					answered = append(answered, id+":false:"+reason)
 
 					return nil
 				},
@@ -868,26 +909,220 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 	}
 }
 
-func waitForAsked(t *testing.T, fake *fakeTelegram, count int) {
-	t.Helper()
+func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *testing.T) {
+	t.Parallel()
 
-	deadline := time.Now().Add(waitForFinish)
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
 
-	for time.Now().Before(deadline) {
-		var asked []telegramCall
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+
+	var (
+		answered []string
+		released []string
+	)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil,
+		DeskAllow: func(id string) error {
+			answered = append(answered, id+":true:")
+
+			return nil
+		},
+		DeskRefuse: func(id, reason string) error {
+			answered = append(answered, id+":false:"+reason)
+
+			return nil
+		},
+		DeskRelease: func(id string) error {
+			released = append(released, id)
+
+			return nil
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: requestFirst, InputKey: inputBash,
+		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: requestText,
+		Step: attached.Step{Tool: toolBash, Detail: requestText},
+	})
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: requestSecond, InputKey: inputOther,
+		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: requestText,
+		Step: attached.Step{Tool: toolBash, Detail: requestText},
+	})
+
+	deadline := time.After(waitForFinish)
+
+	for sent := 0; sent < 2; {
+		sent = 0
 
 		for _, call := range fake.all(methodSendMessage) {
 			if call.text() == askedText {
-				asked = append(asked, call)
+				sent++
 			}
 		}
 
-		if len(asked) >= count {
-			return
+		select {
+		case <-deadline:
+			t.Fatal("fewer than 2 permission requests were sent")
+		case <-time.After(10 * time.Millisecond):
 		}
-
-		time.Sleep(10 * time.Millisecond)
 	}
 
-	t.Fatalf("fewer than %d permission requests were sent", count)
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: inputOther,
+		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: requestText,
+		Step: attached.Step{Tool: toolBash, Detail: requestText},
+	})
+
+	open := current.requestsOf(deskKey)
+
+	stayed := len(open) == 1 && open[0].requestID == requestFirst
+
+	if !stayed || !slices.Equal(released, []string{requestSecond}) || len(answered) != 0 {
+		t.Fatalf("open = %d, released = %v, answered = %v", len(open), released, answered)
+	}
+}
+
+func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+
+	var (
+		answered []string
+		released []string
+	)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+			Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil,
+		DeskAllow: func(id string) error {
+			answered = append(answered, id+":true:")
+
+			return nil
+		},
+		DeskRefuse: func(id, reason string) error {
+			answered = append(answered, id+":false:"+reason)
+
+			return nil
+		},
+		DeskRelease: func(id string) error {
+			released = append(released, id)
+
+			return nil
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
+		key: topicKey{chatID: deskChat, threadID: 9}, id: deskKey, changed: time.Time{},
+		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil,
+		turns: 0, dropped: 0,
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "owned", InputKey: inputBash,
+		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: requestText,
+		Step: attached.Step{Tool: toolBash, Detail: requestText},
+	})
+
+	current.deskTopicFailed(
+		t.Context(),
+		attached.Event{
+			Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
+			Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+			Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		},
+		[]attached.Event{{
+			Busy: false, PlaceholderName: "", RequestID: "queued", InputKey: inputBash,
+			Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+			Name: deskName, ProcessID: 4242, Text: requestText,
+			Step: attached.Step{Tool: toolBash, Detail: requestText},
+		}},
+		errNoTopic,
+	)
+
+	if !slices.Equal(released, []string{"owned", "queued"}) || len(answered) != 0 {
+		t.Fatalf("released = %v, answered = %v", released, answered)
+	}
 }

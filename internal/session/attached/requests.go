@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	askRoute       = "POST /ask"
 	askPath        = "/ask"
+	askRoute       = "POST " + askPath
 	askHost        = "http://tgc"
 	askMargin      = time.Minute
 	askLimit       = askTimeout*time.Second - askMargin
@@ -157,7 +157,7 @@ func (d *Driver) requestEvent(ctx context.Context, data []byte) (Event, bool) {
 	}
 
 	tool := payload.Key("tool_name").Text()
-	if tool == "" {
+	if tool == "" || staysAtDesk(tool) {
 		return dropped()
 	}
 
@@ -169,7 +169,8 @@ func (d *Driver) requestEvent(ctx context.Context, data []byte) (Event, bool) {
 	input := payload.Key("tool_input")
 
 	base.Kind = EventRequest
-	base.Step, base.InputKey = toolStep(payload.Key("cwd").Text(), payload)
+	base.Step = toolStep(payload.Key("cwd").Text(), payload)
+	base.InputKey = inputKey(payload)
 	base.Text = owned.Summarize(input, input.Key("description").Text())
 
 	return base, true

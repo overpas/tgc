@@ -44,7 +44,8 @@ type Options struct {
 	DeskAlive    func(ctx context.Context, pid int, key string) bool
 	DeskSessions func(ctx context.Context) []attached.Event
 	DeskHandOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
-	DeskAnswer   func(id string, allow bool, reason string) error
+	DeskAllow    func(id string) error
+	DeskRefuse   func(id, reason string) error
 	DeskRelease  func(id string) error
 }
 

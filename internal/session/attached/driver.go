@@ -169,19 +169,20 @@ func (d *Driver) translate(
 		return base, strings.TrimSpace(base.Text) != ""
 	case hookToolUse:
 		tool := payload.Key("tool_name").Text()
-		if tool == "AskUserQuestion" || tool == "ExitPlanMode" {
+		if staysAtDesk(tool) {
 			base.Kind = EventWaiting
 
 			return base, true
 		}
 
 		base.Kind = EventStep
-		base.Step, _ = toolStep(cwd, payload)
+		base.Step = toolStep(cwd, payload)
 
 		return base, tool != ""
 	case hookToolFinished:
 		base.Kind = EventFinished
-		base.Step, base.InputKey = toolStep(cwd, payload)
+		base.Step = toolStep(cwd, payload)
+		base.InputKey = inputKey(payload)
 
 		return base, base.Step.Tool != ""
 	case hookPermission:
@@ -212,19 +213,26 @@ func (d *Driver) translate(
 	return dropped()
 }
 
-func toolStep(cwd string, payload wire.Node) (Step, string) {
-	input := payload.Key("tool_input")
+func staysAtDesk(tool string) bool {
+	return tool == "AskUserQuestion" || tool == "ExitPlanMode"
+}
 
-	step := Step{Tool: payload.Key("tool_name").Text(), Detail: owned.StepDetail(cwd, input)}
+func toolStep(cwd string, payload wire.Node) Step {
+	return Step{
+		Tool:   payload.Key("tool_name").Text(),
+		Detail: owned.StepDetail(cwd, payload.Key("tool_input")),
+	}
+}
 
-	data, err := json.Marshal(input.Raw())
+func inputKey(payload wire.Node) string {
+	data, err := json.Marshal(payload.Key("tool_input").Raw())
 	if err != nil {
-		return step, ""
+		return ""
 	}
 
 	sum := sha256.Sum256(data)
 
-	return step, step.Tool + ":" + hex.EncodeToString(sum[:])
+	return payload.Key("tool_name").Text() + ":" + hex.EncodeToString(sum[:])
 }
 
 func (d *Driver) assemble(payload wire.Node, base Event) (Event, bool) {

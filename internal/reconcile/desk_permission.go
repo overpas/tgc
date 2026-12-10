@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"time"
@@ -14,6 +15,8 @@ const (
 	answeredAtDeskText    = "Answered at the desk."
 	notAnsweredInTimeText = "Not answered here in time. Answer at the desk."
 )
+
+var errNoDeskAnswer = errors.New("no answer call is wired")
 
 type deskRequest struct {
 	key       string
@@ -37,23 +40,6 @@ func (l *loop) releaseUnseen(event attached.Event) {
 	if event.Kind == attached.EventRequest {
 		l.releaseRequest(event.RequestID)
 	}
-}
-
-func isPrompt(event attached.Event) bool {
-	return event.Kind == attached.EventPrompt
-}
-
-func (l *loop) skipToFirstPrompt(events []attached.Event) []attached.Event {
-	index := slices.IndexFunc(events, isPrompt)
-	if index < 0 {
-		index = len(events)
-	}
-
-	for _, skipped := range events[:index] {
-		l.releaseUnseen(skipped)
-	}
-
-	return events[index:]
 }
 
 func (l *loop) requestsOf(deskKey string) []*deskRequest {
@@ -121,13 +107,15 @@ func (l *loop) tapDeskRequest(
 ) {
 	verdict, reason := verdictOf(allow)
 
-	if l.options.DeskAnswer == nil {
-		l.answer(ctx, callback.ID, noLongerOpenText)
+	err := errNoDeskAnswer
 
-		return
+	switch {
+	case allow && l.options.DeskAllow != nil:
+		err = l.options.DeskAllow(request.requestID)
+	case !allow && l.options.DeskRefuse != nil:
+		err = l.options.DeskRefuse(request.requestID, reason)
 	}
 
-	err := l.options.DeskAnswer(request.requestID, allow, reason)
 	if err != nil {
 		l.answer(ctx, callback.ID, noLongerOpenText)
 
@@ -136,7 +124,7 @@ func (l *loop) tapDeskRequest(
 
 	l.answer(ctx, callback.ID, verdict)
 	l.closeDeskRequest(request, verdict, false)
-	l.resumeWorking(request.deskKey)
+	l.settleDeskWait(request.deskKey, false)
 }
 
 func (l *loop) closeDeskRequest(request *deskRequest, outcome string, release bool) {
@@ -149,25 +137,13 @@ func (l *loop) closeDeskRequest(request *deskRequest, outcome string, release bo
 	}
 }
 
-func (l *loop) resumeWorking(deskKey string) {
+func (l *loop) settleDeskWait(deskKey string, waitsAtDesk bool) {
 	desk := l.desks.sessions[deskKey]
 	if desk == nil || l.hasOpenRequests(desk) {
 		return
 	}
 
-	desk.waiting = false
-	desk.changed = time.Now()
-
-	l.showDeskProgress(desk)
-}
-
-func (l *loop) keepWaitingAtDesk(deskKey string) {
-	desk := l.desks.sessions[deskKey]
-	if desk == nil || l.hasOpenRequests(desk) {
-		return
-	}
-
-	desk.waiting = true
+	desk.waiting = waitsAtDesk
 	desk.changed = time.Now()
 
 	l.showDeskProgress(desk)
@@ -193,11 +169,7 @@ func (l *loop) deskRequestEnded(requestID, outcome string, stillWaiting bool) {
 
 		l.closeDeskRequest(request, outcome, false)
 
-		if stillWaiting {
-			l.keepWaitingAtDesk(request.deskKey)
-		} else {
-			l.resumeWorking(request.deskKey)
-		}
+		l.settleDeskWait(request.deskKey, stillWaiting)
 
 		return
 	}
@@ -207,7 +179,7 @@ func (l *loop) deskFinished(desk *deskSession, inputKey string) {
 	for _, request := range l.requestsOf(desk.key) {
 		if inputKey != "" && request.inputKey == inputKey {
 			l.closeDeskRequest(request, answeredAtDeskText, true)
-			l.resumeWorking(desk.key)
+			l.settleDeskWait(desk.key, false)
 
 			return
 		}

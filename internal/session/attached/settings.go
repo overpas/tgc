@@ -20,6 +20,7 @@ const (
 	hookProgram  = "tgc"
 	hookTimeout  = 10
 	askWord      = "ask"
+	askSuffix    = " " + hookVerb + " " + askWord
 	askTimeout   = 86400
 	newFileMode  = 0o600
 	dirMode      = 0o700
@@ -48,14 +49,14 @@ func askCommandFor(program string) string {
 }
 
 func isAskCommand(command string) bool {
-	return strings.HasSuffix(strings.TrimSpace(command), " "+hookVerb+" "+askWord) &&
+	return strings.HasSuffix(strings.TrimSpace(command), askSuffix) &&
 		isOwnCommand(command)
 }
 
 func isOwnCommand(command string) bool {
 	trimmed := strings.TrimSpace(command)
 
-	rest, found := strings.CutSuffix(trimmed, " "+hookVerb+" "+askWord)
+	rest, found := strings.CutSuffix(trimmed, askSuffix)
 	if !found {
 		rest, found = strings.CutSuffix(trimmed, " "+hookVerb)
 	}
