@@ -119,9 +119,13 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 		return dropped()
 	}
 
-	event, accepted := d.translate(name, payload, payload.Key("cwd").Text(), found, base)
+	event, accepted := d.translate(name, payload, found, base)
 	if !accepted {
 		return dropped()
+	}
+
+	if !d.conversationIn(event.WorkFolder, event.SessionID) {
+		event.WorkFolder = ""
 	}
 
 	return event, true
@@ -152,14 +156,15 @@ func (d *Driver) deskEvent(
 	}
 
 	return Event{
-		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
-		ProcessID: link.pid, Text: "", Step: Step{Tool: "", Detail: ""}, Busy: false,
-		PlaceholderName: "", RequestID: "", WorkFolder: cwd, InputKey: "",
+		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder,
+		WorkFolder: cwd, Name: found.title(), ProcessID: link.pid, Text: "",
+		Step: Step{Tool: "", Detail: ""}, Busy: false,
+		PlaceholderName: "", RequestID: "", InputKey: "",
 	}, found, true
 }
 
 func (d *Driver) translate(
-	name string, payload wire.Node, cwd string, found record, base Event,
+	name string, payload wire.Node, found record, base Event,
 ) (Event, bool) {
 	switch name {
 	case hookPrompt:
@@ -176,7 +181,7 @@ func (d *Driver) translate(
 		}
 
 		base.Kind = EventStep
-		base.Step = toolStep(cwd, payload)
+		base.Step = toolStep(base.WorkFolder, payload)
 
 		return base, tool != ""
 	case hookToolFinished:

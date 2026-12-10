@@ -30,6 +30,7 @@ func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, messa
 
 	switch {
 	case desk == nil:
+		l.send(topic, notRunningText)
 	case text == "":
 		l.send(topic, onlyTextText)
 	case strings.HasPrefix(text, "/"):

@@ -94,7 +94,7 @@ func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
 	l.send(live.key, continuesAtDeskText+droppedText(live.dropped+len(live.queue)))
 
 	if l.deskKeyTaken(live.id, event.Key) {
-		l.endRecorded(live.key.chatID, live.key.threadID, live.id, "Session ended.")
+		l.endRecorded(live.key.chatID, live.key.threadID, live.id, sessionEndedReason)
 
 		return
 	}

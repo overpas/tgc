@@ -163,7 +163,7 @@ func (l *loop) handleTopicMessage(
 	case message.Text == "":
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
 	case isCommand && command == commandClose:
-		l.closeSession(live, "Session ended.")
+		l.closeSession(live, sessionEndedReason)
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
 	case isCommand && isPicker:
@@ -227,7 +227,7 @@ func (l *loop) handlePausedMessage(
 	case message.Text == "":
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
 	case isCommand && command == commandClose:
-		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, "Session ended.")
+		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, sessionEndedReason)
 	case isCommand:
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
 	default:

@@ -27,6 +27,7 @@ type Event struct {
 	Key             string
 	SessionID       string
 	Folder          string
+	WorkFolder      string
 	Name            string
 	ProcessID       int
 	Text            string
@@ -35,5 +36,4 @@ type Event struct {
 	PlaceholderName string
 	RequestID       string
 	InputKey        string
-	WorkFolder      string
 }

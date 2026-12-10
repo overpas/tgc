@@ -5,7 +5,6 @@ import (
 	"os"
 
 	"github.com/overpas/tgc/internal/session/owned"
-	"github.com/overpas/tgc/internal/store"
 )
 
 type requestAnswers interface {
@@ -48,11 +47,9 @@ func continueOwned(ctx context.Context, folder, sessionID string, prompted bool)
 }
 
 func (l *loop) openContinued(
-	ctx context.Context, found store.Session, folder, conversationID string,
+	ctx context.Context, topic topicKey, folder, conversationID string,
 	prompted bool, stays string,
 ) *liveSession {
-	topic := topicKey{chatID: found.ChatID, threadID: found.ThreadID}
-
 	_, statErr := os.Stat(folder)
 	if statErr != nil {
 		l.send(topic, "Cannot continue this session. "+folderGoneText(folder)+stays)
