@@ -25,6 +25,9 @@ const (
 	unauthorizedCode  = 401
 	passwordTries     = 2
 	passwordRetryWait = time.Second
+	serverErrorCode   = 500
+	serverTries       = 3
+	serverRetryWait   = 5 * time.Second
 )
 
 type groupAPI interface {
@@ -443,16 +446,36 @@ func (a *telegramAccount) CreateCommunity(
 
 	var chats []tg.ChatClass
 
-	err = a.retry(ctx, func() error {
-		var callErr error
+	for try := 1; ; try++ {
+		err = a.retry(ctx, func() error {
+			var callErr error
 
-		chats, callErr = a.api.CreateCommunity(ctx, &request)
-		if callErr != nil {
-			return fmt.Errorf("create the Community: %w", callErr)
+			chats, callErr = a.api.CreateCommunity(ctx, &request)
+			if callErr != nil {
+				return fmt.Errorf("create the Community: %w", callErr)
+			}
+
+			return nil
+		})
+		if !serverFailed(err) || try == serverTries {
+			break
 		}
 
-		return nil
-	})
+		a.notify(fmt.Sprintf(
+			"Telegram could not make the Community. tgc waits %v and tries again.", serverRetryWait,
+		))
+
+		err = a.sleep(ctx, serverRetryWait)
+		if err != nil {
+			return 0, err
+		}
+
+		communityID, found, findErr := a.FindCommunity(ctx, title)
+		if findErr != nil || found {
+			return communityID, findErr
+		}
+	}
+
 	if err != nil {
 		return 0, fmt.Errorf("create the Community: %w", err)
 	}
@@ -741,6 +764,12 @@ func inputPeerOf(
 	}
 
 	return false
+}
+
+func serverFailed(err error) bool {
+	rpcErr, isRPC := tgerr.As(err)
+
+	return isRPC && rpcErr.Code >= serverErrorCode
 }
 
 func chatGone(err error) bool {

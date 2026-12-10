@@ -95,6 +95,97 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 	}
 }
 
+type failingCommunityAPI struct {
+	rawAPI
+
+	failures     int
+	createCalls  int
+	madeByFailed bool
+}
+
+func (f *failingCommunityAPI) CreateCommunity(
+	context.Context, *tg.CommunitiesCreateRequest,
+) ([]tg.ChatClass, error) {
+	f.createCalls++
+	if f.createCalls <= f.failures {
+		return nil, fmt.Errorf("communities.create: %w", tgerr.New(500, "CHAT_SAVE_PMC_FAILED"))
+	}
+
+	community := new(tg.Community)
+	community.ID = 88
+
+	return []tg.ChatClass{community}, nil
+}
+
+func (f *failingCommunityAPI) JoinedCommunities(context.Context) ([]tg.ChatClass, error) {
+	if !f.madeByFailed {
+		return nil, nil
+	}
+
+	community := new(tg.Community)
+	community.ID = 99
+	community.Title = "Claude Code"
+	community.Creator = true
+
+	return []tg.ChatClass{community}, nil
+}
+
+func TestCreateCommunityTriesAgainAfterAServerError(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name         string
+		failures     int
+		madeByFailed bool
+		wantID       int64
+		wantCalls    int
+		wantErr      bool
+	}{
+		{
+			name: "one server error", failures: 1, madeByFailed: false,
+			wantID: 88, wantCalls: 2, wantErr: false,
+		},
+		{
+			name: "Community made by the failed call", failures: 1, madeByFailed: true,
+			wantID: 99, wantCalls: 1, wantErr: false,
+		},
+		{
+			name: "server errors at each try", failures: 3, madeByFailed: false,
+			wantID: 0, wantCalls: 3, wantErr: true,
+		},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			api := new(failingCommunityAPI)
+			api.failures = test.failures
+			api.madeByFailed = test.madeByFailed
+
+			var messages []string
+
+			account := newTelegramAccount(
+				api,
+				func(context.Context, UI) (int64, error) { return 0, nil },
+				func(message string) { messages = append(messages, message) },
+				func(context.Context, time.Duration) error { return nil },
+			)
+
+			communityID, err := account.CreateCommunity(
+				t.Context(), "Claude Code", GroupPeer(Group{ChannelID: 77, AccessHash: 5}),
+			)
+
+			if (err != nil) != test.wantErr || communityID != test.wantID ||
+				api.createCalls != test.wantCalls || len(messages) == 0 {
+				t.Fatalf("CreateCommunity() = %d, %v after %d calls and messages %q, "+
+					"want %d, error %v after %d calls and a message",
+					communityID, err, api.createCalls, messages, test.wantID, test.wantErr, test.wantCalls)
+			}
+		})
+	}
+}
+
 type recordingAPI struct {
 	rawAPI
 
