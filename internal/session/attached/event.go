@@ -35,4 +35,5 @@ type Event struct {
 	PlaceholderName string
 	RequestID       string
 	InputKey        string
+	WorkFolder      string
 }

@@ -308,14 +308,14 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Fix it",
 			Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17, Prompted: true, Desk: false,
-			ConversationID: "",
+			ConversationID: "", WorkFolder: "",
 		},
 		{
 			ID: "b", Folder: "/p", ChatID: -100, ThreadID: 4, TopicName: "Old",
 			Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
 			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false,
-			ConversationID: "",
+			ConversationID: "", WorkFolder: "",
 		},
 	}
 
@@ -511,7 +511,7 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 		ID: "local_x", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Desk work",
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: true,
-		ConversationID: "",
+		ConversationID: "", WorkFolder: "",
 	}}
 
 	err := dir.SaveState(want)
@@ -539,6 +539,7 @@ func TestLoadStateKeepsTheConversationIDOfADeskSession(t *testing.T) {
 		Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conversation-1",
+		WorkFolder: "/p/sub",
 	}}
 
 	err := dir.SaveState(want)
@@ -574,6 +575,7 @@ func TestLoadStateReadsAVersionTwoFileWithNoConversationID(t *testing.T) {
 	got, found, loadErr := dir.LoadState()
 
 	if loadErr != nil || !found || len(got.Sessions) != 1 || got.Sessions[0].ConversationID != "" ||
+		got.Sessions[0].WorkFolder != "" ||
 		!got.Sessions[0].Desk {
 		t.Fatalf(
 			"LoadState() = %+v, %v, %v, want one desk session with no conversation id",

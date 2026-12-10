@@ -154,7 +154,7 @@ func (d *Driver) deskEvent(
 	return Event{
 		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
 		ProcessID: link.pid, Text: "", Step: Step{Tool: "", Detail: ""}, Busy: false,
-		PlaceholderName: "", RequestID: "", InputKey: "",
+		PlaceholderName: "", RequestID: "", WorkFolder: cwd, InputKey: "",
 	}, found, true
 }
 

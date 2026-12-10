@@ -58,7 +58,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 						ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: "Fix build", Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: "",
+						Desk: test.desk, ConversationID: "", WorkFolder: "",
 					}},
 				},
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
@@ -83,7 +83,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 				current.desks.sessions[deskKey] = newDeskSession(*current.record(deskKey))
 
 				current.handleDeskEvent(t.Context(), attached.Event{
-					Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
+					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 					Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 					Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				})

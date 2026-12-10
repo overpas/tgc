@@ -33,12 +33,15 @@ func (l *loop) handleEndedMessage(
 }
 
 func (l *loop) restartSession(ctx context.Context, ended store.Session, text string) {
-	conversationID, prompted := ended.ID, ended.Prompted
+	folder, conversationID, prompted := ended.Folder, ended.ID, ended.Prompted
 	if ended.Desk {
-		conversationID, prompted = ended.ConversationID, true
+		folder, conversationID, prompted = ended.WorkFolder, ended.ConversationID, true
+		if folder == "" {
+			folder = ended.Folder
+		}
 	}
 
-	live := l.openContinued(ctx, ended, conversationID, prompted, staysEndedText)
+	live := l.openContinued(ctx, ended, folder, conversationID, prompted, staysEndedText)
 	if live == nil {
 		return
 	}
@@ -71,5 +74,6 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 	found.ID = conversationID
 	found.Desk = false
 	found.ConversationID = ""
+	found.WorkFolder = ""
 	found.Prompted = true
 }

@@ -84,7 +84,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: "",
+						Desk: test.desk, ConversationID: "", WorkFolder: "",
 					}},
 				},
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
@@ -222,7 +222,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 						ID: sessionID, Folder: filepath.Join(t.TempDir(), test.subfolder),
 						ChatID: deskChat, ThreadID: deskThread, TopicName: endedTopicName,
 						Status: store.StatusEnded, StartedAt: ended, EndedAt: ended, ProcessID: 0,
-						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
+						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
@@ -309,6 +309,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
+				WorkFolder: "",
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
@@ -408,7 +409,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: conversationID,
+				ConversationID: conversationID, WorkFolder: "",
 			}},
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
@@ -498,5 +499,113 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	}
 	if len(texts) < len(wantCalls) || !reflect.DeepEqual(texts[:len(wantCalls)], wantCalls) {
 		t.Fatalf("calls = %q, want the reopen, the note, then the answer", texts)
+	}
+}
+
+func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		exists  bool
+		started bool
+	}{
+		{"folder of the desk session exists", true, true},
+		{"folder of the desk session is gone", false, false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			ended := time.Now().AddDate(0, 0, -1)
+			project := t.TempDir()
+			workFolder := filepath.Join(project, ".claude", "worktrees", "x")
+
+			if test.exists {
+				mkdirErr := os.MkdirAll(workFolder, 0o750)
+				if mkdirErr != nil {
+					t.Fatal(mkdirErr)
+				}
+			}
+
+			const conversationID = "ended-in-worktree"
+
+			started := &fakeSession{
+				mutex: sync.Mutex{}, id: conversationID, pid: 4323, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
+
+			current := newLoop(Options{
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+					Projects: map[string]store.Project{
+						endedProject: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: []store.Session{{
+						ID: deskKey, Folder: project, ChatID: deskChat, ThreadID: deskThread,
+						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
+						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
+						ConversationID: conversationID, WorkFolder: workFolder,
+					}},
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+				DeskRelease: nil,
+			})
+
+			current.startContinued = continuer.start
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			t.Cleanup(started.Stop)
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+			})
+
+			var wantCalls []continueCall
+			if test.started {
+				wantCalls = []continueCall{{folder: workFolder, sessionID: conversationID, prompted: true}}
+			}
+
+			answer := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.text() != ""
+			})
+
+			if got := continuer.started(); !reflect.DeepEqual(got, wantCalls) {
+				t.Fatalf("continue calls = %v, want %v: the folder where the desk session ran", got, wantCalls)
+			}
+
+			if !test.started && !strings.Contains(answer.text(), folderGoneText(workFolder)) {
+				t.Fatalf("answer = %q, want the folder-gone answer for %s", answer.text(), workFolder)
+			}
+		})
 	}
 }

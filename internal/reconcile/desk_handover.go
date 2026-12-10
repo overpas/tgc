@@ -22,7 +22,33 @@ func (l *loop) liveOf(event attached.Event) *liveSession {
 	return nil
 }
 
-func (l *loop) fromOwnProcess(event attached.Event) bool {
+type stoppedProcesses struct {
+	until map[int]time.Time
+}
+
+func newStoppedProcesses() stoppedProcesses {
+	return stoppedProcesses{until: map[int]time.Time{}}
+}
+
+func (s *stoppedProcesses) add(processID int) {
+	s.until[processID] = time.Now().Add(stoppedProcessWait)
+}
+
+func (s *stoppedProcesses) has(processID int) bool {
+	now := time.Now()
+
+	for stopped, until := range s.until {
+		if now.After(until) {
+			delete(s.until, stopped)
+		}
+	}
+
+	_, known := s.until[processID]
+
+	return known
+}
+
+func (l *loop) takeOverUnlessOwn(event attached.Event) bool {
 	if l.ownsProcess(event.ProcessID) {
 		return true
 	}
@@ -43,17 +69,7 @@ func (l *loop) ownsProcess(processID int) bool {
 		}
 	}
 
-	now := time.Now()
-
-	for stopped, until := range l.stopped {
-		if now.After(until) {
-			delete(l.stopped, stopped)
-		}
-	}
-
-	_, known := l.stopped[processID]
-
-	return known
+	return l.stopped.has(processID)
 }
 
 func (l *loop) takeOverLive(event attached.Event) {
@@ -69,13 +85,19 @@ func (l *loop) takeOverLive(event attached.Event) {
 
 func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
 	found := l.record(live.id)
-	if found == nil || l.deskKeyTaken(live.id, event.Key) {
+	if found == nil {
 		return
 	}
 
 	l.stopProcess(live)
 	l.releaseLive(live, continuesAtDeskOutcome)
 	l.send(live.key, continuesAtDeskText+droppedText(live.dropped+len(live.queue)))
+
+	if l.deskKeyTaken(live.id, event.Key) {
+		l.endRecorded(live.key.chatID, live.key.threadID, live.id, "Session ended.")
+
+		return
+	}
 
 	desk := l.followAtDesk(found, event)
 	desk.seenName = cleanTopicName(event.Name)

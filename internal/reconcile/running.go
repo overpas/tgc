@@ -48,13 +48,14 @@ func continueOwned(ctx context.Context, folder, sessionID string, prompted bool)
 }
 
 func (l *loop) openContinued(
-	ctx context.Context, found store.Session, conversationID string, prompted bool, stays string,
+	ctx context.Context, found store.Session, folder, conversationID string,
+	prompted bool, stays string,
 ) *liveSession {
 	topic := topicKey{chatID: found.ChatID, threadID: found.ThreadID}
 
-	_, statErr := os.Stat(found.Folder)
+	_, statErr := os.Stat(folder)
 	if statErr != nil {
-		l.send(topic, "Cannot continue this session. "+folderGoneText(found.Folder)+stays)
+		l.send(topic, "Cannot continue this session. "+folderGoneText(folder)+stays)
 
 		return nil
 	}
@@ -65,7 +66,7 @@ func (l *loop) openContinued(
 		return nil
 	}
 
-	resumed := l.startContinued(ctx, found.Folder, conversationID, prompted)
+	resumed := l.startContinued(ctx, folder, conversationID, prompted)
 	if resumed.err != nil {
 		l.send(topic, "Cannot continue this session: "+resumed.err.Error()+"."+stays)
 

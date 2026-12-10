@@ -123,11 +123,11 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 }
 
 func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
-	resumed := l.openContinued(ctx, paused, paused.ID, paused.Prompted, staysPausedText)
-	if resumed == nil {
+	live := l.openContinued(ctx, paused, paused.Folder, paused.ID, paused.Prompted, staysPausedText)
+	if live == nil {
 		return
 	}
 
-	l.markRunning(paused.ID, resumed.session.ProcessID())
-	l.prompt(resumed, text)
+	l.markRunning(paused.ID, live.session.ProcessID())
+	l.prompt(live, text)
 }

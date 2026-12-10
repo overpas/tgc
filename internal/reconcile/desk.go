@@ -134,7 +134,7 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
-	if l.fromOwnProcess(event) {
+	if l.takeOverUnlessOwn(event) {
 		return false
 	}
 
@@ -172,7 +172,7 @@ func (l *loop) listDesks(ctx context.Context) {
 }
 
 func (l *loop) handleListed(ctx context.Context, event attached.Event) {
-	if l.fromOwnProcess(event) {
+	if l.takeOverUnlessOwn(event) {
 		return
 	}
 
@@ -201,7 +201,7 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 
 func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event attached.Event) {
 	l.followProcess(desk, event.ProcessID)
-	l.followConversation(desk, event.SessionID)
+	l.followConversation(desk, event)
 	l.renameDesk(desk, desk.nameAfter(event))
 
 	switch event.Kind {
@@ -257,13 +257,18 @@ func (l *loop) followProcess(desk *deskSession, processID int) {
 	l.saveState()
 }
 
-func (l *loop) followConversation(desk *deskSession, sessionID string) {
+func (l *loop) followConversation(desk *deskSession, event attached.Event) {
 	found := l.record(desk.key)
-	if sessionID == "" || found == nil || found.ConversationID == sessionID {
+	if found == nil || event.SessionID == "" {
 		return
 	}
 
-	found.ConversationID = sessionID
+	if found.ConversationID == event.SessionID && found.WorkFolder == event.WorkFolder {
+		return
+	}
+
+	found.ConversationID = event.SessionID
+	found.WorkFolder = event.WorkFolder
 
 	l.saveState()
 }
@@ -435,7 +440,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true, ConversationID: event.SessionID,
+		Desk: true, ConversationID: event.SessionID, WorkFolder: event.WorkFolder,
 	})
 
 	l.desks.relist(event.Key)
@@ -458,6 +463,7 @@ func (l *loop) followAtDesk(found *store.Session, event attached.Event) *deskSes
 	found.ID = event.Key
 	found.Desk = true
 	found.ConversationID = event.SessionID
+	found.WorkFolder = event.WorkFolder
 
 	applyStatus(found, store.StatusOpen, event.ProcessID)
 	l.saveState()

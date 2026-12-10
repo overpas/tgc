@@ -82,6 +82,7 @@ type Session struct {
 	Prompted          bool          `json:"prompted"`
 	Desk              bool          `json:"desk,omitempty"`
 	ConversationID    string        `json:"conversationId,omitempty"`
+	WorkFolder        string        `json:"workFolder,omitempty"`
 }
 
 type State struct {

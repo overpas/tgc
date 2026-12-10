@@ -34,7 +34,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
 		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
 		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "",
+		ConversationID: "", WorkFolder: "",
 	})
 	l.saveState()
 
@@ -350,7 +350,7 @@ func (l *loop) stopProcess(live *liveSession) {
 
 	processID := live.session.ProcessID()
 	if processID != 0 {
-		l.stopped[processID] = time.Now().Add(stoppedProcessWait)
+		l.stopped.add(processID)
 	}
 
 	live.session.Stop()

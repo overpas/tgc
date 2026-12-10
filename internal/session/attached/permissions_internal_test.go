@@ -128,7 +128,7 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 				Kind: EventRequest, Key: deskHostID, SessionID: "s1", Folder: testFolder,
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
 				Step: Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
-				RequestID: asked.RequestID, InputKey: asked.InputKey,
+				RequestID: asked.RequestID, WorkFolder: testFolder, InputKey: asked.InputKey,
 			}
 
 			if asked != want || asked.RequestID == "" || !strings.HasPrefix(asked.InputKey, "Bash:") {
