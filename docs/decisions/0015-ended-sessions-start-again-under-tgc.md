@@ -16,8 +16,12 @@ session. The owner did not take part in the technical planning, so this record i
 
 ## Decision
 
-- The record of a desk session also holds the id of its latest conversation in Claude Code, which
-  the desk events give. The field is optional, and the version of the state file stays 2.
+- The record of a desk session also holds the id of its latest conversation in Claude Code and
+  the folder that the session runs in, which the desk events give. The record keeps the folder of
+  the project for its group, and a session in a worktree runs in another folder. Both fields are
+  optional, and the version of the state file stays 2.
+- A new start, a continued pause and the desk command of an end note use the folder that the
+  session runs in, and the folder of the project when the record has none.
 - A new start of an ended session is a continued session of tgc, through the same path as a
   paused session of [0006](0006-sessions-in-the-state.md). The record keeps its topic. A desk
   record loses the desk mark and takes the conversation id as its id.
@@ -40,15 +44,29 @@ session. The owner did not take part in the technical planning, so this record i
   session. Why: the owner works in the desk process. Source: user (business spec, security).
   Enforced by: a unit test of the loop in which the desk event names the process of the desk, and
   only the session of tgc gets the stop.
+- tgc continues a session only in a folder that holds its conversation. Why: Claude Code finds a
+  conversation by its folder, so a session from a worktree that starts again in the folder of the
+  project finds no conversation. Source: external: Claude Code (the conversation folders that
+  [0012](0012-desk-sessions-from-the-live-records.md) measured). Enforced by: a unit test of the
+  driver that gives the folder only when it holds the conversation, and a unit test of the loop
+  in which a session from a worktree keeps its folder through a pause and a new start.
 - tgc reads a desk record with no conversation id, and does not start it again. Why: a record of
   an earlier build has no such id, and a guess can continue another conversation. Source: user
   (business spec, criterion 15). Enforced by: a unit test of the state store, and a unit test of
   the loop for the answer.
 
+## Assumptions
+
+- A new start never gives two records the same id: when another topic holds the conversation, the
+  message gets a refusal with a link to that topic. Why (inferred): the loop finds a record by its
+  id, so a second record with that id makes the status, the deletion and the live session act on
+  the wrong topic. Enforced by: a unit test of the loop in which another topic holds the
+  conversation.
+
 ## Left to code
 
-The name of the field, when the loop writes it, and how the loop tells that a desk event belongs
-to a session that tgc runs.
+The names of the fields, when the loop writes them, the text of the refusal, and how the loop
+tells that a desk event belongs to a session that tgc runs.
 
 ## Alternatives
 
