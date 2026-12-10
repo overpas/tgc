@@ -90,7 +90,7 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -205,7 +205,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
-				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -279,7 +279,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -381,7 +381,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
-				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -486,7 +486,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -578,7 +578,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -663,7 +663,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -731,7 +731,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -818,7 +818,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, ContinueSession: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -875,7 +875,7 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 	t.Parallel()
 
 	desk := &deskSession{
-		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, requestedName: "", waiting: false,
+		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
 		busy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 
@@ -895,7 +895,7 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 	t.Parallel()
 
 	desk := &deskSession{
-		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, requestedName: "", waiting: false,
+		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
 		busy: true, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 

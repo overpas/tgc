@@ -33,21 +33,20 @@ type projectAccount interface {
 }
 
 type Options struct {
-	Bot             *bot.Client
-	Account         projectAccount
-	SaveState       func(store.State) error
-	State           store.State
-	Settings        store.Settings
-	Home            string
-	Out             io.Writer
-	DeskEvents      <-chan attached.Event
-	DeskAlive       func(ctx context.Context, pid int, key string) bool
-	DeskSessions    func(ctx context.Context) []attached.Event
-	DeskHandOver    func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
-	DeskAllow       func(id string) error
-	DeskRefuse      func(id, reason string) error
-	DeskRelease     func(id string) error
-	ContinueSession func(ctx context.Context, folder, sessionID string, prompted bool) continued
+	Bot          *bot.Client
+	Account      projectAccount
+	SaveState    func(store.State) error
+	State        store.State
+	Settings     store.Settings
+	Home         string
+	Out          io.Writer
+	DeskEvents   <-chan attached.Event
+	DeskAlive    func(ctx context.Context, pid int, key string) bool
+	DeskSessions func(ctx context.Context) []attached.Event
+	DeskHandOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	DeskAllow    func(id string) error
+	DeskRefuse   func(id, reason string) error
+	DeskRelease  func(id string) error
 }
 
 type topicKey struct {
@@ -82,26 +81,27 @@ type sessionEvent struct {
 }
 
 type loop struct {
-	options       Options
-	state         store.State
-	live          map[topicKey]*liveSession
-	pending       map[string]*pendingRequest
-	questions     map[string]*pendingQuestion
-	plans         map[string]*pendingPlan
-	pickers       map[string]*picker
-	lastButtonKey int
-	keyToken      string
-	desks         deskTracker
-	probes        probeTracker
-	inbox         chan sessionEvent
-	calls         chan func()
-	deletions     deletionTracker
-	pauses        pauseTracker
-	quit          chan struct{}
-	forwarders    sync.WaitGroup
-	sends         *bot.SendQueue
-	reporting     sync.Mutex
-	sending       sync.WaitGroup
+	options        Options
+	state          store.State
+	live           map[topicKey]*liveSession
+	pending        map[string]*pendingRequest
+	questions      map[string]*pendingQuestion
+	plans          map[string]*pendingPlan
+	pickers        map[string]*picker
+	lastButtonKey  int
+	keyToken       string
+	desks          deskTracker
+	probes         probeTracker
+	inbox          chan sessionEvent
+	calls          chan func()
+	deletions      deletionTracker
+	pauses         pauseTracker
+	quit           chan struct{}
+	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
+	forwarders     sync.WaitGroup
+	sends          *bot.SendQueue
+	reporting      sync.Mutex
+	sending        sync.WaitGroup
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -112,26 +112,27 @@ func (l *loop) newButtonKey() (string, int) {
 
 func newLoop(options Options) *loop {
 	return &loop{
-		options:       options,
-		state:         options.State,
-		live:          map[topicKey]*liveSession{},
-		pending:       map[string]*pendingRequest{},
-		questions:     map[string]*pendingQuestion{},
-		plans:         map[string]*pendingPlan{},
-		pickers:       map[string]*picker{},
-		lastButtonKey: 0,
-		keyToken:      rand.Text()[:keyTokenLength],
-		desks:         newDeskTracker(),
-		probes:        newProbeTracker(),
-		inbox:         make(chan sessionEvent, inboxSize),
-		calls:         make(chan func(), inboxSize),
-		deletions:     newDeletionTracker(),
-		pauses:        newPauseTracker(),
-		quit:          make(chan struct{}),
-		forwarders:    sync.WaitGroup{},
-		sends:         nil,
-		reporting:     sync.Mutex{},
-		sending:       sync.WaitGroup{},
+		options:        options,
+		state:          options.State,
+		live:           map[topicKey]*liveSession{},
+		pending:        map[string]*pendingRequest{},
+		questions:      map[string]*pendingQuestion{},
+		plans:          map[string]*pendingPlan{},
+		pickers:        map[string]*picker{},
+		lastButtonKey:  0,
+		keyToken:       rand.Text()[:keyTokenLength],
+		desks:          newDeskTracker(),
+		probes:         newProbeTracker(),
+		inbox:          make(chan sessionEvent, inboxSize),
+		calls:          make(chan func(), inboxSize),
+		deletions:      newDeletionTracker(),
+		pauses:         newPauseTracker(),
+		quit:           make(chan struct{}),
+		startContinued: continueOwned,
+		forwarders:     sync.WaitGroup{},
+		sends:          nil,
+		reporting:      sync.Mutex{},
+		sending:        sync.WaitGroup{},
 	}
 }
 

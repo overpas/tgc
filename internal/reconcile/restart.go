@@ -51,7 +51,8 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 
 	live := l.adopt(topic, resumed.session, prompted)
 
-	l.reopenRecord(ended, conversationID, resumed.session.ProcessID())
+	l.reopenRecord(ended, conversationID)
+	l.markRunning(conversationID, resumed.session.ProcessID())
 
 	if ended.Desk {
 		l.send(topic, runsInTgcText)
@@ -60,21 +61,16 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 	l.prompt(live, text)
 }
 
-func (l *loop) reopenRecord(ended store.Session, conversationID string, processID int) {
+func (l *loop) reopenRecord(ended store.Session, conversationID string) {
 	found := l.record(ended.ID)
-	if found == nil {
+	if found == nil || !ended.Desk {
 		return
 	}
 
-	if ended.Desk {
-		l.desks.forget(ended.ID)
+	l.desks.clearRetry(ended.ID)
 
-		found.ID = conversationID
-		found.Desk = false
-		found.ConversationID = ""
-		found.Prompted = true
-	}
-
-	applyStatus(found, store.StatusOpen, processID)
-	l.saveState()
+	found.ID = conversationID
+	found.Desk = false
+	found.ConversationID = ""
+	found.Prompted = true
 }

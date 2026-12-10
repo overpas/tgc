@@ -160,12 +160,7 @@ func (l *loop) openContinued(
 		return continued{session: nil, err: nil}
 	}
 
-	start := l.options.ContinueSession
-	if start == nil {
-		start = continueOwned
-	}
-
-	resumed := start(ctx, found.Folder, conversationID, prompted)
+	resumed := l.startContinued(ctx, found.Folder, conversationID, prompted)
 	if resumed.err != nil {
 		l.send(topic, "Cannot continue this session: "+resumed.err.Error()+"."+stays)
 	}

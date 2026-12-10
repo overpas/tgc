@@ -90,7 +90,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil, ContinueSession: nil,
+				DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -228,8 +228,10 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil, ContinueSession: continuer.start,
+				DeskRelease: nil,
 			})
+
+			current.startContinued = continuer.start
 
 			current.openQueue()
 
@@ -312,8 +314,9 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		ContinueSession: continuer.start,
 	})
+
+	current.startContinued = continuer.start
 
 	current.openQueue()
 
@@ -411,8 +414,9 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		ContinueSession: continuer.start,
 	})
+
+	current.startContinued = continuer.start
 
 	current.openQueue()
 

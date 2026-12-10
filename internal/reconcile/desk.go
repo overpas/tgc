@@ -40,16 +40,16 @@ type unconfirmedPrompt struct {
 }
 
 type deskSession struct {
-	key           string
-	topic         topicKey
-	requestedName string
-	waiting       bool
-	busy          bool
-	placeholder   bool
-	changed       time.Time
-	turn          *turn
-	turns         int
-	handed        []handedText
+	key         string
+	topic       topicKey
+	seenName    string
+	waiting     bool
+	busy        bool
+	placeholder bool
+	changed     time.Time
+	turn        *turn
+	turns       int
+	handed      []handedText
 }
 
 type deskTracker struct {
@@ -79,7 +79,7 @@ func (d *deskTracker) relist(key string) {
 	delete(d.unlisted, key)
 }
 
-func (d *deskTracker) forget(key string) {
+func (d *deskTracker) clearRetry(key string) {
 	delete(d.retryAt, key)
 }
 
@@ -90,7 +90,7 @@ func (d *deskTracker) listed(key string) bool {
 func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
-		requestedName: "", waiting: false, busy: false, placeholder: false, changed: time.Now(),
+		seenName: "", waiting: false, busy: false, placeholder: false, changed: time.Now(),
 		turn: nil, turns: 0, handed: nil,
 	}
 }
@@ -454,7 +454,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: false, ConversationID: "",
+		Desk: true, ConversationID: event.SessionID,
 	})
 
 	l.desks.relist(event.Key)
@@ -495,11 +495,11 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 	name := cleanTopicName(title)
 
 	found := l.record(desk.key)
-	if name == "" || found == nil || name == found.TopicName || name == desk.requestedName {
+	if name == "" || found == nil || name == found.TopicName || name == desk.seenName {
 		return
 	}
 
-	desk.requestedName = name
+	desk.seenName = name
 
 	l.setTopicName(desk.key, desk.topic, name)
 }
@@ -714,5 +714,5 @@ func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
 	l.send(live.key, continuesAtDeskText+droppedText(live.dropped+len(live.queue)))
 
 	desk := l.followAtDesk(found, event)
-	desk.requestedName = cleanTopicName(event.Name)
+	desk.seenName = cleanTopicName(event.Name)
 }
