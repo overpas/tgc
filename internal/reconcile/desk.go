@@ -223,9 +223,9 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventRequest:
 		l.deskAsks(desk, event)
 	case attached.EventRequestGone:
-		l.deskRequestEnded(event.RequestID, answeredAtDeskText, false)
+		l.deskRequestEnded(desk, event.RequestID, answeredAtDeskText, false)
 	case attached.EventRequestExpired:
-		l.deskRequestEnded(event.RequestID, notAnsweredInTimeText, true)
+		l.deskRequestEnded(desk, event.RequestID, notAnsweredInTimeText, true)
 	}
 }
 

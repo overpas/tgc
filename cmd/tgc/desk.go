@@ -62,9 +62,9 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	events := make(chan attached.Event, deskEventBuffer)
 	stopped := make(chan struct{})
 
-	requests := openRequests(
-		ctx, term, driver, prepared.dir.PromptSocketPath(), emitTo(events, stopped),
-	)
+	emit := emitTo(events, stopped)
+
+	requests := openRequests(ctx, term, driver, prepared.dir.PromptSocketPath(), emit)
 	if requests != nil {
 		link.handOver = driver.Offer
 		link.allow = driver.Allow
@@ -78,7 +78,7 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 
 	var serving sync.WaitGroup
 
-	serving.Go(func() { serveHooks(ctx, term, driver, server, events, stopped) })
+	serving.Go(func() { serveHooks(ctx, term, driver, server, emit) })
 
 	link.events = events
 	link.sessions = driver.Sessions
@@ -141,10 +141,8 @@ func openRequests(
 
 func serveHooks(
 	ctx context.Context, term terminal, driver *attached.Driver, server *ipc.Server,
-	events chan<- attached.Event, stopped <-chan struct{},
+	emit func(attached.Event),
 ) {
-	emit := emitTo(events, stopped)
-
 	server.Serve(func(data []byte) {
 		event, accepted := driver.Handle(ctx, data)
 		if accepted {

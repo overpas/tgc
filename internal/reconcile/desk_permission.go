@@ -142,15 +142,14 @@ func (l *loop) closeAllDeskRequests(outcome string) {
 	}
 }
 
-func (l *loop) deskRequestEnded(requestID, outcome string, stillWaiting bool) {
-	for _, request := range l.desks.requests {
+func (l *loop) deskRequestEnded(desk *deskSession, requestID, outcome string, waitsAtDesk bool) {
+	for _, request := range l.requestsOf(desk.key) {
 		if request.requestID != requestID {
 			continue
 		}
 
 		l.closeDeskRequest(request, outcome, false)
-
-		l.settleDeskWait(request.deskKey, stillWaiting)
+		l.settleDeskWait(desk.key, waitsAtDesk)
 
 		return
 	}

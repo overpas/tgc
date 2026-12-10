@@ -22,6 +22,7 @@ const (
 	requestFirst  = "r1"
 	requestSecond = "r2"
 	requestText   = "rm -rf build"
+	queueDrained  = "queue drained"
 	askedText     = "The session asks to use Bash:\nrm -rf build"
 	waitsForYou   = "Waits for you · 1 step"
 	workingAgain  = "Working · 1 step"
@@ -139,7 +140,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 				Busy: false, PlaceholderName: "", RequestID: requestFirst, InputKey: inputBash,
 				Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: requestText,
-				Step: attached.Step{Tool: toolBash, Detail: requestText},
+				Step: attached.Step{Tool: toolBash, Detail: ""},
 			})
 
 			sent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -305,13 +306,13 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 		Busy: false, PlaceholderName: "", RequestID: requestFirst, InputKey: inputBash,
 		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: toolBash, Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: requestSecond, InputKey: inputOther,
 		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: toolBash, Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
@@ -448,7 +449,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 		Busy: false, PlaceholderName: "", RequestID: "r9", InputKey: inputBash,
 		Kind: attached.EventRequest, Key: "local_unknown", SessionID: "s9", Folder: deskFolder,
 		Name: deskName, ProcessID: 4243, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: toolBash, Detail: ""},
 	})
 
 	if !slices.Equal(released, []string{"r9"}) || len(answered) != 0 ||
@@ -489,7 +490,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Busy: false, PlaceholderName: "", RequestID: "", InputKey: inputBash,
 				Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
-				Step: attached.Step{Tool: toolBash, Detail: requestText},
+				Step: attached.Step{Tool: "", Detail: ""},
 			},
 			wantNote: answeredAtDeskText, wantRelease: true, wantShown: workingAgain,
 		},
@@ -611,7 +612,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Busy: false, PlaceholderName: "", RequestID: requestFirst, InputKey: inputBash,
 				Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: requestText,
-				Step: attached.Step{Tool: toolBash, Detail: requestText},
+				Step: attached.Step{Tool: toolBash, Detail: ""},
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -749,12 +750,12 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: requestFirst, InputKey: inputBash,
 		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: toolBash, Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", InputKey: inputOther,
 		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: "ls"},
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
 
 	if len(current.desks.requests) != 1 || len(released) != 0 || len(answered) != 0 {
@@ -891,7 +892,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 				Busy: false, PlaceholderName: "", RequestID: requestFirst, InputKey: inputBash,
 				Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: requestText,
-				Step: attached.Step{Tool: toolBash, Detail: requestText},
+				Step: attached.Step{Tool: toolBash, Detail: ""},
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -906,6 +907,18 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 						strings.HasSuffix(call.text(), test.wantNote)
 				})
 			} else {
+				_, err := current.sends.Send(bot.Outgoing{
+					ChatID: deskChat, ThreadID: deskThread, Text: queueDrained,
+					Markdown: false, Urgent: true, Silent: true, ReplyTo: 0, Rows: nil,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+					return call.text() == queueDrained
+				})
+
 				for _, call := range fake.all("editMessageText") {
 					if strings.Contains(call.text(), askedText) {
 						t.Fatalf("the request message was edited: %q", call.text())
@@ -1002,13 +1015,13 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 		Busy: false, PlaceholderName: "", RequestID: requestFirst, InputKey: inputBash,
 		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: toolBash, Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: requestSecond, InputKey: inputOther,
 		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: toolBash, Detail: ""},
 	})
 
 	deadline := time.After(waitForFinish)
@@ -1033,7 +1046,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 		Busy: false, PlaceholderName: "", RequestID: "", InputKey: inputOther,
 		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: "", Detail: ""},
 	})
 
 	open := current.requestsOf(deskKey)
@@ -1116,7 +1129,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "owned", InputKey: inputBash,
 		Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
-		Step: attached.Step{Tool: toolBash, Detail: requestText},
+		Step: attached.Step{Tool: toolBash, Detail: ""},
 	})
 
 	current.deskTopicFailed(
@@ -1130,7 +1143,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 			Busy: false, PlaceholderName: "", RequestID: "queued", InputKey: inputBash,
 			Kind: attached.EventRequest, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: requestText,
-			Step: attached.Step{Tool: toolBash, Detail: requestText},
+			Step: attached.Step{Tool: toolBash, Detail: ""},
 		}},
 		errNoTopic,
 	)
