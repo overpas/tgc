@@ -540,6 +540,27 @@ func (d *deskSession) ensureTurn() {
 	}
 }
 
+func (l *loop) deskWaiting(desk *deskSession) bool {
+	return desk.waiting || l.hasOpenRequests(desk)
+}
+
+func (l *loop) deskProgressState(desk *deskSession) bot.ProgressState {
+	switch {
+	case l.hasOpenRequests(desk):
+		return bot.ProgressWaitsForYou
+	case desk.waiting:
+		return bot.ProgressWaitsAtDesk
+	}
+
+	return bot.ProgressWorking
+}
+
+func (l *loop) showDeskProgress(desk *deskSession) {
+	if desk.turn != nil {
+		l.showProgress(desk.turn, desk.topic, l.deskProgressState(desk))
+	}
+}
+
 func (l *loop) deskStep(desk *deskSession, step attached.Step) {
 	desk.ensureTurn()
 

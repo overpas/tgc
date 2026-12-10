@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"slices"
 	"time"
@@ -15,8 +14,6 @@ const (
 	answeredAtDeskText    = "Answered at the desk."
 	notAnsweredInTimeText = "Not answered here in time. Answer at the desk."
 )
-
-var errNoDeskAnswer = errors.New("no answer call is wired")
 
 type deskRequest struct {
 	key       string
@@ -60,27 +57,6 @@ func (l *loop) hasOpenRequests(desk *deskSession) bool {
 	return len(l.requestsOf(desk.key)) > 0
 }
 
-func (l *loop) deskWaiting(desk *deskSession) bool {
-	return desk.waiting || l.hasOpenRequests(desk)
-}
-
-func (l *loop) deskProgressState(desk *deskSession) bot.ProgressState {
-	switch {
-	case l.hasOpenRequests(desk):
-		return bot.ProgressWaitsForYou
-	case desk.waiting:
-		return bot.ProgressWaitsAtDesk
-	}
-
-	return bot.ProgressWorking
-}
-
-func (l *loop) showDeskProgress(desk *deskSession) {
-	if desk.turn != nil {
-		l.showProgress(desk.turn, desk.topic, l.deskProgressState(desk))
-	}
-}
-
 func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
 	desk.ensureTurn()
 
@@ -105,14 +81,19 @@ func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
 func (l *loop) tapDeskRequest(
 	ctx context.Context, callback bot.Callback, request *deskRequest, allow bool,
 ) {
+	if l.options.DeskAllow == nil || l.options.DeskRefuse == nil {
+		l.answer(ctx, callback.ID, noLongerOpenText)
+
+		return
+	}
+
 	verdict, reason := verdictOf(allow)
 
-	err := errNoDeskAnswer
+	var err error
 
-	switch {
-	case allow && l.options.DeskAllow != nil:
+	if allow {
 		err = l.options.DeskAllow(request.requestID)
-	case !allow && l.options.DeskRefuse != nil:
+	} else {
 		err = l.options.DeskRefuse(request.requestID, reason)
 	}
 

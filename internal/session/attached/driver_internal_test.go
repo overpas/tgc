@@ -85,10 +85,10 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 			wantKind: EventWaiting, wantText: "", wantStep: Step{Tool: "", Detail: ""}, wantOK: true,
 		},
 		{
-			name: "finished tool has the tool and detail of its step",
+			name: "finished tool has the input key",
 			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
 				`"tool_name":"Read","tool_input":{"file_path":"/work/app/main.go"}}`,
-			wantKind: EventFinished, wantText: "", wantStep: Step{Tool: "Read", Detail: "main.go"},
+			wantKind: EventFinished, wantText: "", wantStep: Step{Tool: "", Detail: ""},
 			wantOK: true,
 		},
 		{
@@ -1140,7 +1140,7 @@ func TestHandleGivesFinishedToolsWithEqualDetailAndDifferentInputDifferentKeys(t
 		}
 
 		got, accepted := driver.Handle(context.Background(), wrapped)
-		if !accepted || got.Step.Detail != "" {
+		if !accepted || got.Step != (Step{Tool: "", Detail: ""}) {
 			t.Fatalf("Handle() = %+v, %v", got, accepted)
 		}
 

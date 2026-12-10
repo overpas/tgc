@@ -181,10 +181,9 @@ func (d *Driver) translate(
 		return base, tool != ""
 	case hookToolFinished:
 		base.Kind = EventFinished
-		base.Step = toolStep(cwd, payload)
 		base.InputKey = inputKey(payload)
 
-		return base, base.Step.Tool != ""
+		return base, payload.Key("tool_name").Text() != ""
 	case hookPermission:
 		base.Kind = EventWaiting
 

@@ -169,7 +169,7 @@ func (d *Driver) requestEvent(ctx context.Context, data []byte) (Event, bool) {
 	input := payload.Key("tool_input")
 
 	base.Kind = EventRequest
-	base.Step = toolStep(payload.Key("cwd").Text(), payload)
+	base.Step = Step{Tool: tool, Detail: ""}
 	base.InputKey = inputKey(payload)
 	base.Text = owned.Summarize(input, input.Key("description").Text())
 

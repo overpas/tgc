@@ -49,7 +49,7 @@ func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int6
 	}
 
 	key := desk.key
-	queued := desk.working() || l.deskWaiting(desk) || len(desk.handed) > 0
+	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 
 	desk.handed = append(desk.handed, handedText{text: text, entered: false, forgetAtTurn: 0})
 

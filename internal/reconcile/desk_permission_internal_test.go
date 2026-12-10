@@ -790,6 +790,13 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 			},
 			wantNote: "",
 		},
+		{
+			name: "group deleted",
+			end: func(current *loop) {
+				current.dropChat(deskChat)
+			},
+			wantNote: "",
+		},
 	}
 
 	for _, test := range tests {
@@ -898,6 +905,12 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 					return strings.Contains(call.text(), askedText) &&
 						strings.HasSuffix(call.text(), test.wantNote)
 				})
+			} else {
+				for _, call := range fake.all("editMessageText") {
+					if strings.Contains(call.text(), askedText) {
+						t.Fatalf("the request message was edited: %q", call.text())
+					}
+				}
 			}
 
 			if len(answered) != 0 || !slices.Equal(released, []string{requestFirst}) ||

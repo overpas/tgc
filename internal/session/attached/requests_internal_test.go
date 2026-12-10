@@ -127,7 +127,7 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 			want := Event{
 				Kind: EventRequest, Key: deskHostID, SessionID: "s1", Folder: testFolder,
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
-				Step: Step{Tool: "Bash", Detail: "rm -rf build"}, Busy: false, PlaceholderName: "",
+				Step: Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: asked.RequestID, InputKey: asked.InputKey,
 			}
 
