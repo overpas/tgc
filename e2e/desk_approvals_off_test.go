@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -40,12 +41,24 @@ func TestDeskApprovalsOffWithTheHooksOfDeskSessionsOnlyGiveANoticeAndChangeNothi
 	t.Cleanup(func() { _ = os.RemoveAll(home) })
 
 	root, rootErr := os.OpenRoot(home)
+	pid := strconv.Itoa(os.Getpid())
+	project, absErr := filepath.Abs("tmp-project-" + strings.ToLower(t.Name()))
 
-	err := errors.Join(buildErr, homeErr, rootErr)
+	t.Cleanup(func() { _ = os.RemoveAll(project) })
+
+	err := errors.Join(buildErr, homeErr, rootErr, absErr)
 	if err == nil {
 		err = errors.Join(
+			os.MkdirAll(filepath.Join(project, ".git"), 0o750),
 			root.MkdirAll(".tgc-standin", 0o750),
 			root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+			root.MkdirAll(".claude/sessions", 0o750),
+			root.WriteFile(
+				".claude/sessions/"+pid+".json",
+				[]byte(`{"pid":`+pid+`,"sessionId":"s1","cwd":"`+project+`","kind":"interactive",`+
+					`"entrypoint":"claude-desktop","name":"Desk work","nameSource":"user",`+
+					`"hostSessionId":"local_x"}`), 0o600,
+			),
 		)
 	}
 
@@ -116,6 +129,40 @@ func TestDeskApprovalsOffWithTheHooksOfDeskSessionsOnlyGiveANoticeAndChangeNothi
 	}
 
 	_, hookSocketErr := root.Stat(hookSocketPath)
+
+	runHook := func(payload string) {
+		send := new(exec.Cmd)
+		send.Path = binDir + "/tgc"
+		send.Args = []string{send.Path, hookVerb}
+		send.Env = tgc.Env
+		send.Stdin = strings.NewReader(payload)
+
+		hookErr := send.Run()
+		if hookErr != nil {
+			t.Fatalf("hook failed: %v", hookErr)
+		}
+	}
+
+	runHook(`{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"` + project +
+		`","prompt":"` + deskPromptText + `"}`)
+	bot.WaitCall(t, "createForumTopic", func(call fakeCall) bool {
+		name, _ := call.Params["name"].(string)
+
+		return name == deskTopicName
+	})
+
+	runHook(`{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"` + project +
+		`","tool_name":"Bash","tool_input":{"command":"go test"}}`)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
+	})
+
+	runHook(`{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"` + project +
+		`","tool_name":"Bash","tool_input":{"command":"go test"}}`)
+	bot.WaitCall(t, methodEdit, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Waits for you at the desk")
+	})
+
 	after, afterErr := root.ReadFile(settingsRel)
 
 	if statusErr != nil || !strings.Contains(string(statusOutput), approvalsOffLine) ||

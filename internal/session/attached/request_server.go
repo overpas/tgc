@@ -33,7 +33,7 @@ type resultRequest struct {
 	Entered bool   `json:"entered"`
 }
 
-func (d *Driver) promptHandler(lifetime context.Context, emit func(Event)) http.Handler {
+func (d *Driver) requestHandler(lifetime context.Context, emit func(Event)) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.Handle(askRoute, d.askHandler(emit))
@@ -79,32 +79,32 @@ func decodeBody(writer http.ResponseWriter, request *http.Request, target any) b
 	return err == nil
 }
 
-type PromptServer struct {
+type RequestServer struct {
 	driver  *Driver
 	server  *http.Server
 	serving sync.WaitGroup
 }
 
-func (d *Driver) ServePrompts(
+func (d *Driver) ServeRequests(
 	ctx context.Context, path string, emit func(Event),
-) (*PromptServer, error) {
+) (*RequestServer, error) {
 	listener, err := ipc.Bind(ctx, path)
 	if err != nil {
-		return nil, fmt.Errorf("open the prompt socket: %w", err)
+		return nil, fmt.Errorf("open the request socket: %w", err)
 	}
 
 	server := new(http.Server)
-	server.Handler = d.promptHandler(ctx, emit)
+	server.Handler = d.requestHandler(ctx, emit)
 	server.ReadHeaderTimeout = headerWait
 
-	current := &PromptServer{driver: d, server: server, serving: sync.WaitGroup{}}
+	current := &RequestServer{driver: d, server: server, serving: sync.WaitGroup{}}
 
 	current.serving.Go(func() { _ = current.server.Serve(listener) })
 
 	return current, nil
 }
 
-func (s *PromptServer) Close() error {
+func (s *RequestServer) Close() error {
 	s.driver.releaseRequests()
 
 	err := s.server.Close()
@@ -112,7 +112,7 @@ func (s *PromptServer) Close() error {
 	s.serving.Wait()
 
 	if err != nil {
-		return fmt.Errorf("close the prompt socket: %w", err)
+		return fmt.Errorf("close the request socket: %w", err)
 	}
 
 	return nil

@@ -56,20 +56,20 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 		return link
 	}
 
-	if !approvalsOn(prepared.home) {
-		_, _ = fmt.Fprintln(term.stdout, approvalsOffText)
-	}
-
 	events := make(chan attached.Event, deskEventBuffer)
 	stopped := make(chan struct{})
 
-	prompts := openPrompts(
+	requests := openRequests(
 		ctx, term, driver, prepared.dir.PromptSocketPath(), emitTo(events, stopped),
 	)
-	if prompts != nil {
+	if requests != nil {
 		link.handOver = driver.Offer
-		link.answer = driver.Answer
+		link.answer = answerRequest(driver)
 		link.release = driver.Release
+	}
+
+	if requests == nil || !approvalsOn(prepared.home) {
+		_, _ = fmt.Fprintln(term.stdout, approvalsOffText)
 	}
 
 	var serving sync.WaitGroup
@@ -85,8 +85,8 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 
 		serving.Wait()
 
-		if prompts != nil {
-			_ = prompts.Close()
+		if requests != nil {
+			_ = requests.Close()
 		}
 	}
 
@@ -121,18 +121,28 @@ func emitTo(events chan<- attached.Event, stopped <-chan struct{}) func(attached
 	}
 }
 
-func openPrompts(
+func answerRequest(driver *attached.Driver) func(id string, allow bool, reason string) error {
+	return func(id string, allow bool, reason string) error {
+		if allow {
+			return driver.Allow(id)
+		}
+
+		return driver.Refuse(id, reason)
+	}
+}
+
+func openRequests(
 	ctx context.Context, term terminal, driver *attached.Driver, path string,
 	emit func(attached.Event),
-) *attached.PromptServer {
-	prompts, err := driver.ServePrompts(ctx, path, emit)
+) *attached.RequestServer {
+	requests, err := driver.ServeRequests(ctx, path, emit)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stdout, "%s Reason: %v.\n", addOnOffText, err)
 
 		return nil
 	}
 
-	return prompts
+	return requests
 }
 
 func serveHooks(

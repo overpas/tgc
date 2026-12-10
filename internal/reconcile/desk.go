@@ -133,33 +133,37 @@ func (l *loop) ownsKey(event attached.Event) bool {
 }
 
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
-	if l.ownsKey(event) {
+	if !l.routeDeskEvent(ctx, event) {
 		l.releaseUnseen(event)
+	}
+}
 
-		return
+func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
+	if l.ownsKey(event) {
+		return false
 	}
 
 	queued, starting := l.desks.starts[event.Key]
 	if starting {
 		l.desks.starts[event.Key] = append(queued, event)
 
-		return
+		return true
 	}
 
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
 		l.applyDeskEvent(ctx, desk, event)
 
-		return
+		return true
 	}
 
 	if event.Kind == attached.EventPrompt {
 		l.startDesk(ctx, event)
 
-		return
+		return true
 	}
 
-	l.releaseUnseen(event)
+	return false
 }
 
 func (l *loop) listDesks(ctx context.Context) {
@@ -215,13 +219,13 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventEnd:
 		l.endDesk(desk)
 	case attached.EventFinished:
-		l.deskFinished(desk, event.Step)
+		l.deskFinished(desk, event.InputKey)
 	case attached.EventRequest:
 		l.deskAsks(desk, event)
 	case attached.EventRequestGone:
-		l.deskRequestEnded(event.RequestID, answeredAtDeskText)
+		l.deskRequestEnded(event.RequestID, answeredAtDeskText, false)
 	case attached.EventRequestExpired:
-		l.deskRequestEnded(event.RequestID, notAnsweredInTimeText)
+		l.deskRequestEnded(event.RequestID, notAnsweredInTimeText, true)
 	}
 }
 
@@ -314,17 +318,6 @@ func (l *loop) takeStart(key string) []attached.Event {
 	return queued
 }
 
-func fromFirstPrompt(events []attached.Event) []attached.Event {
-	index := slices.IndexFunc(events, func(event attached.Event) bool {
-		return event.Kind == attached.EventPrompt
-	})
-	if index < 0 {
-		return nil
-	}
-
-	return events[index:]
-}
-
 func (l *loop) createDeskTopic(
 	ctx context.Context, event attached.Event, later []attached.Event, retried bool,
 ) {
@@ -375,7 +368,7 @@ func (l *loop) topicMade(
 
 	desk := l.registerDesk(event, chatID, threadID)
 
-	if event.Kind != attached.EventPrompt && fromFirstPrompt(later) == nil {
+	if event.Kind != attached.EventPrompt && !slices.ContainsFunc(later, isPrompt) {
 		l.send(desk.topic, deskFollowedText)
 	}
 
@@ -522,17 +515,21 @@ func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
 	}
 }
 
-func (l *loop) deskStep(desk *deskSession, step attached.Step) {
-	if desk.turn == nil {
-		desk.openTurn()
-		desk.busy = false
-		desk.changed = time.Now()
+func (d *deskSession) ensureTurn() {
+	if d.turn == nil {
+		d.openTurn()
+		d.busy = false
+		d.changed = time.Now()
 	}
+}
 
-	desk.waiting = l.hasOpenRequests(desk)
+func (l *loop) deskStep(desk *deskSession, step attached.Step) {
+	desk.ensureTurn()
+
+	desk.waiting = false
 
 	desk.turn.addStep(step.Tool, step.Detail)
-	l.showProgress(desk.turn, desk.topic, l.deskProgressState(desk))
+	l.showDeskProgress(desk)
 }
 
 func (l *loop) deskNote(desk *deskSession, text string) {
@@ -544,13 +541,13 @@ func (l *loop) deskNote(desk *deskSession, text string) {
 }
 
 func (l *loop) deskWaits(desk *deskSession) {
-	if desk.turn == nil || l.hasOpenRequests(desk) {
+	if desk.turn == nil {
 		return
 	}
 
 	desk.waiting = true
 
-	l.showProgress(desk.turn, desk.topic, bot.ProgressWaitsAtDesk)
+	l.showDeskProgress(desk)
 }
 
 func (l *loop) deskAnswer(desk *deskSession, text string) {
@@ -603,7 +600,7 @@ func (l *loop) sweepDesks(ctx context.Context) {
 }
 
 func (l *loop) releaseDesks() {
-	l.closeAllDeskRequests(tgcStoppedOutcome)
+	l.closeAllDeskRequests(tgcStoppedText)
 
 	for _, desk := range l.desks.sessions {
 		l.endDeskTurn(desk, bot.ProgressNotFollowed)

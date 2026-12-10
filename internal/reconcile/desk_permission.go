@@ -13,9 +13,6 @@ import (
 const (
 	answeredAtDeskText    = "Answered at the desk."
 	notAnsweredInTimeText = "Not answered here in time. Answer at the desk."
-	tgcStoppedOutcome     = "Not answered: tgc stopped."
-	allowedText           = "Allowed."
-	refusedText           = "Refused."
 )
 
 type deskRequest struct {
@@ -24,8 +21,7 @@ type deskRequest struct {
 	requestID string
 	deskKey   string
 	topic     topicKey
-	tool      string
-	detail    string
+	inputKey  string
 	receipt   *bot.Receipt
 }
 
@@ -43,14 +39,21 @@ func (l *loop) releaseUnseen(event attached.Event) {
 	}
 }
 
-func (l *loop) skipToFirstPrompt(events []attached.Event) []attached.Event {
-	kept := fromFirstPrompt(events)
+func isPrompt(event attached.Event) bool {
+	return event.Kind == attached.EventPrompt
+}
 
-	for _, skipped := range events[:len(events)-len(kept)] {
+func (l *loop) skipToFirstPrompt(events []attached.Event) []attached.Event {
+	index := slices.IndexFunc(events, isPrompt)
+	if index < 0 {
+		index = len(events)
+	}
+
+	for _, skipped := range events[:index] {
 		l.releaseUnseen(skipped)
 	}
 
-	return kept
+	return events[index:]
 }
 
 func (l *loop) requestsOf(deskKey string) []*deskRequest {
@@ -71,20 +74,29 @@ func (l *loop) hasOpenRequests(desk *deskSession) bool {
 	return len(l.requestsOf(desk.key)) > 0
 }
 
+func (l *loop) deskWaiting(desk *deskSession) bool {
+	return desk.waiting || l.hasOpenRequests(desk)
+}
+
 func (l *loop) deskProgressState(desk *deskSession) bot.ProgressState {
-	if l.hasOpenRequests(desk) {
+	switch {
+	case l.hasOpenRequests(desk):
 		return bot.ProgressWaitsForYou
+	case desk.waiting:
+		return bot.ProgressWaitsAtDesk
 	}
 
 	return bot.ProgressWorking
 }
 
-func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
-	if desk.turn == nil {
-		desk.openTurn()
-		desk.busy = false
-		desk.changed = time.Now()
+func (l *loop) showDeskProgress(desk *deskSession) {
+	if desk.turn != nil {
+		l.showProgress(desk.turn, desk.topic, l.deskProgressState(desk))
 	}
+}
+
+func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
+	desk.ensureTurn()
 
 	key, order := l.newButtonKey()
 
@@ -98,21 +110,16 @@ func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
 
 	l.desks.requests[key] = &deskRequest{
 		key: key, order: order, requestID: event.RequestID, deskKey: desk.key, topic: desk.topic,
-		tool: event.Step.Tool, detail: event.Step.Detail, receipt: receipt,
+		inputKey: event.InputKey, receipt: receipt,
 	}
 
-	desk.waiting = true
-
-	l.showProgress(desk.turn, desk.topic, bot.ProgressWaitsForYou)
+	l.showDeskProgress(desk)
 }
 
 func (l *loop) tapDeskRequest(
 	ctx context.Context, callback bot.Callback, request *deskRequest, allow bool,
 ) {
-	verdict, reason := refusedText, refuseMessage
-	if allow {
-		verdict, reason = allowedText, ""
-	}
+	verdict, reason := verdictOf(allow)
 
 	if l.options.DeskAnswer == nil {
 		l.answer(ctx, callback.ID, noLongerOpenText)
@@ -151,9 +158,19 @@ func (l *loop) resumeWorking(deskKey string) {
 	desk.waiting = false
 	desk.changed = time.Now()
 
-	if desk.turn != nil {
-		l.showProgress(desk.turn, desk.topic, bot.ProgressWorking)
+	l.showDeskProgress(desk)
+}
+
+func (l *loop) keepWaitingAtDesk(deskKey string) {
+	desk := l.desks.sessions[deskKey]
+	if desk == nil || l.hasOpenRequests(desk) {
+		return
 	}
+
+	desk.waiting = true
+	desk.changed = time.Now()
+
+	l.showDeskProgress(desk)
 }
 
 func (l *loop) closeDeskRequests(desk *deskSession, outcome string) {
@@ -168,20 +185,27 @@ func (l *loop) closeAllDeskRequests(outcome string) {
 	}
 }
 
-func (l *loop) deskRequestEnded(requestID, outcome string) {
+func (l *loop) deskRequestEnded(requestID, outcome string, stillWaiting bool) {
 	for _, request := range l.desks.requests {
-		if request.requestID == requestID {
-			l.closeDeskRequest(request, outcome, false)
-			l.resumeWorking(request.deskKey)
-
-			return
+		if request.requestID != requestID {
+			continue
 		}
+
+		l.closeDeskRequest(request, outcome, false)
+
+		if stillWaiting {
+			l.keepWaitingAtDesk(request.deskKey)
+		} else {
+			l.resumeWorking(request.deskKey)
+		}
+
+		return
 	}
 }
 
-func (l *loop) deskFinished(desk *deskSession, step attached.Step) {
+func (l *loop) deskFinished(desk *deskSession, inputKey string) {
 	for _, request := range l.requestsOf(desk.key) {
-		if request.tool == step.Tool && request.detail == step.Detail {
+		if inputKey != "" && request.inputKey == inputKey {
 			l.closeDeskRequest(request, answeredAtDeskText, true)
 			l.resumeWorking(desk.key)
 

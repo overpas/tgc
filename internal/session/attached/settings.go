@@ -39,6 +39,10 @@ func commandFor(program string) string {
 	return `"` + escaped + `" ` + hookVerb
 }
 
+func AsksForAnswer(args []string) bool {
+	return len(args) > 0 && args[0] == askWord
+}
+
 func askCommandFor(program string) string {
 	return commandFor(program) + " " + askWord
 }
@@ -284,7 +288,7 @@ func Install(home, program string) error {
 		doc[hooksKey] = hooks
 	}
 
-	for _, event := range slices.Concat(neededEvents(), []string{hookDone}) {
+	for _, event := range handledEvents() {
 		command, timeout := commandFor(program), hookTimeout
 		if event == hookPermission {
 			command, timeout = askCommandFor(program), askTimeout
@@ -337,7 +341,7 @@ func ApprovalsInstalled(home string) (bool, error) {
 	}
 
 	return hasEntry(groupsOf(doc, hookPermission), isAskEntry) &&
-		ownCount(groupsOf(doc, hookDone)) > 0, nil
+		ownCount(groupsOf(doc, hookToolFinished)) > 0, nil
 }
 
 func HasOwn(home string) (bool, error) {

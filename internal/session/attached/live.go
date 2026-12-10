@@ -60,7 +60,7 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		Kind: EventListed, Key: live.key(), SessionID: live.SessionID, Folder: folder,
 		Name: live.title(), ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
 		Busy: live.Status == busyStatus, PlaceholderName: live.placeholderName(),
-		RequestID: "",
+		RequestID: "", InputKey: "",
 	}, true
 }
 

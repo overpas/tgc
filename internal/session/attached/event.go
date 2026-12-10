@@ -34,4 +34,5 @@ type Event struct {
 	Busy            bool
 	PlaceholderName string
 	RequestID       string
+	InputKey        string
 }

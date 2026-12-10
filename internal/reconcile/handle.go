@@ -37,6 +37,8 @@ const (
 	refuseMessage       = "The owner refused this."
 	noLongerOpenText    = "This request is no longer open."
 	sessionEndedOutcome = "Not answered: the session ended."
+	allowedText         = "Allowed."
+	refusedText         = "Refused."
 	commandClose        = "close"
 	folderPrefix        = "f:"
 	allowPrefix         = "p:a:"
@@ -358,6 +360,14 @@ func (l *loop) answer(ctx context.Context, callbackID, text string) {
 	}
 }
 
+func verdictOf(allow bool) (string, string) {
+	if allow {
+		return allowedText, ""
+	}
+
+	return refusedText, refuseMessage
+}
+
 func (l *loop) answerRequest(
 	ctx context.Context, callback bot.Callback, requestKey string, allow bool,
 ) {
@@ -375,15 +385,14 @@ func (l *loop) answerRequest(
 		return
 	}
 
-	verdict := "Refused."
+	verdict, reason := verdictOf(allow)
 
 	var err error
 
 	if allow {
-		verdict = "Allowed."
 		err = request.live.session.Allow(request.requestID)
 	} else {
-		err = request.live.session.Refuse(request.requestID, refuseMessage)
+		err = request.live.session.Refuse(request.requestID, reason)
 	}
 
 	if err != nil {

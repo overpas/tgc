@@ -374,7 +374,7 @@ func TestOfferKeepsAnAddOnWithATakenPromptPresent(t *testing.T) {
 	}
 }
 
-func TestServePromptsProtectsTheSocketAndItsFolder(t *testing.T) {
+func TestServeRequestsProtectsTheSocketAndItsFolder(t *testing.T) {
 	t.Parallel()
 
 	base := filepath.Join("/tmp", "prm"+rand.Text()[:8])
@@ -382,7 +382,7 @@ func TestServePromptsProtectsTheSocketAndItsFolder(t *testing.T) {
 
 	t.Cleanup(func() { _ = os.RemoveAll(base) })
 
-	server, serveErr := New(t.TempDir()).ServePrompts(t.Context(), path, func(Event) {})
+	server, serveErr := New(t.TempDir()).ServeRequests(t.Context(), path, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}
@@ -401,7 +401,7 @@ func TestServePromptsProtectsTheSocketAndItsFolder(t *testing.T) {
 	}
 }
 
-func TestServePromptsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T) {
+func TestServeRequestsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T) {
 	t.Parallel()
 
 	home := t.TempDir()
@@ -426,7 +426,7 @@ func TestServePromptsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T)
 
 	driver := New(home)
 
-	server, serveErr := driver.ServePrompts(t.Context(), path, func(Event) {})
+	server, serveErr := driver.ServeRequests(t.Context(), path, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}

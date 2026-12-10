@@ -1108,3 +1108,46 @@ func TestSessionsReadsTheProcessTableOnceForEachRecord(t *testing.T) {
 		t.Fatalf("Sessions() = %d sessions, %d lookups, want %d", len(got), lookups.Load(), len(pids))
 	}
 }
+
+func TestHandleGivesFinishedToolsWithEqualDetailAndDifferentInputDifferentKeys(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	driver := New(home)
+	keys := make([]string, 0, 3)
+
+	for _, input := range []string{`{"query":"a"}`, `{"query":"b"}`, `{"query":"a"}`} {
+		payload := `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+			`"tool_name":"WebSearch","tool_input":` + input + `}`
+
+		wrapped, wrapErr := Wrap(testPID, []byte(payload))
+		if wrapErr != nil {
+			t.Fatal(wrapErr)
+		}
+
+		got, accepted := driver.Handle(context.Background(), wrapped)
+		if !accepted || got.Step.Detail != "" {
+			t.Fatalf("Handle() = %+v, %v", got, accepted)
+		}
+
+		keys = append(keys, got.InputKey)
+	}
+
+	if keys[0] == "" || keys[0] == keys[1] || keys[0] != keys[2] {
+		t.Fatalf("keys = %q", keys)
+	}
+}

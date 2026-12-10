@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,14 +35,14 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 		{
 			name: "allow",
 			finish: func(driver *Driver, requestID string) error {
-				return driver.Answer(requestID, true, "")
+				return driver.Allow(requestID)
 			},
 			wantOutput: allowOutput,
 		},
 		{
 			name: "refuse",
 			finish: func(driver *Driver, requestID string) error {
-				return driver.Answer(requestID, false, "The owner refused this.")
+				return driver.Refuse(requestID, "The owner refused this.")
 			},
 			wantOutput: refuseOutput,
 		},
@@ -81,7 +82,7 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 			driver := New(home)
 			events := make(chan Event, 4)
 
-			server, serveErr := driver.ServePrompts(t.Context(), path, func(event Event) {
+			server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
 				events <- event
 			})
 			if serveErr != nil {
@@ -95,37 +96,36 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 
 			replies := make(chan []byte, 1)
 
-			go func() { replies <- Ask(ctx, path, wrapped) }()
+			go func() { reply, _ := Ask(ctx, path, wrapped); replies <- reply }()
 
-			var asked Event
+			asked := nextEvent(ctx, t, events)
+
+			early := false
 
 			select {
-			case asked = <-events:
-			case <-ctx.Done():
-				t.Fatal("the request gave no event")
+			case <-replies:
+				early = true
+			case <-time.After(50 * time.Millisecond):
 			}
 
-			time.Sleep(50 * time.Millisecond)
-
-			waiting := len(replies)
 			finishErr := test.finish(driver, asked.RequestID)
 			reply := <-replies
 			again := driver.Release(asked.RequestID)
 
-			if waiting != 0 || finishErr != nil || string(reply) != test.wantOutput ||
-				!errors.Is(again, ErrUnknownRequest) {
-				t.Fatalf("answered early = %d, finish = %v, reply = %q, again = %v",
-					waiting, finishErr, reply, again)
+			if early || finishErr != nil || string(reply) != test.wantOutput ||
+				!errors.Is(again, errUnknownRequest) {
+				t.Fatalf("answered early = %v, finish = %v, reply = %q, again = %v",
+					early, finishErr, reply, again)
 			}
 
 			want := Event{
 				Kind: EventRequest, Key: deskHostID, SessionID: "s1", Folder: testFolder,
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
 				Step: Step{Tool: "Bash", Detail: "rm -rf build"}, Busy: false, PlaceholderName: "",
-				RequestID: asked.RequestID,
+				RequestID: asked.RequestID, InputKey: asked.InputKey,
 			}
 
-			if asked != want || asked.RequestID == "" {
+			if asked != want || asked.RequestID == "" || !strings.HasPrefix(asked.InputKey, "Bash:") {
 				t.Fatalf("event = %+v, want %+v", asked, want)
 			}
 		})
@@ -158,7 +158,7 @@ func TestAskRequestEndsWithNoDecisionWhenTheServerCloses(t *testing.T) {
 	driver := New(home)
 	events := make(chan Event, 4)
 
-	server, serveErr := driver.ServePrompts(t.Context(), path, func(event Event) {
+	server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
 		events <- event
 	})
 	if serveErr != nil {
@@ -170,14 +170,14 @@ func TestAskRequestEndsWithNoDecisionWhenTheServerCloses(t *testing.T) {
 
 	replies := make(chan []byte, 1)
 
-	go func() { replies <- Ask(ctx, path, wrapped) }()
+	go func() { reply, _ := Ask(ctx, path, wrapped); replies <- reply }()
 
-	asked := <-events
+	asked := nextEvent(ctx, t, events)
 	closeErr := server.Close()
 	reply := <-replies
 	again := driver.Release(asked.RequestID)
 
-	if closeErr != nil || reply != nil || !errors.Is(again, ErrUnknownRequest) || len(events) != 0 {
+	if closeErr != nil || reply != nil || !errors.Is(again, errUnknownRequest) || len(events) != 0 {
 		t.Fatalf("Close() = %v, reply = %q, again = %v, %d more events",
 			closeErr, reply, again, len(events))
 	}
@@ -209,7 +209,7 @@ func TestAskRequestEndsWithAGoneEventWhenTheHookGoesAway(t *testing.T) {
 	driver := New(home)
 	events := make(chan Event, 4)
 
-	server, serveErr := driver.ServePrompts(t.Context(), path, func(event Event) {
+	server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
 		events <- event
 	})
 	if serveErr != nil {
@@ -226,25 +226,19 @@ func TestAskRequestEndsWithAGoneEventWhenTheHookGoesAway(t *testing.T) {
 
 	replies := make(chan []byte, 1)
 
-	go func() { replies <- Ask(hookCtx, path, wrapped) }()
+	go func() { reply, _ := Ask(hookCtx, path, wrapped); replies <- reply }()
 
-	asked := <-events
+	asked := nextEvent(ctx, t, events)
 
 	hookGone()
 
-	var ended Event
+	ended := nextEvent(ctx, t, events)
 
-	select {
-	case ended = <-events:
-	case <-ctx.Done():
-		t.Fatal("the end of the hook gave no event")
-	}
-
-	answerErr := driver.Answer(asked.RequestID, true, "")
+	answerErr := driver.Allow(asked.RequestID)
 
 	if ended.Kind != EventRequestGone || ended.RequestID != asked.RequestID ||
-		ended.Key != deskHostID || !errors.Is(answerErr, ErrUnknownRequest) {
-		t.Fatalf("event = %+v, Answer() = %v", ended, answerErr)
+		ended.Key != deskHostID || !errors.Is(answerErr, errUnknownRequest) {
+		t.Fatalf("event = %+v, Allow() = %v", ended, answerErr)
 	}
 }
 
@@ -275,7 +269,7 @@ func TestAskRequestEndsWithNoDecisionAndAnExpiredEventAtTheTimeLimitOfTgc(t *tes
 	driver.requests.limit = 50 * time.Millisecond
 	events := make(chan Event, 4)
 
-	server, serveErr := driver.ServePrompts(t.Context(), path, func(event Event) {
+	server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
 		events <- event
 	})
 	if serveErr != nil {
@@ -287,9 +281,9 @@ func TestAskRequestEndsWithNoDecisionAndAnExpiredEventAtTheTimeLimitOfTgc(t *tes
 	ctx, cancel := context.WithTimeout(t.Context(), askWait)
 	defer cancel()
 
-	reply := Ask(ctx, path, wrapped)
-	asked := <-events
-	ended := <-events
+	reply, _ := Ask(ctx, path, wrapped)
+	asked := nextEvent(ctx, t, events)
+	ended := nextEvent(ctx, t, events)
 
 	if reply != nil || asked.Kind != EventRequest || ended.Kind != EventRequestExpired ||
 		ended.RequestID != asked.RequestID {
@@ -365,7 +359,7 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 
 			events := make(chan Event, 4)
 
-			server, serveErr := driver.ServePrompts(t.Context(), path, func(event Event) {
+			server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
 				events <- event
 			})
 			if serveErr != nil {
@@ -378,11 +372,26 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 			defer cancel()
 
 			started := time.Now()
-			reply := Ask(ctx, path, wrapped)
+			reply, _ := Ask(ctx, path, wrapped)
 
 			if reply != nil || len(events) != 0 || time.Since(started) > time.Second {
 				t.Fatalf("reply = %q, %d events after %v", reply, len(events), time.Since(started))
 			}
 		})
 	}
+}
+
+func nextEvent(ctx context.Context, t *testing.T, events <-chan Event) Event {
+	t.Helper()
+
+	select {
+	case event := <-events:
+		return event
+	case <-ctx.Done():
+		t.Fatal("the request gave no event in time")
+	}
+
+	var none Event
+
+	return none
 }

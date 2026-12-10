@@ -14,7 +14,6 @@ import (
 const (
 	hookReadWait = 300 * time.Millisecond
 	hookSendWait = 500 * time.Millisecond
-	hookAskWord  = "ask"
 )
 
 func hook(ctx context.Context, term terminal, args []string) {
@@ -48,8 +47,9 @@ func hook(ctx context.Context, term terminal, args []string) {
 		return
 	}
 
-	if len(args) > 0 && args[0] == hookAskWord {
-		_, _ = term.stdout.Write(attached.Ask(ctx, dir.PromptSocketPath(), wrapped))
+	if attached.AsksForAnswer(args) {
+		answer, _ := attached.Ask(ctx, dir.PromptSocketPath(), wrapped)
+		_, _ = term.stdout.Write(answer)
 
 		return
 	}

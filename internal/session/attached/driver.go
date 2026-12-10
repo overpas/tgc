@@ -2,6 +2,8 @@ package attached
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -13,18 +15,18 @@ import (
 )
 
 const (
-	hookPrompt     = "UserPromptSubmit"
-	hookToolUse    = "PreToolUse"
-	hookDisplay    = "MessageDisplay"
-	hookStop       = "Stop"
-	hookEnd        = "SessionEnd"
-	hookNotify     = "Notification"
-	hookPermission = "PermissionRequest"
-	hookDone       = "PostToolUse"
-	permissionKind = "permission_prompt"
-	clearReason    = "clear"
-	maxOpenNotes   = 64
-	maxAttachments = 256
+	hookPrompt       = "UserPromptSubmit"
+	hookToolUse      = "PreToolUse"
+	hookDisplay      = "MessageDisplay"
+	hookStop         = "Stop"
+	hookEnd          = "SessionEnd"
+	hookNotify       = "Notification"
+	hookPermission   = "PermissionRequest"
+	hookToolFinished = "PostToolUse"
+	permissionKind   = "permission_prompt"
+	clearReason      = "clear"
+	maxOpenNotes     = 64
+	maxAttachments   = 256
 )
 
 type envelope struct {
@@ -98,7 +100,7 @@ func Discardable(data []byte) bool {
 }
 
 func handledEvents() []string {
-	return append(neededEvents(), hookDone)
+	return append(neededEvents(), hookToolFinished)
 }
 
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
@@ -152,7 +154,7 @@ func (d *Driver) deskEvent(
 	return Event{
 		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
 		ProcessID: link.pid, Text: "", Step: Step{Tool: "", Detail: ""}, Busy: false,
-		PlaceholderName: "", RequestID: "",
+		PlaceholderName: "", RequestID: "", InputKey: "",
 	}, found, true
 }
 
@@ -174,15 +176,14 @@ func (d *Driver) translate(
 		}
 
 		base.Kind = EventStep
-		base.Step = Step{Tool: tool, Detail: owned.StepDetail(cwd, payload.Key("tool_input"))}
+		base.Step, _ = toolStep(cwd, payload)
 
 		return base, tool != ""
-	case hookDone:
-		tool := payload.Key("tool_name").Text()
+	case hookToolFinished:
 		base.Kind = EventFinished
-		base.Step = Step{Tool: tool, Detail: owned.StepDetail(cwd, payload.Key("tool_input"))}
+		base.Step, base.InputKey = toolStep(cwd, payload)
 
-		return base, tool != ""
+		return base, base.Step.Tool != ""
 	case hookPermission:
 		base.Kind = EventWaiting
 
@@ -209,6 +210,21 @@ func (d *Driver) translate(
 	}
 
 	return dropped()
+}
+
+func toolStep(cwd string, payload wire.Node) (Step, string) {
+	input := payload.Key("tool_input")
+
+	step := Step{Tool: payload.Key("tool_name").Text(), Detail: owned.StepDetail(cwd, input)}
+
+	data, err := json.Marshal(input.Raw())
+	if err != nil {
+		return step, ""
+	}
+
+	sum := sha256.Sum256(data)
+
+	return step, step.Tool + ":" + hex.EncodeToString(sum[:])
 }
 
 func (d *Driver) assemble(payload wire.Node, base Event) (Event, bool) {

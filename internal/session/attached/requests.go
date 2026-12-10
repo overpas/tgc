@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -27,12 +28,19 @@ const (
 	askConnectWait = 500 * time.Millisecond
 )
 
-var ErrUnknownRequest = errors.New("the request is not open")
+var errUnknownRequest = errors.New("the request is not open")
+
+type verdictKind int
+
+const (
+	verdictNone verdictKind = iota
+	verdictAllow
+	verdictRefuse
+)
 
 type verdict struct {
-	decided bool
-	allow   bool
-	reason  string
+	kind   verdictKind
+	reason string
 }
 
 type waitingRequest struct {
@@ -83,31 +91,32 @@ func (w *waitingRequests) takeAll() []*waitingRequest {
 	return taken
 }
 
-func (d *Driver) Answer(requestID string, allow bool, reason string) error {
-	request := d.requests.take(requestID)
-	if request == nil {
-		return ErrUnknownRequest
-	}
+func (d *Driver) Allow(requestID string) error {
+	return d.settle(requestID, verdict{kind: verdictAllow, reason: ""})
+}
 
-	request.answer <- verdict{decided: true, allow: allow, reason: reason}
-
-	return nil
+func (d *Driver) Refuse(requestID, reason string) error {
+	return d.settle(requestID, verdict{kind: verdictRefuse, reason: reason})
 }
 
 func (d *Driver) Release(requestID string) error {
+	return d.settle(requestID, verdict{kind: verdictNone, reason: ""})
+}
+
+func (d *Driver) settle(requestID string, given verdict) error {
 	request := d.requests.take(requestID)
 	if request == nil {
-		return ErrUnknownRequest
+		return errUnknownRequest
 	}
 
-	request.answer <- verdict{decided: false, allow: false, reason: ""}
+	request.answer <- given
 
 	return nil
 }
 
 func (d *Driver) releaseRequests() {
 	for _, request := range d.requests.takeAll() {
-		request.answer <- verdict{decided: false, allow: false, reason: ""}
+		request.answer <- verdict{kind: verdictNone, reason: ""}
 	}
 }
 
@@ -127,7 +136,7 @@ type permissionAnswer struct {
 
 func (v verdict) body() []byte {
 	decision := decisionBody{Behavior: allowBehavior, Message: ""}
-	if !v.allow {
+	if v.kind == verdictRefuse {
 		decision = decisionBody{Behavior: denyBehavior, Message: v.reason}
 	}
 
@@ -160,7 +169,7 @@ func (d *Driver) requestEvent(ctx context.Context, data []byte) (Event, bool) {
 	input := payload.Key("tool_input")
 
 	base.Kind = EventRequest
-	base.Step = Step{Tool: tool, Detail: owned.StepDetail(payload.Key("cwd").Text(), input)}
+	base.Step, base.InputKey = toolStep(payload.Key("cwd").Text(), payload)
 	base.Text = owned.Summarize(input, input.Key("description").Text())
 
 	return base, true
@@ -226,7 +235,7 @@ func endedRequest(base Event, kind EventKind) Event {
 }
 
 func writeVerdict(writer http.ResponseWriter, given verdict) {
-	if !given.decided {
+	if given.kind == verdictNone {
 		writer.WriteHeader(http.StatusNoContent)
 
 		return
@@ -237,7 +246,7 @@ func writeVerdict(writer http.ResponseWriter, given verdict) {
 	_, _ = writer.Write(given.body())
 }
 
-func Ask(ctx context.Context, socketPath string, wrapped []byte) []byte {
+func Ask(ctx context.Context, socketPath string, wrapped []byte) ([]byte, error) {
 	transport := new(http.Transport)
 	transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 		var dialer net.Dialer
@@ -253,7 +262,7 @@ func Ask(ctx context.Context, socketPath string, wrapped []byte) []byte {
 		ctx, http.MethodPost, askHost+askPath, bytes.NewReader(wrapped),
 	)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("build the request: %w", err)
 	}
 
 	client := new(http.Client)
@@ -261,19 +270,19 @@ func Ask(ctx context.Context, socketPath string, wrapped []byte) []byte {
 
 	response, err := client.Do(request)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("send the request: %w", err)
 	}
 
 	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
-		return nil
+		return nil, nil
 	}
 
 	answer, err := io.ReadAll(io.LimitReader(response.Body, ipc.MaxEvent))
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("read the answer: %w", err)
 	}
 
-	return answer
+	return answer, nil
 }
