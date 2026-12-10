@@ -56,6 +56,7 @@ type deskTracker struct {
 	starts      map[string][]attached.Event
 	unlisted    map[string]bool
 	retryAt     map[string]time.Time
+	requests    map[string]*deskRequest
 }
 
 func newDeskTracker() deskTracker {
@@ -63,6 +64,7 @@ func newDeskTracker() deskTracker {
 		sessions: map[string]*deskSession{}, mirrored: map[postedKey]bool{},
 		unconfirmed: nil, starts: map[string][]attached.Event{},
 		unlisted: map[string]bool{}, retryAt: map[string]time.Time{},
+		requests: map[string]*deskRequest{},
 	}
 }
 
@@ -132,6 +134,8 @@ func (l *loop) ownsKey(event attached.Event) bool {
 
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 	if l.ownsKey(event) {
+		l.releaseUnseen(event)
+
 		return
 	}
 
@@ -151,7 +155,11 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 
 	if event.Kind == attached.EventPrompt {
 		l.startDesk(ctx, event)
+
+		return
 	}
+
+	l.releaseUnseen(event)
 }
 
 func (l *loop) listDesks(ctx context.Context) {
@@ -206,6 +214,14 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 		l.deskAnswer(desk, event.Text)
 	case attached.EventEnd:
 		l.endDesk(desk)
+	case attached.EventFinished:
+		l.deskFinished(desk, event.Step)
+	case attached.EventRequest:
+		l.deskAsks(desk, event)
+	case attached.EventRequestGone:
+		l.deskRequestEnded(event.RequestID, answeredAtDeskText)
+	case attached.EventRequestExpired:
+		l.deskRequestEnded(event.RequestID, notAnsweredInTimeText)
 	}
 }
 
@@ -336,7 +352,7 @@ func (l *loop) deskTopicFailed(
 	l.desks.retryAt[event.Key] = time.Now().Add(deskTopicRetryWait)
 	l.reportf("Cannot make the topic of a desk session: %v", err)
 
-	l.finishStart(ctx, fromFirstPrompt(later))
+	l.finishStart(ctx, l.skipToFirstPrompt(later))
 }
 
 func (l *loop) topicMade(
@@ -372,7 +388,7 @@ func (l *loop) topicMade(
 
 func (l *loop) finishStart(ctx context.Context, events []attached.Event) {
 	if len(events) > 0 && events[0].Kind == attached.EventListed && !l.desks.listed(events[0].Key) {
-		events = fromFirstPrompt(events)
+		events = l.skipToFirstPrompt(events)
 	}
 
 	if len(events) == 0 {
@@ -448,6 +464,8 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 }
 
 func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
+	l.closeDeskRequests(desk, answeredAtDeskText)
+
 	posted := !desk.takeHanded(text)
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
@@ -511,10 +529,10 @@ func (l *loop) deskStep(desk *deskSession, step attached.Step) {
 		desk.changed = time.Now()
 	}
 
-	desk.waiting = false
+	desk.waiting = l.hasOpenRequests(desk)
 
 	desk.turn.addStep(step.Tool, step.Detail)
-	l.showProgress(desk.turn, desk.topic, bot.ProgressWorking)
+	l.showProgress(desk.turn, desk.topic, l.deskProgressState(desk))
 }
 
 func (l *loop) deskNote(desk *deskSession, text string) {
@@ -526,7 +544,7 @@ func (l *loop) deskNote(desk *deskSession, text string) {
 }
 
 func (l *loop) deskWaits(desk *deskSession) {
-	if desk.turn == nil {
+	if desk.turn == nil || l.hasOpenRequests(desk) {
 		return
 	}
 
@@ -536,6 +554,8 @@ func (l *loop) deskWaits(desk *deskSession) {
 }
 
 func (l *loop) deskAnswer(desk *deskSession, text string) {
+	l.closeDeskRequests(desk, answeredAtDeskText)
+
 	desk.forgetEnteredHanded()
 
 	if !desk.working() {
@@ -558,6 +578,7 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 }
 
 func (l *loop) endDesk(desk *deskSession) {
+	l.closeDeskRequests(desk, sessionEndedOutcome)
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
 	delete(l.desks.sessions, desk.key)
@@ -582,6 +603,8 @@ func (l *loop) sweepDesks(ctx context.Context) {
 }
 
 func (l *loop) releaseDesks() {
+	l.closeAllDeskRequests(tgcStoppedOutcome)
+
 	for _, desk := range l.desks.sessions {
 		l.endDeskTurn(desk, bot.ProgressNotFollowed)
 	}

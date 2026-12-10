@@ -312,19 +312,22 @@ func (l *loop) settleProgress(id string, key topicKey, current *turn, state bot.
 	l.showProgress(current, key, state)
 }
 
+func permissionOutgoing(topic topicKey, tool, summary, buttonKey string) bot.Outgoing {
+	return bot.Outgoing{
+		ChatID: topic.chatID, ThreadID: topic.threadID,
+		Text:     "The session asks to use " + tool + ":\n" + summary,
+		Markdown: false, Urgent: true, Silent: false, ReplyTo: 0,
+		Rows: [][]bot.Button{{
+			{Text: "Allow", Data: allowPrefix + buttonKey},
+			{Text: "Refuse", Data: refusePrefix + buttonKey},
+		}},
+	}
+}
+
 func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	key, _ := l.newButtonKey()
-	text := "The session asks to use " + request.Tool + ":\n" + request.Summary
 
-	rows := [][]bot.Button{{
-		{Text: "Allow", Data: allowPrefix + key},
-		{Text: "Refuse", Data: refusePrefix + key},
-	}}
-
-	receipt, err := l.sends.Send(bot.Outgoing{
-		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
-		Markdown: false, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
-	})
+	receipt, err := l.sends.Send(permissionOutgoing(live.key, request.Tool, request.Summary, key))
 	if err != nil {
 		l.reportf("Cannot send a permission request: %v", err)
 
@@ -440,7 +443,11 @@ func settingsLine(started *owned.Session) string {
 func (l *loop) settleRequest(request *pendingRequest, outcome string) {
 	delete(l.pending, request.key)
 
-	err := l.sends.Note(request.receipt, outcome)
+	l.noteRequest(request.receipt, outcome)
+}
+
+func (l *loop) noteRequest(receipt *bot.Receipt, outcome string) {
+	err := l.sends.Note(receipt, outcome)
 	if err != nil {
 		l.reportf("Cannot edit the request message: %v", err)
 	}
@@ -463,6 +470,7 @@ func (l *loop) unlistDesks(match func(store.Session) bool) {
 
 func (l *loop) dropChat(chatID int64) {
 	l.unlistDesks(func(found store.Session) bool { return found.ChatID == chatID })
+	l.discardDeskRequests(func(topic topicKey) bool { return topic.chatID == chatID })
 
 	for key, live := range maps.All(l.live) {
 		if key.chatID == chatID {
@@ -481,6 +489,7 @@ func (l *loop) dropTopic(key topicKey) {
 	l.unlistDesks(func(found store.Session) bool {
 		return topicKey{chatID: found.ChatID, threadID: found.ThreadID} == key
 	})
+	l.discardDeskRequests(func(topic topicKey) bool { return topic == key })
 
 	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
 		return desk.topic == key

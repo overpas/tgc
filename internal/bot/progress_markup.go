@@ -29,10 +29,11 @@ const (
 	ProgressStopped
 	ProgressWaitsAtDesk
 	ProgressNotFollowed
+	ProgressWaitsForYou
 )
 
 func (s ProgressState) live() bool {
-	return s == ProgressWorking || s == ProgressWaitsAtDesk
+	return s == ProgressWorking || s == ProgressWaitsAtDesk || s == ProgressWaitsForYou
 }
 
 func (s ProgressState) label() string {
@@ -43,6 +44,8 @@ func (s ProgressState) label() string {
 		return "Stopped"
 	case ProgressWaitsAtDesk:
 		return "Waits for you at the desk"
+	case ProgressWaitsForYou:
+		return "Waits for you"
 	case ProgressNotFollowed:
 		return NotFollowedText
 	case ProgressWorking:

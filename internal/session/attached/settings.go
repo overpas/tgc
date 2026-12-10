@@ -19,6 +19,8 @@ const (
 	hookVerb     = "hook"
 	hookProgram  = "tgc"
 	hookTimeout  = 10
+	askWord      = "ask"
+	askTimeout   = 86400
 	newFileMode  = 0o600
 	dirMode      = 0o700
 	hooksKey     = "hooks"
@@ -37,8 +39,23 @@ func commandFor(program string) string {
 	return `"` + escaped + `" ` + hookVerb
 }
 
+func askCommandFor(program string) string {
+	return commandFor(program) + " " + askWord
+}
+
+func isAskCommand(command string) bool {
+	return strings.HasSuffix(strings.TrimSpace(command), " "+hookVerb+" "+askWord) &&
+		isOwnCommand(command)
+}
+
 func isOwnCommand(command string) bool {
-	rest, found := strings.CutSuffix(strings.TrimSpace(command), " "+hookVerb)
+	trimmed := strings.TrimSpace(command)
+
+	rest, found := strings.CutSuffix(trimmed, " "+hookVerb+" "+askWord)
+	if !found {
+		rest, found = strings.CutSuffix(trimmed, " "+hookVerb)
+	}
+
 	if !found {
 		return false
 	}
@@ -163,6 +180,25 @@ func isOwnEntry(entry any) bool {
 	return isOwnCommand(command)
 }
 
+func isAskEntry(entry any) bool {
+	hook, _ := entry.(map[string]any)
+	command, _ := hook[commandKey].(string)
+
+	return isAskCommand(command)
+}
+
+func hasEntry(groups []any, match func(entry any) bool) bool {
+	for _, group := range groups {
+		list, _ := ownEntries(group)
+
+		if slices.ContainsFunc(list, match) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func ownCount(groups []any) int {
 	total := 0
 
@@ -248,12 +284,17 @@ func Install(home, program string) error {
 		doc[hooksKey] = hooks
 	}
 
-	for _, event := range neededEvents() {
+	for _, event := range slices.Concat(neededEvents(), []string{hookDone}) {
+		command, timeout := commandFor(program), hookTimeout
+		if event == hookPermission {
+			command, timeout = askCommandFor(program), askTimeout
+		}
+
 		groups, _ := hooks[event].([]any)
 
 		hooks[event] = append(groups, map[string]any{
 			hooksKey: []any{map[string]any{
-				"type": "command", commandKey: commandFor(program), "timeout": hookTimeout,
+				"type": "command", commandKey: command, "timeout": timeout,
 			}},
 		})
 	}
@@ -287,6 +328,16 @@ func Installed(home string) (bool, error) {
 	}
 
 	return true, nil
+}
+
+func ApprovalsInstalled(home string) (bool, error) {
+	doc, _, found, err := load(home)
+	if err != nil || !found {
+		return false, err
+	}
+
+	return hasEntry(groupsOf(doc, hookPermission), isAskEntry) &&
+		ownCount(groupsOf(doc, hookDone)) > 0, nil
 }
 
 func HasOwn(home string) (bool, error) {

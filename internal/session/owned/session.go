@@ -546,13 +546,15 @@ func mainInput(input wire.Node) (string, string) {
 }
 
 func summarize(request wire.Node) string {
-	input := request.Key("input")
+	return Summarize(request.Key("input"), request.Key("description").Text())
+}
 
+func Summarize(input wire.Node, description string) string {
 	if _, text := mainInput(input); text != "" {
 		return cutSummary(text)
 	}
 
-	if description := request.Key("description").Text(); description != "" {
+	if description != "" {
 		return cutSummary(description)
 	}
 

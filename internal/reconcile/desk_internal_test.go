@@ -64,6 +64,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -80,7 +81,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -106,7 +107,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: "go test"},
 	})
@@ -151,7 +152,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "All **done**", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -195,6 +196,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -213,7 +215,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 	long := strings.Repeat("word ", 1900)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: long, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -241,12 +243,12 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 	account.failOnPost = len(posted) + 2
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "ok", Step: attached.Step{Tool: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: long, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -295,6 +297,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -311,7 +314,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -326,7 +329,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 	})
@@ -336,7 +339,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -346,7 +349,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "second", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -391,6 +394,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -407,7 +411,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -422,7 +426,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: betterName, ProcessID: 4242, Text: "",
 		Step: attached.Step{Tool: toolBash, Detail: stepMake},
@@ -472,6 +476,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -488,7 +493,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -504,7 +509,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 
 	for range 5 {
 		current.handleDeskEvent(t.Context(), attached.Event{
-			Busy: false, PlaceholderName: "",
+			Busy: false, PlaceholderName: "", RequestID: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: betterName, ProcessID: 4242, Text: "",
 			Step: attached.Step{Tool: toolBash, Detail: stepMake},
@@ -564,6 +569,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -580,7 +586,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -595,7 +601,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: betterName, ProcessID: 4242, Text: "",
 		Step: attached.Step{Tool: toolBash, Detail: stepMake},
@@ -613,7 +619,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 
 	for range 3 {
 		current.handleDeskEvent(t.Context(), attached.Event{
-			Busy: false, PlaceholderName: "",
+			Busy: false, PlaceholderName: "", RequestID: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: betterName, ProcessID: 4242, Text: "",
 			Step: attached.Step{Tool: toolBash, Detail: stepMake},
@@ -653,6 +659,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -669,7 +676,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Step: attached.Step{Tool: "", Detail: ""},
 		Text: "Please refactor the whole parser module and then explain it",
@@ -717,6 +724,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -733,7 +741,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -748,7 +756,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 	})
@@ -761,7 +769,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -774,7 +782,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "done", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -787,7 +795,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -830,6 +838,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -846,7 +855,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -940,6 +949,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		DeskAlive:    func(context.Context, int, string) bool { return alive },
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -956,7 +966,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1019,6 +1029,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1035,7 +1046,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1054,7 +1065,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 	forgotten := current.record(deskKey) == nil && len(current.desks.sessions) == 0
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "again", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1107,6 +1118,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1123,7 +1135,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "continue", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1179,6 +1191,7 @@ func TestDeskEventOfALiveSessionOfTgcIsDropped(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1201,7 +1214,7 @@ func TestDeskEventOfALiveSessionOfTgcIsDropped(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "hello", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1241,6 +1254,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1257,7 +1271,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1272,7 +1286,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 	})
@@ -1345,7 +1359,8 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
 		DeskHandOver: nil,
-		DeskAlive:    func(_ context.Context, pid int, _ string) bool { return pid == livePID },
+		DeskAnswer:   nil, DeskRelease: nil,
+		DeskAlive: func(_ context.Context, pid int, _ string) bool { return pid == livePID },
 	})
 
 	current.openQueue()
@@ -1426,6 +1441,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1442,7 +1458,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1457,7 +1473,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 	})
@@ -1512,6 +1528,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1528,7 +1545,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1543,7 +1560,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 	})
@@ -1552,13 +1569,13 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventNote, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "the closing words",
 		Step: attached.Step{Tool: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "the closing words",
 		Step: attached.Step{Tool: "", Detail: ""},
@@ -1620,6 +1637,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1636,7 +1654,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1651,7 +1669,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 	})
@@ -1706,6 +1724,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1722,7 +1741,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1790,6 +1809,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAnswer:   nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -1806,7 +1826,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1821,7 +1841,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 	})
@@ -1836,7 +1856,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "one more", Step: attached.Step{Tool: "", Detail: ""},
 	})

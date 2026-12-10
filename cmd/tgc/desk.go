@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	deskEventBuffer = 64
-	deskOffText     = "Desk sessions are off. Run tgc setup to turn them on."
+	deskEventBuffer  = 64
+	deskOffText      = "Desk sessions are off. Run tgc setup to turn them on."
+	approvalsOffText = "Desk approvals are off. Run tgc setup to turn them on."
 )
 
 type deskLink struct {
@@ -20,6 +21,8 @@ type deskLink struct {
 	alive    func(ctx context.Context, pid int, key string) bool
 	sessions func(ctx context.Context) []attached.Event
 	handOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	answer   func(id string, allow bool, reason string) error
+	release  func(id string) error
 	stop     func()
 }
 
@@ -29,10 +32,17 @@ func deskOn(home string) bool {
 	return err == nil && installed
 }
 
+func approvalsOn(home string) bool {
+	installed, err := attached.ApprovalsInstalled(home)
+
+	return err == nil && installed
+}
+
 func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	driver := attached.New(prepared.home)
 	link := deskLink{
-		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, stop: func() {},
+		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, answer: nil, release: nil,
+		stop: func() {},
 	}
 
 	if !deskOn(prepared.home) {
@@ -41,28 +51,26 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 		return link
 	}
 
-	server, err := ipc.Listen(ctx, prepared.dir.SocketPath())
-	if errors.Is(err, ipc.ErrPathTooLong) {
-		_, _ = fmt.Fprintln(
-			term.stdout, "Desk sessions are off: the path of the hook socket is too long.",
-		)
-
+	server := listenHooks(ctx, term, prepared.dir.SocketPath())
+	if server == nil {
 		return link
 	}
 
-	if err != nil {
-		_, _ = fmt.Fprintf(term.stdout, "Desk sessions are off: %v\n", err)
-
-		return link
-	}
-
-	prompts := openPrompts(ctx, term, driver, prepared.dir.PromptSocketPath())
-	if prompts != nil {
-		link.handOver = driver.Offer
+	if !approvalsOn(prepared.home) {
+		_, _ = fmt.Fprintln(term.stdout, approvalsOffText)
 	}
 
 	events := make(chan attached.Event, deskEventBuffer)
 	stopped := make(chan struct{})
+
+	prompts := openPrompts(
+		ctx, term, driver, prepared.dir.PromptSocketPath(), emitTo(events, stopped),
+	)
+	if prompts != nil {
+		link.handOver = driver.Offer
+		link.answer = driver.Answer
+		link.release = driver.Release
+	}
 
 	var serving sync.WaitGroup
 
@@ -85,10 +93,39 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	return link
 }
 
+func listenHooks(ctx context.Context, term terminal, path string) *ipc.Server {
+	server, err := ipc.Listen(ctx, path)
+	if errors.Is(err, ipc.ErrPathTooLong) {
+		_, _ = fmt.Fprintln(
+			term.stdout, "Desk sessions are off: the path of the hook socket is too long.",
+		)
+
+		return nil
+	}
+
+	if err != nil {
+		_, _ = fmt.Fprintf(term.stdout, "Desk sessions are off: %v\n", err)
+
+		return nil
+	}
+
+	return server
+}
+
+func emitTo(events chan<- attached.Event, stopped <-chan struct{}) func(attached.Event) {
+	return func(event attached.Event) {
+		select {
+		case events <- event:
+		case <-stopped:
+		}
+	}
+}
+
 func openPrompts(
 	ctx context.Context, term terminal, driver *attached.Driver, path string,
+	emit func(attached.Event),
 ) *attached.PromptServer {
-	prompts, err := driver.ServePrompts(ctx, path)
+	prompts, err := driver.ServePrompts(ctx, path, emit)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stdout, "%s Reason: %v.\n", addOnOffText, err)
 
@@ -102,15 +139,12 @@ func serveHooks(
 	ctx context.Context, term terminal, driver *attached.Driver, server *ipc.Server,
 	events chan<- attached.Event, stopped <-chan struct{},
 ) {
+	emit := emitTo(events, stopped)
+
 	server.Serve(func(data []byte) {
 		event, accepted := driver.Handle(ctx, data)
-		if !accepted {
-			return
-		}
-
-		select {
-		case events <- event:
-		case <-stopped:
+		if accepted {
+			emit(event)
 		}
 	}, attached.Discardable, func(reason error) {
 		_, _ = fmt.Fprintf(term.stderr, "Desk event dropped: %v\n", reason)

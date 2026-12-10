@@ -67,6 +67,8 @@ func status(ctx context.Context, term terminal) error {
 
 	if !deskOn(home) {
 		lines = append(lines, deskOffText)
+	} else if !approvalsOn(home) {
+		lines = append(lines, approvalsOffText)
 	}
 
 	lines = append(lines, "Log: "+background.LogPath(home))

@@ -382,7 +382,7 @@ func TestServePromptsProtectsTheSocketAndItsFolder(t *testing.T) {
 
 	t.Cleanup(func() { _ = os.RemoveAll(base) })
 
-	server, serveErr := New(t.TempDir()).ServePrompts(t.Context(), path)
+	server, serveErr := New(t.TempDir()).ServePrompts(t.Context(), path, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}
@@ -426,7 +426,7 @@ func TestServePromptsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T)
 
 	driver := New(home)
 
-	server, serveErr := driver.ServePrompts(t.Context(), path)
+	server, serveErr := driver.ServePrompts(t.Context(), path, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}

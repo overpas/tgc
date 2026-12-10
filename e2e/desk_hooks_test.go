@@ -67,6 +67,7 @@ func TestDeskHooksSetupAddsOneHookForEachEventAndKeepsTheHooksOfOtherTools(t *te
 		Hooks map[string][]struct {
 			Hooks []struct {
 				Command string `json:"command"`
+				Timeout int    `json:"timeout"`
 			} `json:"hooks"`
 		} `json:"hooks"`
 	}
@@ -76,22 +77,39 @@ func TestDeskHooksSetupAddsOneHookForEachEventAndKeepsTheHooksOfOtherTools(t *te
 		t.Fatalf("settings = %q, %v, %v", data, readErr, jsonErr)
 	}
 
-	for _, event := range []string{
-		"UserPromptSubmit", "PreToolUse", "MessageDisplay", "Stop", "SessionEnd", "Notification",
-		"PermissionRequest",
-	} {
+	wanted := map[string]string{
+		"UserPromptSubmit": `"` + program + `" hook`, "PreToolUse": `"` + program + `" hook`,
+		"MessageDisplay": `"` + program + `" hook`, "Stop": `"` + program + `" hook`,
+		"SessionEnd": `"` + program + `" hook`, "Notification": `"` + program + `" hook`,
+		"PostToolUse": `"` + program + `" hook`, "PermissionRequest": `"` + program + `" hook ask`,
+	}
+
+	for event, command := range wanted {
 		ours := 0
+		timeout := 0
 
 		for _, group := range doc.Hooks[event] {
 			for _, hook := range group.Hooks {
-				if hook.Command == `"`+program+`" hook` {
+				if strings.HasPrefix(hook.Command, `"`+program+`"`) {
 					ours++
+
+					if hook.Command == command {
+						timeout = hook.Timeout
+					}
 				}
 			}
 		}
 
-		if ours != 1 {
-			t.Fatalf("event %s has %d hooks of tgc, want 1\n%s", event, ours, data)
+		wantTimeout := 10
+		if event == "PermissionRequest" {
+			wantTimeout = 86400
+		}
+
+		if ours != 1 || timeout != wantTimeout {
+			t.Fatalf(
+				"event %s has %d hooks of tgc with the timeout %d, want 1 with %d\n%s",
+				event, ours, timeout, wantTimeout, data,
+			)
 		}
 	}
 

@@ -35,6 +35,7 @@ const (
 	titleLimit          = 128
 	hashLength          = 8
 	refuseMessage       = "The owner refused this."
+	noLongerOpenText    = "This request is no longer open."
 	sessionEndedOutcome = "Not answered: the session ended."
 	commandClose        = "close"
 	folderPrefix        = "f:"
@@ -360,9 +361,16 @@ func (l *loop) answer(ctx context.Context, callbackID, text string) {
 func (l *loop) answerRequest(
 	ctx context.Context, callback bot.Callback, requestKey string, allow bool,
 ) {
+	asked, isDesk := l.desks.requests[requestKey]
+	if isDesk {
+		l.tapDeskRequest(ctx, callback, asked, allow)
+
+		return
+	}
+
 	request, found := l.pending[requestKey]
 	if !found {
-		l.answer(ctx, callback.ID, "This request is no longer open.")
+		l.answer(ctx, callback.ID, noLongerOpenText)
 
 		return
 	}
@@ -379,7 +387,7 @@ func (l *loop) answerRequest(
 	}
 
 	if err != nil {
-		l.answer(ctx, callback.ID, "This request is no longer open.")
+		l.answer(ctx, callback.ID, noLongerOpenText)
 
 		l.settleRequest(request, outcomeOf(err))
 

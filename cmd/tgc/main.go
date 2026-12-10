@@ -37,15 +37,21 @@ func main() {
 }
 
 func execute(args []string, term terminal) int {
-	ctx, stop := signal.NotifyContext(
-		context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP,
-	)
-	defer stop()
-
 	verb := ""
 	if len(args) > 0 {
 		verb = args[0]
 	}
+
+	if verb == "hook" {
+		hook(context.Background(), term, args[1:])
+
+		return 0
+	}
+
+	ctx, stop := signal.NotifyContext(
+		context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP,
+	)
+	defer stop()
 
 	var err error
 
@@ -64,8 +70,6 @@ func execute(args []string, term terminal) int {
 		err = status(ctx, term)
 	case "uninstall":
 		err = uninstall(ctx, term)
-	case "hook":
-		hook(ctx, term)
 	case "":
 		err = run(ctx, term)
 	default:

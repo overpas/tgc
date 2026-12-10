@@ -33,8 +33,10 @@ type resultRequest struct {
 	Entered bool   `json:"entered"`
 }
 
-func (d *Driver) promptHandler(lifetime context.Context) http.Handler {
+func (d *Driver) promptHandler(lifetime context.Context, emit func(Event)) http.Handler {
 	mux := http.NewServeMux()
+
+	mux.Handle(askRoute, d.askHandler(emit))
 
 	mux.HandleFunc(nextRoute, func(writer http.ResponseWriter, request *http.Request) {
 		var body nextRequest
@@ -78,21 +80,24 @@ func decodeBody(writer http.ResponseWriter, request *http.Request, target any) b
 }
 
 type PromptServer struct {
+	driver  *Driver
 	server  *http.Server
 	serving sync.WaitGroup
 }
 
-func (d *Driver) ServePrompts(ctx context.Context, path string) (*PromptServer, error) {
+func (d *Driver) ServePrompts(
+	ctx context.Context, path string, emit func(Event),
+) (*PromptServer, error) {
 	listener, err := ipc.Bind(ctx, path)
 	if err != nil {
 		return nil, fmt.Errorf("open the prompt socket: %w", err)
 	}
 
 	server := new(http.Server)
-	server.Handler = d.promptHandler(ctx)
+	server.Handler = d.promptHandler(ctx, emit)
 	server.ReadHeaderTimeout = headerWait
 
-	current := &PromptServer{server: server, serving: sync.WaitGroup{}}
+	current := &PromptServer{driver: d, server: server, serving: sync.WaitGroup{}}
 
 	current.serving.Go(func() { _ = current.server.Serve(listener) })
 
@@ -100,6 +105,8 @@ func (d *Driver) ServePrompts(ctx context.Context, path string) (*PromptServer, 
 }
 
 func (s *PromptServer) Close() error {
+	s.driver.releaseRequests()
+
 	err := s.server.Close()
 
 	s.serving.Wait()

@@ -85,6 +85,20 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 			wantKind: EventWaiting, wantText: "", wantStep: Step{Tool: "", Detail: ""}, wantOK: true,
 		},
 		{
+			name: "finished tool has the tool and detail of its step",
+			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+				`"tool_name":"Read","tool_input":{"file_path":"/work/app/main.go"}}`,
+			wantKind: EventFinished, wantText: "", wantStep: Step{Tool: "Read", Detail: "main.go"},
+			wantOK: true,
+		},
+		{
+			name: "finished tool with no name is dropped",
+			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+				`"tool_input":{}}`,
+			wantKind: EventFinished, wantText: "", wantStep: Step{Tool: "", Detail: ""},
+			wantOK: false,
+		},
+		{
 			name: "permission notification waits",
 			payload: `{"hook_event_name":"Notification","session_id":"s1","cwd":"/work/app",` +
 				`"notification_type":"permission_prompt"}`,
