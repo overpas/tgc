@@ -22,6 +22,7 @@ const (
 	otherTopicName = "Other"
 	testDetail     = "go test"
 	ownName        = "Own"
+	fromDeskText   = "from the desk"
 )
 
 func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
@@ -186,7 +187,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
-		Name: ownName, ProcessID: 4242, Text: "from the desk",
+		Name: ownName, ProcessID: 4242, Text: fromDeskText,
 		Step: attached.Step{Tool: "", Detail: ""},
 	})
 
@@ -460,7 +461,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 			event := attached.Event{
 				Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 				Kind: test.kind, Key: key, SessionID: sessionID, Folder: deskFolder, Name: ownName,
-				ProcessID: 4242, Text: "from the desk",
+				ProcessID: 4242, Text: fromDeskText,
 				Step: attached.Step{Tool: toolBash, Detail: testDetail},
 			}
 
@@ -737,5 +738,142 @@ func TestHandOverIsRefusedWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *tes
 	followed := current.record(hostKey)
 	if followed == nil || followed.ThreadID != deskThread+1 || followed.ConversationID != sessionID {
 		t.Fatalf("record of the followed desk session = %+v, want it in its own topic", followed)
+	}
+}
+
+func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
+	t.Parallel()
+
+	const ownProcess = 5555
+
+	tests := []struct {
+		name    string
+		kind    attached.EventKind
+		listed  bool
+		process int
+		handed  bool
+	}{
+		{"own prompt", attached.EventPrompt, false, ownProcess, false},
+		{"own permission request", attached.EventRequest, false, ownProcess, false},
+		{"own listed", attached.EventListed, true, ownProcess, false},
+		{"other prompt", attached.EventPrompt, false, 4242, true},
+		{"other permission request", attached.EventRequest, false, 4242, true},
+		{"other listed", attached.EventListed, true, 4242, true},
+	}
+
+	for index, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			sessionID := "tgc-own-process-" + strconv.Itoa(index)
+			released := make(chan string, 1)
+			account := &fakeAccount{
+				mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+				posts: nil, failOnPost: 0,
+			}
+			current := newLoop(Options{
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
+					Projects: map[string]store.Project{
+						deskFolder: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: []store.Session{{
+						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+						EndedAt: time.Time{}, ProcessID: ownProcess, ProgressMessageID: 0,
+						Prompted: true, Desk: false, ConversationID: "",
+					}},
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+				DeskRelease: func(id string) error {
+					released <- id
+
+					return nil
+				},
+			})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: sessionID, pid: ownProcess, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+
+			t.Cleanup(session.Stop)
+
+			topic := topicKey{chatID: deskChat, threadID: deskThread}
+
+			current.adopt(topic, session, true)
+
+			event := attached.Event{
+				Busy: false, PlaceholderName: "", RequestID: "request-1", InputKey: "",
+				Kind: test.kind, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
+				Name: ownName, ProcessID: test.process, Text: fromDeskText,
+				Step: attached.Step{Tool: toolBash, Detail: testDetail},
+			}
+
+			if test.listed {
+				current.handleListed(t.Context(), event)
+			} else {
+				current.handleDeskEvent(t.Context(), event)
+			}
+
+			if test.handed {
+				if current.live[topic] != nil {
+					t.Fatal("the session of tgc keeps running, want it handed over to the desk")
+				}
+
+				return
+			}
+
+			found := current.record(sessionID)
+			got := []any{
+				current.live[topic] != nil, session.stops, len(current.desks.sessions),
+				len(current.desks.starts), current.record(hostKey) == nil,
+				found.Desk, found.ProcessID, len(fake.all(methodSendMessage)),
+				len(fake.all(methodCreateTopic)),
+			}
+
+			if want := []any{true, 0, 0, 0, true, false, ownProcess, 0, 0}; !reflect.DeepEqual(got, want) {
+				t.Fatalf("results = %v, want %v: the own process of tgc changes nothing", got, want)
+			}
+
+			if test.kind == attached.EventRequest {
+				select {
+				case id := <-released:
+					if id != "request-1" {
+						t.Fatalf("released request = %q, want request-1", id)
+					}
+				case <-time.After(time.Second):
+					t.Fatal("the waiting request was not released")
+				}
+			}
+		})
 	}
 }

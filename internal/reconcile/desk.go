@@ -139,6 +139,25 @@ func (l *loop) liveOf(event attached.Event) *liveSession {
 	return nil
 }
 
+func (l *loop) ownProcess(event attached.Event) bool {
+	if event.ProcessID == 0 {
+		return false
+	}
+
+	for _, live := range l.live {
+		if live.session != nil && live.session.ProcessID() == event.ProcessID {
+			return true
+		}
+
+		found := l.record(live.id)
+		if found != nil && found.ProcessID == event.ProcessID {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (l *loop) takeOverLive(event attached.Event) {
 	if event.Kind == attached.EventEnd {
 		return
@@ -157,6 +176,10 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
+	if l.ownProcess(event) {
+		return false
+	}
+
 	l.takeOverLive(event)
 
 	queued, starting := l.desks.starts[event.Key]
@@ -193,6 +216,10 @@ func (l *loop) listDesks(ctx context.Context) {
 }
 
 func (l *loop) handleListed(ctx context.Context, event attached.Event) {
+	if l.ownProcess(event) {
+		return
+	}
+
 	l.takeOverLive(event)
 
 	desk := l.desks.sessions[event.Key]
