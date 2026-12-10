@@ -11,6 +11,10 @@ const (
 	EventAnswer
 	EventEnd
 	EventListed
+	EventFinished
+	EventRequest
+	EventRequestGone
+	EventRequestExpired
 )
 
 type Step struct {
@@ -29,4 +33,6 @@ type Event struct {
 	Step            Step
 	Busy            bool
 	PlaceholderName string
+	RequestID       string
+	InputKey        string
 }

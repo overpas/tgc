@@ -42,13 +42,16 @@ Facts measured on 2026-12-08 with Claude Code 2.1.337:
 ## Invariants
 
 - `tgc hook` always ends with the exit code 0, writes nothing to its output, and ends within a
-  short deadline when the daemon does not answer. Why: Claude Code adds the output of some hooks to
+  short deadline when the daemon does not answer. The one exception is the hook that waits for an
+  answer to a permission request
+  ([0014](0014-desk-approvals-through-a-waiting-hook.md)). Why: Claude Code adds the output of some hooks to
   the conversation, an exit code 2 blocks the action, and a slow hook delays the owner (business
   spec, criterion 26). Source: external: Claude Code hooks reference. Enforced by: an e2e test that
   runs the hook with no daemon and with a daemon, and checks the exit code, the output and the
   time.
-- The hooks of tgc never return a decision. Why: they only report the work of Claude Code (business
-  spec, security). Source: user. Enforced by: the same e2e test.
+- The hooks of tgc never return a decision, except the answer that the owner tapped for a
+  permission request ([0014](0014-desk-approvals-through-a-waiting-hook.md)). Why: they only report
+  the work of Claude Code (business spec, security). Source: user. Enforced by: the same e2e test.
 - Only programs of the owner can give events to tgc. Why: a desk event makes the account post a
   message. Source: user (business spec, security). Enforced by: a unit test that checks the access
   mode of the socket.

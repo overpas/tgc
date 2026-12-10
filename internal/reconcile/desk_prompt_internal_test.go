@@ -90,6 +90,7 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -109,7 +110,7 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		current.handleListed(t.Context(), attached.Event{
 			Kind: attached.EventListed, Key: key, SessionID: "s-" + key, Folder: deskFolder,
 			Name: key, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-			Busy: false, PlaceholderName: "",
+			Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 		})
 	}
 
@@ -204,6 +205,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
+				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -222,7 +224,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 			current.handleListed(t.Context(), attached.Event{
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-				Busy: false, PlaceholderName: "",
+				Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 			})
 
 			for len(current.desks.starts) > 0 {
@@ -277,6 +279,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -295,7 +298,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 	current.handleListed(t.Context(), attached.Event{
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -378,6 +381,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
+				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -396,7 +400,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 			current.handleListed(t.Context(), attached.Event{
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-				Busy: test.listedBusy, PlaceholderName: "",
+				Busy: test.listedBusy, PlaceholderName: "", RequestID: "", InputKey: "",
 			})
 
 			for len(current.desks.starts) > 0 {
@@ -412,7 +416,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				current.handleDeskEvent(t.Context(), attached.Event{
 					Kind: kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 					ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
-					Busy: false, PlaceholderName: "",
+					Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 				})
 			}
 
@@ -482,6 +486,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -500,7 +505,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 	current.handleListed(t.Context(), attached.Event{
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -517,11 +522,12 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "  " + phoneText + "\n",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
+		RequestID: "", InputKey: "",
 	}
 	answer := attached.Event{
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	}
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -572,6 +578,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -590,7 +597,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 	current.handleListed(t.Context(), attached.Event{
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -621,7 +628,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	afterStop := len(current.desks.sessions[deskKey].handed)
@@ -656,6 +663,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -674,7 +682,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 	current.handleListed(t.Context(), attached.Event{
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -723,6 +731,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -741,7 +750,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 	current.handleListed(t.Context(), attached.Event{
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -775,7 +784,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: phoneText, Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	if len(account.posted()) != 1 {
@@ -809,6 +818,7 @@ func TestDeskMessageToAnEndedSessionGetsTheEndedAnswer(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 	})
 
 	current.openQueue()
@@ -827,7 +837,7 @@ func TestDeskMessageToAnEndedSessionGetsTheEndedAnswer(t *testing.T) {
 	current.handleListed(t.Context(), attached.Event{
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
-		Busy: false, PlaceholderName: "",
+		Busy: false, PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -844,7 +854,7 @@ func TestDeskMessageToAnEndedSessionGetsTheEndedAnswer(t *testing.T) {
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 		ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""}, Busy: false,
-		PlaceholderName: "",
+		PlaceholderName: "", RequestID: "", InputKey: "",
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,

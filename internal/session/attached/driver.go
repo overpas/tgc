@@ -2,6 +2,8 @@ package attached
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -13,17 +15,18 @@ import (
 )
 
 const (
-	hookPrompt     = "UserPromptSubmit"
-	hookToolUse    = "PreToolUse"
-	hookDisplay    = "MessageDisplay"
-	hookStop       = "Stop"
-	hookEnd        = "SessionEnd"
-	hookNotify     = "Notification"
-	hookPermission = "PermissionRequest"
-	permissionKind = "permission_prompt"
-	clearReason    = "clear"
-	maxOpenNotes   = 64
-	maxAttachments = 256
+	hookPrompt       = "UserPromptSubmit"
+	hookToolUse      = "PreToolUse"
+	hookDisplay      = "MessageDisplay"
+	hookStop         = "Stop"
+	hookEnd          = "SessionEnd"
+	hookNotify       = "Notification"
+	hookPermission   = "PermissionRequest"
+	hookToolFinished = "PostToolUse"
+	permissionKind   = "permission_prompt"
+	clearReason      = "clear"
+	maxOpenNotes     = 64
+	maxAttachments   = 256
 )
 
 type envelope struct {
@@ -53,13 +56,14 @@ type Driver struct {
 	notes       map[string]*strings.Builder
 	attachments map[int]attachment
 	prompts     *promptQueues
+	requests    *waitingRequests
 }
 
 func New(home string) *Driver {
 	driver := &Driver{
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
-		prompts: nil,
+		prompts: nil, requests: newWaitingRequests(),
 	}
 
 	driver.prompts = newPromptQueues(defaultTiming(), driver.sessionRunning)
@@ -95,6 +99,10 @@ func Discardable(data []byte) bool {
 	return ok && payload.Key("hook_event_name").Text() == hookDisplay && !payload.Key("final").Bool()
 }
 
+func handledEvents() []string {
+	return append(neededEvents(), hookToolFinished)
+}
+
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 	wrapped, payload, valid := unwrap(data)
 	if !valid {
@@ -102,36 +110,52 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 	}
 
 	name := payload.Key("hook_event_name").Text()
-	sessionID := payload.Key("session_id").Text()
-	cwd := payload.Key("cwd").Text()
-
-	if !slices.Contains(neededEvents(), name) || sessionID == "" || cwd == "" {
+	if !slices.Contains(handledEvents(), name) {
 		return dropped()
 	}
 
-	found, link, ok := d.attachmentOf(ctx, wrapped.PID)
-	if !ok || !link.desk {
+	base, found, ok := d.deskEvent(ctx, wrapped.PID, payload)
+	if !ok {
 		return dropped()
 	}
 
-	pid := link.pid
-	folder := projectOf(cwd)
-
-	if owned.IsTemporary(folder) {
-		return dropped()
-	}
-
-	base := Event{
-		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
-		ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
-	}
-
-	event, accepted := d.translate(name, payload, cwd, found, base)
+	event, accepted := d.translate(name, payload, payload.Key("cwd").Text(), found, base)
 	if !accepted {
 		return dropped()
 	}
 
 	return event, true
+}
+
+func (d *Driver) deskEvent(
+	ctx context.Context, hookPID int, payload wire.Node,
+) (Event, record, bool) {
+	var (
+		none      Event
+		noRecord  record
+		sessionID = payload.Key("session_id").Text()
+		cwd       = payload.Key("cwd").Text()
+	)
+
+	if sessionID == "" || cwd == "" {
+		return none, noRecord, false
+	}
+
+	found, link, ok := d.attachmentOf(ctx, hookPID)
+	if !ok || !link.desk {
+		return none, noRecord, false
+	}
+
+	folder := projectOf(cwd)
+	if owned.IsTemporary(folder) {
+		return none, noRecord, false
+	}
+
+	return Event{
+		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
+		ProcessID: link.pid, Text: "", Step: Step{Tool: "", Detail: ""}, Busy: false,
+		PlaceholderName: "", RequestID: "", InputKey: "",
+	}, found, true
 }
 
 func (d *Driver) translate(
@@ -145,16 +169,21 @@ func (d *Driver) translate(
 		return base, strings.TrimSpace(base.Text) != ""
 	case hookToolUse:
 		tool := payload.Key("tool_name").Text()
-		if tool == "AskUserQuestion" || tool == "ExitPlanMode" {
+		if staysAtDesk(tool) {
 			base.Kind = EventWaiting
 
 			return base, true
 		}
 
 		base.Kind = EventStep
-		base.Step = Step{Tool: tool, Detail: owned.StepDetail(cwd, payload.Key("tool_input"))}
+		base.Step = toolStep(cwd, payload)
 
 		return base, tool != ""
+	case hookToolFinished:
+		base.Kind = EventFinished
+		base.InputKey = inputKey(payload)
+
+		return base, payload.Key("tool_name").Text() != ""
 	case hookPermission:
 		base.Kind = EventWaiting
 
@@ -181,6 +210,28 @@ func (d *Driver) translate(
 	}
 
 	return dropped()
+}
+
+func staysAtDesk(tool string) bool {
+	return tool == "AskUserQuestion" || tool == "ExitPlanMode"
+}
+
+func toolStep(cwd string, payload wire.Node) Step {
+	return Step{
+		Tool:   payload.Key("tool_name").Text(),
+		Detail: owned.StepDetail(cwd, payload.Key("tool_input")),
+	}
+}
+
+func inputKey(payload wire.Node) string {
+	data, err := json.Marshal(payload.Key("tool_input").Raw())
+	if err != nil {
+		return ""
+	}
+
+	sum := sha256.Sum256(data)
+
+	return payload.Key("tool_name").Text() + ":" + hex.EncodeToString(sum[:])
 }
 
 func (d *Driver) assemble(payload wire.Node, base Event) (Event, bool) {

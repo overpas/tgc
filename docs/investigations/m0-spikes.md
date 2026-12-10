@@ -19,7 +19,7 @@ Two references for the build come from these experiments:
 |---|---|---|
 | a | Can a program sign in as a user, create a group, add a bot and link the group into a Community? | Works. |
 | b | Can a mod take a prompt from outside and submit it as the owner? | Works in a terminal session and in a desktop app session. |
-| c | Does a permission hook work together with the permission dialog? | Works for a refusal from each side. An approval is not yet run. |
+| c | Does a permission hook work together with the permission dialog? | Works for an approval and a refusal from the hook. A desktop-style session does not tell the hook that the desk answered. |
 | d | Can a background service start Claude Code with no sign-in error? | Works. |
 | e | Can the bot keep one topic for each session in a group of the Community, inside the limits of Telegram? | Works. Edits count against the message limit of the group. |
 
@@ -94,9 +94,33 @@ Two references for the build come from these experiments:
   waiting hook. The bridge can thus learn that the desk answered, and remove its buttons.
 - A settings file that is given at the start of a session can supply the hook, so a test needs no
   change of the settings of the user.
-- Open: an approval from the hook and an approval at the dialog. The agent that ran the spike does
-  not approve permission prompts, so a person must run these two cases.
-- Open: the behavior when the hook reaches its time limit, and the same test in the desktop app.
+- Open: an approval at the dialog of the terminal and of the desktop app. An agent does not
+  approve permission prompts, so only the manual check of feature 9 runs these two cases.
+
+Measurements of 2026-12-10 with Claude Code 2.1.340, with a throwaway hook from a settings file
+given at the start of the session. "Desktop-style session" is a session that a test program runs
+as the desktop app runs its sessions: with the stream formats and the permission requests sent to
+the host program. The desktop app itself was not run, because the test must not change the
+settings of the user.
+
+- An approval from the hook runs the action, in the terminal and in a desktop-style session. The
+  host of the desktop-style session gets a cancel of its request.
+- A refusal from the hook stops the action, and its reason reaches Claude, in a desktop-style
+  session as in the terminal.
+- At its time limit, the hook gets a termination signal. The request stays open: the action did
+  not run, and the host answered it later. A time limit of one day is accepted: a hook answered
+  after 640 seconds, which is more than the default limit.
+- Terminal: a cancel at the dialog sends the termination signal to the waiting hook at once.
+- Desktop-style session: when the host answers first, the hook gets no signal. It runs until it
+  answers or until its time limit.
+- An answer of the hook that comes after the answer of the host changes nothing: a late approval
+  after a refusal did not run the action, and a late refusal after an approval did not stop it.
+- After an approval by the host, the event for a finished tool fires with the id of the tool call.
+  After a refusal by the host, no event fires until the next step or the end of the turn.
+- The input of the permission hook has the name of the tool and its input, and no id of the tool
+  call. The event before a tool has the same name and input, with the id.
+- The notification event for a permission prompt fired 6 seconds after the request, in the
+  terminal and in the desktop-style session, when the request was still open then.
 
 ## Spike d: Claude Code under a background service
 

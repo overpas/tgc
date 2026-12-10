@@ -35,7 +35,10 @@ const (
 	titleLimit          = 128
 	hashLength          = 8
 	refuseMessage       = "The owner refused this."
+	noLongerOpenText    = "This request is no longer open."
 	sessionEndedOutcome = "Not answered: the session ended."
+	allowedText         = "Allowed."
+	refusedText         = "Refused."
 	commandClose        = "close"
 	folderPrefix        = "f:"
 	allowPrefix         = "p:a:"
@@ -357,29 +360,43 @@ func (l *loop) answer(ctx context.Context, callbackID, text string) {
 	}
 }
 
+func verdictOf(allow bool) (string, string) {
+	if allow {
+		return allowedText, ""
+	}
+
+	return refusedText, refuseMessage
+}
+
 func (l *loop) answerRequest(
 	ctx context.Context, callback bot.Callback, requestKey string, allow bool,
 ) {
-	request, found := l.pending[requestKey]
-	if !found {
-		l.answer(ctx, callback.ID, "This request is no longer open.")
+	asked, isDesk := l.desks.requests[requestKey]
+	if isDesk {
+		l.tapDeskRequest(ctx, callback, asked, allow)
 
 		return
 	}
 
-	verdict := "Refused."
+	request, found := l.pending[requestKey]
+	if !found {
+		l.answer(ctx, callback.ID, noLongerOpenText)
+
+		return
+	}
+
+	verdict, reason := verdictOf(allow)
 
 	var err error
 
 	if allow {
-		verdict = "Allowed."
 		err = request.live.session.Allow(request.requestID)
 	} else {
-		err = request.live.session.Refuse(request.requestID, refuseMessage)
+		err = request.live.session.Refuse(request.requestID, reason)
 	}
 
 	if err != nil {
-		l.answer(ctx, callback.ID, "This request is no longer open.")
+		l.answer(ctx, callback.ID, noLongerOpenText)
 
 		l.settleRequest(request, outcomeOf(err))
 

@@ -16,7 +16,7 @@ const (
 	hookSendWait = 500 * time.Millisecond
 )
 
-func hook(ctx context.Context, term terminal) {
+func hook(ctx context.Context, term terminal, args []string) {
 	dir, err := store.Open()
 	if err != nil {
 		return
@@ -44,6 +44,13 @@ func hook(ctx context.Context, term terminal) {
 
 	wrapped, err := attached.Wrap(os.Getppid(), data)
 	if err != nil || len(wrapped) > ipc.MaxEvent {
+		return
+	}
+
+	if attached.AsksForAnswer(args) {
+		answer, _ := attached.Ask(ctx, dir.PromptSocketPath(), wrapped)
+		_, _ = term.stdout.Write(answer)
+
 		return
 	}
 

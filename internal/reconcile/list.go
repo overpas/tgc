@@ -146,7 +146,7 @@ func (l *loop) deskStateOf(found store.Session) (string, time.Time) {
 		return stateEnded, time.Time{}
 	case desk == nil:
 		return stateReady, time.Time{}
-	case desk.waiting:
+	case l.deskWaiting(desk):
 		return stateWaits, desk.changed
 	case desk.working():
 		return stateWorking, desk.changed
