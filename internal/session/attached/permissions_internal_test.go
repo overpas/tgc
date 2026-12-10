@@ -67,11 +67,12 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 
 			root, err := os.OpenRoot(home)
 			if err == nil {
-				err = root.MkdirAll(".claude/sessions", 0o750)
-			}
-
-			if err == nil {
-				err = root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600)
+				err = errors.Join(
+					root.MkdirAll(".claude/sessions", 0o750),
+					root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600),
+					root.MkdirAll(".claude/projects/-work-app", 0o750),
+					root.WriteFile(".claude/projects/-work-app/s1.jsonl", []byte("{}"), 0o600),
+				)
 			}
 
 			wrapped, wrapErr := Wrap(testPID, []byte(askPayload))
@@ -128,7 +129,7 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 				Kind: EventRequest, Key: deskHostID, SessionID: "s1", Folder: testFolder,
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
 				Step: Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
-				RequestID: asked.RequestID, InputKey: asked.InputKey,
+				RequestID: asked.RequestID, WorkFolder: testFolder, InputKey: asked.InputKey,
 			}
 
 			if asked != want || asked.RequestID == "" || !strings.HasPrefix(asked.InputKey, "Bash:") {

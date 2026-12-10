@@ -22,9 +22,7 @@ const (
 		"Send /new to see your recent projects. Tap one to start a session in its own topic."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
-	notRunningText = "This session is not running. Send /new in the Main chat to start a new one."
-	endedTopicText = "This session ended. Send /new in this group to start a new session " +
-		"in this project."
+	notRunningText      = "This session is not running. Send /new in the Main chat to start a new one."
 	pausedCommandText   = "This session is paused. Write a message here to continue it."
 	commandNew          = "new"
 	commandList         = "list"
@@ -37,6 +35,7 @@ const (
 	refuseMessage       = "The owner refused this."
 	noLongerOpenText    = "This request is no longer open."
 	sessionEndedOutcome = "Not answered: the session ended."
+	sessionEndedReason  = "Session ended."
 	allowedText         = "Allowed."
 	refusedText         = "Refused."
 	commandClose        = "close"
@@ -165,7 +164,7 @@ func (l *loop) handleTopicMessage(
 	case message.Text == "":
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
 	case isCommand && command == commandClose:
-		l.closeSession(live, "Session ended.")
+		l.closeSession(live, sessionEndedReason)
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
 	case isCommand && isPicker:
@@ -209,14 +208,16 @@ func (l *loop) handleOutsideSession(
 	found := l.recordAt(topicKey{chatID: message.ChatID, threadID: message.ThreadID})
 
 	switch {
-	case found != nil && found.Desk:
-		l.handleDeskMessage(ctx, *found, message)
 	case found == nil:
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
+	case found.Status == store.StatusEnded:
+		l.handleEndedMessage(ctx, *found, message, command, isCommand)
+	case found.Desk:
+		l.handleDeskMessage(ctx, *found, message)
 	case found.Status == store.StatusPaused:
 		l.handlePausedMessage(ctx, *found, message, command, isCommand)
 	default:
-		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, endedTopicText)
+		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	}
 }
 
@@ -227,7 +228,7 @@ func (l *loop) handlePausedMessage(
 	case message.Text == "":
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
 	case isCommand && command == commandClose:
-		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, "Session ended.")
+		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, sessionEndedReason)
 	case isCommand:
 		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
 	default:
@@ -489,7 +490,8 @@ func topicLink(chatID, threadID int64) string {
 }
 
 func resumeNote(reason, folder, sessionID string) string {
-	return reason + " To continue at the desk: " + owned.ResumeCommand(folder, sessionID)
+	return reason + " To continue at the desk: " + owned.ResumeCommand(folder, sessionID) +
+		". Or write here to continue it from Telegram."
 }
 
 func (l *loop) mainChat() int64 {

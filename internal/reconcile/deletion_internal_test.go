@@ -33,7 +33,8 @@ func TestDueForDeletionNeedsAnEndedSessionPastItsKeepTime(t *testing.T) {
 		found := store.Session{
 			ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n", Status: test.status,
 			StartedAt: ended, EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
-			Desk: false,
+			Desk:           false,
+			ConversationID: "", WorkFolder: "",
 		}
 
 		got := dueForDeletion(found, test.now, test.settings)

@@ -40,7 +40,7 @@ func deletionSentence(found store.Session, settings store.Settings) string {
 
 func (l *loop) endNote(reason string, found store.Session) string {
 	return resumeNote(
-		reason+deletionSentence(found, l.options.Settings), found.Folder, found.ID,
+		reason+deletionSentence(found, l.options.Settings), runFolder(found), found.ID,
 	)
 }
 

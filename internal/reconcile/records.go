@@ -51,10 +51,20 @@ func (l *loop) forgetChat(chatID int64) {
 	l.saveState()
 }
 
+func runFolder(found store.Session) string {
+	if found.WorkFolder != "" {
+		return found.WorkFolder
+	}
+
+	return found.Folder
+}
+
 func applyStatus(found *store.Session, status store.SessionStatus, processID int) {
 	found.Status = status
 	found.ProcessID = processID
 	found.ProgressMessageID = 0
+
+	found.EndedAt = time.Time{}
 
 	if status == store.StatusEnded {
 		found.EndedAt = time.Now()

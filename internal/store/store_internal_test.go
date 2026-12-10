@@ -308,12 +308,14 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Fix it",
 			Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17, Prompted: true, Desk: false,
+			ConversationID: "", WorkFolder: "",
 		},
 		{
 			ID: "b", Folder: "/p", ChatID: -100, ThreadID: 4, TopicName: "Old",
 			Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
 			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false,
+			ConversationID: "", WorkFolder: "",
 		},
 	}
 
@@ -509,6 +511,7 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 		ID: "local_x", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Desk work",
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: true,
+		ConversationID: "", WorkFolder: "",
 	}}
 
 	err := dir.SaveState(want)
@@ -520,5 +523,63 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 
 	if loadErr != nil || !slices.Equal(got.Sessions, want.Sessions) {
 		t.Fatalf("sessions = %+v, %v, want %+v", got.Sessions, loadErr, want.Sessions)
+	}
+}
+
+func TestLoadStateKeepsTheConversationIDOfADeskSession(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	var want State
+
+	want.OwnerID = 7
+	want.Sessions = []Session{{
+		ID: "local_x", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Desk work",
+		Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		EndedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), ProcessID: 0,
+		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conversation-1",
+		WorkFolder: "/p/sub",
+	}}
+
+	err := dir.SaveState(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _, loadErr := dir.LoadState()
+
+	if loadErr != nil || !slices.Equal(got.Sessions, want.Sessions) {
+		t.Fatalf("sessions = %+v, %v, want %+v", got.Sessions, loadErr, want.Sessions)
+	}
+}
+
+func TestLoadStateReadsAVersionTwoFileWithNoConversationID(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	root, err := os.OpenRoot(path)
+	if err == nil {
+		err = root.WriteFile(stateFile, []byte(
+			`{"version":2,"ownerId":7,"sessions":[{"id":"local_x","folder":"/p","chatId":-100,`+
+				`"threadId":3,"topicName":"Desk work","status":"ended","desk":true}]}`,
+		), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, found, loadErr := dir.LoadState()
+
+	if loadErr != nil || !found || len(got.Sessions) != 1 || got.Sessions[0].ConversationID != "" ||
+		got.Sessions[0].WorkFolder != "" ||
+		!got.Sessions[0].Desk {
+		t.Fatalf(
+			"LoadState() = %+v, %v, %v, want one desk session with no conversation id",
+			got, found, loadErr,
+		)
 	}
 }

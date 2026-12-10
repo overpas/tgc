@@ -58,7 +58,8 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 
 	return Event{
 		Kind: EventListed, Key: live.key(), SessionID: live.SessionID, Folder: folder,
-		Name: live.title(), ProcessID: pid, Text: "", Step: Step{Tool: "", Detail: ""},
+		WorkFolder: live.Cwd, Name: live.title(), ProcessID: pid, Text: "",
+		Step: Step{Tool: "", Detail: ""},
 		Busy: live.Status == busyStatus, PlaceholderName: live.placeholderName(),
 		RequestID: "", InputKey: "",
 	}, true
@@ -104,10 +105,22 @@ func running(live record, pid int, read processRead) bool {
 }
 
 func (d *Driver) hasConversation(live record) bool {
+	return d.conversationIn(live.Cwd, live.SessionID)
+}
+
+func (d *Driver) checkedFolder(cwd, sessionID string) string {
+	if d.conversationIn(cwd, sessionID) {
+		return cwd
+	}
+
+	return ""
+}
+
+func (d *Driver) conversationIn(cwd, sessionID string) bool {
 	root := filepath.Join(d.home, projectsDir)
 
-	for _, name := range conversationFolders(root, live.Cwd) {
-		info, err := os.Stat(filepath.Join(root, name, live.SessionID+conversationExt))
+	for _, name := range conversationFolders(root, cwd) {
+		info, err := os.Stat(filepath.Join(root, name, sessionID+conversationExt))
 		if err == nil && info.Mode().IsRegular() {
 			return true
 		}

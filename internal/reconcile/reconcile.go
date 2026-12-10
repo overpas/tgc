@@ -58,7 +58,7 @@ type liveSession struct {
 	key     topicKey
 	id      string
 	changed time.Time
-	session *owned.Session
+	session runningSession
 	named   bool
 	busy    bool
 	closing bool
@@ -81,26 +81,28 @@ type sessionEvent struct {
 }
 
 type loop struct {
-	options       Options
-	state         store.State
-	live          map[topicKey]*liveSession
-	pending       map[string]*pendingRequest
-	questions     map[string]*pendingQuestion
-	plans         map[string]*pendingPlan
-	pickers       map[string]*picker
-	lastButtonKey int
-	keyToken      string
-	desks         deskTracker
-	probes        probeTracker
-	inbox         chan sessionEvent
-	calls         chan func()
-	deletions     deletionTracker
-	pauses        pauseTracker
-	quit          chan struct{}
-	forwarders    sync.WaitGroup
-	sends         *bot.SendQueue
-	reporting     sync.Mutex
-	sending       sync.WaitGroup
+	options        Options
+	state          store.State
+	live           map[topicKey]*liveSession
+	pending        map[string]*pendingRequest
+	questions      map[string]*pendingQuestion
+	plans          map[string]*pendingPlan
+	pickers        map[string]*picker
+	lastButtonKey  int
+	keyToken       string
+	desks          deskTracker
+	probes         probeTracker
+	inbox          chan sessionEvent
+	calls          chan func()
+	deletions      deletionTracker
+	pauses         pauseTracker
+	stopped        stoppedProcesses
+	quit           chan struct{}
+	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
+	forwarders     sync.WaitGroup
+	sends          *bot.SendQueue
+	reporting      sync.Mutex
+	sending        sync.WaitGroup
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -111,26 +113,28 @@ func (l *loop) newButtonKey() (string, int) {
 
 func newLoop(options Options) *loop {
 	return &loop{
-		options:       options,
-		state:         options.State,
-		live:          map[topicKey]*liveSession{},
-		pending:       map[string]*pendingRequest{},
-		questions:     map[string]*pendingQuestion{},
-		plans:         map[string]*pendingPlan{},
-		pickers:       map[string]*picker{},
-		lastButtonKey: 0,
-		keyToken:      rand.Text()[:keyTokenLength],
-		desks:         newDeskTracker(),
-		probes:        newProbeTracker(),
-		inbox:         make(chan sessionEvent, inboxSize),
-		calls:         make(chan func(), inboxSize),
-		deletions:     newDeletionTracker(),
-		pauses:        newPauseTracker(),
-		quit:          make(chan struct{}),
-		forwarders:    sync.WaitGroup{},
-		sends:         nil,
-		reporting:     sync.Mutex{},
-		sending:       sync.WaitGroup{},
+		options:        options,
+		state:          options.State,
+		live:           map[topicKey]*liveSession{},
+		pending:        map[string]*pendingRequest{},
+		questions:      map[string]*pendingQuestion{},
+		plans:          map[string]*pendingPlan{},
+		pickers:        map[string]*picker{},
+		lastButtonKey:  0,
+		keyToken:       rand.Text()[:keyTokenLength],
+		desks:          newDeskTracker(),
+		probes:         newProbeTracker(),
+		inbox:          make(chan sessionEvent, inboxSize),
+		calls:          make(chan func(), inboxSize),
+		deletions:      newDeletionTracker(),
+		pauses:         newPauseTracker(),
+		stopped:        newStoppedProcesses(),
+		quit:           make(chan struct{}),
+		startContinued: continueOwned,
+		forwarders:     sync.WaitGroup{},
+		sends:          nil,
+		reporting:      sync.Mutex{},
+		sending:        sync.WaitGroup{},
 	}
 }
 

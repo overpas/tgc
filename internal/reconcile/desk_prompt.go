@@ -12,10 +12,9 @@ import (
 )
 
 const (
-	deskCommandText     = "This command works only at the desk for this session."
-	deskNotReachedText  = "The message did not reach the session."
-	deskQueuedText      = "Waits: Claude finishes the current turn first."
-	deskEndedAnswerText = "This session ended at the desk."
+	deskCommandText    = "This command works only at the desk for this session."
+	deskNotReachedText = "The message did not reach the session."
+	deskQueuedText     = "Waits: Claude finishes the current turn first."
 )
 
 type handedText struct {
@@ -31,7 +30,7 @@ func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, messa
 
 	switch {
 	case desk == nil:
-		l.send(topic, deskEndedAnswerText)
+		l.send(topic, notRunningText)
 	case text == "":
 		l.send(topic, onlyTextText)
 	case strings.HasPrefix(text, "/"):

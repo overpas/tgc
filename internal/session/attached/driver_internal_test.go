@@ -1151,3 +1151,55 @@ func TestHandleGivesFinishedToolsWithEqualDetailAndDifferentInputDifferentKeys(t
 		t.Fatalf("keys = %q", keys)
 	}
 }
+
+func TestHandleGivesTheWorkFolderOnlyWhenItHoldsTheConversation(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		cwd  string
+		want string
+	}{
+		{name: "folder of the conversation", cwd: "/work/app", want: "/work/app"},
+		{name: "subfolder of the conversation", cwd: "/work/app/internal/x", want: ""},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600)
+			}
+
+			if err == nil {
+				err = root.MkdirAll(".claude/projects/-work-app", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/projects/-work-app/s1.jsonl", []byte("{}"), 0o600)
+			}
+
+			wrapped, wrapErr := Wrap(testPID, []byte(
+				`{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"`+test.cwd+`",`+
+					`"prompt":"go"}`,
+			))
+			if err != nil || wrapErr != nil {
+				t.Fatalf("prepare failed: %v, %v", err, wrapErr)
+			}
+
+			got, ok := New(home).Handle(context.Background(), wrapped)
+
+			if !ok || got.WorkFolder != test.want {
+				t.Fatalf("Handle() work folder = %q, %v, want %q", got.WorkFolder, ok, test.want)
+			}
+		})
+	}
+}

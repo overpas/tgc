@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"os"
 	"slices"
 
 	"github.com/overpas/tgc/internal/bot"
@@ -11,11 +10,10 @@ import (
 )
 
 const (
-	pausedText = "tgc stopped. Write here to continue this session."
-	deskText   = "This session is open at the desk. Close it there first, " +
-		"then write here again."
+	pausedText      = "tgc stopped. Write here to continue this session."
 	tgcStoppedText  = "Not answered: tgc stopped."
 	crashedProgress = "Stopped: tgc ended unexpectedly."
+	staysPausedText = " The session stays paused."
 )
 
 type pendingPause struct {
@@ -34,10 +32,7 @@ func newPauseTracker() pauseTracker {
 }
 
 func (l *loop) pauseSession(live *liveSession) {
-	delete(l.live, live.key)
-
-	l.closeRequests(live, tgcStoppedText)
-	l.endProgress(live, bot.ProgressStopped)
+	l.releaseLive(live, tgcStoppedText)
 
 	receipt := l.sendReceipt(live.key, pausedText+droppedText(live.dropped+len(live.queue)))
 
@@ -126,38 +121,13 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 }
 
 func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
-	_, statErr := os.Stat(paused.Folder)
-	if statErr != nil {
-		l.send(
-			topicKey{chatID: paused.ChatID, threadID: paused.ThreadID},
-			"Cannot continue this session. "+folderGoneText(paused.Folder)+
-				" The session stays paused.",
-		)
+	topic := topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}
 
+	live := l.openContinued(ctx, topic, runFolder(paused), paused.ID, paused.Prompted, staysPausedText)
+	if live == nil {
 		return
 	}
 
-	if owned.OpenElsewhere(l.options.Home, paused.ID) {
-		l.send(topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, deskText)
-
-		return
-	}
-
-	resumed, err := owned.Continue(ctx, paused.Folder, paused.ID, paused.Prompted)
-	if err != nil {
-		l.send(
-			topicKey{chatID: paused.ChatID, threadID: paused.ThreadID},
-			"Cannot continue this session: "+err.Error()+". The session stays paused.",
-		)
-
-		return
-	}
-
-	live := l.adopt(
-		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, resumed,
-		paused.Prompted,
-	)
-
-	l.markRunning(paused.ID, resumed.ProcessID())
+	l.markRunning(paused.ID, live.session.ProcessID())
 	l.prompt(live, text)
 }

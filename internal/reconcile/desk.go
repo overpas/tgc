@@ -16,13 +16,14 @@ import (
 )
 
 const (
-	deskEndNoticeText  = "The session ended at the desk."
-	deskFollowedText   = "Followed from now. The earlier work is at the desk."
-	deskPromptLabel    = "You at the desk"
-	deskPostWait       = 2 * time.Second
-	unconfirmedWait    = time.Minute
-	endedGrace         = 15 * time.Second
-	deskTopicRetryWait = time.Minute
+	deskEndNoticeText   = "The session ended at the desk."
+	writeToContinueText = " Write here to continue it from Telegram."
+	deskFollowedText    = "Followed from now. The earlier work is at the desk."
+	deskPromptLabel     = "You at the desk"
+	deskPostWait        = 2 * time.Second
+	unconfirmedWait     = time.Minute
+	endedGrace          = 15 * time.Second
+	deskTopicRetryWait  = time.Minute
 )
 
 type postedKey struct {
@@ -37,16 +38,16 @@ type unconfirmedPrompt struct {
 }
 
 type deskSession struct {
-	key           string
-	topic         topicKey
-	requestedName string
-	waiting       bool
-	busy          bool
-	placeholder   bool
-	changed       time.Time
-	turn          *turn
-	turns         int
-	handed        []handedText
+	key         string
+	topic       topicKey
+	seenName    string
+	waiting     bool
+	busy        bool
+	placeholder bool
+	changed     time.Time
+	turn        *turn
+	turns       int
+	handed      []handedText
 }
 
 type deskTracker struct {
@@ -76,6 +77,10 @@ func (d *deskTracker) relist(key string) {
 	delete(d.unlisted, key)
 }
 
+func (d *deskTracker) clearRetry(key string) {
+	delete(d.retryAt, key)
+}
+
 func (d *deskTracker) listed(key string) bool {
 	return !d.unlisted[key]
 }
@@ -83,7 +88,7 @@ func (d *deskTracker) listed(key string) bool {
 func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
-		requestedName: "", waiting: false, busy: false, placeholder: false, changed: time.Now(),
+		seenName: "", waiting: false, busy: false, placeholder: false, changed: time.Now(),
 		turn: nil, turns: 0, handed: nil,
 	}
 }
@@ -122,16 +127,6 @@ func (l *loop) takeUnconfirmed(message bot.Message) bool {
 	return taken
 }
 
-func (l *loop) ownsKey(event attached.Event) bool {
-	for _, live := range l.live {
-		if live.id == event.Key || live.id == event.SessionID {
-			return true
-		}
-	}
-
-	return false
-}
-
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 	if !l.routeDeskEvent(ctx, event) {
 		l.releaseUnseen(event)
@@ -139,7 +134,7 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
-	if l.ownsKey(event) {
+	if l.takeOverUnlessOwn(event) {
 		return false
 	}
 
@@ -177,6 +172,10 @@ func (l *loop) listDesks(ctx context.Context) {
 }
 
 func (l *loop) handleListed(ctx context.Context, event attached.Event) {
+	if l.takeOverUnlessOwn(event) {
+		return
+	}
+
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
 		if desk.turn == nil {
@@ -187,7 +186,7 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 	}
 
 	_, starting := l.desks.starts[event.Key]
-	if starting || l.ownsKey(event) || !l.desks.listed(event.Key) ||
+	if starting || !l.desks.listed(event.Key) ||
 		time.Now().Before(l.desks.retryAt[event.Key]) {
 		return
 	}
@@ -202,6 +201,7 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 
 func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event attached.Event) {
 	l.followProcess(desk, event.ProcessID)
+	l.followConversationAt(desk, event)
 	l.renameDesk(desk, desk.nameAfter(event))
 
 	switch event.Kind {
@@ -255,6 +255,31 @@ func (l *loop) followProcess(desk *deskSession, processID int) {
 	found.ProcessID = processID
 
 	l.saveState()
+}
+
+func (l *loop) followConversationAt(desk *deskSession, event attached.Event) {
+	found := l.record(desk.key)
+	if found == nil {
+		return
+	}
+
+	if applyConversation(found, event) {
+		l.saveState()
+	}
+}
+
+func applyConversation(found *store.Session, event attached.Event) bool {
+	folder := found.WorkFolder
+	if found.ConversationID != event.SessionID || event.WorkFolder != "" {
+		folder = event.WorkFolder
+	}
+
+	changed := found.ConversationID != event.SessionID || found.WorkFolder != folder
+
+	found.WorkFolder = folder
+	found.ConversationID = event.SessionID
+
+	return changed
 }
 
 func deskTitle(event attached.Event) string {
@@ -424,31 +449,29 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true,
+		Desk: true, ConversationID: "", WorkFolder: "",
 	})
-	l.saveState()
 
 	l.desks.relist(event.Key)
 
-	desk := newDeskSession(*l.record(event.Key))
-	desk.busy = event.Busy
+	desk := l.followAtDesk(l.record(event.Key), event)
 	desk.placeholder = event.Kind == attached.EventListed && event.Name == ""
-	l.desks.sessions[event.Key] = desk
 
 	return desk
 }
 
 func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSession {
 	if found.Status != store.StatusOpen || !found.Desk {
-		err := l.sends.ReopenTopic(found.ChatID, found.ThreadID)
-		if err != nil {
-			l.reportf("Cannot reopen the topic: %v", err)
-		}
+		l.reopenTopic(found.ChatID, found.ThreadID)
 	}
 
+	return l.followAtDesk(found, event)
+}
+
+func (l *loop) followAtDesk(found *store.Session, event attached.Event) *deskSession {
 	found.ID = event.Key
 	found.Desk = true
-	found.EndedAt = time.Time{}
+	applyConversation(found, event)
 
 	applyStatus(found, store.StatusOpen, event.ProcessID)
 	l.saveState()
@@ -464,11 +487,11 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 	name := cleanTopicName(title)
 
 	found := l.record(desk.key)
-	if name == "" || found == nil || name == found.TopicName || name == desk.requestedName {
+	if name == "" || found == nil || name == found.TopicName || name == desk.seenName {
 		return
 	}
 
-	desk.requestedName = name
+	desk.seenName = name
 
 	l.setTopicName(desk.key, desk.topic, name)
 }
@@ -622,7 +645,10 @@ func (l *loop) endDesk(desk *deskSession) {
 
 	found := l.record(desk.key)
 	if found != nil {
-		l.send(desk.topic, deskEndNoticeText+deletionSentence(*found, l.options.Settings))
+		l.send(
+			desk.topic,
+			deskEndNoticeText+deletionSentence(*found, l.options.Settings)+writeToContinueText,
+		)
 	}
 
 	l.closeTopic(desk.topic.chatID, desk.topic.threadID)

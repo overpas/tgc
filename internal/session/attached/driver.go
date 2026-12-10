@@ -119,7 +119,7 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 		return dropped()
 	}
 
-	event, accepted := d.translate(name, payload, payload.Key("cwd").Text(), found, base)
+	event, accepted := d.translate(name, payload, found, base)
 	if !accepted {
 		return dropped()
 	}
@@ -152,14 +152,15 @@ func (d *Driver) deskEvent(
 	}
 
 	return Event{
-		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder, Name: found.title(),
-		ProcessID: link.pid, Text: "", Step: Step{Tool: "", Detail: ""}, Busy: false,
+		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder,
+		WorkFolder: d.checkedFolder(cwd, sessionID), Name: found.title(), ProcessID: link.pid, Text: "",
+		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: "", RequestID: "", InputKey: "",
 	}, found, true
 }
 
 func (d *Driver) translate(
-	name string, payload wire.Node, cwd string, found record, base Event,
+	name string, payload wire.Node, found record, base Event,
 ) (Event, bool) {
 	switch name {
 	case hookPrompt:
@@ -176,7 +177,7 @@ func (d *Driver) translate(
 		}
 
 		base.Kind = EventStep
-		base.Step = toolStep(cwd, payload)
+		base.Step = toolStep(payload)
 
 		return base, tool != ""
 	case hookToolFinished:
@@ -216,10 +217,10 @@ func staysAtDesk(tool string) bool {
 	return tool == "AskUserQuestion" || tool == "ExitPlanMode"
 }
 
-func toolStep(cwd string, payload wire.Node) Step {
+func toolStep(payload wire.Node) Step {
 	return Step{
 		Tool:   payload.Key("tool_name").Text(),
-		Detail: owned.StepDetail(cwd, payload.Key("tool_input")),
+		Detail: owned.StepDetail(payload.Key("cwd").Text(), payload.Key("tool_input")),
 	}
 }
 

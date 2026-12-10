@@ -27,6 +27,7 @@ type Event struct {
 	Key             string
 	SessionID       string
 	Folder          string
+	WorkFolder      string
 	Name            string
 	ProcessID       int
 	Text            string
