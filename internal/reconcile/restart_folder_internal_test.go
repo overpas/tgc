@@ -225,21 +225,25 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	})
 
 	topic := topicKey{chatID: deskChat, threadID: deskThread}
-	message := func(id int64, text string) bot.Message {
-		return bot.Message{ID: id, ChatID: deskChat, ThreadID: deskThread, Text: text}
-	}
-
-	current.handleMessage(t.Context(), message(11, goOnText))
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+	})
 	current.pauseSession(current.live[topic])
 	current.setStatus(conversationID, store.StatusPaused)
-	current.handleMessage(t.Context(), message(12, goOnText))
-	current.handleMessage(t.Context(), message(13, "/"+commandClose))
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+	})
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 13, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose,
+	})
 
 	note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), sessionEndedReason)
 	})
 
-	current.handleMessage(t.Context(), message(14, goOnText))
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 14, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+	})
 
 	mutex.Lock()
 	defer mutex.Unlock()
@@ -264,7 +268,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 	}{
 		{"ended holder with keep days never", store.StatusEnded, true, false, true},
 		{"paused holder", store.StatusPaused, false, false, true},
-		{"holder with a topic deletion in progress", store.StatusEnded, false, true, false},
+		{"holder with a topic deletion in progress", store.StatusEnded, false, true, true},
 	}
 
 	for _, test := range tests {
@@ -344,7 +348,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 			if test.answers {
 				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 					return call.thread() == deskThread &&
-						call.text() == anotherTopicText+staysEndedText
+						call.text() == anotherTopicText+" "+topicLink(deskChat, otherThread)+staysEndedText
 				})
 			}
 

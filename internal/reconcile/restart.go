@@ -21,7 +21,7 @@ func (l *loop) handleEndedMessage(
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
-	case l.deletions.inProgress[ended.ID] || l.deletions.inProgress[ended.ConversationID]:
+	case l.deletions.inProgress[ended.ID]:
 	case message.Text == "":
 		l.send(topic, onlyTextText)
 	case isCommand && isTopicCommand(command):
@@ -43,7 +43,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 
 	holder := l.record(conversationID)
 	if holder != nil && holder.ID != ended.ID {
-		l.send(topic, anotherTopicText+staysEndedText)
+		l.send(topic, anotherTopicText+" "+topicLink(holder.ChatID, holder.ThreadID)+staysEndedText)
 
 		return
 	}
