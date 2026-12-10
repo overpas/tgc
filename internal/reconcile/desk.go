@@ -259,23 +259,24 @@ func (l *loop) followProcess(desk *deskSession, processID int) {
 
 func (l *loop) followConversationAt(desk *deskSession, event attached.Event) {
 	found := l.record(desk.key)
-	if found == nil || event.SessionID == "" {
+	if found == nil {
 		return
 	}
 
-	if followConversationAt(found, event) {
+	if applyConversation(found, event) {
 		l.saveState()
 	}
 }
 
-func followConversationAt(found *store.Session, event attached.Event) bool {
-	changed := found.ConversationID != event.SessionID ||
-		(event.WorkFolder != "" && found.WorkFolder != event.WorkFolder)
-
+func applyConversation(found *store.Session, event attached.Event) bool {
+	folder := found.WorkFolder
 	if found.ConversationID != event.SessionID || event.WorkFolder != "" {
-		found.WorkFolder = event.WorkFolder
+		folder = event.WorkFolder
 	}
 
+	changed := found.ConversationID != event.SessionID || found.WorkFolder != folder
+
+	found.WorkFolder = folder
 	found.ConversationID = event.SessionID
 
 	return changed
@@ -448,7 +449,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true, ConversationID: event.SessionID, WorkFolder: event.WorkFolder,
+		Desk: true, ConversationID: "", WorkFolder: "",
 	})
 
 	l.desks.relist(event.Key)
@@ -470,7 +471,7 @@ func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSessi
 func (l *loop) followAtDesk(found *store.Session, event attached.Event) *deskSession {
 	found.ID = event.Key
 	found.Desk = true
-	followConversationAt(found, event)
+	applyConversation(found, event)
 
 	applyStatus(found, store.StatusOpen, event.ProcessID)
 	l.saveState()

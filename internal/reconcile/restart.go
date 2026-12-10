@@ -12,7 +12,6 @@ const (
 	noConversationText = "This session cannot continue from Telegram. Open it at the desk."
 	runsInTgcText      = "This session now runs in tgc. To continue at the desk, open it there again."
 	staysEndedText     = " The session stays ended."
-	sessionEndedReason = "Session ended."
 	anotherTopicText   = "Cannot continue this session. Another topic holds it."
 )
 
@@ -34,14 +33,6 @@ func (l *loop) handleEndedMessage(
 	}
 }
 
-func runFolder(found store.Session) string {
-	if found.WorkFolder != "" {
-		return found.WorkFolder
-	}
-
-	return found.Folder
-}
-
 func (l *loop) restartSession(ctx context.Context, ended store.Session, text string) {
 	conversationID, prompted := ended.ID, ended.Prompted
 	if ended.Desk {
@@ -50,9 +41,8 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 
 	topic := topicKey{chatID: ended.ChatID, threadID: ended.ThreadID}
 
-	other := l.record(conversationID)
-	if other != nil && (other.ChatID != topic.chatID || other.ThreadID != topic.threadID) &&
-		other.Status != store.StatusEnded {
+	holder := l.record(conversationID)
+	if holder != nil && holder.ID != ended.ID {
 		l.send(topic, anotherTopicText+staysEndedText)
 
 		return
@@ -79,8 +69,6 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 }
 
 func (l *loop) takeFromDesk(deskID, conversationID string) {
-	l.settleHolder(deskID, conversationID)
-
 	found := l.record(deskID)
 	if found == nil {
 		return
@@ -92,25 +80,4 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 	found.Desk = false
 	found.ConversationID = ""
 	found.Prompted = true
-}
-
-func (l *loop) settleHolder(deskID, conversationID string) {
-	holder := l.record(conversationID)
-	if holder == nil || conversationID == deskID {
-		return
-	}
-
-	chatID, threadID := holder.ChatID, holder.ThreadID
-
-	delete(l.deletions.retryAt, conversationID)
-	l.forget(conversationID)
-
-	err := l.sends.DeleteTopic(chatID, threadID, func(err error) {
-		if err != nil {
-			l.post(func() { l.reportf("Cannot delete the topic: %v", err) })
-		}
-	})
-	if err != nil {
-		l.reportf("Cannot delete the topic: %v", err)
-	}
 }

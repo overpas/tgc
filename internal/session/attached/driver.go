@@ -124,10 +124,6 @@ func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
 		return dropped()
 	}
 
-	if !d.conversationIn(event.WorkFolder, event.SessionID) {
-		event.WorkFolder = ""
-	}
-
 	return event, true
 }
 
@@ -157,7 +153,7 @@ func (d *Driver) deskEvent(
 
 	return Event{
 		Kind: EventNone, Key: found.key(), SessionID: sessionID, Folder: folder,
-		WorkFolder: cwd, Name: found.title(), ProcessID: link.pid, Text: "",
+		WorkFolder: d.checkedFolder(cwd, sessionID), Name: found.title(), ProcessID: link.pid, Text: "",
 		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: "", RequestID: "", InputKey: "",
 	}, found, true
@@ -181,7 +177,7 @@ func (d *Driver) translate(
 		}
 
 		base.Kind = EventStep
-		base.Step = toolStep(base.WorkFolder, payload)
+		base.Step = toolStep(payload)
 
 		return base, tool != ""
 	case hookToolFinished:
@@ -221,10 +217,10 @@ func staysAtDesk(tool string) bool {
 	return tool == "AskUserQuestion" || tool == "ExitPlanMode"
 }
 
-func toolStep(cwd string, payload wire.Node) Step {
+func toolStep(payload wire.Node) Step {
 	return Step{
 		Tool:   payload.Key("tool_name").Text(),
-		Detail: owned.StepDetail(cwd, payload.Key("tool_input")),
+		Detail: owned.StepDetail(payload.Key("cwd").Text(), payload.Key("tool_input")),
 	}
 }
 

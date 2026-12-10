@@ -7,6 +7,9 @@ import (
 	"github.com/overpas/tgc/internal/session/owned"
 )
 
+const deskText = "This session is open at the desk. Close it there first, " +
+	"then write here again."
+
 type requestAnswers interface {
 	Allow(requestID string) error
 	Refuse(requestID, message string) error

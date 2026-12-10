@@ -108,6 +108,14 @@ func (d *Driver) hasConversation(live record) bool {
 	return d.conversationIn(live.Cwd, live.SessionID)
 }
 
+func (d *Driver) checkedFolder(cwd, sessionID string) string {
+	if d.conversationIn(cwd, sessionID) {
+		return cwd
+	}
+
+	return ""
+}
+
 func (d *Driver) conversationIn(cwd, sessionID string) bool {
 	root := filepath.Join(d.home, projectsDir)
 

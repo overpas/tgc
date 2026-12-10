@@ -35,6 +35,7 @@ const (
 	refuseMessage       = "The owner refused this."
 	noLongerOpenText    = "This request is no longer open."
 	sessionEndedOutcome = "Not answered: the session ended."
+	sessionEndedReason  = "Session ended."
 	allowedText         = "Allowed."
 	refusedText         = "Refused."
 	commandClose        = "close"

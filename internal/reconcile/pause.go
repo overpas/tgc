@@ -10,9 +10,7 @@ import (
 )
 
 const (
-	pausedText = "tgc stopped. Write here to continue this session."
-	deskText   = "This session is open at the desk. Close it there first, " +
-		"then write here again."
+	pausedText      = "tgc stopped. Write here to continue this session."
 	tgcStoppedText  = "Not answered: tgc stopped."
 	crashedProgress = "Stopped: tgc ended unexpectedly."
 	staysPausedText = " The session stays paused."
