@@ -150,7 +150,7 @@ So: **one executable + one embedded mod**.
    "activity" message per turn edited in place for tool calls, a fresh message for the final
    answer so the phone pings, diffs/long output as expandable quotes or files, permission
    requests and `AskUserQuestion` as inline keyboards, per-group command menu (`/new /list /stop
-   /mode /model /handoff /close`; session commands act on the topic they are sent in), a pinned
+   /mode /model /close`; session commands act on the topic they are sent in), a pinned
    status message per topic. **One send queue per group** under the 20/min limit, shared by its
    topics, in priority order: permission requests and questions, final answers, then activity
    edits, which coalesce (only the latest state of each activity message is sent). Edits use the
@@ -169,8 +169,10 @@ So: **one executable + one embedded mod**.
    a known session reuses its old topic.
 4. **Session adapters** behind one interface (`Send`, `Interrupt`, `AnswerPermission`, event stream):
    - **Owned**: child `claude -p` stream-json processes. Full fidelity: partial text, interrupt,
-     permissions without timeout, mode/model switching. `/handoff` stops the process and prints
-     `claude --resume <id>` so the session can be continued at the desk.
+     permissions without timeout, mode/model switching. `/close` stops the process and prints
+     `claude --resume <id>` so the session can be continued at the desk. No `/handoff` command:
+     it would differ from `/close` only in the look of the topic (owner decision 2026-12-10).
+     When a desk session continues a session that an Owned process runs, tgc stops that process.
    - **Attached**: discovery from `~/.claude/sessions/` (fs watch) + `claude agents --json`
      reconcile + `SessionStart/End` hooks. Output from hooks (`UserPromptSubmit`, `PostToolUse`,
      `MessageDisplay`, `Stop`, `Notification`). Permissions via a blocking `PermissionRequest`
@@ -289,7 +291,7 @@ rendering) · `internal/reconcile` · `internal/session/{owned,attached}` · `in
 - Spikes M0 a–e each end with an observable result in Telegram or the terminal.
 - M1: `/new` in Main → the project's group appears in the Community on the phone with a topic
   for the session → prompt → streamed reply →
-  a Bash permission button approves → `/handoff` → `claude --resume <id>` continues at the desk.
+  a Bash permission button approves → `/close` → `claude --resume <id>` continues at the desk.
 - M2: with sessions open at the desk, start tgc → each live session that has a conversation gets
   its topic at once; start `claude` in a terminal and a session in the desktop app → both topics
   appear in the group of their project with the first prompt (a worktree session lands in the
