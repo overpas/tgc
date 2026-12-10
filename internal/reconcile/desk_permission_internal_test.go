@@ -95,6 +95,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 
 					return nil
 				},
+				ContinueSession: nil,
 			})
 
 			current.openQueue()
@@ -255,6 +256,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 
 			return nil
 		},
+		ContinueSession: nil,
 	})
 
 	current.openQueue()
@@ -402,6 +404,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 
 			return nil
 		},
+		ContinueSession: nil,
 	})
 
 	current.openQueue()
@@ -567,6 +570,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 
 					return nil
 				},
+				ContinueSession: nil,
 			})
 
 			current.openQueue()
@@ -705,6 +709,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 
 			return nil
 		},
+		ContinueSession: nil,
 	})
 
 	current.openQueue()
@@ -847,6 +852,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 
 					return nil
 				},
+				ContinueSession: nil,
 			})
 
 			current.openQueue()
@@ -981,6 +987,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 
 			return nil
 		},
+		ContinueSession: nil,
 	})
 
 	current.openQueue()
@@ -1104,6 +1111,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 
 			return nil
 		},
+		ContinueSession: nil,
 	})
 
 	current.openQueue()

@@ -145,7 +145,7 @@ func pickerMarkup(
 	return strings.Join(lines, "\n"), rows, keys
 }
 
-func applyChoice(session *owned.Session, setting owned.Setting, key string) string {
+func applyChoice(session sessionSettings, setting owned.Setting, key string) string {
 	label, err := session.Change(setting, key)
 	if err != nil {
 		return cannotChangePrefix + subjectOf(setting) + ": " + err.Error()

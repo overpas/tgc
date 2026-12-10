@@ -103,7 +103,8 @@ func main() {
 
 	markerName := filepath.Base(logPath) + ".marker"
 
-	if writeMarker(root, markerName) != nil {
+	err = root.WriteFile(markerName, []byte(os.Getenv("TGC_BACKGROUND")), logMode)
+	if err != nil {
 		os.Exit(1)
 	}
 
@@ -127,21 +128,6 @@ func main() {
 	go instance.read(bufio.NewReader(os.Stdin))
 
 	os.Exit(instance.start())
-}
-
-func writeMarker(root *os.Root, name string) error {
-	var err error
-
-	for range openTries {
-		err = root.WriteFile(name, []byte(os.Getenv("TGC_BACKGROUND")), logMode)
-		if err == nil {
-			return nil
-		}
-
-		time.Sleep(openWait)
-	}
-
-	return fmt.Errorf("write the marker: %w", err)
 }
 
 func (f *fake) start() int {

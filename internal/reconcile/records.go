@@ -56,6 +56,8 @@ func applyStatus(found *store.Session, status store.SessionStatus, processID int
 	found.ProcessID = processID
 	found.ProgressMessageID = 0
 
+	found.EndedAt = time.Time{}
+
 	if status == store.StatusEnded {
 		found.EndedAt = time.Now()
 	}

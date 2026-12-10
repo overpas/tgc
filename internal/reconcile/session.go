@@ -63,7 +63,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 	l.send(reply, "Session started: "+topicLink(chatID, threadID))
 }
 
-func (l *loop) adopt(key topicKey, started *owned.Session, named bool) *liveSession {
+func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSession {
 	live := &liveSession{
 		key:     key,
 		id:      started.ID(),
@@ -341,17 +341,25 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 }
 
 func (l *loop) closeSession(live *liveSession, reason string) {
-	live.closing = true
-
-	live.session.Stop()
+	l.stopProcess(live)
 	l.finishSession(live, reason)
 }
 
-func (l *loop) finishSession(live *liveSession, reason string) {
+func (l *loop) stopProcess(live *liveSession) {
+	live.closing = true
+
+	live.session.Stop()
+}
+
+func (l *loop) releaseLive(live *liveSession, outcome string) {
 	delete(l.live, live.key)
 
-	l.closeRequests(live, sessionEndedOutcome)
+	l.closeRequests(live, outcome)
 	l.endProgress(live, bot.ProgressStopped)
+}
+
+func (l *loop) finishSession(live *liveSession, reason string) {
+	l.releaseLive(live, sessionEndedOutcome)
 	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason)
 }
 
@@ -434,7 +442,7 @@ func (l *loop) settleWaiting(live *liveSession, outcome string, match func(reque
 	}
 }
 
-func settingsLine(started *owned.Session) string {
+func settingsLine(started sessionSettings) string {
 	mode, _ := started.Setting(owned.SettingMode)
 	model, _ := started.Setting(owned.SettingModel)
 
@@ -512,8 +520,7 @@ func (l *loop) dropTopic(key topicKey) {
 }
 
 func (l *loop) dropLive(live *liveSession) {
-	live.closing = true
-	live.session.Stop()
+	l.stopProcess(live)
 
 	delete(l.live, live.key)
 	l.discardRequests(live)

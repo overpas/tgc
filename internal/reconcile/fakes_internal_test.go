@@ -8,12 +8,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/session/owned"
 )
 
 var (
@@ -237,3 +239,127 @@ func (r refusingTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) 
 }
 
 func deskAlways(context.Context, int, string) bool { return true }
+
+type fakeSession struct {
+	mutex  sync.Mutex
+	id     string
+	pid    int
+	events chan owned.Event
+	closed sync.Once
+	sent   []string
+	stops  int
+}
+
+func (s *fakeSession) ID() string {
+	return s.id
+}
+
+func (s *fakeSession) ProcessID() int {
+	return s.pid
+}
+
+func (s *fakeSession) Events() <-chan owned.Event {
+	return s.events
+}
+
+func (s *fakeSession) Send(text string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	s.sent = append(s.sent, text)
+
+	return nil
+}
+
+func (s *fakeSession) Interrupt() error {
+	return nil
+}
+
+func (s *fakeSession) Stop() {
+	s.mutex.Lock()
+	s.stops++
+	s.mutex.Unlock()
+
+	s.closed.Do(func() { close(s.events) })
+}
+
+func (s *fakeSession) Allow(string) error {
+	return nil
+}
+
+func (s *fakeSession) Refuse(string, string) error {
+	return nil
+}
+
+func (s *fakeSession) ApprovePlan(string) (string, error) {
+	return "", nil
+}
+
+func (s *fakeSession) RevisePlan(string, string) error {
+	return nil
+}
+
+func (s *fakeSession) AnswerQuestion(string, [][]string) error {
+	return nil
+}
+
+func (s *fakeSession) Setting(owned.Setting) (owned.SettingState, error) {
+	return owned.SettingState{Current: "", ModelLabel: "", Choices: nil}, nil
+}
+
+func (s *fakeSession) Match(owned.Setting, string) (string, bool) {
+	return "", false
+}
+
+func (s *fakeSession) Change(owned.Setting, string) (string, error) {
+	return "", nil
+}
+
+func (s *fakeSession) texts() []string {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	return slices.Clone(s.sent)
+}
+
+func (s *fakeSession) stopped() int {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	return s.stops
+}
+
+type continueCall struct {
+	folder    string
+	sessionID string
+	prompted  bool
+}
+
+type fakeContinuer struct {
+	mutex   sync.Mutex
+	calls   []continueCall
+	session *fakeSession
+	err     error
+}
+
+func (c *fakeContinuer) start(
+	_ context.Context, folder, sessionID string, prompted bool,
+) continued {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	c.calls = append(c.calls, continueCall{folder: folder, sessionID: sessionID, prompted: prompted})
+
+	if c.err != nil {
+		return continued{session: nil, err: c.err}
+	}
+
+	return continued{session: c.session, err: nil}
+}
+
+func (c *fakeContinuer) started() []continueCall {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	return slices.Clone(c.calls)
+}

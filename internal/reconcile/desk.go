@@ -79,6 +79,10 @@ func (d *deskTracker) relist(key string) {
 	delete(d.unlisted, key)
 }
 
+func (d *deskTracker) forget(key string) {
+	delete(d.retryAt, key)
+}
+
 func (d *deskTracker) listed(key string) bool {
 	return !d.unlisted[key]
 }
@@ -135,6 +139,17 @@ func (l *loop) liveOf(event attached.Event) *liveSession {
 	return nil
 }
 
+func (l *loop) takeOverLive(event attached.Event) {
+	if event.Kind == attached.EventEnd {
+		return
+	}
+
+	live := l.liveOf(event)
+	if live != nil {
+		l.handOverToDesk(live, event)
+	}
+}
+
 func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 	if !l.routeDeskEvent(ctx, event) {
 		l.releaseUnseen(event)
@@ -142,12 +157,7 @@ func (l *loop) handleDeskEvent(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
-	if event.Kind != attached.EventEnd {
-		live := l.liveOf(event)
-		if live != nil {
-			l.handOverToDesk(live, event)
-		}
-	}
+	l.takeOverLive(event)
 
 	queued, starting := l.desks.starts[event.Key]
 	if starting {
@@ -183,10 +193,7 @@ func (l *loop) listDesks(ctx context.Context) {
 }
 
 func (l *loop) handleListed(ctx context.Context, event attached.Event) {
-	live := l.liveOf(event)
-	if live != nil {
-		l.handOverToDesk(live, event)
-	}
+	l.takeOverLive(event)
 
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
@@ -447,17 +454,13 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk:           true,
-		ConversationID: event.SessionID,
+		Desk: false, ConversationID: "",
 	})
-	l.saveState()
 
 	l.desks.relist(event.Key)
 
-	desk := newDeskSession(*l.record(event.Key))
-	desk.busy = event.Busy
+	desk := l.followAtDesk(l.record(event.Key), event)
 	desk.placeholder = event.Kind == attached.EventListed && event.Name == ""
-	l.desks.sessions[event.Key] = desk
 
 	return desk
 }
@@ -470,10 +473,13 @@ func (l *loop) resumeDesk(found *store.Session, event attached.Event) *deskSessi
 		}
 	}
 
+	return l.followAtDesk(found, event)
+}
+
+func (l *loop) followAtDesk(found *store.Session, event attached.Event) *deskSession {
 	found.ID = event.Key
 	found.Desk = true
 	found.ConversationID = event.SessionID
-	found.EndedAt = time.Time{}
 
 	applyStatus(found, store.StatusOpen, event.ProcessID)
 	l.saveState()
@@ -703,23 +709,10 @@ func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
 		return
 	}
 
-	live.closing = true
-	live.session.Stop()
+	l.stopProcess(live)
+	l.releaseLive(live, continuesAtDeskOutcome)
+	l.send(live.key, continuesAtDeskText+droppedText(live.dropped+len(live.queue)))
 
-	delete(l.live, live.key)
-
-	l.closeRequests(live, continuesAtDeskOutcome)
-	l.endProgress(live, bot.ProgressStopped)
-	l.send(live.key, continuesAtDeskText)
-
-	found.ID = event.Key
-	found.Desk = true
-	found.ConversationID = event.SessionID
-
-	applyStatus(found, store.StatusOpen, event.ProcessID)
-	l.saveState()
-
-	desk := newDeskSession(*found)
-	desk.busy = event.Busy
-	l.desks.sessions[event.Key] = desk
+	desk := l.followAtDesk(found, event)
+	desk.requestedName = cleanTopicName(event.Name)
 }

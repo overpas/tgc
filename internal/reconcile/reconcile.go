@@ -33,20 +33,21 @@ type projectAccount interface {
 }
 
 type Options struct {
-	Bot          *bot.Client
-	Account      projectAccount
-	SaveState    func(store.State) error
-	State        store.State
-	Settings     store.Settings
-	Home         string
-	Out          io.Writer
-	DeskEvents   <-chan attached.Event
-	DeskAlive    func(ctx context.Context, pid int, key string) bool
-	DeskSessions func(ctx context.Context) []attached.Event
-	DeskHandOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
-	DeskAllow    func(id string) error
-	DeskRefuse   func(id, reason string) error
-	DeskRelease  func(id string) error
+	Bot             *bot.Client
+	Account         projectAccount
+	SaveState       func(store.State) error
+	State           store.State
+	Settings        store.Settings
+	Home            string
+	Out             io.Writer
+	DeskEvents      <-chan attached.Event
+	DeskAlive       func(ctx context.Context, pid int, key string) bool
+	DeskSessions    func(ctx context.Context) []attached.Event
+	DeskHandOver    func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	DeskAllow       func(id string) error
+	DeskRefuse      func(id, reason string) error
+	DeskRelease     func(id string) error
+	ContinueSession func(ctx context.Context, folder, sessionID string, prompted bool) continued
 }
 
 type topicKey struct {
@@ -58,7 +59,7 @@ type liveSession struct {
 	key     topicKey
 	id      string
 	changed time.Time
-	session *owned.Session
+	session runningSession
 	named   bool
 	busy    bool
 	closing bool

@@ -16,6 +16,8 @@ const (
 		"then write here again."
 	tgcStoppedText  = "Not answered: tgc stopped."
 	crashedProgress = "Stopped: tgc ended unexpectedly."
+	staysPausedText = " The session stays paused."
+	staysEndedText  = " The session stays ended."
 )
 
 type pendingPause struct {
@@ -126,48 +128,46 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 }
 
 func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
-	resumed := l.openContinued(ctx, paused, paused.ID, paused.Prompted)
-	if resumed == nil {
+	resumed := l.openContinued(ctx, paused, paused.ID, paused.Prompted, staysPausedText)
+	if resumed.session == nil {
 		return
 	}
 
 	live := l.adopt(
-		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, resumed,
+		topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}, resumed.session,
 		paused.Prompted,
 	)
 
-	l.markRunning(paused.ID, resumed.ProcessID())
+	l.markRunning(paused.ID, resumed.session.ProcessID())
 	l.prompt(live, text)
 }
 
 func (l *loop) openContinued(
-	ctx context.Context, found store.Session, conversationID string, resume bool,
-) *owned.Session {
+	ctx context.Context, found store.Session, conversationID string, prompted bool, stays string,
+) continued {
 	topic := topicKey{chatID: found.ChatID, threadID: found.ThreadID}
-	stays := string(found.Status)
 
 	_, statErr := os.Stat(found.Folder)
 	if statErr != nil {
-		l.send(
-			topic,
-			"Cannot continue this session. "+folderGoneText(found.Folder)+
-				" The session stays "+stays+".",
-		)
+		l.send(topic, "Cannot continue this session. "+folderGoneText(found.Folder)+stays)
 
-		return nil
+		return continued{session: nil, err: nil}
 	}
 
 	if owned.OpenElsewhere(l.options.Home, conversationID) {
 		l.send(topic, deskText)
 
-		return nil
+		return continued{session: nil, err: nil}
 	}
 
-	resumed, err := owned.Continue(ctx, found.Folder, conversationID, resume)
-	if err != nil {
-		l.send(topic, "Cannot continue this session: "+err.Error()+". The session stays "+stays+".")
+	start := l.options.ContinueSession
+	if start == nil {
+		start = continueOwned
+	}
 
-		return nil
+	resumed := start(ctx, found.Folder, conversationID, prompted)
+	if resumed.err != nil {
+		l.send(topic, "Cannot continue this session: "+resumed.err.Error()+"."+stays)
 	}
 
 	return resumed

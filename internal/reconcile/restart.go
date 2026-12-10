@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/store"
@@ -33,13 +32,13 @@ func (l *loop) handleEndedMessage(
 }
 
 func (l *loop) restartSession(ctx context.Context, ended store.Session, text string) {
-	conversationID, resume := ended.ID, ended.Prompted
+	conversationID, prompted := ended.ID, ended.Prompted
 	if ended.Desk {
-		conversationID, resume = ended.ConversationID, true
+		conversationID, prompted = ended.ConversationID, true
 	}
 
-	resumed := l.openContinued(ctx, ended, conversationID, resume)
-	if resumed == nil {
+	resumed := l.openContinued(ctx, ended, conversationID, prompted, staysEndedText)
+	if resumed.session == nil {
 		return
 	}
 
@@ -50,9 +49,9 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 		l.reportf("Cannot reopen the topic: %v", err)
 	}
 
-	live := l.adopt(topic, resumed, ended.Prompted || ended.Desk)
+	live := l.adopt(topic, resumed.session, prompted)
 
-	l.reopenRecord(ended, conversationID, resumed.ProcessID())
+	l.reopenRecord(ended, conversationID, resumed.session.ProcessID())
 
 	if ended.Desk {
 		l.send(topic, runsInTgcText)
@@ -68,21 +67,14 @@ func (l *loop) reopenRecord(ended store.Session, conversationID string, processI
 	}
 
 	if ended.Desk {
-		l.forgetDeskKey(ended.ID)
+		l.desks.forget(ended.ID)
 
 		found.ID = conversationID
 		found.Desk = false
 		found.ConversationID = ""
+		found.Prompted = true
 	}
-
-	found.EndedAt = time.Time{}
 
 	applyStatus(found, store.StatusOpen, processID)
 	l.saveState()
-}
-
-func (l *loop) forgetDeskKey(key string) {
-	delete(l.desks.sessions, key)
-	delete(l.desks.unlisted, key)
-	delete(l.desks.retryAt, key)
 }
