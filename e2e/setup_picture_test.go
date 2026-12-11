@@ -13,8 +13,6 @@ import (
 	"testing"
 )
 
-const tgcFolder = "Library/Application Support/tgc"
-
 func TestSetupAgainPutsThePictureOnTheBotAndTheCommunity(t *testing.T) {
 	t.Parallel()
 
@@ -58,7 +56,7 @@ func TestSetupAgainPutsThePictureOnTheBotAndTheCommunity(t *testing.T) {
 
 	image := []byte("\x89PNG\r\n\x1a\nthe picture of the owner")
 
-	err = root.WriteFile(tgcFolder+"/picture.png", image, 0o600)
+	err = root.WriteFile(tgcFolderPath+"/picture.png", image, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +124,7 @@ func TestSetupCompletesWhenTelegramRefusesTheCommunityPicture(t *testing.T) {
 
 	err = root.MkdirAll(".tgc-standin", 0o750)
 	if err == nil {
-		err = root.MkdirAll(tgcFolder, 0o750)
+		err = root.MkdirAll(tgcFolderPath, 0o750)
 	}
 
 	if err == nil {
@@ -134,7 +132,7 @@ func TestSetupCompletesWhenTelegramRefusesTheCommunityPicture(t *testing.T) {
 	}
 
 	if err == nil {
-		err = root.WriteFile(tgcFolder+"/picture.png", []byte("\x89PNG\r\n\x1a\nimage"), 0o600)
+		err = root.WriteFile(tgcFolderPath+"/picture.png", []byte("\x89PNG\r\n\x1a\nimage"), 0o600)
 	}
 
 	if err != nil {

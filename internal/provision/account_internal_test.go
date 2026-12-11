@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -921,12 +922,9 @@ func TestPostToTopicWaitsOnFloodWaitAndRepeats(t *testing.T) {
 
 const pictureName = "picture.png"
 
-type pictureCall struct {
-	botID     int64
-	channelID int64
-	hash      int64
-	name      string
-	data      string
+type uploadCall struct {
+	name string
+	data string
 }
 
 type picturingAPI struct {
@@ -934,7 +932,9 @@ type picturingAPI struct {
 
 	botPhoto       tg.UserProfilePhotoClass
 	communityPhoto tg.ChatPhotoClass
-	calls          []pictureCall
+	uploads        []uploadCall
+	botRequests    []*tg.PhotosUploadProfilePhotoRequest
+	editRequests   []*tg.ChannelsEditPhotoRequest
 	botFloods      int
 }
 
@@ -959,12 +959,23 @@ func (p *picturingAPI) JoinedCommunities(context.Context) ([]tg.ChatClass, error
 	return []tg.ChatClass{community}, nil
 }
 
+func (p *picturingAPI) UploadFile(
+	_ context.Context, name string, data []byte,
+) (uploadedFile, error) {
+	p.uploads = append(p.uploads, uploadCall{name: name, data: string(data)})
+
+	file := new(tg.InputFile)
+	file.ID = int64(len(p.uploads))
+	file.Parts = 1
+	file.Name = name
+
+	return uploadedFile{input: file}, nil
+}
+
 func (p *picturingAPI) UploadProfilePhoto(
-	_ context.Context, bot *tg.InputUser, name string, data []byte,
+	_ context.Context, request *tg.PhotosUploadProfilePhotoRequest,
 ) error {
-	p.calls = append(p.calls, pictureCall{
-		botID: bot.UserID, channelID: 0, hash: bot.AccessHash, name: name, data: string(data),
-	})
+	p.botRequests = append(p.botRequests, request)
 
 	if p.botFloods > 0 {
 		p.botFloods--
@@ -975,15 +986,23 @@ func (p *picturingAPI) UploadProfilePhoto(
 	return nil
 }
 
-func (p *picturingAPI) EditPhoto(
-	_ context.Context, channel *tg.InputChannel, name string, data []byte,
-) error {
-	p.calls = append(p.calls, pictureCall{
-		botID: 0, channelID: channel.ChannelID, hash: channel.AccessHash, name: name,
-		data: string(data),
-	})
+func (p *picturingAPI) EditPhoto(_ context.Context, request *tg.ChannelsEditPhotoRequest) error {
+	p.editRequests = append(p.editRequests, request)
 
 	return nil
+}
+
+func newPicturingAccount(api *picturingAPI, waits *[]time.Duration) *telegramAccount {
+	return newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(_ context.Context, wait time.Duration) error {
+			*waits = append(*waits, wait)
+
+			return nil
+		},
+	)
 }
 
 func TestPicturesGoToTheBotAndTheCommunity(t *testing.T) {
@@ -992,28 +1011,56 @@ func TestPicturesGoToTheBotAndTheCommunity(t *testing.T) {
 	api := new(picturingAPI)
 	picture := store.Picture{Name: pictureName, Data: []byte("image")}
 
-	account := newTelegramAccount(
-		api,
-		func(context.Context, UI) (int64, error) { return 0, nil },
-		func(string) {},
-		func(context.Context, time.Duration) error { return nil },
-	)
+	var waits []time.Duration
+
+	account := newPicturingAccount(api, &waits)
 
 	botSet, botErr := account.SetBotPicture(t.Context(), "tgc_aaaaaa_bot", picture)
-	communitySet, communityErr := account.SetCommunityPicture(
-		t.Context(), Community{ChannelID: 88, AccessHash: 89}, picture,
-	)
+	communitySet, communityErr := account.SetCommunityPicture(t.Context(), 88, picture)
 
-	want := []pictureCall{
-		{botID: 41, channelID: 0, hash: 42, name: pictureName, data: "image"},
-		{botID: 0, channelID: 88, hash: 89, name: pictureName, data: "image"},
+	wantUploads := []uploadCall{
+		{name: pictureName, data: "image"}, {name: pictureName, data: "image"},
 	}
 
 	if botErr != nil || communityErr != nil || !botSet || !communitySet ||
-		!slices.Equal(api.calls, want) {
+		!slices.Equal(api.uploads, wantUploads) ||
+		len(api.botRequests) != 1 || len(api.editRequests) != 1 {
 		t.Fatalf(
-			"set = %v, %v with errors %v, %v and calls %+v, want both set with %+v",
-			botSet, communitySet, botErr, communityErr, api.calls, want,
+			"set = %v, %v with errors %v, %v, uploads %+v, %d bot and %d Community requests",
+			botSet, communitySet, botErr, communityErr, api.uploads,
+			len(api.botRequests), len(api.editRequests),
+		)
+	}
+
+	botRequest := api.botRequests[0]
+	bot, hasBot := botRequest.GetBot()
+	file, hasFile := botRequest.GetFile()
+
+	wantBot := &tg.InputUser{UserID: 41, AccessHash: 42}
+	wantBotFile := &tg.InputFile{ID: 1, Parts: 1, Name: pictureName, MD5Checksum: ""}
+
+	if !hasBot || !hasFile || !reflect.DeepEqual(bot, wantBot) ||
+		!reflect.DeepEqual(file, wantBotFile) {
+		t.Fatalf("bot request = %+v, want bot %+v and file %+v", botRequest, wantBot, wantBotFile)
+	}
+
+	editRequest := api.editRequests[0]
+	photo, isUploaded := editRequest.Photo.(*tg.InputChatUploadedPhoto)
+
+	wantChannel := &tg.InputChannel{ChannelID: 88, AccessHash: 89}
+	wantEditFile := &tg.InputFile{ID: 2, Parts: 1, Name: pictureName, MD5Checksum: ""}
+
+	var uploadedFile tg.InputFileClass
+
+	if isUploaded {
+		uploadedFile, _ = photo.GetFile()
+	}
+
+	if !isUploaded || !reflect.DeepEqual(editRequest.Channel, wantChannel) ||
+		!reflect.DeepEqual(uploadedFile, wantEditFile) {
+		t.Fatalf(
+			"Community request = %+v, want channel %+v and file %+v",
+			editRequest, wantChannel, wantEditFile,
 		)
 	}
 }
@@ -1025,29 +1072,24 @@ func TestPicturesAreKeptWhenTargetsHavePhotos(t *testing.T) {
 	api.botPhoto = new(tg.UserProfilePhoto)
 	api.communityPhoto = new(tg.ChatPhoto)
 
-	account := newTelegramAccount(
-		api,
-		func(context.Context, UI) (int64, error) { return 0, nil },
-		func(string) {},
-		func(context.Context, time.Duration) error { return nil },
-	)
+	var waits []time.Duration
 
+	account := newPicturingAccount(api, &waits)
 	picture := store.Picture{Name: "picture.jpg", Data: []byte("image")}
 
 	botSet, botErr := account.SetBotPicture(t.Context(), "tgc_aaaaaa_bot", picture)
-	communitySet, communityErr := account.SetCommunityPicture(
-		t.Context(), Community{ChannelID: 88, AccessHash: 89}, picture,
-	)
+	communitySet, communityErr := account.SetCommunityPicture(t.Context(), 88, picture)
 
-	if botErr != nil || communityErr != nil || botSet || communitySet || len(api.calls) != 0 {
+	if botErr != nil || communityErr != nil || botSet || communitySet ||
+		len(api.uploads) != 0 || len(api.botRequests) != 0 || len(api.editRequests) != 0 {
 		t.Fatalf(
-			"set = %v, %v with errors %v, %v and calls %+v, want none",
-			botSet, communitySet, botErr, communityErr, api.calls,
+			"set = %v, %v with errors %v, %v and uploads %+v, want none",
+			botSet, communitySet, botErr, communityErr, api.uploads,
 		)
 	}
 }
 
-func TestBotPictureWaitsOnFloodWaitAndRepeats(t *testing.T) {
+func TestBotPictureWaitsOnFloodWaitAndRepeatsWithoutUploadingAgain(t *testing.T) {
 	t.Parallel()
 
 	api := new(picturingAPI)
@@ -1055,25 +1097,16 @@ func TestBotPictureWaitsOnFloodWaitAndRepeats(t *testing.T) {
 
 	var waits []time.Duration
 
-	account := newTelegramAccount(
-		api,
-		func(context.Context, UI) (int64, error) { return 0, nil },
-		func(string) {},
-		func(_ context.Context, wait time.Duration) error {
-			waits = append(waits, wait)
-
-			return nil
-		},
-	)
+	account := newPicturingAccount(api, &waits)
 
 	set, err := account.SetBotPicture(
 		t.Context(), "tgc_aaaaaa_bot", store.Picture{Name: pictureName, Data: []byte("image")},
 	)
 
-	if err != nil || !set || len(api.calls) != 2 || len(waits) != 1 {
+	if err != nil || !set || len(api.botRequests) != 2 || len(api.uploads) != 1 || len(waits) != 1 {
 		t.Fatalf(
-			"SetBotPicture() = %v, %v after %d calls and %d waits, want one repeat",
-			set, err, len(api.calls), len(waits),
+			"SetBotPicture() = %v, %v after %d requests, %d uploads and %d waits, want one repeat",
+			set, err, len(api.botRequests), len(api.uploads), len(waits),
 		)
 	}
 }

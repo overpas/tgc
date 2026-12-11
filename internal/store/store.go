@@ -35,6 +35,9 @@ const (
 	maxKeepDays      = 365
 	defaultKeep      = 14
 	maxPictureBytes  = 10 << 20
+	pictureFileText  = "read %s (it must be a file in the tgc folder, not a link): %w"
+	pictureJPEGFile  = "picture.jpg"
+	picturePNGFile   = "picture.png"
 )
 
 var (
@@ -146,6 +149,10 @@ type Picture struct {
 	Data []byte
 }
 
+func (d Dir) PictureNames() string {
+	return pictureJPEGFile + " or " + picturePNGFile
+}
+
 func (d Dir) LoadPicture() (Picture, bool, error) {
 	root, err := os.OpenRoot(d.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -158,18 +165,23 @@ func (d Dir) LoadPicture() (Picture, bool, error) {
 
 	defer func() { _ = root.Close() }()
 
-	for _, name := range []string{"picture.jpg", "picture.png"} {
-		data, readErr := root.ReadFile(name)
-		if errors.Is(readErr, os.ErrNotExist) {
+	for _, name := range []string{pictureJPEGFile, picturePNGFile} {
+		info, statErr := root.Stat(name)
+		if errors.Is(statErr, os.ErrNotExist) {
 			continue
 		}
 
-		if readErr != nil {
-			return Picture{Name: "", Data: nil}, false, fmt.Errorf("read %s: %w", name, readErr)
+		if statErr != nil {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf(pictureFileText, name, statErr)
 		}
 
-		if len(data) > maxPictureBytes {
+		if info.Size() > maxPictureBytes {
 			return Picture{Name: "", Data: nil}, false, fmt.Errorf("%s: %w", name, errPictureSize)
+		}
+
+		data, readErr := root.ReadFile(name)
+		if readErr != nil {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf(pictureFileText, name, readErr)
 		}
 
 		kind := http.DetectContentType(data)

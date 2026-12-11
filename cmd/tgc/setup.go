@@ -208,8 +208,8 @@ func setPictures(
 		_, _ = fmt.Fprintf(
 			term.stdout,
 			"No picture for the bot and the Community. "+
-				"Put picture.jpg or picture.png in %s, then run tgc setup again.\n",
-			dir.Path(),
+				"Put %s in %s, then run tgc setup again.\n",
+			dir.PictureNames(), dir.Path(),
 		)
 
 		return
@@ -224,11 +224,7 @@ func setPictures(
 		_, _ = fmt.Fprintln(term.stdout, "The bot has the picture now.")
 	}
 
-	community := provision.Community{
-		ChannelID: state.CommunityChannelID, AccessHash: state.CommunityAccessHash,
-	}
-
-	set, err = account.SetCommunityPicture(ctx, community, picture)
+	set, err = account.SetCommunityPicture(ctx, state.CommunityChannelID, picture)
 
 	switch {
 	case err != nil:
@@ -239,7 +235,7 @@ func setPictures(
 }
 
 func reportPicture(term terminal, target string, err error) {
-	_, _ = fmt.Fprintf(term.stdout, "tgc could not put the picture on the %s: %v.\n", target, err)
+	_, _ = fmt.Fprintf(term.stderr, "tgc could not put the picture on the %s: %v.\n", target, err)
 }
 
 func ensureBot(

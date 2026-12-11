@@ -65,26 +65,24 @@ type UI struct {
 type Account interface {
 	SignIn(ctx context.Context, ui UI) (int64, error)
 	EnsureBot(ctx context.Context, userName string) (Bot, error)
-	FindCommunity(ctx context.Context, title string) (Community, bool, error)
 	CreateGroup(ctx context.Context, title, about string, forum bool) (Group, error)
 	AddBot(ctx context.Context, group Group, botUserName string, admin bool) error
 	PostToTopic(ctx context.Context, group Group, threadID int64, text string) (int64, error)
 	SignOut(ctx context.Context) error
-	communityBuilder
+	communityRole
 	picturer
 	deleter
 }
 
-type communityBuilder interface {
+type communityRole interface {
+	FindCommunity(ctx context.Context, title string) (Community, bool, error)
 	CreateCommunity(ctx context.Context, title string, first Peer) (Community, error)
 	Link(ctx context.Context, communityID int64, peer Peer) error
 }
 
 type picturer interface {
 	SetBotPicture(ctx context.Context, userName string, picture store.Picture) (bool, error)
-	SetCommunityPicture(
-		ctx context.Context, community Community, picture store.Picture,
-	) (bool, error)
+	SetCommunityPicture(ctx context.Context, communityID int64, picture store.Picture) (bool, error)
 }
 
 type deleter interface {

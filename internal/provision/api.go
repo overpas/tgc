@@ -179,20 +179,21 @@ func (c clientAPI) SendMessage(
 	return nil, nil
 }
 
-func (c clientAPI) UploadProfilePhoto(
-	ctx context.Context, bot *tg.InputUser, name string, data []byte,
-) error {
+func (c clientAPI) UploadFile(
+	ctx context.Context, name string, data []byte,
+) (uploadedFile, error) {
 	file, err := uploader.NewUploader(c.client).FromBytes(ctx, name, data)
 	if err != nil {
-		return fmt.Errorf("upload.saveFilePart: %w", err)
+		return uploadedFile{input: nil}, fmt.Errorf("upload.saveFilePart: %w", err)
 	}
 
-	var request tg.PhotosUploadProfilePhotoRequest
+	return uploadedFile{input: file}, nil
+}
 
-	request.SetBot(bot)
-	request.SetFile(file)
-
-	_, err = c.client.PhotosUploadProfilePhoto(ctx, &request)
+func (c clientAPI) UploadProfilePhoto(
+	ctx context.Context, request *tg.PhotosUploadProfilePhotoRequest,
+) error {
+	_, err := c.client.PhotosUploadProfilePhoto(ctx, request)
 	if err != nil {
 		return fmt.Errorf("photos.uploadProfilePhoto: %w", err)
 	}
@@ -200,24 +201,8 @@ func (c clientAPI) UploadProfilePhoto(
 	return nil
 }
 
-func (c clientAPI) EditPhoto(
-	ctx context.Context, channel *tg.InputChannel, name string, data []byte,
-) error {
-	file, err := uploader.NewUploader(c.client).FromBytes(ctx, name, data)
-	if err != nil {
-		return fmt.Errorf("upload.saveFilePart: %w", err)
-	}
-
-	var uploaded tg.InputChatUploadedPhoto
-
-	uploaded.SetFile(file)
-
-	var request tg.ChannelsEditPhotoRequest
-
-	request.Channel = channel
-	request.Photo = &uploaded
-
-	_, err = c.client.ChannelsEditPhoto(ctx, &request)
+func (c clientAPI) EditPhoto(ctx context.Context, request *tg.ChannelsEditPhotoRequest) error {
+	_, err := c.client.ChannelsEditPhoto(ctx, request)
 	if err != nil {
 		return fmt.Errorf("channels.editPhoto: %w", err)
 	}

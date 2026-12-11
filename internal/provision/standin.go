@@ -241,6 +241,17 @@ func (a *standinAccount) groupIndex(group Group) (int, error) {
 	return index, nil
 }
 
+func (a *standinAccount) communityIndex(communityID int64) (int, error) {
+	index := slices.IndexFunc(a.doc.Communities, func(community standinCommunity) bool {
+		return community.ID == communityID
+	})
+	if index < 0 {
+		return 0, fmt.Errorf("%w: the Community %d", errNotFound, communityID)
+	}
+
+	return index, nil
+}
+
 func (a *standinAccount) AddBot(
 	_ context.Context, group Group, botUserName string, admin bool,
 ) error {
@@ -304,17 +315,15 @@ func (a *standinAccount) SetBotPicture(
 }
 
 func (a *standinAccount) SetCommunityPicture(
-	_ context.Context, community Community, picture store.Picture,
+	_ context.Context, communityID int64, picture store.Picture,
 ) (bool, error) {
 	if a.doc.CommunityPictureRefused {
 		return false, errStandinRefused
 	}
 
-	index := slices.IndexFunc(a.doc.Communities, func(known standinCommunity) bool {
-		return known.ID == community.ChannelID
-	})
-	if index < 0 {
-		return false, fmt.Errorf("%w: the Community %d", errNotFound, community.ChannelID)
+	index, err := a.communityIndex(communityID)
+	if err != nil {
+		return false, err
 	}
 
 	if a.doc.Communities[index].Picture != "" {
@@ -333,17 +342,15 @@ func pictureDigest(picture store.Picture) string {
 }
 
 func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) error {
-	index := slices.IndexFunc(a.doc.Communities, func(community standinCommunity) bool {
-		return community.ID == communityID
-	})
-	if index < 0 {
-		return fmt.Errorf("%w: the Community %d", errNotFound, communityID)
+	index, err := a.communityIndex(communityID)
+	if err != nil {
+		return err
 	}
 
 	chat := standinChat{Kind: "bot", ID: 0, UserName: peer.userName}
 
 	if peer.kind == peerGroup {
-		_, err := a.groupIndex(peer.group)
+		_, err = a.groupIndex(peer.group)
 		if err != nil {
 			return err
 		}
