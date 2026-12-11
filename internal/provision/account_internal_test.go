@@ -992,19 +992,6 @@ func (p *picturingAPI) EditPhoto(_ context.Context, request *tg.ChannelsEditPhot
 	return nil
 }
 
-func newPicturingAccount(api *picturingAPI, waits *[]time.Duration) *telegramAccount {
-	return newTelegramAccount(
-		api,
-		func(context.Context, UI) (int64, error) { return 0, nil },
-		func(string) {},
-		func(_ context.Context, wait time.Duration) error {
-			*waits = append(*waits, wait)
-
-			return nil
-		},
-	)
-}
-
 func TestPicturesGoToTheBotAndTheCommunity(t *testing.T) {
 	t.Parallel()
 
@@ -1013,7 +1000,16 @@ func TestPicturesGoToTheBotAndTheCommunity(t *testing.T) {
 
 	var waits []time.Duration
 
-	account := newPicturingAccount(api, &waits)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(_ context.Context, wait time.Duration) error {
+			waits = append(waits, wait)
+
+			return nil
+		},
+	)
 
 	botSet, botErr := account.SetBotPicture(t.Context(), "tgc_aaaaaa_bot", picture)
 	communitySet, communityErr := account.SetCommunityPicture(t.Context(), 88, picture)
@@ -1074,7 +1070,16 @@ func TestPicturesAreKeptWhenTargetsHavePhotos(t *testing.T) {
 
 	var waits []time.Duration
 
-	account := newPicturingAccount(api, &waits)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(_ context.Context, wait time.Duration) error {
+			waits = append(waits, wait)
+
+			return nil
+		},
+	)
 	picture := store.Picture{Name: "picture.jpg", Data: []byte("image")}
 
 	botSet, botErr := account.SetBotPicture(t.Context(), "tgc_aaaaaa_bot", picture)
@@ -1097,7 +1102,16 @@ func TestBotPictureWaitsOnFloodWaitAndRepeatsWithoutUploadingAgain(t *testing.T)
 
 	var waits []time.Duration
 
-	account := newPicturingAccount(api, &waits)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(_ context.Context, wait time.Duration) error {
+			waits = append(waits, wait)
+
+			return nil
+		},
+	)
 
 	set, err := account.SetBotPicture(
 		t.Context(), "tgc_aaaaaa_bot", store.Picture{Name: pictureName, Data: []byte("image")},

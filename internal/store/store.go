@@ -34,8 +34,9 @@ const (
 	minKeepDays      = 1
 	maxKeepDays      = 365
 	defaultKeep      = 14
-	maxPictureBytes  = 10 << 20
-	pictureFileText  = "read %s (it must be a file in the tgc folder, not a link): %w"
+	maxPictureMiB    = 10
+	bytesInMiB       = 1 << 20
+	maxPictureBytes  = maxPictureMiB * bytesInMiB
 	pictureJPEGFile  = "picture.jpg"
 	picturePNGFile   = "picture.png"
 )
@@ -45,7 +46,7 @@ var (
 	ErrLocked         = errors.New("tgc already runs")
 	errSetting        = errors.New("invalid setting")
 	errNotPicture     = errors.New("the picture file is not a JPEG or a PNG image")
-	errPictureSize    = errors.New("the picture file is larger than 10 MiB")
+	errPictureSize    = errors.New("the picture file is too large")
 )
 
 type SettingError struct {
@@ -123,6 +124,11 @@ type Run struct {
 	Problem   string    `json:"problem"`
 }
 
+type Picture struct {
+	Name string
+	Data []byte
+}
+
 type Dir struct {
 	path string
 }
@@ -142,11 +148,6 @@ func Open() (Dir, error) {
 
 func (d Dir) Path() string {
 	return d.path
-}
-
-type Picture struct {
-	Name string
-	Data []byte
 }
 
 func (d Dir) PictureNames() string {
@@ -172,16 +173,18 @@ func (d Dir) LoadPicture() (Picture, bool, error) {
 		}
 
 		if statErr != nil {
-			return Picture{Name: "", Data: nil}, false, fmt.Errorf(pictureFileText, name, statErr)
+			return Picture{Name: "", Data: nil}, false, pictureReadError(name, statErr)
 		}
 
 		if info.Size() > maxPictureBytes {
-			return Picture{Name: "", Data: nil}, false, fmt.Errorf("%s: %w", name, errPictureSize)
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf(
+				"%s: %w (the limit is %d MiB)", name, errPictureSize, maxPictureMiB,
+			)
 		}
 
 		data, readErr := root.ReadFile(name)
 		if readErr != nil {
-			return Picture{Name: "", Data: nil}, false, fmt.Errorf(pictureFileText, name, readErr)
+			return Picture{Name: "", Data: nil}, false, pictureReadError(name, readErr)
 		}
 
 		kind := http.DetectContentType(data)
@@ -491,4 +494,12 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 	}
 
 	return nil
+}
+
+func pictureReadError(name string, err error) error {
+	if strings.Contains(err.Error(), "path escapes from parent") {
+		return fmt.Errorf("read %s (copy the file into the tgc folder, do not link it): %w", name, err)
+	}
+
+	return fmt.Errorf("read %s: %w", name, err)
 }
