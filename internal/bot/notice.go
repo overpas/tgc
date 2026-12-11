@@ -15,5 +15,5 @@ func noticeHTML(body string) string {
 }
 
 func noticeWithNote(body, note string) string {
-	return noticeHTML(fitPlainWithNote(body, note, messageLimit-utf16Units(noticeMark)))
+	return noticeHTML(fitPlainWithNote(body, note, noticeLimit()))
 }
