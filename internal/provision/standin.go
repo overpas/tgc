@@ -181,14 +181,16 @@ func (a *standinAccount) EnsureBot(_ context.Context, userName string) (Bot, err
 	return Bot{UserName: name, Token: a.doc.BotToken}, a.save()
 }
 
-func (a *standinAccount) FindCommunity(_ context.Context, title string) (int64, bool, error) {
+func (a *standinAccount) FindCommunity(_ context.Context, title string) (Community, bool, error) {
 	for _, community := range a.doc.Communities {
 		if community.Title == title {
-			return community.ID, true, nil
+			return Community{
+				ChannelID: community.ID, AccessHash: community.ID * standinHashFactor,
+			}, true, nil
 		}
 	}
 
-	return 0, false, nil
+	return Community{ChannelID: 0, AccessHash: 0}, false, nil
 }
 
 func (a *standinAccount) CreateGroup(
@@ -252,14 +254,16 @@ func (a *standinAccount) AddBot(
 
 func (a *standinAccount) CreateCommunity(
 	_ context.Context, title string, first Peer,
-) (int64, error) {
+) (Community, error) {
+	none := Community{ChannelID: 0, AccessHash: 0}
+
 	if first.kind == peerBot {
-		return 0, errStandinRefused
+		return none, errStandinRefused
 	}
 
 	_, err := a.groupIndex(first.group)
 	if err != nil {
-		return 0, err
+		return none, err
 	}
 
 	community := standinCommunity{
@@ -268,7 +272,9 @@ func (a *standinAccount) CreateCommunity(
 	}
 	a.doc.Communities = append(a.doc.Communities, community)
 
-	return community.ID, a.save()
+	return Community{
+		ChannelID: community.ID, AccessHash: community.ID * standinHashFactor,
+	}, a.save()
 }
 
 func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) error {
@@ -295,7 +301,7 @@ func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) e
 	return a.save()
 }
 
-func (a *standinAccount) DeleteBot(_ context.Context, userName string, _ int64) error {
+func (a *standinAccount) DeleteBot(_ context.Context, userName string, _ Community) error {
 	a.doc.Bots = slices.DeleteFunc(a.doc.Bots, func(known standinBot) bool {
 		return known.UserName == userName
 	})
@@ -311,7 +317,7 @@ func (a *standinAccount) DeleteBot(_ context.Context, userName string, _ int64) 
 	return a.save()
 }
 
-func (a *standinAccount) DeleteGroup(_ context.Context, group Group, _ int64) error {
+func (a *standinAccount) DeleteGroup(_ context.Context, group Group, _ Community) error {
 	index := slices.IndexFunc(a.doc.Groups, func(known standinGroup) bool {
 		return known.ID == group.ChannelID
 	})
@@ -336,9 +342,9 @@ func (a *standinAccount) DeleteGroup(_ context.Context, group Group, _ int64) er
 	return a.save()
 }
 
-func (a *standinAccount) DeleteCommunity(_ context.Context, communityID int64) error {
+func (a *standinAccount) DeleteCommunity(_ context.Context, community Community) error {
 	a.doc.Communities = slices.DeleteFunc(a.doc.Communities, func(known standinCommunity) bool {
-		return known.ID == communityID
+		return known.ID == community.ChannelID
 	})
 
 	return a.save()

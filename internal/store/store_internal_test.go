@@ -70,7 +70,8 @@ func TestLoadStateRoundTrip(t *testing.T) {
 
 	want := State{
 		Version: 0, OwnerID: 7, BotUserName: "b_bot", CommunityChannelID: 4,
-		Group: Group{ChannelID: 5, AccessHash: 6, BotAdded: true}, MainLinked: true,
+		CommunityAccessHash: 8, Group: Group{ChannelID: 5, AccessHash: 6, BotAdded: true},
+		MainLinked: true,
 		Projects: map[string]Project{
 			"/p": {Group: Group{ChannelID: 9, AccessHash: 0, BotAdded: true}, Linked: false},
 		},
@@ -90,6 +91,7 @@ func TestLoadStateRoundTrip(t *testing.T) {
 	want.Version = got.Version
 	if got.OwnerID != want.OwnerID || got.BotUserName != want.BotUserName ||
 		got.CommunityChannelID != want.CommunityChannelID ||
+		got.CommunityAccessHash != want.CommunityAccessHash ||
 		got.Group != want.Group || !got.MainLinked ||
 		got.Projects["/p"] != want.Projects["/p"] {
 		t.Fatalf("state = %+v, want %+v", got, want)

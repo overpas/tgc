@@ -72,7 +72,7 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 	)
 
 	group, groupErr := account.CreateGroup(t.Context(), "tgc", "about", false)
-	communityID, communityErr := account.CreateCommunity(
+	community, communityErr := account.CreateCommunity(
 		t.Context(), "Claude Code", GroupPeer(group),
 	)
 
@@ -80,9 +80,9 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 		t.Fatalf("CreateGroup() = %+v, %v after %d calls", group, groupErr, api.groupCalls)
 	}
 
-	if communityErr != nil || communityID != 88 || api.communityCalls != 3 {
+	if communityErr != nil || community.ChannelID != 88 || api.communityCalls != 3 {
 		t.Fatalf(
-			"CreateCommunity() = %d, %v after %d calls", communityID, communityErr, api.communityCalls,
+			"CreateCommunity() = %+v, %v after %d calls", community, communityErr, api.communityCalls,
 		)
 	}
 
@@ -92,6 +92,97 @@ func TestCreationsWaitOnFloodWaitAndRepeat(t *testing.T) {
 
 	if len(messages) != 3 || !strings.Contains(messages[0], "6s") {
 		t.Fatalf("messages = %v, want a message with the wait for each wait", messages)
+	}
+}
+
+type failingCommunityAPI struct {
+	rawAPI
+
+	failures     int
+	createCalls  int
+	madeByFailed bool
+}
+
+func (f *failingCommunityAPI) CreateCommunity(
+	context.Context, *tg.CommunitiesCreateRequest,
+) ([]tg.ChatClass, error) {
+	f.createCalls++
+	if f.createCalls <= f.failures {
+		return nil, fmt.Errorf("communities.create: %w", tgerr.New(500, "CHAT_SAVE_PMC_FAILED"))
+	}
+
+	community := new(tg.Community)
+	community.ID = 88
+
+	return []tg.ChatClass{community}, nil
+}
+
+func (f *failingCommunityAPI) JoinedCommunities(context.Context) ([]tg.ChatClass, error) {
+	if !f.madeByFailed {
+		return nil, nil
+	}
+
+	community := new(tg.Community)
+	community.ID = 99
+	community.Title = "Claude Code"
+	community.Creator = true
+
+	return []tg.ChatClass{community}, nil
+}
+
+func TestCreateCommunityTriesAgainAfterAServerError(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name         string
+		failures     int
+		madeByFailed bool
+		wantID       int64
+		wantCalls    int
+		wantErr      bool
+	}{
+		{
+			name: "one server error", failures: 1, madeByFailed: false,
+			wantID: 88, wantCalls: 2, wantErr: false,
+		},
+		{
+			name: "Community made by the failed call", failures: 1, madeByFailed: true,
+			wantID: 99, wantCalls: 1, wantErr: false,
+		},
+		{
+			name: "server errors at each try", failures: 3, madeByFailed: false,
+			wantID: 0, wantCalls: 3, wantErr: true,
+		},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			api := new(failingCommunityAPI)
+			api.failures = test.failures
+			api.madeByFailed = test.madeByFailed
+
+			var messages []string
+
+			account := newTelegramAccount(
+				api,
+				func(context.Context, UI) (int64, error) { return 0, nil },
+				func(message string) { messages = append(messages, message) },
+				func(context.Context, time.Duration) error { return nil },
+			)
+
+			community, err := account.CreateCommunity(
+				t.Context(), "Claude Code", GroupPeer(Group{ChannelID: 77, AccessHash: 5}),
+			)
+
+			if (err != nil) != test.wantErr || community.ChannelID != test.wantID ||
+				api.createCalls != test.wantCalls || len(messages) == 0 {
+				t.Fatalf("CreateCommunity() = %+v, %v after %d calls and messages %q, "+
+					"want %d, error %v after %d calls and a message",
+					community, err, api.createCalls, messages, test.wantID, test.wantErr, test.wantCalls)
+			}
+		})
 	}
 }
 
@@ -267,22 +358,41 @@ func TestUnauthorizedErrorIsMarkedAsEndedSignIn(t *testing.T) {
 type deletingAPI struct {
 	rawAPI
 
-	deleted   []*tg.InputChannel
-	deleteErr error
-	unlinked  []*tg.CommunitiesTogglePeerLinkRequest
-	unlinkErr error
+	deleted       []*tg.InputChannel
+	deleteErr     error
+	unlinked      []*tg.CommunitiesTogglePeerLinkRequest
+	unlinkErr     error
+	steps         []string
+	full          tg.MessagesChatFull
+	keepCommunity bool
+	communityGone bool
+	joinedFloods  int
+	hidden        bool
 }
 
 func (d *deletingAPI) DeleteChannel(_ context.Context, channel tg.InputChannelClass) error {
 	input, isInput := channel.(*tg.InputChannel)
 	if isInput {
 		d.deleted = append(d.deleted, input)
+		d.steps = append(d.steps, fmt.Sprintf("delete %d", input.ChannelID))
+		d.communityGone = d.communityGone ||
+			(input.ChannelID == 88 && d.deleteErr == nil && !d.keepCommunity)
 	}
 
 	return d.deleteErr
 }
 
 func (d *deletingAPI) JoinedCommunities(context.Context) ([]tg.ChatClass, error) {
+	if d.joinedFloods > 0 {
+		d.joinedFloods--
+
+		return nil, fmt.Errorf("communities.getJoinedCommunities: %w", tgerr.New(420, "FLOOD_WAIT_5"))
+	}
+
+	if d.communityGone || d.hidden {
+		return nil, nil
+	}
+
 	community := new(tg.Community)
 	community.ID = 88
 	community.AccessHash = 89
@@ -296,7 +406,30 @@ func (d *deletingAPI) TogglePeerLink(
 ) error {
 	d.unlinked = append(d.unlinked, request)
 
+	switch peer := request.Peer.(type) {
+	case *tg.InputPeerChannel:
+		d.steps = append(d.steps, fmt.Sprintf("unlink %d/%d", peer.ChannelID, peer.AccessHash))
+	case *tg.InputPeerUser:
+		d.steps = append(d.steps, fmt.Sprintf("unlink %d/%d", peer.UserID, peer.AccessHash))
+	}
+
 	return d.unlinkErr
+}
+
+func (d *deletingAPI) FullChannel(
+	context.Context, tg.InputChannelClass,
+) (*tg.MessagesChatFull, error) {
+	if d.communityGone {
+		return nil, fmt.Errorf("channels.getFullChannel: %w", tgerr.New(400, "CHANNEL_INVALID"))
+	}
+
+	if d.full.FullChat == nil {
+		return &tg.MessagesChatFull{
+			FullChat: new(tg.CommunityFull), Chats: []tg.ChatClass{}, Users: []tg.UserClass{},
+		}, nil
+	}
+
+	return &d.full, nil
 }
 
 func TestDeleteGroupUnlinksItAndCallsDeleteChannel(t *testing.T) {
@@ -310,7 +443,9 @@ func TestDeleteGroupUnlinksItAndCallsDeleteChannel(t *testing.T) {
 		func(context.Context, time.Duration) error { return nil },
 	)
 
-	err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 88)
+	err := account.DeleteGroup(
+		t.Context(), Group{ChannelID: 77, AccessHash: 5}, Community{ChannelID: 88, AccessHash: 0},
+	)
 
 	if err != nil || len(api.deleted) != 1 || api.deleted[0].ChannelID != 77 ||
 		api.deleted[0].AccessHash != 5 {
@@ -335,7 +470,9 @@ func TestDeleteGroupDeletesAGroupThatIsAlreadyUnlinked(t *testing.T) {
 		func(context.Context, time.Duration) error { return nil },
 	)
 
-	err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 88)
+	err := account.DeleteGroup(
+		t.Context(), Group{ChannelID: 77, AccessHash: 5}, Community{ChannelID: 88, AccessHash: 0},
+	)
 
 	if err != nil || len(api.unlinked) != 1 || len(api.deleted) != 1 ||
 		api.deleted[0].ChannelID != 77 {
@@ -355,13 +492,202 @@ func TestDeleteCommunityCallsDeleteChannelWithItsAccessHash(t *testing.T) {
 		func(context.Context, time.Duration) error { return nil },
 	)
 
-	err := account.DeleteCommunity(t.Context(), 88)
-	missingErr := account.DeleteCommunity(t.Context(), 99)
+	err := account.DeleteCommunity(t.Context(), Community{ChannelID: 88, AccessHash: 0})
+	missingErr := account.DeleteCommunity(t.Context(), Community{ChannelID: 99, AccessHash: 0})
 
 	if err != nil || missingErr != nil || len(api.deleted) != 1 || api.deleted[0].ChannelID != 88 ||
 		api.deleted[0].AccessHash != 89 {
 		t.Fatalf("DeleteCommunity() = %v, %v, deleted %+v, want only Community 88 deleted",
 			err, missingErr, api.deleted)
+	}
+}
+
+func TestDeleteCommunityRemovesEachChatThatTelegramListsInItBeforeTheDeletion(t *testing.T) {
+	t.Parallel()
+
+	deadGroup := new(tg.ChannelForbidden)
+	deadGroup.ID = 77
+	deadGroup.AccessHash = 5
+
+	liveGroup := new(tg.Channel)
+	liveGroup.ID = 78
+	liveGroup.AccessHash = 6
+
+	deletedBot := new(tg.User)
+	deletedBot.ID = 55
+	deletedBot.AccessHash = 7
+	deletedBot.Deleted = true
+
+	details := new(tg.CommunityFull)
+	details.ID = 88
+	details.LinkedPeers = []tg.CommunityPeer{
+		{Flags: 0, CanViewHistory: false, Visible: true, Peer: &tg.PeerChannel{ChannelID: 77}},
+		{Flags: 0, CanViewHistory: false, Visible: false, Peer: &tg.PeerChannel{ChannelID: 78}},
+		{Flags: 0, CanViewHistory: false, Visible: false, Peer: &tg.PeerUser{UserID: 55}},
+	}
+
+	api := new(deletingAPI)
+	api.full = tg.MessagesChatFull{
+		FullChat: details,
+		Chats:    []tg.ChatClass{deadGroup, liveGroup},
+		Users:    []tg.UserClass{deletedBot},
+	}
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteCommunity(t.Context(), Community{ChannelID: 88, AccessHash: 0})
+
+	want := []string{unlinkedGroup, "unlink 78/6", "unlink 55/7", "delete 88"}
+	if err != nil || !slices.Equal(api.steps, want) {
+		t.Fatalf("DeleteCommunity() = %v after %q, want no error after %q", err, api.steps, want)
+	}
+}
+
+func TestDeleteCommunityReportsACommunityThatTelegramKeepsAfterTheDeletion(t *testing.T) {
+	t.Parallel()
+
+	details := new(tg.CommunityFull)
+	details.ID = 88
+	details.LinkedPeers = []tg.CommunityPeer{
+		{Flags: 0, CanViewHistory: false, Visible: false, Peer: &tg.PeerChannel{ChannelID: 77}},
+	}
+
+	deadGroup := new(tg.ChannelForbidden)
+	deadGroup.ID = 77
+	deadGroup.AccessHash = 5
+
+	api := new(deletingAPI)
+	api.keepCommunity = true
+	api.unlinkErr = fmt.Errorf("communities.togglePeerLink: %w",
+		tgerr.New(400, "PEER_LINK_NOT_MODIFIED"))
+	api.full = tg.MessagesChatFull{
+		FullChat: details, Chats: []tg.ChatClass{deadGroup}, Users: []tg.UserClass{},
+	}
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteCommunity(t.Context(), Community{ChannelID: 88, AccessHash: 0})
+
+	if !errors.Is(err, errCommunityKept) || len(api.deleted) != 1 {
+		t.Fatalf("DeleteCommunity() = %v after %d deletions, want %v after one deletion",
+			err, len(api.deleted), errCommunityKept)
+	}
+}
+
+func TestDeleteCommunityCountsACommunityThatTelegramAlreadyRemovedAsDeleted(t *testing.T) {
+	t.Parallel()
+
+	api := new(deletingAPI)
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	unlinkErr := account.DeleteGroup(
+		t.Context(), Group{ChannelID: 77, AccessHash: 5}, Community{ChannelID: 88, AccessHash: 0},
+	)
+
+	api.communityGone = true
+	api.deleteErr = fmt.Errorf("channels.deleteChannel: %w", tgerr.New(400, "CHANNEL_INVALID"))
+
+	err := account.DeleteCommunity(t.Context(), Community{ChannelID: 88, AccessHash: 0})
+
+	if unlinkErr != nil || err != nil {
+		t.Fatalf("DeleteGroup() = %v, DeleteCommunity() = %v, want no errors", unlinkErr, err)
+	}
+}
+
+func TestDeleteCommunityReachesAndChecksACommunityThatTelegramDoesNotList(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		kept    bool
+		wantErr error
+	}{
+		{name: "deleted", kept: false, wantErr: nil},
+		{name: "kept by Telegram", kept: true, wantErr: errCommunityKept},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			api := new(deletingAPI)
+			api.hidden = true
+			api.keepCommunity = test.kept
+			account := newTelegramAccount(
+				api,
+				func(context.Context, UI) (int64, error) { return 0, nil },
+				func(string) {},
+				func(context.Context, time.Duration) error { return nil },
+			)
+			community := Community{ChannelID: 88, AccessHash: 89}
+
+			groupErr := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, community)
+			err := account.DeleteCommunity(t.Context(), community)
+
+			want := []string{unlinkedGroup, "delete 77", "delete 88"}
+			if groupErr != nil || !errors.Is(err, test.wantErr) || (err == nil) != (test.wantErr == nil) ||
+				!slices.Equal(api.steps, want) {
+				t.Fatalf("DeleteGroup() = %v, DeleteCommunity() = %v after %q, want %v after %q",
+					groupErr, err, api.steps, test.wantErr, want)
+			}
+		})
+	}
+}
+
+func TestDeleteGroupKeepsTheGroupWhenTelegramRefusesToRemoveItFromTheCommunity(t *testing.T) {
+	t.Parallel()
+
+	api := new(deletingAPI)
+	api.unlinkErr = fmt.Errorf("communities.togglePeerLink: %w",
+		tgerr.New(400, "CHAT_ADMIN_REQUIRED"))
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteGroup(
+		t.Context(), Group{ChannelID: 77, AccessHash: 5}, Community{ChannelID: 88, AccessHash: 0},
+	)
+
+	if err == nil || len(api.deleted) != 0 {
+		t.Fatalf("DeleteGroup() = %v, deleted %+v, want an error and no deletion", err, api.deleted)
+	}
+}
+
+func TestDeleteGroupWaitsOnFloodWaitWhileItLooksForTheCommunity(t *testing.T) {
+	t.Parallel()
+
+	api := new(deletingAPI)
+	api.joinedFloods = 1
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	err := account.DeleteGroup(
+		t.Context(), Group{ChannelID: 77, AccessHash: 5}, Community{ChannelID: 88, AccessHash: 0},
+	)
+
+	want := []string{unlinkedGroup, "delete 77"}
+	if err != nil || !slices.Equal(api.steps, want) {
+		t.Fatalf("DeleteGroup() = %v after %q, want no error after %q", err, api.steps, want)
 	}
 }
 
@@ -373,6 +699,7 @@ func TestDeleteGroupCountsAChatThatTelegramNoLongerKnowsAsDeleted(t *testing.T) 
 			t.Parallel()
 
 			api := new(deletingAPI)
+			api.unlinkErr = fmt.Errorf("communities.togglePeerLink: %w", tgerr.New(400, name))
 			api.deleteErr = fmt.Errorf("channels.deleteChannel: %w", tgerr.New(400, name))
 			account := newTelegramAccount(
 				api,
@@ -381,7 +708,9 @@ func TestDeleteGroupCountsAChatThatTelegramNoLongerKnowsAsDeleted(t *testing.T) 
 				func(context.Context, time.Duration) error { return nil },
 			)
 
-			err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 0)
+			err := account.DeleteGroup(
+				t.Context(), Group{ChannelID: 77, AccessHash: 5}, Community{ChannelID: 88, AccessHash: 0},
+			)
 			if err != nil {
 				t.Fatalf("DeleteGroup() = %v, want no error for a chat that is gone", err)
 			}
@@ -397,11 +726,15 @@ func TestDeleteGroupCountsAChatThatTelegramNoLongerKnowsAsDeleted(t *testing.T) 
 		func(context.Context, time.Duration) error { return nil },
 	)
 
-	err := account.DeleteGroup(t.Context(), Group{ChannelID: 77, AccessHash: 5}, 0)
+	err := account.DeleteGroup(
+		t.Context(), Group{ChannelID: 77, AccessHash: 5}, Community{ChannelID: 0, AccessHash: 0},
+	)
 	if err == nil {
 		t.Fatal("DeleteGroup() = nil, want the error of a refused deletion")
 	}
 }
+
+const unlinkedGroup = "unlink 77/5"
 
 const (
 	cancelText  = "/cancel"
@@ -471,7 +804,7 @@ func TestDeleteBotFollowsTheConversationWithBotFather(t *testing.T) {
 		func(context.Context, time.Duration) error { return nil },
 	)
 
-	err := account.DeleteBot(t.Context(), testBotName, 0)
+	err := account.DeleteBot(t.Context(), testBotName, Community{ChannelID: 0, AccessHash: 0})
 
 	want := []string{cancelText, deleteText, botText, "Yes, I am totally sure."}
 	if err != nil || !slices.Equal(api.sent, want) {
@@ -495,7 +828,7 @@ func TestDeleteBotStopsWhenBotFatherDoesNotNameTheBot(t *testing.T) {
 		func(context.Context, time.Duration) error { return nil },
 	)
 
-	err := account.DeleteBot(t.Context(), testBotName, 0)
+	err := account.DeleteBot(t.Context(), testBotName, Community{ChannelID: 0, AccessHash: 0})
 
 	if !errors.Is(err, errBotKept) || slices.Contains(api.sent, "Yes, I am totally sure.") ||
 		api.sent[len(api.sent)-1] != cancelText {

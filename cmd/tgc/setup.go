@@ -248,13 +248,13 @@ func makeCommunity(
 	state *store.State,
 	account provision.Account,
 ) error {
-	communityID, found, err := account.FindCommunity(ctx, communityTitle)
+	community, found, err := account.FindCommunity(ctx, communityTitle)
 	if err != nil {
 		return fmt.Errorf("look for the Community: %w", err)
 	}
 
 	if found {
-		state.CommunityChannelID = communityID
+		state.CommunityChannelID, state.CommunityAccessHash = community.ChannelID, community.AccessHash
 
 		return saveState(dir, *state)
 	}
@@ -273,14 +273,14 @@ func makeCommunity(
 		return fmt.Errorf("prepare the group: %w", err)
 	}
 
-	state.CommunityChannelID, err = account.CreateCommunity(
+	community, err = account.CreateCommunity(
 		ctx, communityTitle, provision.GroupPeer(provision.GroupOf(state.Group)),
 	)
 	if err != nil {
-		state.CommunityChannelID = 0
-
 		return fmt.Errorf("make the Community: %w", err)
 	}
+
+	state.CommunityChannelID, state.CommunityAccessHash = community.ChannelID, community.AccessHash
 
 	return saveState(dir, *state)
 }

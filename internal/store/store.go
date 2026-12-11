@@ -86,14 +86,15 @@ type Session struct {
 }
 
 type State struct {
-	Version            int                `json:"version"`
-	OwnerID            int64              `json:"ownerId"`
-	BotUserName        string             `json:"botUserName"`
-	CommunityChannelID int64              `json:"communityChannelId"`
-	Group              Group              `json:"group"`
-	MainLinked         bool               `json:"mainLinked"`
-	Projects           map[string]Project `json:"projects"`
-	Sessions           []Session          `json:"sessions"`
+	Version             int                `json:"version"`
+	OwnerID             int64              `json:"ownerId"`
+	BotUserName         string             `json:"botUserName"`
+	CommunityChannelID  int64              `json:"communityChannelId"`
+	CommunityAccessHash int64              `json:"communityAccessHash,omitempty"`
+	Group               Group              `json:"group"`
+	MainLinked          bool               `json:"mainLinked"`
+	Projects            map[string]Project `json:"projects"`
+	Sessions            []Session          `json:"sessions"`
 }
 
 type Settings struct {
