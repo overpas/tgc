@@ -207,7 +207,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	switch event.Kind {
 	case attached.EventNone, attached.EventListed:
 	case attached.EventPrompt:
-		l.deskPrompt(ctx, desk, event.Text)
+		l.deskPrompt(ctx, desk, event.Text, event.Notice)
 	case attached.EventStep:
 		l.deskStep(desk, event.Step)
 	case attached.EventNote:
@@ -496,15 +496,21 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 	l.setTopicName(desk.key, desk.topic, name)
 }
 
-func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
+func (l *loop) deskPrompt(
+	ctx context.Context, desk *deskSession, text string, notice attached.Notice,
+) {
 	l.closeDeskRequests(desk, answeredAtDeskText)
 
-	posted := !desk.takeHanded(text)
+	posted := strings.TrimSpace(text) != "" && !desk.takeHanded(text)
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
 	if posted {
 		l.postPrompt(ctx, desk, text)
+	}
+
+	if notice.Line != "" {
+		l.sendNotice(desk.topic, notice)
 	}
 
 	desk.openTurn()
@@ -521,6 +527,13 @@ func (d *deskSession) working() bool {
 func (d *deskSession) openTurn() {
 	d.turns++
 	d.turn = newTurn(d.turns, nil)
+}
+
+func (l *loop) sendNotice(target topicKey, notice attached.Notice) {
+	err := l.sends.SendFolded(target.chatID, target.threadID, notice.Line, notice.Detail)
+	if err != nil {
+		l.reportf("Cannot send a message: %v", err)
+	}
 }
 
 func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {

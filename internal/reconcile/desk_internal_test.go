@@ -84,6 +84,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -110,6 +111,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: "go test"},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -155,6 +157,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "All **done**", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
@@ -218,6 +221,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: long, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -246,11 +250,13 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "ok", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: long, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -268,6 +274,77 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 
 	if len(account.posted()) != len(posted)+1 {
 		t.Fatalf("posts = %d, want one more post before the failure", len(account.posted()))
+	}
+}
+
+func TestDeskPromptOfTheAppIsABotLineWithTheTextFoldedAndNoPostOfTheOwner(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil,
+		DeskHandOver: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "Create PR", Detail: "<pr-command>Open a PR.</pr-command>"},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	sent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.thread() == deskThread && strings.HasPrefix(call.text(), "Create PR")
+	})
+
+	want := "Create PR\n<blockquote expandable>&lt;pr-command&gt;Open a PR.&lt;/pr-command&gt;" +
+		"</blockquote>"
+
+	if sent.text() != want || sent.params["parse_mode"] != "HTML" || len(account.posted()) != 0 {
+		t.Fatalf("sent %q with %v and %d posts of the owner, want %q as HTML and no post",
+			sent.text(), sent.params["parse_mode"], len(account.posted()), want)
 	}
 }
 
@@ -317,6 +394,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -332,6 +410,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -342,6 +421,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
@@ -352,6 +432,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "second", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -414,6 +495,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -429,7 +511,8 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: betterName, ProcessID: 4242, Text: "",
-		Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	renamed := fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
@@ -496,6 +579,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -512,7 +596,8 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: betterName, ProcessID: 4242, Text: "",
-			Step: attached.Step{Tool: toolBash, Detail: stepMake},
+			Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+			Notice: attached.Notice{Line: "", Detail: ""},
 		})
 	}
 
@@ -589,6 +674,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -604,7 +690,8 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: betterName, ProcessID: 4242, Text: "",
-		Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	deadline := time.Now().Add(5 * time.Second)
@@ -622,7 +709,8 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: betterName, ProcessID: 4242, Text: "",
-			Step: attached.Step{Tool: toolBash, Detail: stepMake},
+			Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+			Notice: attached.Notice{Line: "", Detail: ""},
 		})
 	}
 
@@ -679,7 +767,8 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Step: attached.Step{Tool: "", Detail: ""},
-		Text: "Please refactor the whole parser module and then explain it",
+		Text:   "Please refactor the whole parser module and then explain it",
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -744,6 +833,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -759,6 +849,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 3, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
@@ -772,6 +863,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
@@ -785,6 +877,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "done", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 5, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
@@ -798,6 +891,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 6, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
@@ -858,6 +952,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -969,6 +1064,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1049,6 +1145,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1068,6 +1165,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "again", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1139,6 +1237,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "continue", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1212,6 +1311,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1227,6 +1327,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1402,6 +1503,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1417,6 +1519,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1489,6 +1592,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1504,6 +1608,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "Working · 1 step")
@@ -1513,13 +1618,15 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventNote, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "the closing words",
-		Step: attached.Step{Tool: "", Detail: ""},
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "the closing words",
-		Step: attached.Step{Tool: "", Detail: ""},
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
@@ -1599,6 +1706,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1614,6 +1722,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1686,6 +1795,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1771,6 +1881,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {
@@ -1786,6 +1897,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1801,6 +1913,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "one more", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	for len(current.desks.starts) > 0 {

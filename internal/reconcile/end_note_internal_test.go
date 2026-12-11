@@ -86,6 +86,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 					Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 					Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+					Notice: attached.Notice{Line: "", Detail: ""},
 				})
 			} else {
 				current.endRecorded(deskChat, deskThread, deskKey, "Session ended.")

@@ -156,6 +156,7 @@ func (d *Driver) deskEvent(
 		WorkFolder: d.checkedFolder(cwd, sessionID), Name: found.title(), ProcessID: link.pid, Text: "",
 		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: "", RequestID: "", InputKey: "",
+		Notice: Notice{Line: "", Detail: ""},
 	}, found, true
 }
 
@@ -165,9 +166,9 @@ func (d *Driver) translate(
 	switch name {
 	case hookPrompt:
 		base.Kind = EventPrompt
-		base.Text = payload.Key("prompt").Text()
+		base.Text, base.Notice = readPrompt(payload.Key("prompt").Text())
 
-		return base, strings.TrimSpace(base.Text) != ""
+		return base, strings.TrimSpace(base.Text) != "" || base.Notice.Line != ""
 	case hookToolUse:
 		tool := payload.Key("tool_name").Text()
 		if staysAtDesk(tool) {

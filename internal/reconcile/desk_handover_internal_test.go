@@ -76,7 +76,8 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: conversation, Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: "",
-			Step: attached.Step{Tool: toolBash, Detail: testDetail},
+			Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+			Notice: attached.Notice{Line: "", Detail: ""},
 		})
 
 		got = append(got, current.record(deskKey).ConversationID)
@@ -189,7 +190,8 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: fromDeskText,
-		Step: attached.Step{Tool: "", Detail: ""},
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -210,6 +212,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -355,7 +358,8 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: 4242, Text: "",
-				Step: attached.Step{Tool: toolBash, Detail: testDetail},
+				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+				Notice: attached.Notice{Line: "", Detail: ""},
 			})
 
 			closed := fake.waitFor(t, methodEdit, func(call telegramCall) bool {
@@ -463,7 +467,8 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: key, SessionID: sessionID, Folder: deskFolder, Name: ownName,
 				ProcessID: 4242, Text: fromDeskText,
-				Step: attached.Step{Tool: toolBash, Detail: testDetail},
+				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+				Notice: attached.Notice{Line: "", Detail: ""},
 			}
 
 			if test.listed {
@@ -558,6 +563,7 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: sessionID, SessionID: sessionID, Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -631,6 +637,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.send(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
@@ -645,7 +652,8 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: "Renamed at the desk", ProcessID: 4242, Text: "",
-		Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	renamed := fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
@@ -725,7 +733,8 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: 4242, Text: "",
-		Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	if current.live[topic] != nil || session.stopped() != 1 {
@@ -837,7 +846,8 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				Busy: false, PlaceholderName: "", RequestID: "request-1", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: test.process, Text: fromDeskText,
-				Step: attached.Step{Tool: toolBash, Detail: testDetail},
+				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+				Notice: attached.Notice{Line: "", Detail: ""},
 			}
 
 			if test.listed {
@@ -956,7 +966,8 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: stoppedID, Text: "",
-		Step: attached.Step{Tool: "", Detail: ""},
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	followed := current.record(hostKey)
