@@ -187,12 +187,11 @@ func TestHandleGivesAPromptOfTheAppAsANoticeAndKeepsAPromptOfContextOnlyWithoutT
 		prompt     string
 		wantText   string
 		wantNotice Notice
-		wantOK     bool
 	}{
 		{
 			name:     "context before typed text",
 			prompt:   `<system-reminder>note</system-reminder>\nrename the type`,
-			wantText: "rename the type", wantNotice: Notice{Line: "", Detail: ""}, wantOK: true,
+			wantText: "rename the type", wantNotice: Notice{Line: "", Detail: ""},
 		},
 		{
 			name:     "a message of the app",
@@ -201,12 +200,11 @@ func TestHandleGivesAPromptOfTheAppAsANoticeAndKeepsAPromptOfContextOnlyWithoutT
 			wantNotice: Notice{
 				Line: "Create PR", Detail: "<create-pr-command>Open a PR.</create-pr-command>",
 			},
-			wantOK: true,
 		},
 		{
 			name:     "context only",
 			prompt:   `<system-reminder>note</system-reminder>`,
-			wantText: "", wantNotice: Notice{Line: "", Detail: ""}, wantOK: true,
+			wantText: "", wantNotice: Notice{Line: "", Detail: ""},
 		},
 	}
 
@@ -235,12 +233,12 @@ func TestHandleGivesAPromptOfTheAppAsANoticeAndKeepsAPromptOfContextOnlyWithoutT
 
 			got, accepted := New(home).Handle(context.Background(), wrapped)
 
-			if accepted != test.wantOK {
-				t.Fatalf("Handle() ok = %v, want %v", accepted, test.wantOK)
+			if !accepted {
+				t.Fatalf("Handle() refused the prompt %q", test.prompt)
 			}
 
-			if accepted && (got.Kind != EventPrompt || got.Text != test.wantText ||
-				got.Notice != test.wantNotice) {
+			if got.Kind != EventPrompt || got.Text != test.wantText ||
+				got.Notice != test.wantNotice {
 				t.Fatalf("Handle() = %+v, want text %q and notice %+v",
 					got, test.wantText, test.wantNotice)
 			}

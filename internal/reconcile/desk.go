@@ -296,8 +296,8 @@ func deskTitle(event attached.Event) (string, bool) {
 		return name, true
 	}
 
-	if event.Folder != "" {
-		return folderTitle(event.Folder), true
+	if name := folderTitle(event.Folder); name != "" {
+		return name, true
 	}
 
 	return unnamedDeskTitle, true

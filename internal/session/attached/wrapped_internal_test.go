@@ -88,6 +88,29 @@ func TestReadPromptKeepsTypedTextAndLabelsTheMessagesOfTheApp(t *testing.T) {
 				"Failing checks (2):\n> \"build\"\n> \"unit tests\"\n(End.)\n</ci-monitor-event>",
 		},
 		{
+			name:   "a CI event with the new failing header",
+			prompt: "<ci-monitor-event>New on PR #7: 2 failing\n> \"lint\"\n> \"e2e\"\n</ci-monitor-event>",
+			text:   "",
+			line:   "CI event on PR #7: failed checks: lint, e2e",
+			detail: "<ci-monitor-event>New on PR #7: 2 failing\n> \"lint\"\n> \"e2e\"\n</ci-monitor-event>",
+		},
+		{
+			name:   "a CI event with a timed out check line",
+			prompt: "<ci-monitor-event>PR #8 update.\nReason: `checks_timed_out`\n</ci-monitor-event>",
+			text:   "",
+			line:   "CI event on PR #8: CI failed",
+			detail: "<ci-monitor-event>PR #8 update.\nReason: `checks_timed_out`\n</ci-monitor-event>",
+		},
+		{
+			name: "a CI event with a failed checks line and a check name",
+			prompt: "<ci-monitor-event>PR #9 update.\nReason: `failed_checks`\n" +
+				"> \"build\"\n</ci-monitor-event>",
+			text: "",
+			line: "CI event on PR #9: failed checks: build",
+			detail: "<ci-monitor-event>PR #9 update.\nReason: `failed_checks`\n" +
+				"> \"build\"\n</ci-monitor-event>",
+		},
+		{
 			name: "a CI event with requested changes",
 			prompt: "<ci-monitor-event>PR #3 has news.\n" +
 				"Comment 1 — review summary (changes requested)\n> rename it\n</ci-monitor-event>",
