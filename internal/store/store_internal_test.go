@@ -585,3 +585,76 @@ func TestLoadStateReadsAVersionTwoFileWithNoConversationID(t *testing.T) {
 		)
 	}
 }
+
+const (
+	jpgName = "picture.jpg"
+	pngName = "picture.png"
+)
+
+func TestLoadPictureReadsTheFileOfTheOwner(t *testing.T) {
+	t.Parallel()
+
+	jpeg := []byte("\xff\xd8\xff\xe0 jpeg body")
+	png := []byte("\x89PNG\r\n\x1a\n png body")
+
+	large := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 10<<20)...)
+
+	tests := []struct {
+		name      string
+		files     map[string][]byte
+		wantName  string
+		wantData  []byte
+		wantFound bool
+		wantError bool
+	}{
+		{
+			name: "jpg", files: map[string][]byte{jpgName: jpeg},
+			wantName: jpgName, wantData: jpeg, wantFound: true, wantError: false,
+		},
+		{
+			name: "png", files: map[string][]byte{pngName: png},
+			wantName: pngName, wantData: png, wantFound: true, wantError: false,
+		},
+		{
+			name: "jpg before png", files: map[string][]byte{jpgName: jpeg, pngName: png},
+			wantName: jpgName, wantData: jpeg, wantFound: true, wantError: false,
+		},
+		{
+			name: "no file", files: map[string][]byte{},
+			wantName: "", wantData: nil, wantFound: false, wantError: false,
+		},
+		{
+			name: "not an image", files: map[string][]byte{pngName: []byte("plain text")},
+			wantName: "", wantData: nil, wantFound: false, wantError: true,
+		},
+		{
+			name: "too large", files: map[string][]byte{pngName: large},
+			wantName: "", wantData: nil, wantFound: false, wantError: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			path := t.TempDir()
+
+			for name, data := range test.files {
+				err := os.WriteFile(filepath.Join(path, name), data, 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			picture, found, err := Dir{path: path}.LoadPicture()
+
+			if (err != nil) != test.wantError || found != test.wantFound ||
+				picture.Name != test.wantName || string(picture.Data) != string(test.wantData) {
+				t.Fatalf(
+					"LoadPicture() = %q, %v, %v, want %q, %v, error %v",
+					picture.Name, found, err, test.wantName, test.wantFound, test.wantError,
+				)
+			}
+		})
+	}
+}

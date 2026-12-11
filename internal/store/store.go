@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -33,12 +34,15 @@ const (
 	minKeepDays      = 1
 	maxKeepDays      = 365
 	defaultKeep      = 14
+	maxPictureBytes  = 10 << 20
 )
 
 var (
 	errUnknownVersion = errors.New("unknown state version")
 	ErrLocked         = errors.New("tgc already runs")
 	errSetting        = errors.New("invalid setting")
+	errNotPicture     = errors.New("the picture file is not a JPEG or a PNG image")
+	errPictureSize    = errors.New("the picture file is larger than 10 MiB")
 )
 
 type SettingError struct {
@@ -131,6 +135,52 @@ func Open() (Dir, error) {
 	}
 
 	return Dir{path: filepath.Join(base, "tgc")}, nil
+}
+
+func (d Dir) Path() string {
+	return d.path
+}
+
+type Picture struct {
+	Name string
+	Data []byte
+}
+
+func (d Dir) LoadPicture() (Picture, bool, error) {
+	root, err := os.OpenRoot(d.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return Picture{Name: "", Data: nil}, false, nil
+	}
+
+	if err != nil {
+		return Picture{Name: "", Data: nil}, false, fmt.Errorf("open the folder of tgc: %w", err)
+	}
+
+	defer func() { _ = root.Close() }()
+
+	for _, name := range []string{"picture.jpg", "picture.png"} {
+		data, readErr := root.ReadFile(name)
+		if errors.Is(readErr, os.ErrNotExist) {
+			continue
+		}
+
+		if readErr != nil {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("read %s: %w", name, readErr)
+		}
+
+		if len(data) > maxPictureBytes {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("%s: %w", name, errPictureSize)
+		}
+
+		kind := http.DetectContentType(data)
+		if kind != "image/jpeg" && kind != "image/png" {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("%s: %w", name, errNotPicture)
+		}
+
+		return Picture{Name: name, Data: data}, true, nil
+	}
+
+	return Picture{Name: "", Data: nil}, false, nil
 }
 
 func (d Dir) SocketPath() string {
