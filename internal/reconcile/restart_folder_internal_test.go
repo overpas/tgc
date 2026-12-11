@@ -238,7 +238,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	})
 
 	note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.HasPrefix(call.text(), sessionEndedReason)
+		return strings.HasPrefix(call.text(), noticeOpen+sessionEndedReason)
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -251,7 +251,8 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	want := []string{workFolder, workFolder, workFolder}
 
 	command := owned.ResumeCommand(workFolder, conversationID)
-	if !reflect.DeepEqual(folders, want) || !strings.Contains(note.text(), command) {
+	if !reflect.DeepEqual(folders, want) ||
+		!strings.Contains(note.text(), strings.ReplaceAll(command, "&", "&amp;")) {
 		t.Fatalf("folders = %q, note = %q, want %q and %q", folders, note.text(), want, command)
 	}
 }
@@ -348,7 +349,8 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 			if test.answers {
 				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 					return call.thread() == deskThread &&
-						call.text() == anotherTopicText+" "+topicLink(deskChat, otherThread)+staysEndedText
+						call.text() == noticeOpen+anotherTopicText+" "+
+							topicLink(deskChat, otherThread)+staysEndedText+noticeClose
 				})
 			}
 

@@ -87,7 +87,7 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 	current.handleListed(t.Context(), listed)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == followedText
+		return call.thread() == deskThread && call.text() == noticeOpen+followedText+noticeClose
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -124,7 +124,7 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 	notes := 0
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.thread() == deskThread && call.text() == followedText {
+		if call.thread() == deskThread && call.text() == noticeOpen+followedText+noticeClose {
 			notes++
 		}
 	}
@@ -334,7 +334,7 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 	}
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == followedText {
+		if call.text() == noticeOpen+followedText+noticeClose {
 			t.Fatalf("a topic that a prompt makes got %q", call.text())
 		}
 	}
@@ -525,7 +525,8 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 	}
 
 	for _, call := range fake.all(methodSendMessage) {
-		if strings.Contains(call.text(), deskEndNoticeText) || call.text() == followedText {
+		if strings.Contains(call.text(), deskEndNoticeText) ||
+			call.text() == noticeOpen+followedText+noticeClose {
 			t.Fatalf("reopening sent %q", call.text())
 		}
 	}
@@ -1050,7 +1051,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 	}
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == followedText {
+		if call.text() == noticeOpen+followedText+noticeClose {
 			t.Fatalf("the topic of a prompt got %q", call.text())
 		}
 	}

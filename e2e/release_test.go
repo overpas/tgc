@@ -137,7 +137,7 @@ func TestSecretsStayOutOfPlainFiles(t *testing.T) {
 	bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true })
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	data, err := root.ReadFile(accountPath)

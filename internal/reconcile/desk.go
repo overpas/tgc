@@ -411,7 +411,7 @@ func (l *loop) topicMade(
 	desk := l.registerDesk(event, chatID, threadID)
 
 	if event.Kind != attached.EventPrompt && !slices.ContainsFunc(later, isPrompt) {
-		l.send(desk.topic, deskFollowedText)
+		l.sendNotice(desk.topic, deskFollowedText)
 	}
 
 	l.applyDeskEvent(ctx, desk, event)
@@ -546,7 +546,7 @@ func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
 				topic: desk.topic, text: strings.TrimSpace(part),
 				until: time.Now().Add(unconfirmedWait),
 			})
-			l.send(desk.topic, deskPromptLabel+":\n"+strings.Join(parts[index:], "\n"))
+			l.sendNotice(desk.topic, deskPromptLabel+":\n"+strings.Join(parts[index:], "\n"))
 
 			return
 		}
@@ -645,7 +645,7 @@ func (l *loop) endDesk(desk *deskSession) {
 
 	found := l.record(desk.key)
 	if found != nil {
-		l.send(
+		l.sendNotice(
 			desk.topic,
 			deskEndNoticeText+deletionSentence(*found, l.options.Settings)+writeToContinueText,
 		)

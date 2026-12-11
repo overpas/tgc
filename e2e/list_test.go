@@ -98,16 +98,16 @@ func TestListShowsSessionsWithTheirState(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/502")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/502"+noticeClose)
 	})
 
 	bot.Say(group, 502, ownerID, "/close")
@@ -137,8 +137,8 @@ func TestListShowsSessionsWithTheirState(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/503")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/503"+noticeClose)
 	})
 
 	bot.Say(group, 503, ownerID, "hello")
@@ -148,8 +148,8 @@ func TestListShowsSessionsWithTheirState(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, mine)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/504")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/504"+noticeClose)
 	})
 
 	bot.Say(group, 504, ownerID, "run bash")
@@ -159,8 +159,8 @@ func TestListShowsSessionsWithTheirState(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, theirs)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/505")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/505"+noticeClose)
 	})
 
 	otherGroup := bot.Calls("createForumTopic")[4].Chat()

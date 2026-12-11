@@ -96,11 +96,12 @@ func TestModeCommandShowsTheRefusalOfClaudeAndKeepsTheMode(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == 501 && strings.HasSuffix(call.Text(), "Mode: Auto · Model: Opus 5.5")
+		return call.Thread() == 501 &&
+			strings.HasSuffix(call.Text(), "Mode: Auto · Model: Opus 5.5"+noticeClose)
 	})
 
 	bot.Say(group, 501, ownerID, "block the default mode")
@@ -124,7 +125,7 @@ func TestModeCommandShowsTheRefusalOfClaudeAndKeepsTheMode(t *testing.T) {
 	bot.Say(group, 501, ownerID, "/mode default")
 
 	typed := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Cannot change the mode:")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Cannot change the mode:")
 	})
 
 	bot.Say(group, 501, ownerID, "/mode")
@@ -136,7 +137,8 @@ func TestModeCommandShowsTheRefusalOfClaudeAndKeepsTheMode(t *testing.T) {
 
 	const refusal = "Cannot change the mode: The default mode is blocked in this session."
 
-	if tapped.Text() != refusal || len(tapped.Buttons()) != 0 || typed.Text() != refusal ||
+	if tapped.Text() != refusal || len(tapped.Buttons()) != 0 ||
+		typed.Text() != noticeOpen+refusal+noticeClose ||
 		again.Buttons()[1][1].Text != "✓ Auto" {
 		t.Fatalf("tapped = %q with %v, typed = %q, again = %v, want the refusal and Auto kept",
 			tapped.Text(), tapped.Buttons(), typed.Text(), again.Buttons())

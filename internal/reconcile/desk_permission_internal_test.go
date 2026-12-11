@@ -910,7 +910,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 			} else {
 				_, err := current.sends.Send(bot.Outgoing{
 					ChatID: deskChat, ThreadID: deskThread, Text: queueDrained,
-					Markdown: false, Urgent: true, Silent: true, ReplyTo: 0, Rows: nil,
+					Format: bot.FormatPlain, Urgent: true, Silent: true, ReplyTo: 0, Rows: nil,
 				})
 				if err != nil {
 					t.Fatal(err)

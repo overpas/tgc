@@ -18,14 +18,14 @@ import (
 func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) {
 	sessionID, err := owned.NewID()
 	if err != nil {
-		l.send(reply, "Cannot start the session: "+err.Error())
+		l.sendNotice(reply, "Cannot start the session: "+err.Error())
 
 		return
 	}
 
 	chatID, threadID, err := l.newTopic(ctx, folder, newSessionTitle)
 	if err != nil {
-		l.send(reply, "Cannot make the topic: "+err.Error())
+		l.sendNotice(reply, "Cannot make the topic: "+err.Error())
 
 		return
 	}
@@ -45,9 +45,11 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 		}
 
 		l.forget(sessionID)
-		l.send(topicKey{chatID: chatID, threadID: threadID}, "Cannot start the session: "+err.Error())
+		l.sendNotice(
+			topicKey{chatID: chatID, threadID: threadID}, "Cannot start the session: "+err.Error(),
+		)
 		l.closeTopic(chatID, threadID)
-		l.send(reply, "Cannot start the session: "+err.Error())
+		l.sendNotice(reply, "Cannot start the session: "+err.Error())
 
 		return
 	}
@@ -55,12 +57,12 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 	l.adopt(topicKey{chatID: chatID, threadID: threadID}, started, false)
 	l.markRunning(sessionID, started.ProcessID())
 
-	l.send(
+	l.sendNotice(
 		topicKey{chatID: chatID, threadID: threadID},
 		"Session in "+folder+".\nWrite a message here to talk to the session.\n"+
 			settingsLine(started),
 	)
-	l.send(reply, "Session started: "+topicLink(chatID, threadID))
+	l.sendNotice(reply, "Session started: "+topicLink(chatID, threadID))
 }
 
 func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSession {
@@ -91,11 +93,11 @@ func (l *loop) findFolder(hash string, reply topicKey) (string, bool) {
 
 	switch {
 	case errors.Is(err, owned.ErrFolderGone):
-		l.send(reply, folderGoneText(folder))
+		l.sendNotice(reply, folderGoneText(folder))
 	case errors.Is(err, owned.ErrFolderUnknown):
-		l.send(reply, "This project is not in the recent list. Send /new again.")
+		l.sendNotice(reply, "This project is not in the recent list. Send /new again.")
 	case err != nil:
-		l.send(reply, "Cannot read the recent projects: "+err.Error())
+		l.sendNotice(reply, "Cannot read the recent projects: "+err.Error())
 	default:
 		return folder, true
 	}
@@ -242,18 +244,18 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	switch {
 	case result.Stopped:
 		l.settleOpen(live, turnStoppedText)
-		l.send(live.key, stoppedText+droppedText(dropped))
+		l.sendNotice(live.key, stoppedText+droppedText(dropped))
 
 		state = bot.ProgressStopped
 	case result.Failed:
-		l.send(live.key, "Error: "+result.Text)
+		l.sendNotice(live.key, "Error: "+result.Text)
 
 		state = bot.ProgressStopped
 	default:
 		l.sendMarkdown(live.key, result.Text)
 
 		if dropped > 0 {
-			l.send(live.key, strings.TrimSpace(droppedText(dropped)))
+			l.sendNotice(live.key, strings.TrimSpace(droppedText(dropped)))
 		}
 	}
 
@@ -268,14 +270,15 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 
 func (l *loop) sendMarkdown(reply topicKey, text string) {
 	_, err := l.sends.Send(bot.Outgoing{
-		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text, Markdown: true, Urgent: false,
+		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text,
+		Format: bot.FormatMarkdown, Urgent: false,
 		Silent: false, ReplyTo: 0,
 		Rows: nil,
 	})
 
 	switch {
 	case errors.Is(err, bot.ErrNoText):
-		l.send(reply, noTextNote)
+		l.sendNotice(reply, noTextNote)
 	case err != nil:
 		l.reportf("Cannot send a message: %v", err)
 	}
@@ -316,8 +319,8 @@ func (l *loop) settleProgress(id string, key topicKey, current *turn, state bot.
 func permissionOutgoing(topic topicKey, tool, summary, buttonKey string) bot.Outgoing {
 	return bot.Outgoing{
 		ChatID: topic.chatID, ThreadID: topic.threadID,
-		Text:     "The session asks to use " + tool + ":\n" + summary,
-		Markdown: false, Urgent: true, Silent: false, ReplyTo: 0,
+		Text:   "The session asks to use " + tool + ":\n" + summary,
+		Format: bot.FormatPlain, Urgent: true, Silent: false, ReplyTo: 0,
 		Rows: [][]bot.Button{{
 			{Text: "Allow", Data: allowPrefix + buttonKey},
 			{Text: "Refuse", Data: refusePrefix + buttonKey},
@@ -373,7 +376,7 @@ func (l *loop) endRecorded(chatID, threadID int64, sessionID, reason string) {
 
 	found := l.record(sessionID)
 	if found != nil {
-		l.send(topicKey{chatID: chatID, threadID: threadID}, l.endNote(reason, *found))
+		l.sendNotice(topicKey{chatID: chatID, threadID: threadID}, l.endNote(reason, *found))
 	}
 
 	l.closeTopic(chatID, threadID)

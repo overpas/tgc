@@ -92,8 +92,8 @@ func TestTapOnRemovedFolderSaysSoAndMakesNoGroup(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, list.Buttons()[0][0].Data)
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "The folder ") &&
-			strings.HasSuffix(call.Text(), " no longer exists.") && call.Chat() == mainChat
+		return strings.HasPrefix(call.Text(), noticeOpen+"The folder ") &&
+			strings.HasSuffix(call.Text(), " no longer exists."+noticeClose) && call.Chat() == mainChat
 	})
 
 	data, err := root.ReadFile(accountPath)
@@ -185,7 +185,7 @@ func TestCloseOutsideTopicExplainsItself(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(mainChat, 0, ownerID, "/close")
@@ -284,7 +284,7 @@ func TestSessionThatEndsByItselfClosesItsTopic(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(group, 501, ownerID, "exit now")
@@ -297,7 +297,7 @@ func TestSessionThatEndsByItselfClosesItsTopic(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "/stop")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return call.Text() == "This session ended. Write a message here to continue it." &&
+		return call.Text() == noticeOpen+textEndedCommand+noticeClose &&
 			call.Thread() == 501
 	})
 }

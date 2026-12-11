@@ -108,8 +108,8 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
@@ -282,7 +282,7 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ")
 	})
 
 	uninstall := new(exec.Cmd)
@@ -401,7 +401,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ")
 	})
 
 	before, beforeErr := root.ReadFile(accountPath)
