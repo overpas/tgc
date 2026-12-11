@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -297,20 +296,11 @@ func deskTitle(event attached.Event) (string, bool) {
 		return name, true
 	}
 
-	if name := folderTitle(event.Folder); name != "" {
-		return name, true
+	if event.Folder != "" {
+		return folderTitle(event.Folder), true
 	}
 
 	return unnamedDeskTitle, true
-}
-
-func folderTitle(folder string) string {
-	name := cleanTopicName(filepath.Base(folder))
-	if name == "." || name == string(filepath.Separator) {
-		return ""
-	}
-
-	return name
 }
 
 func (l *loop) deskRecord(event attached.Event) *store.Session {
@@ -476,7 +466,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 	l.desks.relist(event.Key)
 
 	desk := l.followAtDesk(l.record(event.Key), event)
-	desk.placeholder = fallback || (event.Kind == attached.EventListed && event.Name == "")
+	desk.placeholder = fallback
 
 	return desk
 }

@@ -328,6 +328,14 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	return queued.receipt, q.enqueue(queued)
 }
 
+func (q *SendQueue) SendFolded(chatID, threadID int64, line, detail string) error {
+	queued := newItem(chatID, threadID, []string{foldedMarkup(line, detail)}, levelMessage)
+	queued.formatted = true
+	queued.silent = true
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) Note(target *Receipt, note string) error {
 	queued := newItem(target.chatID, 0, []string{target.noted(note)}, levelPermission)
 	queued.editOf = target
