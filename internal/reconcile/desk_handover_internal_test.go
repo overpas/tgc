@@ -633,7 +633,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
 	})
-	current.send(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
+	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.text() == noticeOpen+sentinelText+noticeClose
@@ -855,7 +855,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				return
 			}
 
-			current.send(topic, markerText)
+			current.sendNotice(topic, markerText)
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 				return call.text() == noticeOpen+markerText+noticeClose
 			})
@@ -969,7 +969,7 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 		t.Fatal("the followed desk session was ended by the late end event of the process of tgc")
 	}
 
-	current.send(topicKey{chatID: deskChat, threadID: deskThread + 1}, markerText)
+	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread + 1}, markerText)
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.text() == noticeOpen+markerText+noticeClose
 	})

@@ -23,11 +23,11 @@ func (l *loop) handleEndedMessage(
 	switch {
 	case l.deletions.inProgress[ended.ID]:
 	case message.Text == "":
-		l.send(topic, onlyTextText)
+		l.sendNotice(topic, onlyTextText)
 	case isCommand && isTopicCommand(command):
-		l.send(topic, endedCommandText)
+		l.sendNotice(topic, endedCommandText)
 	case ended.Desk && ended.ConversationID == "":
-		l.send(topic, noConversationText)
+		l.sendNotice(topic, noConversationText)
 	default:
 		l.restartSession(ctx, ended, message.Text)
 	}
@@ -43,7 +43,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 
 	holder := l.record(conversationID)
 	if holder != nil && holder.ID != ended.ID {
-		l.send(topic, anotherTopicText+" "+topicLink(holder.ChatID, holder.ThreadID)+staysEndedText)
+		l.sendNotice(topic, anotherTopicText+" "+topicLink(holder.ChatID, holder.ThreadID)+staysEndedText)
 
 		return
 	}
@@ -62,7 +62,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 	l.markRunning(conversationID, live.session.ProcessID())
 
 	if ended.Desk {
-		l.send(topic, runsInTgcText)
+		l.sendNotice(topic, runsInTgcText)
 	}
 
 	l.prompt(live, text)

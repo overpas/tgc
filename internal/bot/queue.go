@@ -304,28 +304,29 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	}
 
 	var (
-		parts  []string
-		plain  []string
-		blocks []block
+		parts    []string
+		lastPart string
+		blocks   []block
 	)
 
 	switch message.Format {
 	case FormatNotice:
-		parts = noticeParts(message.Text)
-		plain = noticeBody(message.Text)
+		bodies := noticeBody(message.Text)
+		for _, body := range bodies {
+			parts = append(parts, noticeHTML(body))
+		}
+
+		lastPart = lastOf(bodies)
 	case FormatMarkdown:
 		parts, blocks = markdownPartsAndLastBlocks(message.Text)
+		lastPart = lastOf(parts)
 	case FormatPlain:
 		parts = SplitText(message.Text)
+		lastPart = lastOf(parts)
 	}
 
 	if len(parts) == 0 {
 		return nil, ErrNoText
-	}
-
-	lastPart := parts[len(parts)-1]
-	if plain != nil {
-		lastPart = plain[len(plain)-1]
 	}
 
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
@@ -339,6 +340,14 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	}
 
 	return queued.receipt, q.enqueue(queued)
+}
+
+func lastOf(parts []string) string {
+	if len(parts) == 0 {
+		return ""
+	}
+
+	return parts[len(parts)-1]
 }
 
 func (q *SendQueue) Note(target *Receipt, note string) error {
@@ -573,13 +582,13 @@ func (q *SendQueue) abort(err error) {
 }
 
 func (q *SendQueue) unlockAndNotify() {
-	notices := q.afterUnlock
+	callbacks := q.afterUnlock
 	q.afterUnlock = nil
 
 	q.mutex.Unlock()
 
-	for _, notice := range notices {
-		notice()
+	for _, callback := range callbacks {
+		callback()
 	}
 }
 

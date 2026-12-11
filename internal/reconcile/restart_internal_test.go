@@ -129,7 +129,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text,
 			})
-			current.send(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
+			current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 				return call.text() == noticeOpen+sentinelText+noticeClose
@@ -360,7 +360,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 	})
 
 	current.deleteDue()
-	current.send(topic, sentinelText)
+	current.sendNotice(topic, sentinelText)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.text() == noticeOpen+sentinelText+noticeClose

@@ -55,11 +55,11 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 	}
 }
 
-func (l *loop) send(target topicKey, text string) {
-	l.sendReceipt(target, text)
+func (l *loop) sendNotice(target topicKey, text string) {
+	l.sendNoticeReceipt(target, text)
 }
 
-func (l *loop) sendReceipt(target topicKey, text string) *bot.Receipt {
+func (l *loop) sendNoticeReceipt(target topicKey, text string) *bot.Receipt {
 	return l.sendOutgoing(bot.Outgoing{
 		ChatID: target.chatID, ThreadID: target.threadID, Text: text,
 		Format: bot.FormatNotice, Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
@@ -92,9 +92,9 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 
 	if message.ChatID == l.mainChat() {
 		if isTopicCommand(command) {
-			l.send(reply, onlyTopicText(command))
+			l.sendNotice(reply, onlyTopicText(command))
 		} else {
-			l.send(reply, helpText)
+			l.sendNotice(reply, helpText)
 		}
 
 		return
@@ -130,7 +130,7 @@ func (l *loop) handleListOrNew(ctx context.Context, command string, reply topicK
 	default:
 		_, err := os.Stat(folder)
 		if err != nil {
-			l.send(reply, folderGoneText(folder))
+			l.sendNotice(reply, folderGoneText(folder))
 
 			return true
 		}
@@ -162,7 +162,7 @@ func (l *loop) handleTopicMessage(
 
 	switch {
 	case message.Text == "":
-		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
 	case isCommand && command == commandClose:
 		l.closeSession(live, sessionEndedReason)
 	case isCommand && command == commandStop:
@@ -199,7 +199,7 @@ func (l *loop) handleOutsideSession(
 
 	if message.ThreadID == 0 {
 		if isCommand && isTopicCommand(command) {
-			l.send(topicKey{chatID: message.ChatID, threadID: 0}, onlyTopicText(command))
+			l.sendNotice(topicKey{chatID: message.ChatID, threadID: 0}, onlyTopicText(command))
 		}
 
 		return
@@ -209,7 +209,7 @@ func (l *loop) handleOutsideSession(
 
 	switch {
 	case found == nil:
-		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	case found.Status == store.StatusEnded:
 		l.handleEndedMessage(ctx, *found, message, command, isCommand)
 	case found.Desk:
@@ -217,7 +217,7 @@ func (l *loop) handleOutsideSession(
 	case found.Status == store.StatusPaused:
 		l.handlePausedMessage(ctx, *found, message, command, isCommand)
 	default:
-		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	}
 }
 
@@ -226,11 +226,11 @@ func (l *loop) handlePausedMessage(
 ) {
 	switch {
 	case message.Text == "":
-		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
 	case isCommand && command == commandClose:
 		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, sessionEndedReason)
 	case isCommand:
-		l.send(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
 	default:
 		l.continueSession(ctx, paused, message.Text)
 	}
@@ -290,13 +290,13 @@ func folderHash(folder string) string {
 func (l *loop) showFolders(reply topicKey) {
 	folders, err := owned.RecentFolders(l.options.Home, l.options.Settings.Folders)
 	if err != nil {
-		l.send(reply, "Cannot read the recent projects: "+err.Error())
+		l.sendNotice(reply, "Cannot read the recent projects: "+err.Error())
 
 		return
 	}
 
 	if len(folders) == 0 {
-		l.send(reply, noProjectsText)
+		l.sendNotice(reply, noProjectsText)
 
 		return
 	}
@@ -458,7 +458,7 @@ func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
 func (l *loop) deliver(live *liveSession, text string) {
 	err := live.session.Send(text)
 	if err != nil {
-		l.send(live.key, "Cannot reach the session: "+err.Error())
+		l.sendNotice(live.key, "Cannot reach the session: "+err.Error())
 
 		return
 	}
