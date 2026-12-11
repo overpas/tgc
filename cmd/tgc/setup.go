@@ -180,12 +180,66 @@ func setupSteps(
 		return err
 	}
 
+	setPictures(ctx, term, dir, state, account)
+
 	err = dir.EnsureSettings()
 	if err != nil {
 		return fmt.Errorf("write the settings: %w", err)
 	}
 
 	return nil
+}
+
+func setPictures(
+	ctx context.Context,
+	term terminal,
+	dir store.Dir,
+	state store.State,
+	account provision.Account,
+) {
+	picture, found, err := dir.LoadPicture()
+	if err != nil {
+		reportPicture(term, "bot and the Community", err)
+
+		return
+	}
+
+	if !found {
+		_, _ = fmt.Fprintf(
+			term.stdout,
+			"No picture for the bot and the Community. "+
+				"Put picture.jpg or picture.png in %s, then run tgc setup again.\n",
+			dir.Path(),
+		)
+
+		return
+	}
+
+	set, err := account.SetBotPicture(ctx, state.BotUserName, picture)
+
+	switch {
+	case err != nil:
+		reportPicture(term, "bot", err)
+	case set:
+		_, _ = fmt.Fprintln(term.stdout, "The bot has the picture now.")
+	}
+
+	community := provision.Community{
+		ChannelID: state.CommunityChannelID, AccessHash: state.CommunityAccessHash,
+	}
+
+	set, err = account.SetCommunityPicture(ctx, community, picture)
+
+	switch {
+	case err != nil:
+		reportPicture(term, "Community", err)
+	case set:
+		_, _ = fmt.Fprintln(term.stdout, "The Community has the picture now.")
+	}
+}
+
+func reportPicture(term terminal, target string, err error) {
+	_, _ = fmt.Fprintf(term.stdout, "tgc could not put the picture on the %s: %v.\n", target, err)
 }
 
 func ensureBot(
