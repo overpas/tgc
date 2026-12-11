@@ -179,7 +179,7 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 	}
 }
 
-func TestHandleGivesAPromptOfTheAppAsANoticeAndDropsAPromptOfContextOnly(t *testing.T) {
+func TestHandleGivesAPromptOfTheAppAsANoticeAndKeepsAPromptOfContextOnlyWithoutText(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -206,7 +206,7 @@ func TestHandleGivesAPromptOfTheAppAsANoticeAndDropsAPromptOfContextOnly(t *test
 		{
 			name:     "context only",
 			prompt:   `<system-reminder>note</system-reminder>`,
-			wantText: "", wantNotice: Notice{Line: "", Detail: ""}, wantOK: false,
+			wantText: "", wantNotice: Notice{Line: "", Detail: ""}, wantOK: true,
 		},
 	}
 

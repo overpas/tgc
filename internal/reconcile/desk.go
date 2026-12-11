@@ -284,31 +284,33 @@ func applyConversation(found *store.Session, event attached.Event) bool {
 	return changed
 }
 
-func deskTitle(event attached.Event) string {
-	if name := namedTitle(event); name != "" {
-		return name
+func deskTitle(event attached.Event) (string, bool) {
+	if name := cleanTopicName(event.Name); name != "" {
+		return name, false
 	}
 
-	name := cleanTopicName(filepath.Base(event.Folder))
-	if name == "" || name == "." || name == string(filepath.Separator) {
-		return unnamedDeskTitle
+	if name := strings.TrimSpace(nameFromPrompt(event.Text)); name != "" {
+		return name, false
+	}
+
+	if name := cleanTopicName(event.PlaceholderName); name != "" {
+		return name, true
+	}
+
+	if name := folderTitle(event.Folder); name != "" {
+		return name, true
+	}
+
+	return unnamedDeskTitle, true
+}
+
+func folderTitle(folder string) string {
+	name := cleanTopicName(filepath.Base(folder))
+	if name == "." || name == string(filepath.Separator) {
+		return ""
 	}
 
 	return name
-}
-
-func namedTitle(event attached.Event) string {
-	name := cleanTopicName(event.Name)
-	if name != "" {
-		return name
-	}
-
-	name = cleanTopicName(event.PlaceholderName)
-	if name != "" {
-		return name
-	}
-
-	return strings.TrimSpace(nameFromPrompt(event.Text))
 }
 
 func (l *loop) deskRecord(event attached.Event) *store.Session {
@@ -387,7 +389,9 @@ func (l *loop) createDeskTopic(
 
 	l.desks.starts[event.Key] = later
 
-	err = l.sends.CreateTopic(chatID, deskTitle(event), func(threadID int64, err error) {
+	title, _ := deskTitle(event)
+
+	err = l.sends.CreateTopic(chatID, title, func(threadID int64, err error) {
 		l.post(func() { l.topicMade(ctx, event, chatID, threadID, err, retried) })
 	})
 	if err != nil {
@@ -460,9 +464,11 @@ func (l *loop) finishStart(ctx context.Context, events []attached.Event) {
 }
 
 func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskSession {
+	title, fallback := deskTitle(event)
+
 	l.state.Sessions = append(l.state.Sessions, store.Session{
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
-		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
+		TopicName: title, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
 		Desk: true, ConversationID: "", WorkFolder: "",
 	})
@@ -470,8 +476,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 	l.desks.relist(event.Key)
 
 	desk := l.followAtDesk(l.record(event.Key), event)
-	desk.placeholder = event.Kind == attached.EventListed && event.Name == "" ||
-		namedTitle(event) == ""
+	desk.placeholder = fallback || (event.Kind == attached.EventListed && event.Name == "")
 
 	return desk
 }
