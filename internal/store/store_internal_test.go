@@ -602,33 +602,38 @@ func TestLoadPictureReadsTheFileOfTheOwner(t *testing.T) {
 	tests := []struct {
 		name      string
 		files     map[string][]byte
+		link      bool
 		wantName  string
 		wantData  []byte
 		wantFound bool
 		wantError bool
 	}{
 		{
-			name: "jpg", files: map[string][]byte{jpgName: jpeg},
+			name: "jpg", files: map[string][]byte{jpgName: jpeg}, link: false,
 			wantName: jpgName, wantData: jpeg, wantFound: true, wantError: false,
 		},
 		{
-			name: "png", files: map[string][]byte{pngName: png},
+			name: "png", files: map[string][]byte{pngName: png}, link: false,
 			wantName: pngName, wantData: png, wantFound: true, wantError: false,
 		},
 		{
-			name: "jpg before png", files: map[string][]byte{jpgName: jpeg, pngName: png},
+			name: "jpg before png", files: map[string][]byte{jpgName: jpeg, pngName: png}, link: false,
 			wantName: jpgName, wantData: jpeg, wantFound: true, wantError: false,
 		},
 		{
-			name: "no file", files: map[string][]byte{},
+			name: "no file", files: map[string][]byte{}, link: false,
 			wantName: "", wantData: nil, wantFound: false, wantError: false,
 		},
 		{
-			name: "not an image", files: map[string][]byte{pngName: []byte("plain text")},
+			name: "not an image", files: map[string][]byte{pngName: []byte("plain text")}, link: false,
 			wantName: "", wantData: nil, wantFound: false, wantError: true,
 		},
 		{
-			name: "too large", files: map[string][]byte{pngName: large},
+			name: "linked file", files: nil, link: true,
+			wantName: "", wantData: nil, wantFound: false, wantError: true,
+		},
+		{
+			name: "too large", files: map[string][]byte{pngName: large}, link: false,
 			wantName: "", wantData: nil, wantFound: false, wantError: true,
 		},
 	}
@@ -646,7 +651,25 @@ func TestLoadPictureReadsTheFileOfTheOwner(t *testing.T) {
 				}
 			}
 
+			if test.link {
+				target := filepath.Join(t.TempDir(), "elsewhere.png")
+
+				err := os.WriteFile(target, png, 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				err = os.Symlink(target, filepath.Join(path, pngName))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
 			picture, found, err := Dir{path: path}.LoadPicture()
+
+			if test.link && (err == nil || !strings.Contains(err.Error(), "copy the file")) {
+				t.Fatalf("LoadPicture() error = %v, want the copy hint", err)
+			}
 
 			if (err != nil) != test.wantError || found != test.wantFound ||
 				picture.Name != test.wantName || string(picture.Data) != string(test.wantData) {

@@ -47,6 +47,7 @@ var (
 	errSetting        = errors.New("invalid setting")
 	errNotPicture     = errors.New("the picture file is not a JPEG or a PNG image")
 	errPictureSize    = errors.New("the picture file is too large")
+	errPictureLink    = errors.New("the picture file is a link")
 )
 
 type SettingError struct {
@@ -150,8 +151,12 @@ func (d Dir) Path() string {
 	return d.path
 }
 
-func (d Dir) PictureNames() string {
-	return pictureJPEGFile + " or " + picturePNGFile
+func pictureFiles() []string {
+	return []string{pictureJPEGFile, picturePNGFile}
+}
+
+func (d Dir) PictureHint() string {
+	return strings.Join(pictureFiles(), " or ")
 }
 
 func (d Dir) LoadPicture() (Picture, bool, error) {
@@ -166,14 +171,20 @@ func (d Dir) LoadPicture() (Picture, bool, error) {
 
 	defer func() { _ = root.Close() }()
 
-	for _, name := range []string{pictureJPEGFile, picturePNGFile} {
-		info, statErr := root.Stat(name)
-		if errors.Is(statErr, os.ErrNotExist) {
+	for _, name := range pictureFiles() {
+		info, err := root.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 
-		if statErr != nil {
-			return Picture{Name: "", Data: nil}, false, pictureReadError(name, statErr)
+		if err != nil {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("read %s: %w", name, err)
+		}
+
+		if info.Mode()&os.ModeSymlink != 0 {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf(
+				"%s: %w (copy the file into the tgc folder, do not link it)", name, errPictureLink,
+			)
 		}
 
 		if info.Size() > maxPictureBytes {
@@ -182,9 +193,9 @@ func (d Dir) LoadPicture() (Picture, bool, error) {
 			)
 		}
 
-		data, readErr := root.ReadFile(name)
-		if readErr != nil {
-			return Picture{Name: "", Data: nil}, false, pictureReadError(name, readErr)
+		data, err := root.ReadFile(name)
+		if err != nil {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("read %s: %w", name, err)
 		}
 
 		kind := http.DetectContentType(data)
@@ -494,12 +505,4 @@ func WriteFileAtomic(path string, data []byte, mode os.FileMode) error {
 	}
 
 	return nil
-}
-
-func pictureReadError(name string, err error) error {
-	if strings.Contains(err.Error(), "path escapes from parent") {
-		return fmt.Errorf("read %s (copy the file into the tgc folder, do not link it): %w", name, err)
-	}
-
-	return fmt.Errorf("read %s: %w", name, err)
 }

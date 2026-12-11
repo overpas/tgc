@@ -209,7 +209,7 @@ func setPictures(
 			term.stdout,
 			"No picture for the bot and the Community. "+
 				"Put %s in %s, then run tgc setup again.\n",
-			dir.PictureNames(), dir.Path(),
+			dir.PictureHint(), dir.Path(),
 		)
 
 		return

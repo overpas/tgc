@@ -998,17 +998,11 @@ func TestPicturesGoToTheBotAndTheCommunity(t *testing.T) {
 	api := new(picturingAPI)
 	picture := store.Picture{Name: pictureName, Data: []byte("image")}
 
-	var waits []time.Duration
-
 	account := newTelegramAccount(
 		api,
 		func(context.Context, UI) (int64, error) { return 0, nil },
 		func(string) {},
-		func(_ context.Context, wait time.Duration) error {
-			waits = append(waits, wait)
-
-			return nil
-		},
+		func(context.Context, time.Duration) error { return nil },
 	)
 
 	botSet, botErr := account.SetBotPicture(t.Context(), "tgc_aaaaaa_bot", picture)
@@ -1046,14 +1040,14 @@ func TestPicturesGoToTheBotAndTheCommunity(t *testing.T) {
 	wantChannel := &tg.InputChannel{ChannelID: 88, AccessHash: 89}
 	wantEditFile := &tg.InputFile{ID: 2, Parts: 1, Name: pictureName, MD5Checksum: ""}
 
-	var uploadedFile tg.InputFileClass
+	var editFile tg.InputFileClass
 
 	if isUploaded {
-		uploadedFile, _ = photo.GetFile()
+		editFile, _ = photo.GetFile()
 	}
 
 	if !isUploaded || !reflect.DeepEqual(editRequest.Channel, wantChannel) ||
-		!reflect.DeepEqual(uploadedFile, wantEditFile) {
+		!reflect.DeepEqual(editFile, wantEditFile) {
 		t.Fatalf(
 			"Community request = %+v, want channel %+v and file %+v",
 			editRequest, wantChannel, wantEditFile,
@@ -1068,17 +1062,11 @@ func TestPicturesAreKeptWhenTargetsHavePhotos(t *testing.T) {
 	api.botPhoto = new(tg.UserProfilePhoto)
 	api.communityPhoto = new(tg.ChatPhoto)
 
-	var waits []time.Duration
-
 	account := newTelegramAccount(
 		api,
 		func(context.Context, UI) (int64, error) { return 0, nil },
 		func(string) {},
-		func(_ context.Context, wait time.Duration) error {
-			waits = append(waits, wait)
-
-			return nil
-		},
+		func(context.Context, time.Duration) error { return nil },
 	)
 	picture := store.Picture{Name: "picture.jpg", Data: []byte("image")}
 
