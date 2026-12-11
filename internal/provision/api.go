@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 )
 
@@ -176,4 +177,50 @@ func (c clientAPI) SendMessage(
 	}
 
 	return nil, nil
+}
+
+func (c clientAPI) UploadProfilePhoto(
+	ctx context.Context, bot *tg.InputUser, name string, data []byte,
+) error {
+	file, err := uploader.NewUploader(c.client).FromBytes(ctx, name, data)
+	if err != nil {
+		return fmt.Errorf("upload.saveFilePart: %w", err)
+	}
+
+	var request tg.PhotosUploadProfilePhotoRequest
+
+	request.SetBot(bot)
+	request.SetFile(file)
+
+	_, err = c.client.PhotosUploadProfilePhoto(ctx, &request)
+	if err != nil {
+		return fmt.Errorf("photos.uploadProfilePhoto: %w", err)
+	}
+
+	return nil
+}
+
+func (c clientAPI) EditPhoto(
+	ctx context.Context, channel *tg.InputChannel, name string, data []byte,
+) error {
+	file, err := uploader.NewUploader(c.client).FromBytes(ctx, name, data)
+	if err != nil {
+		return fmt.Errorf("upload.saveFilePart: %w", err)
+	}
+
+	var uploaded tg.InputChatUploadedPhoto
+
+	uploaded.SetFile(file)
+
+	var request tg.ChannelsEditPhotoRequest
+
+	request.Channel = channel
+	request.Photo = &uploaded
+
+	_, err = c.client.ChannelsEditPhoto(ctx, &request)
+	if err != nil {
+		return fmt.Errorf("channels.editPhoto: %w", err)
+	}
+
+	return nil
 }

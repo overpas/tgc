@@ -4,6 +4,8 @@ package provision
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/standin"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -28,6 +31,7 @@ var errStandinRefused = errors.New("CHAT_SAVE_PMC_FAILED")
 
 type standinBot struct {
 	UserName string `json:"userName"`
+	Picture  string `json:"picture,omitempty"`
 }
 
 type standinGroup struct {
@@ -49,9 +53,10 @@ type standinChat struct {
 }
 
 type standinCommunity struct {
-	ID    int64         `json:"id"`
-	Title string        `json:"title"`
-	Chats []standinChat `json:"chats"`
+	ID      int64         `json:"id"`
+	Title   string        `json:"title"`
+	Chats   []standinChat `json:"chats"`
+	Picture string        `json:"picture,omitempty"`
 }
 
 type standinPost struct {
@@ -73,6 +78,8 @@ type standinDoc struct {
 	Groups      []standinGroup     `json:"groups"`
 	Communities []standinCommunity `json:"communities"`
 	Posts       []standinPost      `json:"posts"`
+
+	CommunityPictureRefused bool `json:"communityPictureRefused"`
 }
 
 type standinAccount struct {
@@ -275,6 +282,54 @@ func (a *standinAccount) CreateCommunity(
 	return Community{
 		ChannelID: community.ID, AccessHash: community.ID * standinHashFactor,
 	}, a.save()
+}
+
+func (a *standinAccount) SetBotPicture(
+	_ context.Context, userName string, picture store.Picture,
+) (bool, error) {
+	index := slices.IndexFunc(a.doc.Bots, func(known standinBot) bool {
+		return known.UserName == userName
+	})
+	if index < 0 {
+		return false, fmt.Errorf("%w: the bot %s", errNotFound, userName)
+	}
+
+	if a.doc.Bots[index].Picture != "" {
+		return false, nil
+	}
+
+	a.doc.Bots[index].Picture = pictureDigest(picture)
+
+	return true, a.save()
+}
+
+func (a *standinAccount) SetCommunityPicture(
+	_ context.Context, community Community, picture store.Picture,
+) (bool, error) {
+	if a.doc.CommunityPictureRefused {
+		return false, errStandinRefused
+	}
+
+	index := slices.IndexFunc(a.doc.Communities, func(known standinCommunity) bool {
+		return known.ID == community.ChannelID
+	})
+	if index < 0 {
+		return false, fmt.Errorf("%w: the Community %d", errNotFound, community.ChannelID)
+	}
+
+	if a.doc.Communities[index].Picture != "" {
+		return false, nil
+	}
+
+	a.doc.Communities[index].Picture = pictureDigest(picture)
+
+	return true, a.save()
+}
+
+func pictureDigest(picture store.Picture) string {
+	sum := sha256.Sum256(picture.Data)
+
+	return hex.EncodeToString(sum[:])
 }
 
 func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) error {

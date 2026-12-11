@@ -19,6 +19,7 @@ import (
 	"github.com/gotd/td/tgerr"
 
 	"github.com/overpas/tgc/internal/secret"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -60,10 +61,16 @@ type directAPI interface {
 	) ([]tg.UpdateClass, error)
 }
 
+type photoAPI interface {
+	UploadProfilePhoto(ctx context.Context, bot *tg.InputUser, name string, data []byte) error
+	EditPhoto(ctx context.Context, channel *tg.InputChannel, name string, data []byte) error
+}
+
 type rawAPI interface {
 	groupAPI
 	communityAPI
 	directAPI
+	photoAPI
 }
 
 type telegramAccount struct {
@@ -430,6 +437,56 @@ func (a *telegramAccount) AddBot(
 	}
 
 	return a.promote(ctx, channel, input)
+}
+
+func (a *telegramAccount) SetBotPicture(
+	ctx context.Context, userName string, picture store.Picture,
+) (bool, error) {
+	user, err := a.botUser(ctx, userName)
+	if err != nil {
+		return false, err
+	}
+
+	_, hasPhoto := user.Photo.(*tg.UserProfilePhoto)
+	if hasPhoto {
+		return false, nil
+	}
+
+	bot := &tg.InputUser{UserID: user.ID, AccessHash: user.AccessHash}
+
+	err = a.retry(ctx, func() error {
+		return a.api.UploadProfilePhoto(ctx, bot, picture.Name, picture.Data)
+	})
+	if err != nil {
+		return false, fmt.Errorf("set the picture of the bot: %w", err)
+	}
+
+	return true, nil
+}
+
+func (a *telegramAccount) SetCommunityPicture(
+	ctx context.Context, known Community, picture store.Picture,
+) (bool, error) {
+	community, err := a.community(ctx, known.ChannelID)
+	if err != nil {
+		return false, err
+	}
+
+	_, hasPhoto := community.Photo.(*tg.ChatPhoto)
+	if hasPhoto {
+		return false, nil
+	}
+
+	channel := &tg.InputChannel{ChannelID: community.ID, AccessHash: community.AccessHash}
+
+	err = a.retry(ctx, func() error {
+		return a.api.EditPhoto(ctx, channel, picture.Name, picture.Data)
+	})
+	if err != nil {
+		return false, fmt.Errorf("set the picture of the Community: %w", err)
+	}
+
+	return true, nil
 }
 
 func (a *telegramAccount) CreateCommunity(

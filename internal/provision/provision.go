@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/overpas/tgc/internal/store"
 )
 
 type peerKind int
@@ -66,11 +68,23 @@ type Account interface {
 	FindCommunity(ctx context.Context, title string) (Community, bool, error)
 	CreateGroup(ctx context.Context, title, about string, forum bool) (Group, error)
 	AddBot(ctx context.Context, group Group, botUserName string, admin bool) error
-	CreateCommunity(ctx context.Context, title string, first Peer) (Community, error)
-	Link(ctx context.Context, communityID int64, peer Peer) error
 	PostToTopic(ctx context.Context, group Group, threadID int64, text string) (int64, error)
 	SignOut(ctx context.Context) error
+	communityBuilder
+	picturer
 	deleter
+}
+
+type communityBuilder interface {
+	CreateCommunity(ctx context.Context, title string, first Peer) (Community, error)
+	Link(ctx context.Context, communityID int64, peer Peer) error
+}
+
+type picturer interface {
+	SetBotPicture(ctx context.Context, userName string, picture store.Picture) (bool, error)
+	SetCommunityPicture(
+		ctx context.Context, community Community, picture store.Picture,
+	) (bool, error)
 }
 
 type deleter interface {
