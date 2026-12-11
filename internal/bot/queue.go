@@ -291,6 +291,7 @@ type Outgoing struct {
 	ThreadID int64
 	Text     string
 	Markdown bool
+	Notice   bool
 	Urgent   bool
 	Silent   bool
 	ReplyTo  int64
@@ -307,22 +308,27 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 
 	var blocks []block
 
-	if message.Markdown {
+	switch {
+	case message.Notice:
+		parts = noticeParts(message.Text)
+	case message.Markdown:
 		parts, blocks = markdownPartsAndLastBlocks(message.Text)
 	}
+
+	formatted := message.Markdown || message.Notice
 
 	if len(parts) == 0 {
 		return nil, ErrNoText
 	}
 
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
-	queued.formatted = message.Markdown
+	queued.formatted = formatted
 	queued.rows = message.Rows
 	queued.silent = message.Silent
 	queued.replyTo = message.ReplyTo
 	queued.receipt = &Receipt{
 		chatID: message.ChatID, id: atomic.Int64{}, lastPart: parts[len(parts)-1],
-		lastBlocks: blocks, formatted: message.Markdown,
+		lastBlocks: blocks, formatted: formatted,
 	}
 
 	return queued.receipt, q.enqueue(queued)

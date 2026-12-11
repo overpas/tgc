@@ -96,7 +96,7 @@ func TestModeAndModelChangeWhileATurnRunsAndTheTurnStillStops(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(group, 501, ownerID, "work until stopped")
@@ -120,7 +120,7 @@ func TestModeAndModelChangeWhileATurnRunsAndTheTurnStillStops(t *testing.T) {
 	bot.Say(group, 501, ownerID, "/model sonnet")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Model: Sonnet 5.5."
+		return call.Text() == noticeOpen+"Model: Sonnet 5.5."+noticeClose
 	})
 
 	bot.Tap(group, 501, ownerID, 1, progress.Buttons()[0][0].Data)

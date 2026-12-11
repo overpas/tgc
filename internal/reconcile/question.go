@@ -179,7 +179,7 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: asked.text(),
-		Markdown: false, Urgent: true, Silent: false, ReplyTo: 0, Rows: asked.rows(),
+		Markdown: false, Notice: false, Urgent: true, Silent: false, ReplyTo: 0, Rows: asked.rows(),
 	})
 	if err != nil {
 		l.reportf("Cannot send a question: %v", err)

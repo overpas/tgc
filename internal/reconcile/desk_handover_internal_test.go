@@ -193,7 +193,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == continuesAtDeskText
+		return call.thread() == deskThread && call.text() == noticeOpen+continuesAtDeskText+noticeClose
 	})
 	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "<b>Stopped")
@@ -366,7 +366,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 			rows, _ := markup["inline_keyboard"].([]any)
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.thread() == deskThread && call.text() == continuesAtDeskText
+				return call.thread() == deskThread && call.text() == noticeOpen+continuesAtDeskText+noticeClose
 			})
 
 			got := []any{len(rows), len(current.pending), len(current.questions), len(current.plans)}
@@ -473,7 +473,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 			}
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.thread() == deskThread && call.text() == continuesAtDeskText
+				return call.thread() == deskThread && call.text() == noticeOpen+continuesAtDeskText+noticeClose
 			})
 
 			found := current.record(key)
@@ -561,7 +561,8 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == continuesAtDeskText+droppedText(1)
+		return call.thread() == deskThread && call.text() ==
+			noticeOpen+continuesAtDeskText+droppedText(1)+noticeClose
 	})
 }
 
@@ -635,7 +636,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 	current.send(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.text() == sentinelText
+		return call.text() == noticeOpen+sentinelText+noticeClose
 	})
 
 	keptEdits := len(fake.all(editTopicMethod))
@@ -856,7 +857,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 
 			current.send(topic, markerText)
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.text() == markerText
+				return call.text() == noticeOpen+markerText+noticeClose
 			})
 
 			found := current.record(sessionID)
@@ -970,12 +971,12 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 
 	current.send(topicKey{chatID: deskChat, threadID: deskThread + 1}, markerText)
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.text() == markerText
+		return call.text() == noticeOpen+markerText+noticeClose
 	})
 
 	for _, call := range fake.all(methodSendMessage) {
 		thread, _ := call.params["message_thread_id"].(float64)
-		if thread == float64(deskThread+1) && call.text() != markerText {
+		if thread == float64(deskThread+1) && call.text() != noticeOpen+markerText+noticeClose {
 			t.Fatalf("the topic of the followed desk session got a message: %v", call.text())
 		}
 	}

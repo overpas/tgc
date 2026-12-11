@@ -98,7 +98,7 @@ func TestEffortCommandChangesTheEffortOfTheModelAndSaysWhenThereIsNone(t *testin
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(group, 501, ownerID, "/effort")
@@ -128,7 +128,7 @@ func TestEffortCommandChangesTheEffortOfTheModelAndSaysWhenThereIsNone(t *testin
 	bot.Say(group, 501, ownerID, "/effort MAX")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Effort: max."
+		return call.Text() == noticeOpen+"Effort: max."+noticeClose
 	})
 
 	bot.Say(group, 501, ownerID, "/effort")
@@ -141,13 +141,13 @@ func TestEffortCommandChangesTheEffortOfTheModelAndSaysWhenThereIsNone(t *testin
 	bot.Say(group, 501, ownerID, "/model haiku")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Model: Haiku 5.5."
+		return call.Text() == noticeOpen+"Model: Haiku 5.5."+noticeClose
 	})
 
 	bot.Say(group, 501, ownerID, "/effort")
 
 	none := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Haiku 5.5 has no effort setting."
+		return call.Text() == noticeOpen+"Haiku 5.5 has no effort setting."+noticeClose
 	})
 
 	data, err := root.ReadFile("claude.log")

@@ -45,13 +45,31 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 		inProgress bool
 		answers    []string
 	}{
-		{"no text", "", false, false, []string{onlyTextText}},
-		{"stop", "/" + commandStop, false, false, []string{endedCommandText}},
-		{"mode", "/" + commandMode, false, false, []string{endedCommandText}},
-		{"model", "/" + commandModel, false, false, []string{endedCommandText}},
-		{"effort", "/" + commandEffort, false, false, []string{endedCommandText}},
-		{"close", "/" + commandClose, false, false, []string{endedCommandText}},
-		{"desk session with no conversation id", goOnText, true, false, []string{noConversationText}},
+		{"no text", "", false, false, []string{noticeOpen + onlyTextText + noticeClose}},
+		{
+			"stop", "/" + commandStop, false, false,
+			[]string{noticeOpen + endedCommandText + noticeClose},
+		},
+		{
+			"mode", "/" + commandMode, false, false,
+			[]string{noticeOpen + endedCommandText + noticeClose},
+		},
+		{
+			"model", "/" + commandModel, false, false,
+			[]string{noticeOpen + endedCommandText + noticeClose},
+		},
+		{
+			"effort", "/" + commandEffort, false, false,
+			[]string{noticeOpen + endedCommandText + noticeClose},
+		},
+		{
+			"close", "/" + commandClose, false, false,
+			[]string{noticeOpen + endedCommandText + noticeClose},
+		},
+		{
+			"desk session with no conversation id", goOnText, true, false,
+			[]string{noticeOpen + noConversationText + noticeClose},
+		},
 		{"topic deletion in progress", goOnText, false, true, nil},
 	}
 
@@ -114,13 +132,13 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 			current.send(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.text() == sentinelText
+				return call.text() == noticeOpen+sentinelText+noticeClose
 			})
 
 			var answers []string
 
 			for _, call := range fake.all(methodSendMessage) {
-				if call.text() != sentinelText {
+				if call.text() != noticeOpen+sentinelText+noticeClose {
 					answers = append(answers, call.text())
 				}
 			}
@@ -251,8 +269,8 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 			})
 
 			answer := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return strings.HasPrefix(call.text(), test.prefix) &&
-					strings.HasSuffix(call.text(), test.suffix)
+				return strings.HasPrefix(call.text(), noticeOpen+test.prefix) &&
+					strings.HasSuffix(call.text(), test.suffix+noticeClose)
 			})
 
 			found := current.record(sessionID)
@@ -345,7 +363,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 	current.send(topic, sentinelText)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.text() == sentinelText
+		return call.text() == noticeOpen+sentinelText+noticeClose
 	})
 
 	found := current.record(sessionID)
@@ -495,7 +513,9 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	}
 
 	wantCalls := []string{
-		methodReopen + ":", methodSendMessage + ":" + runsInTgcText, methodSendMessage + ":" + answer,
+		methodReopen + ":",
+		methodSendMessage + ":" + noticeOpen + runsInTgcText + noticeClose,
+		methodSendMessage + ":" + answer,
 	}
 	if len(texts) < len(wantCalls) || !reflect.DeepEqual(texts[:len(wantCalls)], wantCalls) {
 		t.Fatalf("calls = %q, want the reopen, the note, then the answer", texts)

@@ -268,7 +268,8 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 
 func (l *loop) sendMarkdown(reply topicKey, text string) {
 	_, err := l.sends.Send(bot.Outgoing{
-		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text, Markdown: true, Urgent: false,
+		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text,
+		Markdown: true, Notice: false, Urgent: false,
 		Silent: false, ReplyTo: 0,
 		Rows: nil,
 	})
@@ -317,7 +318,7 @@ func permissionOutgoing(topic topicKey, tool, summary, buttonKey string) bot.Out
 	return bot.Outgoing{
 		ChatID: topic.chatID, ThreadID: topic.threadID,
 		Text:     "The session asks to use " + tool + ":\n" + summary,
-		Markdown: false, Urgent: true, Silent: false, ReplyTo: 0,
+		Markdown: false, Notice: false, Urgent: true, Silent: false, ReplyTo: 0,
 		Rows: [][]bot.Button{{
 			{Text: "Allow", Data: allowPrefix + buttonKey},
 			{Text: "Refuse", Data: refusePrefix + buttonKey},

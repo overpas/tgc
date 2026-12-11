@@ -97,7 +97,7 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	menu := bot.WaitCall(t, "setMyCommands", func(call fakeCall) bool {
@@ -133,14 +133,16 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 		bot.Say(mainChat, 0, ownerID, "/"+command)
 
 		bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-			return call.Chat() == mainChat && call.Text() == "/"+command+" works only in a session topic."
+			return call.Chat() == mainChat &&
+				call.Text() == noticeOpen+"/"+command+" works only in a session topic."+noticeClose
 		})
 	}
 
 	bot.Say(group, 0, ownerID, "/mode")
 
 	general := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Chat() == group && call.Text() == "/mode works only in a session topic."
+		return call.Chat() == group &&
+			call.Text() == noticeOpen+"/mode works only in a session topic."+noticeClose
 	})
 
 	want := []string{"stop", "mode", "model", "effort", "close", "new", "list"}

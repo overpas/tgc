@@ -126,8 +126,8 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
@@ -340,8 +340,8 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()

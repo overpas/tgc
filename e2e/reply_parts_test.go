@@ -96,7 +96,7 @@ func TestLongAnswerComesInPartsThatKeepCodeBlocks(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(group, 501, ownerID, "long answer")
@@ -108,7 +108,8 @@ func TestLongAnswerComesInPartsThatKeepCodeBlocks(t *testing.T) {
 	var parts []fakeCall
 
 	for _, call := range bot.Calls(methodSend) {
-		if call.Thread() == 501 && call.Params["parse_mode"] == modeHTML {
+		if call.Thread() == 501 && call.Params["parse_mode"] == modeHTML &&
+			!strings.HasPrefix(call.Text(), noticeOpen) {
 			parts = append(parts, call)
 		}
 	}

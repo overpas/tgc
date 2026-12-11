@@ -27,9 +27,11 @@ const (
 	methodSend     = "sendMessage"
 	methodEdit     = "editMessageText"
 	modeHTML       = "HTML"
-	textStopped    = "Stopped."
+	noticeOpen     = "⚙️ <i>"
+	noticeClose    = "</i>"
+	textStopped    = noticeOpen + "Stopped." + noticeClose
 	textModePlan   = "Mode: Plan."
-	textPaused     = "tgc stopped. Write here to continue this session."
+	textPaused     = noticeOpen + "tgc stopped. Write here to continue this session." + noticeClose
 	textHello      = "You said: hello"
 	textNoSessions = "No sessions. Send /new to start one."
 )

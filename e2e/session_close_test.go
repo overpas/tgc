@@ -97,13 +97,13 @@ func TestCloseAndStopEndEachOpenSession(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Tap(mainChat, 0, ownerID, 1, list.Buttons()[0][0].Data)
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/502")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/502"+noticeClose)
 	})
 
 	bot.Say(group, 501, ownerID, "/close")
@@ -116,7 +116,7 @@ func TestCloseAndStopEndEachOpenSession(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "/stop")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return call.Text() == "This session ended. Write a message here to continue it." &&
+		return call.Text() == noticeOpen+textEndedCommand+noticeClose &&
 			call.Thread() == 501
 	})
 

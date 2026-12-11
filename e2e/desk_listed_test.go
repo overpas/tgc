@@ -18,7 +18,7 @@ import (
 
 const (
 	idleDeskName = "Idle desk"
-	followedLine = "Followed from now. The earlier work is at the desk."
+	followedLine = noticeOpen + "Followed from now. The earlier work is at the desk." + noticeClose
 	listWait     = 6 * time.Second
 )
 

@@ -564,7 +564,8 @@ func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *
 	queue.Update(progress, "change", ProgressWorking, nil)
 
 	_, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Notice: false, Urgent: false,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -583,7 +584,8 @@ func TestQueueFlushesMessagesAfterTheWindowAndDropsProgressChangesWhenClosed(t *
 	}
 
 	_, err = queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: "late", Markdown: false, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: "late", Markdown: false, Notice: false, Urgent: false,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if !errors.Is(err, errQueueClosed) {
@@ -609,11 +611,13 @@ func TestQueueSendsAPermissionRequestBeforeAnAnswerThatWaitsForTheWindow(t *test
 	queue.order = []int64{1}
 
 	answer, answerErr := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: textAnswer, Markdown: false, Notice: false, Urgent: false,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	request, requestErr := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true,
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Notice: false, Urgent: true,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 
@@ -646,7 +650,8 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true,
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Notice: false, Urgent: true,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -683,7 +688,8 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 	)
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Urgent: true,
+		ChatID: 1, ThreadID: 0, Text: textPermission, Markdown: false, Notice: false, Urgent: true,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -786,7 +792,8 @@ func TestSendQueueCarriesThreadAndKeyboardOnTheWire(t *testing.T) {
 	rows := [][]Button{{{Text: "Allow", Data: "a:1"}, {Text: "Refuse", Data: "r:1"}}}
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: -1001, ThreadID: 55, Text: "hello", Markdown: false, Urgent: true,
+		ChatID: -1001, ThreadID: 55, Text: "hello", Markdown: false, Notice: false, Urgent: true,
+
 		Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
@@ -850,7 +857,8 @@ func TestSendQueueSplitsLongTextAtLineBreakWithTheKeyboardOnTheLastPart(t *testi
 	rows := [][]Button{{{Text: "Allow", Data: "a:1"}}}
 
 	_, err := queue.Send(Outgoing{
-		ChatID: -1001, ThreadID: 55, Text: first + "\n" + second, Markdown: false, Urgent: false,
+		ChatID: -1001, ThreadID: 55, Text: first + "\n" + second,
+		Markdown: false, Notice: false, Urgent: false,
 		Silent: false, ReplyTo: 0,
 		Rows: rows,
 	})
@@ -886,7 +894,8 @@ func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testin
 	progress.messageID = 50
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: "question", Markdown: false, Urgent: true,
+		ChatID: 1, ThreadID: 0, Text: "question", Markdown: false, Notice: false, Urgent: true,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -946,7 +955,8 @@ func TestNoteEditsTheLastPartWithTheNoteAndNoButtons(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: "**Plan** <b>", Markdown: true, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: "**Plan** <b>", Markdown: true, Notice: false, Urgent: false,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -985,7 +995,8 @@ func TestNoteCutsALongLastPartSoThatItFitsWithTheNote(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Notice: false, Urgent: false,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -1027,7 +1038,8 @@ func TestNoteKeepsTheLastSentPartWhenAnEmptyFenceFollowsIt(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	receipt, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: text, Markdown: true, Notice: false, Urgent: false,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -1128,7 +1140,8 @@ func TestQueueSendsAMessageBeforeTheProbesQueuedAheadOfIt(t *testing.T) {
 	}
 
 	_, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: textMessage, Markdown: false, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: textMessage, Markdown: false, Notice: false, Urgent: false,
+
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 	if err != nil {
@@ -1389,7 +1402,8 @@ func TestQueueSplitsALongMarkdownTextWithLinksAndKeepsEachLink(t *testing.T) {
 	}
 
 	_, err := queue.Send(Outgoing{
-		ChatID: 1, ThreadID: 0, Text: strings.Join(lines, "\n"), Markdown: true, Urgent: false,
+		ChatID: 1, ThreadID: 0, Text: strings.Join(lines, "\n"),
+		Markdown: true, Notice: false, Urgent: false,
 		Silent: false, ReplyTo: 0,
 		Rows: nil,
 	})
@@ -1511,7 +1525,8 @@ func TestQueueSendsASilentReplyToTheMessageThatItNames(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 
 	_, err := queue.Send(Outgoing{
-		ChatID: -1001, ThreadID: 55, Text: waitsText, Markdown: false, Urgent: false, Silent: true,
+		ChatID: -1001, ThreadID: 55, Text: waitsText,
+		Markdown: false, Notice: false, Urgent: false, Silent: true,
 		ReplyTo: 777, Rows: nil,
 	})
 
