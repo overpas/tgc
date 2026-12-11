@@ -506,7 +506,7 @@ func TestTapMakesGroupOnceAndTopicEachTime(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Tap(mainChat, 0, ownerID, 1, list.Buttons()[0][0].Data)

@@ -1,10 +1,10 @@
 package bot
 
 func foldedMarkup(line, detail string) string {
-	line = CutToOneMessage(line)
-	header := escapeHTML(line)
+	line = cutToUnits(line, noticeLimit())
+	header := noticeHTML(line)
 
-	budget := messageLimit - utf16Units(line) - 1
+	budget := noticeLimit() - utf16Units(line) - 1
 	if detail == "" || budget <= utf16Units(ellipsis) {
 		return header
 	}

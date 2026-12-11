@@ -151,11 +151,15 @@ func cutLine(line string, limit int) []string {
 }
 
 func SplitText(text string) []string {
+	return splitWithin(text, messageLimit)
+}
+
+func splitWithin(text string, limit int) []string {
 	parts := make([]string, 0)
 	rest := []rune(text)
 
 	for {
-		window := fit(rest, messageLimit)
+		window := fit(rest, limit)
 		if window == len(rest) {
 			break
 		}
@@ -221,9 +225,13 @@ func Shorten(text string, limit int) string {
 	return cutText(FoldSpace(text), limit)
 }
 
-func fitWithNote(part string, blocks []block, note string, formatted bool) string {
-	if !formatted {
-		return fitPlainWithNote(part, note)
+func fitWithNote(part string, blocks []block, note string, format TextFormat) string {
+	switch format {
+	case FormatPlain:
+		return fitPlainWithNote(part, note, messageLimit)
+	case FormatNotice:
+		return noticeWithNote(part, note)
+	case FormatMarkdown:
 	}
 
 	suffix := "\n\n" + escapeHTML(note)
@@ -251,13 +259,13 @@ func fitWithNote(part string, blocks []block, note string, formatted bool) strin
 	return part + suffix
 }
 
-func fitPlainWithNote(part, note string) string {
+func fitPlainWithNote(part, note string, limit int) string {
 	suffix := "\n\n" + note
-	if utf16Units(part)+utf16Units(suffix) <= messageLimit {
+	if utf16Units(part)+utf16Units(suffix) <= limit {
 		return part + suffix
 	}
 
-	budget := messageLimit - utf16Units(suffix)
+	budget := limit - utf16Units(suffix)
 	if budget < 1 {
 		return note
 	}

@@ -420,7 +420,7 @@ func (l *loop) topicMade(
 	desk := l.registerDesk(event, chatID, threadID)
 
 	if event.Kind != attached.EventPrompt && !slices.ContainsFunc(later, isPrompt) {
-		l.send(desk.topic, deskFollowedText)
+		l.sendNotice(desk.topic, deskFollowedText)
 	}
 
 	l.applyDeskEvent(ctx, desk, event)
@@ -518,7 +518,7 @@ func (l *loop) deskPrompt(
 
 	switch {
 	case notice.Line != "":
-		l.sendNotice(desk.topic, notice)
+		l.sendPromptNotice(desk.topic, notice)
 	case posted:
 		l.postPrompt(ctx, desk, text)
 	}
@@ -539,7 +539,7 @@ func (d *deskSession) openTurn() {
 	d.turn = newTurn(d.turns, nil)
 }
 
-func (l *loop) sendNotice(target topicKey, notice attached.Notice) {
+func (l *loop) sendPromptNotice(target topicKey, notice attached.Notice) {
 	err := l.sends.SendFolded(target.chatID, target.threadID, notice.Line, notice.Detail)
 	if err != nil {
 		l.reportf("Cannot send a message: %v", err)
@@ -569,7 +569,7 @@ func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
 				topic: desk.topic, text: strings.TrimSpace(part),
 				until: time.Now().Add(unconfirmedWait),
 			})
-			l.send(desk.topic, deskPromptLabel+":\n"+strings.Join(parts[index:], "\n"))
+			l.sendNotice(desk.topic, deskPromptLabel+":\n"+strings.Join(parts[index:], "\n"))
 
 			return
 		}
@@ -668,7 +668,7 @@ func (l *loop) endDesk(desk *deskSession) {
 
 	found := l.record(desk.key)
 	if found != nil {
-		l.send(
+		l.sendNotice(
 			desk.topic,
 			deskEndNoticeText+deletionSentence(*found, l.options.Settings)+writeToContinueText,
 		)

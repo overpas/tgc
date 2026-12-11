@@ -48,7 +48,7 @@ func (l *loop) askPlan(live *liveSession, event owned.Event) {
 
 	receipt, err := l.sends.Send(bot.Outgoing{
 		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: planTitle + event.Text,
-		Markdown: true, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
+		Format: bot.FormatMarkdown, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
 		l.reportf("Cannot send a plan: %v", err)

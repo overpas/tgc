@@ -23,8 +23,8 @@ func TestFoldedMessageShowsTheLineAndTheDetailInAnExpandableQuote(t *testing.T) 
 	}
 
 	call := sent.calls[0]
-	want := "CI event on PR #5\n<blockquote expandable>&lt;ci-event&gt;\nbuild &amp; lint\n" +
-		"&lt;/ci-event&gt;</blockquote>"
+	want := "⚙️ <i>CI event on PR #5</i>\n<blockquote expandable>" +
+		"&lt;ci-event&gt;\nbuild &amp; lint\n&lt;/ci-event&gt;</blockquote>"
 
 	if call.text != want || !call.formatted || !call.silent || call.chatID != 7 ||
 		call.threadID != 42 {
@@ -46,7 +46,7 @@ func TestFoldedMessageCutsALongDetailToOneMessage(t *testing.T) {
 	units := len(utf16.Encode([]rune(visible)))
 
 	if len(sent.calls) != 1 || units > 4096 || !strings.HasSuffix(visible, "…") ||
-		!strings.HasPrefix(visible, "Create PR\na step a") {
+		!strings.HasPrefix(visible, "⚙️ Create PR\na step a") {
 		t.Fatalf("sent %d calls with %d visible units, want one message of at most 4096 "+
 			"that starts with the line and ends with an ellipsis", len(sent.calls), units)
 	}
@@ -62,7 +62,7 @@ func TestFoldedMessageWithNoDetailIsTheLineOnly(t *testing.T) {
 	_ = queue.SendFolded(7, 42, "Tests <unit> passed", "")
 	queue.process(t.Context())
 
-	if got := sent.calls[0].text; got != "Tests &lt;unit&gt; passed" {
-		t.Fatalf("sent %q, want the escaped line only", got)
+	if got := sent.calls[0].text; got != "⚙️ <i>Tests &lt;unit&gt; passed</i>" {
+		t.Fatalf("sent %q, want the escaped line only, in the notice look", got)
 	}
 }

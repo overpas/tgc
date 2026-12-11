@@ -245,7 +245,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.thread() == found.ThreadID && call.text() == test.wantText
+				return call.thread() == found.ThreadID && call.text() == noticeOpen+test.wantText+noticeClose
 			})
 
 			if len(port.taken()) != test.wantOffers {
@@ -323,11 +323,11 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == found.ThreadID && call.text() == deskCommandText
+		return call.thread() == found.ThreadID && call.text() == noticeOpen+deskCommandText+noticeClose
 	})
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == deskQueuedText {
+		if call.text() == noticeOpen+deskQueuedText+noticeClose {
 			t.Fatalf("note = %+v, want none for an idle session", call)
 		}
 	}
@@ -441,13 +441,13 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.thread() == found.ThreadID && call.text() == deskCommandText
+				return call.thread() == found.ThreadID && call.text() == noticeOpen+deskCommandText+noticeClose
 			})
 
 			var note *telegramCall
 
 			for _, call := range fake.all(methodSendMessage) {
-				if call.text() == deskQueuedText {
+				if call.text() == noticeOpen+deskQueuedText+noticeClose {
 					note = &call
 				}
 			}
@@ -712,7 +712,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == found.ThreadID && call.text() == deskNotReachedText
+		return call.thread() == found.ThreadID && call.text() == noticeOpen+deskNotReachedText+noticeClose
 	})
 }
 
@@ -790,7 +790,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 	}
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == found.ThreadID && call.text() == deskNotReachedText
+		return call.thread() == found.ThreadID && call.text() == noticeOpen+deskNotReachedText+noticeClose
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
@@ -877,8 +877,8 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == found.ThreadID && call.text() ==
-			"Cannot continue this session. The folder "+deskFolder+
-				" no longer exists. The session stays ended."
+			noticeOpen+"Cannot continue this session. The folder "+deskFolder+
+				" no longer exists. The session stays ended."+noticeClose
 	})
 
 	if len(port.taken()) != 0 {

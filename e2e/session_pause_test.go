@@ -88,8 +88,8 @@ func TestStopPausesSessionAndNextMessageContinuesIt(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
@@ -229,8 +229,8 @@ func TestPausedSessionThatGotNoPromptIsStartedAgainWithItsID(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
@@ -351,8 +351,8 @@ func TestHangUpPausesSessions(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	stopErr := tgc.Process.Signal(syscall.SIGHUP)
@@ -440,8 +440,8 @@ func TestPausedSessionOpenAtDeskIsNotContinued(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
@@ -568,8 +568,8 @@ func TestPausedSessionWithMissingFolderSaysWhyAndStaysPaused(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
@@ -698,8 +698,8 @@ func TestCloseEndsAPausedSession(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
@@ -746,7 +746,7 @@ func TestCloseEndsAPausedSession(t *testing.T) {
 	day := "This topic will be deleted on " + time.Now().AddDate(0, 0, 14).Format("2 Jan") + "."
 
 	got := []any{
-		stopErr, waitErr, strings.HasPrefix(note.Text(), "Session ended. "+day),
+		stopErr, waitErr, strings.HasPrefix(note.Text(), noticeOpen+"Session ended. "+day),
 		len(bot.Calls("closeForumTopic")),
 	}
 

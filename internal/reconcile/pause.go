@@ -34,7 +34,7 @@ func newPauseTracker() pauseTracker {
 func (l *loop) pauseSession(live *liveSession) {
 	l.releaseLive(live, tgcStoppedText)
 
-	receipt := l.sendReceipt(live.key, pausedText+droppedText(live.dropped+len(live.queue)))
+	receipt := l.sendNoticeReceipt(live.key, pausedText+droppedText(live.dropped+len(live.queue)))
 
 	l.pauses.unconfirmed = append(l.pauses.unconfirmed, pendingPause{id: live.id, receipt: receipt})
 }
@@ -67,7 +67,7 @@ func (l *loop) recoverSessions(ctx context.Context) {
 			}
 		}
 
-		l.send(topicKey{chatID: found.ChatID, threadID: found.ThreadID}, pausedText)
+		l.sendNotice(topicKey{chatID: found.ChatID, threadID: found.ThreadID}, pausedText)
 
 		applyStatus(found, store.StatusPaused, 0)
 	}

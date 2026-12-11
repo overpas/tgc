@@ -126,7 +126,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == deskNotReachedText
+		return call.thread() == deskThread && call.text() == noticeOpen+deskNotReachedText+noticeClose
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -144,7 +144,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 			t.Fatalf("the mirrored prompt came back as %q", call.text())
 		}
 
-		if call.thread() == deskThread && call.text() == deskNotReachedText {
+		if call.thread() == deskThread && call.text() == noticeOpen+deskNotReachedText+noticeClose {
 			answers++
 		}
 	}
@@ -269,7 +269,8 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 	}
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.HasPrefix(call.text(), deskPromptLabel+":")
+		return call.thread() == deskThread &&
+			strings.HasPrefix(call.text(), noticeOpen+deskPromptLabel+":")
 	})
 
 	if len(account.posted()) != len(posted)+1 {
@@ -336,11 +337,11 @@ func TestDeskPromptOfTheAppIsABotLineWithTheTextFoldedAndNoPostOfTheOwner(t *tes
 	}
 
 	sent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.HasPrefix(call.text(), createPR)
+		return call.thread() == deskThread && strings.Contains(call.text(), createPR)
 	})
 
-	want := "Create PR\n<blockquote expandable>&lt;pr-command&gt;Open a PR.&lt;/pr-command&gt;" +
-		"</blockquote>"
+	want := "⚙️ <i>Create PR</i>\n<blockquote expandable>" +
+		"&lt;pr-command&gt;Open a PR.&lt;/pr-command&gt;</blockquote>"
 
 	if sent.text() != want || sent.params["parse_mode"] != "HTML" || len(account.posted()) != 0 {
 		t.Fatalf("sent %q with %v and %d posts of the owner, want %q as HTML and no post",
@@ -976,7 +977,8 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		answers := 0
 
 		for _, call := range fake.all(methodSendMessage) {
-			if call.text() == deskNotReachedText || call.text() == deskCommandText {
+			if call.text() == noticeOpen+deskNotReachedText+noticeClose ||
+				call.text() == noticeOpen+deskCommandText+noticeClose {
 				answers++
 			}
 		}
@@ -998,11 +1000,11 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 	notReachedAnswers := 0
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == deskCommandText {
+		if call.text() == noticeOpen+deskCommandText+noticeClose {
 			commandAnswers++
 		}
 
-		if call.text() == deskNotReachedText {
+		if call.text() == noticeOpen+deskNotReachedText+noticeClose {
 			notReachedAnswers++
 		}
 	}
@@ -1085,7 +1087,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 	current.sweepDesks(t.Context())
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.HasPrefix(call.text(), deskEndNoticeText)
+		return strings.HasPrefix(call.text(), noticeOpen+deskEndNoticeText)
 	})
 	fake.waitFor(t, "closeForumTopic", func(call telegramCall) bool {
 		return call.thread() == deskThread
@@ -1808,7 +1810,8 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	}
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.HasPrefix(call.text(), deskPromptLabel+":")
+		return call.thread() == deskThread &&
+			strings.HasPrefix(call.text(), noticeOpen+deskPromptLabel+":")
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -1819,13 +1822,13 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == deskNotReachedText
+		return call.thread() == deskThread && call.text() == noticeOpen+deskNotReachedText+noticeClose
 	})
 
 	answers := 0
 
 	for _, call := range fake.all(methodSendMessage) {
-		if call.thread() == deskThread && call.text() == deskNotReachedText {
+		if call.thread() == deskThread && call.text() == noticeOpen+deskNotReachedText+noticeClose {
 			answers++
 		}
 	}
@@ -1902,7 +1905,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.HasPrefix(
-			call.text(), "The session ended at the desk. This topic will be deleted on ",
+			call.text(), noticeOpen+"The session ended at the desk. This topic will be deleted on ",
 		)
 	})
 	fake.waitFor(t, "closeForumTopic", func(call telegramCall) bool {

@@ -55,20 +55,20 @@ func (l *loop) openContinued(
 ) *liveSession {
 	_, statErr := os.Stat(folder)
 	if statErr != nil {
-		l.send(topic, "Cannot continue this session. "+folderGoneText(folder)+stays)
+		l.sendNotice(topic, "Cannot continue this session. "+folderGoneText(folder)+stays)
 
 		return nil
 	}
 
 	if owned.OpenElsewhere(l.options.Home, conversationID) {
-		l.send(topic, deskText)
+		l.sendNotice(topic, deskText)
 
 		return nil
 	}
 
 	resumed := l.startContinued(ctx, folder, conversationID, prompted)
 	if resumed.err != nil {
-		l.send(topic, "Cannot continue this session: "+resumed.err.Error()+"."+stays)
+		l.sendNotice(topic, "Cannot continue this session: "+resumed.err.Error()+"."+stays)
 
 		return nil
 	}
