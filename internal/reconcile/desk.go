@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ const (
 	writeToContinueText = " Write here to continue it from Telegram."
 	deskFollowedText    = "Followed from now. The earlier work is at the desk."
 	deskPromptLabel     = "You at the desk"
+	unnamedDeskTitle    = "Session"
 	deskPostWait        = 2 * time.Second
 	unconfirmedWait     = time.Minute
 	endedGrace          = 15 * time.Second
@@ -283,6 +285,19 @@ func applyConversation(found *store.Session, event attached.Event) bool {
 }
 
 func deskTitle(event attached.Event) string {
+	if name := namedTitle(event); name != "" {
+		return name
+	}
+
+	name := cleanTopicName(filepath.Base(event.Folder))
+	if name == "" || name == "." || name == string(filepath.Separator) {
+		return unnamedDeskTitle
+	}
+
+	return name
+}
+
+func namedTitle(event attached.Event) string {
 	name := cleanTopicName(event.Name)
 	if name != "" {
 		return name
@@ -455,7 +470,8 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 	l.desks.relist(event.Key)
 
 	desk := l.followAtDesk(l.record(event.Key), event)
-	desk.placeholder = event.Kind == attached.EventListed && event.Name == ""
+	desk.placeholder = event.Kind == attached.EventListed && event.Name == "" ||
+		namedTitle(event) == ""
 
 	return desk
 }
@@ -501,16 +517,15 @@ func (l *loop) deskPrompt(
 ) {
 	l.closeDeskRequests(desk, answeredAtDeskText)
 
-	posted := strings.TrimSpace(text) != "" && !desk.takeHanded(text)
+	posted := notice.Line == "" && text != "" && !desk.takeHanded(text)
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
-	if posted {
-		l.postPrompt(ctx, desk, text)
-	}
-
-	if notice.Line != "" {
+	switch {
+	case notice.Line != "":
 		l.sendNotice(desk.topic, notice)
+	case posted:
+		l.postPrompt(ctx, desk, text)
 	}
 
 	desk.openTurn()

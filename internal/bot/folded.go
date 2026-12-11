@@ -17,10 +17,6 @@ func foldedMarkup(line, detail string) string {
 		return header
 	}
 
-	runes := []rune(detail)
-	if cut := fit(runes, budget); cut < len(runes) {
-		detail = string(runes[:fit(runes, budget-utf16Units(ellipsis))]) + ellipsis
-	}
-
-	return header + "\n<blockquote expandable>" + escapeHTML(detail) + "</blockquote>"
+	return header + "\n<blockquote expandable>" + escapeHTML(cutToUnits(detail, budget)) +
+		"</blockquote>"
 }

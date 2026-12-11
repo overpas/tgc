@@ -348,6 +348,82 @@ func TestDeskPromptOfTheAppIsABotLineWithTheTextFoldedAndNoPostOfTheOwner(t *tes
 	}
 }
 
+func TestDeskPromptOfTheAppAsTheFirstEventMakesATopicNamedByTheFolderAndFoldsTheText(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil,
+		DeskHandOver: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "Create PR", Detail: "<pr-command>Open a PR.</pr-command>"},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	sent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.thread() == deskThread && strings.HasPrefix(call.text(), "Create PR")
+	})
+
+	topics := fake.all(methodCreateTopic)
+	if len(topics) != 1 || topics[0].name() != "app" {
+		t.Fatalf("topics = %+v, want one topic named by the folder", topics)
+	}
+
+	want := "Create PR\n<blockquote expandable>&lt;pr-command&gt;Open a PR.&lt;/pr-command&gt;" +
+		"</blockquote>"
+
+	if sent.text() != want || len(account.posted()) != 0 {
+		t.Fatalf("sent %q and %d posts of the owner, want %q and no post",
+			sent.text(), len(account.posted()), want)
+	}
+}
+
 func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	t.Parallel()
 

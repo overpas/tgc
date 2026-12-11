@@ -27,7 +27,7 @@ var (
 
 type wrapKind struct {
 	lead string
-	line func(found wrapBlock, rest string) string
+	line func(blocks []wrapBlock) string
 }
 
 func isContextTag(name string) bool {
@@ -112,7 +112,7 @@ func readPrompt(text string) (string, Notice) {
 		return "", none
 	}
 
-	line, ok := wrappedLine(visible, rest)
+	line, ok := wrappedLine(visible)
 	if !ok {
 		return rest, none
 	}
@@ -120,7 +120,7 @@ func readPrompt(text string) (string, Notice) {
 	return "", Notice{Line: strings.Join(strings.Fields(line), " "), Detail: strings.TrimSpace(rest)}
 }
 
-func wrappedLine(visible []promptPiece, rest string) (string, bool) {
+func wrappedLine(visible []promptPiece) (string, bool) {
 	first := visible[0]
 
 	if first.block == nil {
@@ -133,7 +133,7 @@ func wrappedLine(visible []promptPiece, rest string) (string, bool) {
 			return "", false
 		}
 
-		return kind.line(*visible[1].block, rest), true
+		return kind.line(blocksOf(visible[1:])), true
 	}
 
 	if isOwnerTag(first.block.name) {
@@ -141,7 +141,7 @@ func wrappedLine(visible []promptPiece, rest string) (string, bool) {
 	}
 
 	if kind, known := wrapKindOf(first.block.name); known {
-		return kind.line(*first.block, rest), true
+		return kind.line(blocksOf(visible)), true
 	}
 
 	if len(visible) == 1 && strings.ContainsAny(first.block.name, "-_") {
@@ -233,21 +233,35 @@ func nonBlank(pieces []promptPiece) []promptPiece {
 	return visible
 }
 
-func fixedLine(line string) func(wrapBlock, string) string {
-	return func(wrapBlock, string) string {
+func blocksOf(pieces []promptPiece) []wrapBlock {
+	blocks := make([]wrapBlock, 0, len(pieces))
+
+	for _, piece := range pieces {
+		if piece.block != nil {
+			blocks = append(blocks, *piece.block)
+		}
+	}
+
+	return blocks
+}
+
+func fixedLine(line string) func([]wrapBlock) string {
+	return func([]wrapBlock) string {
 		return line
 	}
 }
 
-func createPRLine(found wrapBlock, _ string) string {
-	if strings.Contains(found.body, "`gh pr create --draft`") {
+func createPRLine(blocks []wrapBlock) string {
+	if strings.Contains(blocks[0].body, "`gh pr create --draft`") {
 		return "Create draft PR"
 	}
 
 	return "Create PR"
 }
 
-func ciLine(found wrapBlock, _ string) string {
+func ciLine(blocks []wrapBlock) string {
+	found := blocks[0]
+
 	line := ciEventLine
 	if number := prNumber.FindStringSubmatch(found.body); number != nil {
 		line += " on PR #" + number[1]
@@ -256,10 +270,10 @@ func ciLine(found wrapBlock, _ string) string {
 	facts := make([]string, 0)
 
 	if header := failingHeader.FindStringIndex(found.body); header != nil {
-		found := failingCheck.FindAllStringSubmatch(found.body[header[0]:], -1)
-		checks := make([]string, 0, len(found))
+		matches := failingCheck.FindAllStringSubmatch(found.body[header[0]:], -1)
+		checks := make([]string, 0, len(matches))
 
-		for _, check := range found {
+		for _, check := range matches {
 			checks = append(checks, check[1])
 		}
 
@@ -285,7 +299,8 @@ func ciLine(found wrapBlock, _ string) string {
 	return line + ": " + strings.Join(facts, "; ")
 }
 
-func taskLine(found wrapBlock, _ string) string {
+func taskLine(blocks []wrapBlock) string {
+	found := blocks[0]
 	if summary := innerText(found.body, "summary"); summary != "" {
 		return summary
 	}
@@ -297,7 +312,9 @@ func taskLine(found wrapBlock, _ string) string {
 	return taskEndedLine
 }
 
-func scheduledLine(found wrapBlock, _ string) string {
+func scheduledLine(blocks []wrapBlock) string {
+	found := blocks[0]
+
 	name := nameAttribute.FindStringSubmatch(found.attrs)
 	if name == nil || name[1] == "" {
 		return scheduledTaskLine
@@ -306,19 +323,29 @@ func scheduledLine(found wrapBlock, _ string) string {
 	return scheduledTaskLine + ": " + name[1]
 }
 
-func commandLine(_ wrapBlock, rest string) string {
-	name := innerText(rest, "command-name")
+func commandLine(blocks []wrapBlock) string {
+	name := bodyOf(blocks, "command-name")
 	if name == "" {
-		name = innerText(rest, "command-message")
+		name = bodyOf(blocks, "command-message")
 	}
 
-	args := innerText(rest, "command-args")
+	args := bodyOf(blocks, "command-args")
 
 	return strings.TrimSpace("/" + strings.TrimPrefix(name, "/") + " " + args)
 }
 
-func shellLine(found wrapBlock, _ string) string {
-	return "! " + strings.TrimSpace(found.body)
+func shellLine(blocks []wrapBlock) string {
+	return "! " + strings.TrimSpace(blocks[0].body)
+}
+
+func bodyOf(blocks []wrapBlock, name string) string {
+	for _, found := range blocks {
+		if found.name == name {
+			return strings.TrimSpace(found.body)
+		}
+	}
+
+	return ""
 }
 
 func innerText(text, name string) string {
