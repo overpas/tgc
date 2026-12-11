@@ -269,7 +269,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 func (l *loop) sendMarkdown(reply topicKey, text string) {
 	_, err := l.sends.Send(bot.Outgoing{
 		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text,
-		Markdown: true, Notice: false, Urgent: false,
+		Format: bot.FormatMarkdown, Urgent: false,
 		Silent: false, ReplyTo: 0,
 		Rows: nil,
 	})
@@ -317,8 +317,8 @@ func (l *loop) settleProgress(id string, key topicKey, current *turn, state bot.
 func permissionOutgoing(topic topicKey, tool, summary, buttonKey string) bot.Outgoing {
 	return bot.Outgoing{
 		ChatID: topic.chatID, ThreadID: topic.threadID,
-		Text:     "The session asks to use " + tool + ":\n" + summary,
-		Markdown: false, Notice: false, Urgent: true, Silent: false, ReplyTo: 0,
+		Text:   "The session asks to use " + tool + ":\n" + summary,
+		Format: bot.FormatPlain, Urgent: true, Silent: false, ReplyTo: 0,
 		Rows: [][]bot.Button{{
 			{Text: "Allow", Data: allowPrefix + buttonKey},
 			{Text: "Refuse", Data: refusePrefix + buttonKey},

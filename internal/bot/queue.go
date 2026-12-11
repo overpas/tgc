@@ -72,7 +72,7 @@ type Receipt struct {
 	id         atomic.Int64
 	lastPart   string
 	lastBlocks []block
-	formatted  bool
+	format     TextFormat
 }
 
 func (r *Receipt) Sent() bool {
@@ -80,7 +80,7 @@ func (r *Receipt) Sent() bool {
 }
 
 func (r *Receipt) noted(note string) string {
-	return fitWithNote(r.lastPart, r.lastBlocks, note, r.formatted)
+	return fitWithNote(r.lastPart, r.lastBlocks, note, r.format)
 }
 
 func (r *Receipt) messageID() int64 {
@@ -252,19 +252,19 @@ func later(first, second time.Time) time.Time {
 }
 
 type SendQueue struct {
-	sender    sender
-	clock     clock
-	mutex     sync.Mutex
-	chats     map[int64]*chatQueue
-	order     []int64
-	closed    bool
-	wake      chan struct{}
-	closing   chan struct{}
-	closeOnce sync.Once
-	report    func(error)
-	notices   []func()
-	gone      func(chatID, threadID int64)
-	chatGone  func(chatID int64)
+	sender      sender
+	clock       clock
+	mutex       sync.Mutex
+	chats       map[int64]*chatQueue
+	order       []int64
+	closed      bool
+	wake        chan struct{}
+	closing     chan struct{}
+	closeOnce   sync.Once
+	report      func(error)
+	afterUnlock []func()
+	gone        func(chatID, threadID int64)
+	chatGone    func(chatID int64)
 }
 
 func NewSendQueue(
@@ -281,7 +281,7 @@ func newSendQueue(
 	return &SendQueue{
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
-		closeOnce: sync.Once{}, report: report, notices: nil,
+		closeOnce: sync.Once{}, report: report, afterUnlock: nil,
 		gone: gone, chatGone: chatGone,
 	}
 }
@@ -290,8 +290,7 @@ type Outgoing struct {
 	ChatID   int64
 	ThreadID int64
 	Text     string
-	Markdown bool
-	Notice   bool
+	Format   TextFormat
 	Urgent   bool
 	Silent   bool
 	ReplyTo  int64
@@ -304,31 +303,39 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 		level = levelPermission
 	}
 
-	parts := SplitText(message.Text)
+	var (
+		parts  []string
+		plain  []string
+		blocks []block
+	)
 
-	var blocks []block
-
-	switch {
-	case message.Notice:
+	switch message.Format {
+	case FormatNotice:
 		parts = noticeParts(message.Text)
-	case message.Markdown:
+		plain = noticeBody(message.Text)
+	case FormatMarkdown:
 		parts, blocks = markdownPartsAndLastBlocks(message.Text)
+	case FormatPlain:
+		parts = SplitText(message.Text)
 	}
-
-	formatted := message.Markdown || message.Notice
 
 	if len(parts) == 0 {
 		return nil, ErrNoText
 	}
 
+	lastPart := parts[len(parts)-1]
+	if plain != nil {
+		lastPart = plain[len(plain)-1]
+	}
+
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
-	queued.formatted = formatted
+	queued.formatted = message.Format.html()
 	queued.rows = message.Rows
 	queued.silent = message.Silent
 	queued.replyTo = message.ReplyTo
 	queued.receipt = &Receipt{
-		chatID: message.ChatID, id: atomic.Int64{}, lastPart: parts[len(parts)-1],
-		lastBlocks: blocks, formatted: formatted,
+		chatID: message.ChatID, id: atomic.Int64{}, lastPart: lastPart,
+		lastBlocks: blocks, format: message.Format,
 	}
 
 	return queued.receipt, q.enqueue(queued)
@@ -337,14 +344,14 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 func (q *SendQueue) Note(target *Receipt, note string) error {
 	queued := newItem(target.chatID, 0, []string{target.noted(note)}, levelPermission)
 	queued.editOf = target
-	queued.formatted = target.formatted
+	queued.formatted = target.format.html()
 
 	return q.enqueue(queued)
 }
 
 func (q *SendQueue) EditMessage(chatID, messageID int64, text string) error {
 	target := &Receipt{
-		chatID: chatID, id: atomic.Int64{}, lastPart: "", lastBlocks: nil, formatted: false,
+		chatID: chatID, id: atomic.Int64{}, lastPart: "", lastBlocks: nil, format: FormatPlain,
 	}
 	target.id.Store(messageID)
 
@@ -566,8 +573,8 @@ func (q *SendQueue) abort(err error) {
 }
 
 func (q *SendQueue) unlockAndNotify() {
-	notices := q.notices
-	q.notices = nil
+	notices := q.afterUnlock
+	q.afterUnlock = nil
 
 	q.mutex.Unlock()
 
@@ -743,7 +750,7 @@ func (q *SendQueue) settle(
 		done.progress.messageID = messageID
 
 		if done.progress.onSent != nil {
-			q.notices = append(q.notices, func() { done.progress.onSent(messageID) })
+			q.afterUnlock = append(q.afterUnlock, func() { done.progress.onSent(messageID) })
 		}
 	}
 
@@ -761,13 +768,13 @@ func (q *SendQueue) reportFailure(done *item, err error) {
 	case errors.Is(err, ErrChatGone):
 		chatID, handler := done.chatID, q.chatGone
 
-		q.notices = append(q.notices, func() { handler(chatID) })
+		q.afterUnlock = append(q.afterUnlock, func() { handler(chatID) })
 	case topicGone:
 		chatID, threadID := done.chatID, done.threadID
 
-		q.notices = append(q.notices, func() { q.gone(chatID, threadID) })
+		q.afterUnlock = append(q.afterUnlock, func() { q.gone(chatID, threadID) })
 	default:
-		q.notices = append(q.notices, func() { q.report(err) })
+		q.afterUnlock = append(q.afterUnlock, func() { q.report(err) })
 	}
 }
 
@@ -775,11 +782,11 @@ func (q *SendQueue) finish(chat *chatQueue, done *item, messageID int64, err err
 	chat.remove(done)
 
 	if done.finished != nil {
-		q.notices = append(q.notices, func() { done.finished(err) })
+		q.afterUnlock = append(q.afterUnlock, func() { done.finished(err) })
 	}
 
 	if done.created != nil {
-		q.notices = append(q.notices, func() { done.created(messageID, err) })
+		q.afterUnlock = append(q.afterUnlock, func() { done.created(messageID, err) })
 	}
 
 	if err != nil {

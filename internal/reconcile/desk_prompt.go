@@ -75,7 +75,7 @@ func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int6
 
 func (l *loop) replySilently(target topicKey, messageID int64, text string) {
 	l.sendOutgoing(bot.Outgoing{
-		ChatID: target.chatID, ThreadID: target.threadID, Text: text, Markdown: false, Notice: true,
+		ChatID: target.chatID, ThreadID: target.threadID, Text: text, Format: bot.FormatNotice,
 		Urgent: false, Silent: true, ReplyTo: messageID, Rows: nil,
 	})
 }
