@@ -8,6 +8,6 @@ const (
 	FormatNotice
 )
 
-func (f TextFormat) html() bool {
+func (f TextFormat) sendsHTML() bool {
 	return f != FormatPlain
 }

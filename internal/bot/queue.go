@@ -311,7 +311,7 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 
 	switch message.Format {
 	case FormatNotice:
-		bodies := noticeBody(message.Text)
+		bodies := splitNotice(message.Text)
 		for _, body := range bodies {
 			parts = append(parts, noticeHTML(body))
 		}
@@ -330,7 +330,7 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	}
 
 	queued := newItem(message.ChatID, message.ThreadID, parts, level)
-	queued.formatted = message.Format.html()
+	queued.formatted = message.Format.sendsHTML()
 	queued.rows = message.Rows
 	queued.silent = message.Silent
 	queued.replyTo = message.ReplyTo
@@ -353,7 +353,7 @@ func lastOf(parts []string) string {
 func (q *SendQueue) Note(target *Receipt, note string) error {
 	queued := newItem(target.chatID, 0, []string{target.noted(note)}, levelPermission)
 	queued.editOf = target
-	queued.formatted = target.format.html()
+	queued.formatted = target.format.sendsHTML()
 
 	return q.enqueue(queued)
 }

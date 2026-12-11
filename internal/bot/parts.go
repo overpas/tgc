@@ -228,7 +228,7 @@ func fitWithNote(part string, blocks []block, note string, format TextFormat) st
 	case FormatPlain:
 		return fitPlainWithNote(part, note, messageLimit)
 	case FormatNotice:
-		return noticeHTML(fitPlainWithNote(part, note, messageLimit-utf16Units(noticeMark)))
+		return noticeWithNote(part, note)
 	case FormatMarkdown:
 	}
 
