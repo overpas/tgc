@@ -52,8 +52,8 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{},
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
 						ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: "Fix build", Status: store.StatusOpen, StartedAt: time.Time{},

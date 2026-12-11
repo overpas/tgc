@@ -84,8 +84,8 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: nil,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -200,7 +200,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName,
 					CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
-					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+					CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -274,7 +274,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName,
 			CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
-			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+			CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -376,7 +376,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName,
 					CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
-					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+					CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -480,8 +480,8 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: nil,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -572,8 +572,8 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: nil,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -657,8 +657,8 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: nil,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -725,8 +725,8 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: nil,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -812,8 +812,8 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: nil,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,

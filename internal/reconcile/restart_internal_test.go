@@ -73,8 +73,8 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
 						endedProject: {
 							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 							Linked: true,
@@ -211,8 +211,8 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
 						endedProject: {
 							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 							Linked: true,
@@ -298,8 +298,8 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
 				endedProject: {
 					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 					Linked: true,
@@ -398,8 +398,8 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
 				endedProject: {
 					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 					Linked: true,
@@ -549,8 +549,8 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
 						endedProject: {
 							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 							Linked: true,

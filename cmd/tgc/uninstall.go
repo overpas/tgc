@@ -174,7 +174,9 @@ func inventory(ctx context.Context, term terminal, home string, stateFound bool)
 func telegramItems(state store.State) []telegramItem {
 	var items []telegramItem
 
-	communityID := state.CommunityChannelID
+	community := provision.Community{
+		ChannelID: state.CommunityChannelID, AccessHash: state.CommunityAccessHash,
+	}
 
 	if state.BotUserName != "" {
 		userName := state.BotUserName
@@ -182,7 +184,7 @@ func telegramItems(state store.State) []telegramItem {
 		items = append(items, telegramItem{
 			name: "the bot @" + userName,
 			delete: func(ctx context.Context, account provision.Account) error {
-				return account.DeleteBot(ctx, userName, communityID)
+				return account.DeleteBot(ctx, userName, community)
 			},
 		})
 	}
@@ -200,7 +202,7 @@ func telegramItems(state store.State) []telegramItem {
 		items = append(items, telegramItem{
 			name: "the group of the project " + folder,
 			delete: func(ctx context.Context, account provision.Account) error {
-				return account.DeleteGroup(ctx, group, communityID)
+				return account.DeleteGroup(ctx, group, community)
 			},
 		})
 	}
@@ -211,16 +213,16 @@ func telegramItems(state store.State) []telegramItem {
 		items = append(items, telegramItem{
 			name: `the group "` + groupTitle + `"`,
 			delete: func(ctx context.Context, account provision.Account) error {
-				return account.DeleteGroup(ctx, group, communityID)
+				return account.DeleteGroup(ctx, group, community)
 			},
 		})
 	}
 
-	if communityID != 0 {
+	if community.ChannelID != 0 {
 		items = append(items, telegramItem{
 			name: `the Community "` + communityTitle + `"`,
 			delete: func(ctx context.Context, account provision.Account) error {
-				return account.DeleteCommunity(ctx, communityID)
+				return account.DeleteCommunity(ctx, community)
 			},
 		})
 	}

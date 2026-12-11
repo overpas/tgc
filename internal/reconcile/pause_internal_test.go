@@ -25,8 +25,8 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 		},
 		State: store.State{
 			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{},
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
@@ -71,8 +71,8 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{},
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
@@ -112,8 +112,8 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 		},
 		State: store.State{
 			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{},
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
@@ -143,8 +143,8 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{},
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,

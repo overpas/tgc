@@ -31,6 +31,11 @@ type Group struct {
 	AccessHash int64
 }
 
+type Community struct {
+	ChannelID  int64
+	AccessHash int64
+}
+
 type Peer struct {
 	kind     peerKind
 	group    Group
@@ -58,10 +63,10 @@ type UI struct {
 type Account interface {
 	SignIn(ctx context.Context, ui UI) (int64, error)
 	EnsureBot(ctx context.Context, userName string) (Bot, error)
-	FindCommunity(ctx context.Context, title string) (int64, bool, error)
+	FindCommunity(ctx context.Context, title string) (Community, bool, error)
 	CreateGroup(ctx context.Context, title, about string, forum bool) (Group, error)
 	AddBot(ctx context.Context, group Group, botUserName string, admin bool) error
-	CreateCommunity(ctx context.Context, title string, first Peer) (int64, error)
+	CreateCommunity(ctx context.Context, title string, first Peer) (Community, error)
 	Link(ctx context.Context, communityID int64, peer Peer) error
 	PostToTopic(ctx context.Context, group Group, threadID int64, text string) (int64, error)
 	SignOut(ctx context.Context) error
@@ -69,9 +74,9 @@ type Account interface {
 }
 
 type deleter interface {
-	DeleteBot(ctx context.Context, userName string, communityID int64) error
-	DeleteGroup(ctx context.Context, group Group, communityID int64) error
-	DeleteCommunity(ctx context.Context, communityID int64) error
+	DeleteBot(ctx context.Context, userName string, community Community) error
+	DeleteGroup(ctx context.Context, group Group, community Community) error
+	DeleteCommunity(ctx context.Context, community Community) error
 }
 
 type Options struct {
