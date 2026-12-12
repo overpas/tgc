@@ -32,7 +32,7 @@ func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, messa
 	case desk == nil:
 		l.sendNotice(topic, notRunningText)
 	case text == "":
-		l.sendNotice(topic, onlyTextText)
+		l.sendNotice(topic, onlyTextAndFilesText)
 	case strings.HasPrefix(text, "/"):
 		l.sendNotice(topic, deskCommandText)
 	default:

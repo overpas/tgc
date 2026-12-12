@@ -169,7 +169,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 		{name: "model", text: "/model", answer: nil, wantText: deskCommandText, wantOffers: 0},
 		{name: "effort", text: "/effort", answer: nil, wantText: deskCommandText, wantOffers: 0},
 		{name: "close", text: "/close", answer: nil, wantText: deskCommandText, wantOffers: 0},
-		{name: "no text", text: "", answer: nil, wantText: onlyTextText, wantOffers: 0},
+		{name: "no text", text: "", answer: nil, wantText: onlyTextAndFilesText, wantOffers: 0},
 		{
 			name: "no add-on", text: phoneText, answer: attached.RefusalError{Text: refusalText},
 			wantText:   refusalText,

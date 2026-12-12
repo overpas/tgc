@@ -60,6 +60,12 @@ type fakeTelegram struct {
 }
 
 func (f *fakeTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
+	if strings.Contains(req.URL.Path, "/file/bot") {
+		_, _ = io.WriteString(res, "file bytes")
+
+		return
+	}
+
 	data, _ := io.ReadAll(req.Body)
 
 	var params map[string]any
@@ -72,6 +78,22 @@ func (f *fakeTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	f.calls = append(f.calls, telegramCall{method: method, params: params})
 
 	var result any = true
+
+	if method == "getFile" {
+		fileID, _ := params["file_id"].(string)
+		if strings.HasPrefix(fileID, "broken") {
+			f.mutex.Unlock()
+
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(
+				res, `{"ok":false,"error_code":400,"description":"Bad Request: wrong file_id"}`,
+			)
+
+			return
+		}
+
+		result = map[string]any{"file_id": fileID, "file_path": "files/" + fileID}
+	}
 
 	switch method {
 	case methodSendMessage:

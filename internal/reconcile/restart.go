@@ -23,7 +23,7 @@ func (l *loop) handleEndedMessage(
 	switch {
 	case l.deletions.inProgress[ended.ID]:
 	case message.Text == "":
-		l.sendNotice(topic, onlyTextText)
+		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
 	case ended.Desk && ended.ConversationID == "":

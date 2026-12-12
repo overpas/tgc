@@ -26,7 +26,6 @@ const (
 	pausedCommandText   = "This session is paused. Write a message here to continue it."
 	commandNew          = "new"
 	commandList         = "list"
-	onlyTextText        = "Only text reaches the session."
 	noTextNote          = "The session sent no text."
 	newSessionTitle     = "New session"
 	topicNameLimit      = 40
@@ -82,6 +81,18 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 		return
 	}
 
+	l.admit(ctx, message)
+}
+
+func (l *loop) admit(ctx context.Context, message bot.Message) {
+	if l.absorbFiles(ctx, message) {
+		return
+	}
+
+	l.routeMessage(ctx, message)
+}
+
+func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
@@ -162,7 +173,7 @@ func (l *loop) handleTopicMessage(
 
 	switch {
 	case message.Text == "":
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
 		l.closeSession(live, sessionEndedReason)
 	case isCommand && command == commandStop:
@@ -226,7 +237,7 @@ func (l *loop) handlePausedMessage(
 ) {
 	switch {
 	case message.Text == "":
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
 		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, sessionEndedReason)
 	case isCommand:
@@ -478,7 +489,27 @@ func truncate(text string, limit int) string {
 }
 
 func nameFromPrompt(text string) string {
-	return truncate(strings.Join(strings.Fields(text), " "), topicNameLimit)
+	var kept []string
+
+	firstFile := ""
+
+	for line := range strings.SplitSeq(text, "\n") {
+		path, isFile := fileLinePath(line)
+
+		switch {
+		case !isFile:
+			kept = append(kept, line)
+		case firstFile == "":
+			firstFile = filepath.Base(path)
+		}
+	}
+
+	name := strings.Join(strings.Fields(strings.Join(kept, " ")), " ")
+	if name == "" {
+		name = firstFile
+	}
+
+	return truncate(name, topicNameLimit)
 }
 
 func cleanTopicName(text string) string {

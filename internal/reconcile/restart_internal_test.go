@@ -45,7 +45,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 		inProgress bool
 		answers    []string
 	}{
-		{"no text", "", false, false, []string{noticeOpen + onlyTextText + noticeClose}},
+		{"no text", "", false, false, []string{noticeOpen + onlyTextAndFilesText + noticeClose}},
 		{
 			"stop", "/" + commandStop, false, false,
 			[]string{noticeOpen + endedCommandText + noticeClose},
