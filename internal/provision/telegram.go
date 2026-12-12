@@ -19,6 +19,7 @@ import (
 	"github.com/gotd/td/tgerr"
 
 	"github.com/overpas/tgc/internal/secret"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -60,10 +61,21 @@ type directAPI interface {
 	) ([]tg.UpdateClass, error)
 }
 
+type uploadedFile struct {
+	input tg.InputFileClass
+}
+
+type photoAPI interface {
+	UploadFile(ctx context.Context, name string, data []byte) (uploadedFile, error)
+	UploadProfilePhoto(ctx context.Context, request *tg.PhotosUploadProfilePhotoRequest) error
+	EditPhoto(ctx context.Context, request *tg.ChannelsEditPhotoRequest) error
+}
+
 type rawAPI interface {
 	groupAPI
 	communityAPI
 	directAPI
+	photoAPI
 }
 
 type telegramAccount struct {
@@ -430,6 +442,76 @@ func (a *telegramAccount) AddBot(
 	}
 
 	return a.promote(ctx, channel, input)
+}
+
+func (a *telegramAccount) SetBotPicture(
+	ctx context.Context, userName string, picture store.Picture,
+) (bool, error) {
+	user, err := a.botUser(ctx, userName)
+	if err != nil {
+		return false, err
+	}
+
+	_, hasPhoto := user.Photo.(*tg.UserProfilePhoto)
+	if hasPhoto {
+		return false, nil
+	}
+
+	file, err := a.api.UploadFile(ctx, picture.Name, picture.Data)
+	if err != nil {
+		return false, fmt.Errorf("upload the picture of the bot: %w", err)
+	}
+
+	var request tg.PhotosUploadProfilePhotoRequest
+
+	request.SetBot(&tg.InputUser{UserID: user.ID, AccessHash: user.AccessHash})
+	request.SetFile(file.input)
+
+	err = a.retry(ctx, func() error {
+		return a.api.UploadProfilePhoto(ctx, &request)
+	})
+	if err != nil {
+		return false, fmt.Errorf("set the picture of the bot: %w", err)
+	}
+
+	return true, nil
+}
+
+func (a *telegramAccount) SetCommunityPicture(
+	ctx context.Context, communityID int64, picture store.Picture,
+) (bool, error) {
+	community, err := a.community(ctx, communityID)
+	if err != nil {
+		return false, err
+	}
+
+	_, hasPhoto := community.Photo.(*tg.ChatPhoto)
+	if hasPhoto {
+		return false, nil
+	}
+
+	file, err := a.api.UploadFile(ctx, picture.Name, picture.Data)
+	if err != nil {
+		return false, fmt.Errorf("upload the picture of the Community: %w", err)
+	}
+
+	var uploaded tg.InputChatUploadedPhoto
+
+	uploaded.SetFile(file.input)
+
+	var request tg.ChannelsEditPhotoRequest
+
+	request.Channel = &tg.InputChannel{ChannelID: community.ID, AccessHash: community.AccessHash}
+	request.Photo = &uploaded
+
+	err = a.retry(ctx, func() error {
+		return a.api.EditPhoto(ctx, &request)
+	})
+	if err != nil {
+		return false, fmt.Errorf("set the picture of the Community: %w", err)
+	}
+
+	return true, nil
 }
 
 func (a *telegramAccount) CreateCommunity(

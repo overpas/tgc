@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"os"
@@ -20,6 +21,9 @@ const (
 	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
 		"/reload-plugins at the desk or a new start of the session."
 )
+
+//go:embed picture.png
+var defaultPicture []byte
 
 const errTerminalSetup notice = "tgc runs in a terminal. Stop it with Ctrl+C first, " +
 	"then run tgc setup again."
@@ -180,12 +184,55 @@ func setupSteps(
 		return err
 	}
 
+	setPictures(ctx, term, dir, state, account)
+
 	err = dir.EnsureSettings()
 	if err != nil {
 		return fmt.Errorf("write the settings: %w", err)
 	}
 
 	return nil
+}
+
+func setPictures(
+	ctx context.Context,
+	term terminal,
+	dir store.Dir,
+	state store.State,
+	account provision.Account,
+) {
+	picture, found, err := dir.LoadPicture()
+	if err != nil {
+		reportPicture(term, "bot and the Community", err)
+
+		return
+	}
+
+	if !found {
+		picture = store.Picture{Name: "picture.png", Data: defaultPicture}
+	}
+
+	set, err := account.SetBotPicture(ctx, state.BotUserName, picture)
+
+	switch {
+	case err != nil:
+		reportPicture(term, "bot", err)
+	case set:
+		_, _ = fmt.Fprintln(term.stdout, "The bot has the picture now.")
+	}
+
+	set, err = account.SetCommunityPicture(ctx, state.CommunityChannelID, picture)
+
+	switch {
+	case err != nil:
+		reportPicture(term, "Community", err)
+	case set:
+		_, _ = fmt.Fprintln(term.stdout, "The Community has the picture now.")
+	}
+}
+
+func reportPicture(term terminal, target string, err error) {
+	_, _ = fmt.Fprintf(term.stderr, "tgc could not put the picture on the %s: %v.\n", target, err)
 }
 
 func ensureBot(

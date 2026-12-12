@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 )
 
@@ -176,4 +177,35 @@ func (c clientAPI) SendMessage(
 	}
 
 	return nil, nil
+}
+
+func (c clientAPI) UploadFile(
+	ctx context.Context, name string, data []byte,
+) (uploadedFile, error) {
+	file, err := uploader.NewUploader(c.client).FromBytes(ctx, name, data)
+	if err != nil {
+		return uploadedFile{input: nil}, fmt.Errorf("upload.saveFilePart: %w", err)
+	}
+
+	return uploadedFile{input: file}, nil
+}
+
+func (c clientAPI) UploadProfilePhoto(
+	ctx context.Context, request *tg.PhotosUploadProfilePhotoRequest,
+) error {
+	_, err := c.client.PhotosUploadProfilePhoto(ctx, request)
+	if err != nil {
+		return fmt.Errorf("photos.uploadProfilePhoto: %w", err)
+	}
+
+	return nil
+}
+
+func (c clientAPI) EditPhoto(ctx context.Context, request *tg.ChannelsEditPhotoRequest) error {
+	_, err := c.client.ChannelsEditPhoto(ctx, request)
+	if err != nil {
+		return fmt.Errorf("channels.editPhoto: %w", err)
+	}
+
+	return nil
 }

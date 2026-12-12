@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
+
+	"github.com/overpas/tgc/internal/store"
 )
 
 type floodingAPI struct {
@@ -914,5 +917,198 @@ func TestPostToTopicWaitsOnFloodWaitAndRepeats(t *testing.T) {
 
 	if err != nil || messageID != 321 || len(api.requests) != 2 || len(waits) != 1 {
 		t.Fatalf("PostToTopic() = %d, %v after %d calls and %v", messageID, err, len(api.requests), waits)
+	}
+}
+
+const pictureName = "picture.png"
+
+type uploadCall struct {
+	name string
+	data string
+}
+
+type picturingAPI struct {
+	rawAPI
+
+	botPhoto       tg.UserProfilePhotoClass
+	communityPhoto tg.ChatPhotoClass
+	uploads        []uploadCall
+	botRequests    []*tg.PhotosUploadProfilePhotoRequest
+	editRequests   []*tg.ChannelsEditPhotoRequest
+	botFloods      int
+}
+
+func (p *picturingAPI) ResolveUsername(
+	context.Context, *tg.ContactsResolveUsernameRequest,
+) ([]tg.UserClass, error) {
+	user := new(tg.User)
+	user.ID = 41
+	user.AccessHash = 42
+	user.Bot = true
+	user.Photo = p.botPhoto
+
+	return []tg.UserClass{user}, nil
+}
+
+func (p *picturingAPI) JoinedCommunities(context.Context) ([]tg.ChatClass, error) {
+	community := new(tg.Community)
+	community.ID = 88
+	community.AccessHash = 89
+	community.Photo = p.communityPhoto
+
+	return []tg.ChatClass{community}, nil
+}
+
+func (p *picturingAPI) UploadFile(
+	_ context.Context, name string, data []byte,
+) (uploadedFile, error) {
+	p.uploads = append(p.uploads, uploadCall{name: name, data: string(data)})
+
+	file := new(tg.InputFile)
+	file.ID = int64(len(p.uploads))
+	file.Parts = 1
+	file.Name = name
+
+	return uploadedFile{input: file}, nil
+}
+
+func (p *picturingAPI) UploadProfilePhoto(
+	_ context.Context, request *tg.PhotosUploadProfilePhotoRequest,
+) error {
+	p.botRequests = append(p.botRequests, request)
+
+	if p.botFloods > 0 {
+		p.botFloods--
+
+		return fmt.Errorf("photos.uploadProfilePhoto: %w", tgerr.New(420, "FLOOD_WAIT_2"))
+	}
+
+	return nil
+}
+
+func (p *picturingAPI) EditPhoto(_ context.Context, request *tg.ChannelsEditPhotoRequest) error {
+	p.editRequests = append(p.editRequests, request)
+
+	return nil
+}
+
+func TestPicturesGoToTheBotAndTheCommunity(t *testing.T) {
+	t.Parallel()
+
+	api := new(picturingAPI)
+	picture := store.Picture{Name: pictureName, Data: []byte("image")}
+
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+
+	botSet, botErr := account.SetBotPicture(t.Context(), "tgc_aaaaaa_bot", picture)
+	communitySet, communityErr := account.SetCommunityPicture(t.Context(), 88, picture)
+
+	wantUploads := []uploadCall{
+		{name: pictureName, data: "image"}, {name: pictureName, data: "image"},
+	}
+
+	if botErr != nil || communityErr != nil || !botSet || !communitySet ||
+		!slices.Equal(api.uploads, wantUploads) ||
+		len(api.botRequests) != 1 || len(api.editRequests) != 1 {
+		t.Fatalf(
+			"set = %v, %v with errors %v, %v, uploads %+v, %d bot and %d Community requests",
+			botSet, communitySet, botErr, communityErr, api.uploads,
+			len(api.botRequests), len(api.editRequests),
+		)
+	}
+
+	botRequest := api.botRequests[0]
+	bot, hasBot := botRequest.GetBot()
+	file, hasFile := botRequest.GetFile()
+
+	wantBot := &tg.InputUser{UserID: 41, AccessHash: 42}
+	wantBotFile := &tg.InputFile{ID: 1, Parts: 1, Name: pictureName, MD5Checksum: ""}
+
+	if !hasBot || !hasFile || !reflect.DeepEqual(bot, wantBot) ||
+		!reflect.DeepEqual(file, wantBotFile) {
+		t.Fatalf("bot request = %+v, want bot %+v and file %+v", botRequest, wantBot, wantBotFile)
+	}
+
+	editRequest := api.editRequests[0]
+	photo, isUploaded := editRequest.Photo.(*tg.InputChatUploadedPhoto)
+
+	wantChannel := &tg.InputChannel{ChannelID: 88, AccessHash: 89}
+	wantEditFile := &tg.InputFile{ID: 2, Parts: 1, Name: pictureName, MD5Checksum: ""}
+
+	var editFile tg.InputFileClass
+
+	if isUploaded {
+		editFile, _ = photo.GetFile()
+	}
+
+	if !isUploaded || !reflect.DeepEqual(editRequest.Channel, wantChannel) ||
+		!reflect.DeepEqual(editFile, wantEditFile) {
+		t.Fatalf(
+			"Community request = %+v, want channel %+v and file %+v",
+			editRequest, wantChannel, wantEditFile,
+		)
+	}
+}
+
+func TestPicturesAreKeptWhenTargetsHavePhotos(t *testing.T) {
+	t.Parallel()
+
+	api := new(picturingAPI)
+	api.botPhoto = new(tg.UserProfilePhoto)
+	api.communityPhoto = new(tg.ChatPhoto)
+
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(context.Context, time.Duration) error { return nil },
+	)
+	picture := store.Picture{Name: "picture.jpg", Data: []byte("image")}
+
+	botSet, botErr := account.SetBotPicture(t.Context(), "tgc_aaaaaa_bot", picture)
+	communitySet, communityErr := account.SetCommunityPicture(t.Context(), 88, picture)
+
+	if botErr != nil || communityErr != nil || botSet || communitySet ||
+		len(api.uploads) != 0 || len(api.botRequests) != 0 || len(api.editRequests) != 0 {
+		t.Fatalf(
+			"set = %v, %v with errors %v, %v and uploads %+v, want none",
+			botSet, communitySet, botErr, communityErr, api.uploads,
+		)
+	}
+}
+
+func TestBotPictureWaitsOnFloodWaitAndRepeatsWithoutUploadingAgain(t *testing.T) {
+	t.Parallel()
+
+	api := new(picturingAPI)
+	api.botFloods = 1
+
+	var waits []time.Duration
+
+	account := newTelegramAccount(
+		api,
+		func(context.Context, UI) (int64, error) { return 0, nil },
+		func(string) {},
+		func(_ context.Context, wait time.Duration) error {
+			waits = append(waits, wait)
+
+			return nil
+		},
+	)
+
+	set, err := account.SetBotPicture(
+		t.Context(), "tgc_aaaaaa_bot", store.Picture{Name: pictureName, Data: []byte("image")},
+	)
+
+	if err != nil || !set || len(api.botRequests) != 2 || len(api.uploads) != 1 || len(waits) != 1 {
+		t.Fatalf(
+			"SetBotPicture() = %v, %v after %d requests, %d uploads and %d waits, want one repeat",
+			set, err, len(api.botRequests), len(api.uploads), len(waits),
+		)
 	}
 }
