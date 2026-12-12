@@ -16,7 +16,7 @@ const (
 	uploadLimitName = "50 MB"
 	photoLimit      = 10 << 20
 	queueClosedText = "tgc stops, so the file was not sent."
-	sendDeadline    = 15 * time.Minute
+	sendDeadline    = 9 * time.Minute
 )
 
 func (l *loop) handleFileRequest(request attached.FileRequest) {
