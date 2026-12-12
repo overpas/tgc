@@ -75,8 +75,7 @@ session), **full two-way** control of sessions the bridge did not start, **Go si
 
 ## Architecture
 
-Diagram: https://claude.ai/artifact/EZHrfqGyZfrccy1PBR83BH (same page also carries the bot
-rationale, the list of pieces and the setup guide below).
+Diagram: [architecture overview](architecture.md).
 
 In words: three layers. **Telegram** (the Community, your account, the bot) ⇄ **tgc daemon**
 (Provisioner acting as you, Messenger acting as the bot, Reconciler + state, two session drivers)

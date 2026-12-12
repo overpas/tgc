@@ -1,0 +1,93 @@
+# tgc architecture overview
+
+This page shows the parts of tgc and how they connect. The reasons for the design are in the
+[architecture plan](architecture-plan.md). The [decision records](decisions) change the plan where
+the build needed it: where a record and the plan disagree, the record is the source. The
+[roadmap](roadmap.md) says which features are built.
+
+## The parts
+
+```mermaid
+flowchart TB
+    subgraph TG["Telegram"]
+        you["You, in the Telegram app"]
+        community["Community 'Claude Code'<br/>Main chat, one forum group per project,<br/>one topic per session"]
+        account["Your account, run by tgc"]
+        bot["tgc bot"]
+    end
+
+    subgraph D["tgc: one executable, in the background from login"]
+        prov["Provisioner<br/>acts as you"]
+        msg["Messenger<br/>acts as the bot, one send queue per group"]
+        loop["Reconciler and state<br/>project to group, session to topic"]
+        owned["Driver: sessions that tgc runs"]
+        attached["Driver: desk sessions"]
+    end
+
+    subgraph CC["Claude Code on the Mac"]
+        records["Live-session records"]
+        ownedS["Sessions that tgc runs<br/>claude processes in the background"]
+        desk["Desk sessions<br/>terminal and desktop app,<br/>with the tgc hooks and add-on"]
+    end
+
+    you <--> community
+    account -- "groups, desk prompts" --> community
+    bot <-- "topics, replies, buttons, files" --> community
+    prov --> account
+    msg <--> bot
+    loop --> prov
+    loop <--> msg
+    loop <--> owned
+    loop <--> attached
+    records -- "which sessions are live" --> attached
+    owned <-- "prompts, answers / output, requests" --> ownedS
+    desk -- "hooks: output, requests" --> attached
+    attached -- "add-on: prompts, files" --> desk
+```
+
+## Two Telegram identities
+
+- **Your account** makes few calls, so that it stays away from the abuse checks of Telegram, as
+  the plan says. At setup it creates the bot, the Community and their pictures.
+  It creates and links one group for each project when the project gets its first topic. It posts
+  each prompt that you type at the desk as your own message in the topic of the session
+  ([decision 0009](decisions/0009-desk-prompts-from-the-account.md)). It never reads the content
+  of messages, as the risks part of the plan requires.
+- **The bot** carries the rest: topics, replies, the progress message, buttons, commands and files
+  in both directions. The plan gives the reasons why tgc needs a bot.
+
+## Pieces that run
+
+| Piece | What it is | When it runs |
+|---|---|---|
+| tgc daemon | The program that does the work. | In the background, from login. |
+| `tgc setup` | The install step of the same executable. It signs in with a QR code and the two-step password, creates the bot and the Community, adds the hooks and the add-on to Claude Code and starts tgc at login. | Once, and after each new build. |
+| `tgc hook` | A short mode of the same executable that Claude Code calls for an event of a desk session. One form waits for the answer to a permission request. | For each hook event. |
+| tgc add-on | A Claude Code plugin, embedded in the executable. It types the prompts from Telegram into a desk session as your words, and gives each session a tool that sends a file to its topic. | Inside each Claude Code session. |
+| `tgc status`, `start`, `stop`, `signout`, `uninstall` | Terminal commands of the same executable. `signout` and `uninstall` also end the sign-in of the account. | When you run them. |
+
+## The flows
+
+- **A session that tgc runs.** `/new` in the Main chat or in the General topic of a project group
+  starts a Claude Code process in that folder. The bot creates the topic, and the account creates
+  the group first if the project has none. The driver has full control: prompts, stop, mode,
+  model, permissions and questions. `/close` ends the process and gives the command that continues
+  the session in the terminal.
+- **A desk session.** tgc reads the live-session records of Claude Code and gives each live
+  session with a conversation its topic. The hooks report prompts, tool use, replies and requests.
+  A permission request shows buttons in the topic, and the first answer wins, from the phone or
+  from the desk. A message in the topic goes to the add-on, which submits it in the session.
+- **An ended session.** Its topic closes, and tgc deletes it after the keep time. A message in the
+  closed topic starts the session again as a session that tgc runs
+  ([decision 0015](decisions/0015-ended-sessions-start-again-under-tgc.md)).
+- **Files.** A file that you send goes through the bot to the folder `.tgc-files` of the project,
+  and the session gets its path in the prompt. A file from Claude goes from the send tool of the
+  add-on through the bot to the topic
+  ([decision 0016](decisions/0016-files-through-the-bot-and-the-add-on.md)).
+
+## Secrets and the app id
+
+- The sign-in of the account and the bot token stay in the keychain of the Mac
+  ([decision 0002](decisions/0002-secrets-in-keychain.md)).
+- A build from the source needs your own app id and app hash from my.telegram.org, as the README
+  says. A release build that carries the app id of tgc is an open roadmap feature.
