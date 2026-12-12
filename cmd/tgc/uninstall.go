@@ -360,7 +360,7 @@ func removeReceivedFiles(dir store.Dir) error {
 
 	if err == nil && found {
 		for _, session := range state.Sessions {
-			failure = errors.Join(failure, received.RemoveSession(session, nil))
+			failure = errors.Join(failure, received.RemoveAll(session))
 		}
 	}
 

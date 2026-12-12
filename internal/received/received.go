@@ -151,8 +151,8 @@ func Discard(paths []string) {
 	}
 }
 
-func RemoveSession(found store.Session, saved []string) error {
-	directories := slices.Clone(saved)
+func RemoveSession(found store.Session, folders []string) error {
+	directories := slices.Clone(folders)
 
 	for _, folder := range []string{found.WorkFolder, found.Folder} {
 		directory := filepath.Join(folder, filesFolder, sessionFolder(found))
@@ -165,6 +165,23 @@ func RemoveSession(found store.Session, saved []string) error {
 
 	for _, directory := range directories {
 		failure = errors.Join(failure, removeDirectory(directory))
+	}
+
+	return failure
+}
+
+func RemoveAll(found store.Session) error {
+	var failure error
+
+	for _, folder := range []string{found.WorkFolder, found.Folder} {
+		if folder == "" {
+			continue
+		}
+
+		err := os.RemoveAll(filepath.Join(folder, filesFolder))
+		if err != nil {
+			failure = errors.Join(failure, fmt.Errorf("remove the folder of received files: %w", err))
+		}
 	}
 
 	return failure

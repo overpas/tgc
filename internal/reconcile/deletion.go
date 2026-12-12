@@ -91,12 +91,11 @@ func (l *loop) removeFiles(sessionID string) {
 		return
 	}
 
-	saved := slices.Concat(l.files.saved[found.ID], l.files.saved[found.ConversationID])
+	folders := l.files.folders[found.ID]
 
-	delete(l.files.saved, found.ID)
-	delete(l.files.saved, found.ConversationID)
+	delete(l.files.folders, found.ID)
 
-	err := received.RemoveSession(*found, saved)
+	err := received.RemoveSession(*found, folders)
 	if err != nil {
 		l.reportf("Cannot delete the received files of a session: %v", err)
 	}

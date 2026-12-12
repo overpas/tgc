@@ -37,12 +37,12 @@ type fileTopic struct {
 }
 
 type fileTracker struct {
-	topics map[topicKey]*fileTopic
-	saved  map[string][]string
+	topics  map[topicKey]*fileTopic
+	folders map[string][]string
 }
 
 func newFileTracker() fileTracker {
-	return fileTracker{topics: map[topicKey]*fileTopic{}, saved: map[string][]string{}}
+	return fileTracker{topics: map[topicKey]*fileTopic{}, folders: map[string][]string{}}
 }
 
 type fileItem struct {
@@ -291,8 +291,8 @@ func (l *loop) rememberSaved(sessionID string, paths []string) {
 	for _, path := range paths {
 		directory := filepath.Dir(path)
 
-		if !slices.Contains(l.files.saved[sessionID], directory) {
-			l.files.saved[sessionID] = append(l.files.saved[sessionID], directory)
+		if !slices.Contains(l.files.folders[sessionID], directory) {
+			l.files.folders[sessionID] = append(l.files.folders[sessionID], directory)
 		}
 	}
 }

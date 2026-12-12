@@ -78,10 +78,10 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 
 	l.desks.clearRetry(deskID)
 
-	if saved, has := l.files.saved[deskID]; has {
-		l.files.saved[conversationID] = slices.Concat(l.files.saved[conversationID], saved)
+	if folders, has := l.files.folders[deskID]; has {
+		l.files.folders[conversationID] = slices.Concat(l.files.folders[conversationID], folders)
 
-		delete(l.files.saved, deskID)
+		delete(l.files.folders, deskID)
 	}
 
 	found.ID = conversationID
