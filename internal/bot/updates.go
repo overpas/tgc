@@ -8,11 +8,33 @@ import (
 	"github.com/overpas/tgc/internal/wire"
 )
 
+type AttachmentKind int
+
+const (
+	AttachmentPhoto AttachmentKind = iota
+	AttachmentDocument
+	AttachmentVideo
+	AttachmentAudio
+	AttachmentAnimation
+	AttachmentVoice
+)
+
+type Attachment struct {
+	Kind   AttachmentKind
+	FileID string
+	Name   string
+	MIME   string
+	Size   int64
+}
+
 type Message struct {
-	ID       int64
-	ChatID   int64
-	ThreadID int64
-	Text     string
+	ID          int64
+	ChatID      int64
+	ThreadID    int64
+	Text        string
+	Caption     string
+	AlbumID     string
+	Attachments []Attachment
 }
 
 type Callback struct {
@@ -67,6 +89,10 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 				ChatID:   message.Path("chat", "id").Int(),
 				ThreadID: message.Key("message_thread_id").Int(),
 				Text:     message.Key("text").Text(),
+				Caption:  message.Key("caption").Text(),
+				AlbumID:  message.Key("media_group_id").Text(),
+
+				Attachments: attachmentsOf(message),
 			},
 			Callback: nil,
 		}, true
@@ -86,6 +112,59 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 			Data:     query.Key("data").Text(),
 		},
 	}, true
+}
+
+func attachmentsOf(message wire.Node) []Attachment {
+	var found []Attachment
+
+	photos := message.Key("photo").List()
+	if len(photos) > 0 {
+		found = append(found, photoAttachment(photos))
+	}
+
+	isAnimation := message.Key("animation").Exists()
+
+	for _, field := range attachmentFields() {
+		file := message.Key(field.key)
+		if file.Exists() && (field.kind != AttachmentDocument || !isAnimation) {
+			found = append(found, Attachment{
+				Kind: field.kind, FileID: file.Key("file_id").Text(), Name: file.Key("file_name").Text(),
+				MIME: file.Key("mime_type").Text(), Size: file.Key("file_size").Int(),
+			})
+		}
+	}
+
+	return found
+}
+
+type attachmentField struct {
+	key  string
+	kind AttachmentKind
+}
+
+func attachmentFields() []attachmentField {
+	return []attachmentField{
+		{key: "document", kind: AttachmentDocument},
+		{key: "video", kind: AttachmentVideo},
+		{key: "audio", kind: AttachmentAudio},
+		{key: "animation", kind: AttachmentAnimation},
+		{key: "voice", kind: AttachmentVoice},
+	}
+}
+
+func photoAttachment(sizes []wire.Node) Attachment {
+	largest := sizes[0]
+
+	for _, size := range sizes {
+		if size.Key("file_size").Int() >= largest.Key("file_size").Int() {
+			largest = size
+		}
+	}
+
+	return Attachment{
+		Kind: AttachmentPhoto, FileID: largest.Key("file_id").Text(), Name: "",
+		MIME: "image/jpeg", Size: largest.Key("file_size").Int(),
+	}
 }
 
 func Command(text string) (string, bool) {
