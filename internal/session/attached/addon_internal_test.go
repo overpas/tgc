@@ -153,3 +153,131 @@ func TestRemoveAddOnDeletesTheCacheFolderWithoutClaude(t *testing.T) {
 		t.Fatalf("found = %v, remove = %v, cache = %v", found, err, statErr)
 	}
 }
+
+type installedClaude struct {
+	*fakeClaude
+
+	version string
+	path    string
+}
+
+func (f *installedClaude) run(ctx context.Context, args ...string) ([]byte, error) {
+	if strings.Join(args, " ") != "plugin list --json" {
+		return f.fakeClaude.run(ctx, args...)
+	}
+
+	f.mutex.Lock()
+	f.calls = append(f.calls, strings.Join(args, " "))
+	f.mutex.Unlock()
+
+	data, err := json.Marshal([]map[string]string{{
+		"id": mod.PluginID(), "scope": "user", "version": f.version, "installPath": f.path,
+	}})
+	if err != nil {
+		return nil, fmt.Errorf("encode the list: %w", err)
+	}
+
+	return data, nil
+}
+
+func TestInstallAddOnRefreshesAnAddOnOfAnEarlierVersionAndKeepsOneCopy(t *testing.T) {
+	t.Parallel()
+
+	folder := filepath.Join(t.TempDir(), "addon")
+	files, filesErr := mod.Files("/tmp/p.sock")
+
+	var manifest pluginManifest
+
+	manifestErr := json.Unmarshal(files[manifestFile], &manifest)
+
+	fake := &installedClaude{
+		fakeClaude: &fakeClaude{
+			mutex: sync.Mutex{}, calls: nil, markets: map[string]string{mod.MarketplaceName: folder},
+			plugin: true,
+		},
+		version: "0.0.1", path: "",
+	}
+
+	err := InstallAddOn(t.Context(), fake.run, folder, "/tmp/p.sock")
+
+	want := []string{
+		"plugin marketplace update " + mod.MarketplaceName,
+		"plugin update " + mod.PluginID() + " --scope user",
+	}
+	got := fake.changes()
+
+	if filesErr != nil || manifestErr != nil || manifest.Version == "0.0.1" || err != nil ||
+		strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("errors = %v, %v, %v; changes = %q, want %q", filesErr, manifestErr, err, got, want)
+	}
+}
+
+func TestInstallAddOnRefreshesACachedCopyThatDiffersFromTheFilesOfTheVersion(t *testing.T) {
+	t.Parallel()
+
+	folder := filepath.Join(t.TempDir(), "addon")
+	files, filesErr := mod.Files("/tmp/p.sock")
+
+	var manifest pluginManifest
+
+	manifestErr := json.Unmarshal(files[manifestFile], &manifest)
+
+	cached := t.TempDir()
+	mkErr := os.MkdirAll(filepath.Join(cached, "hooks"), 0o700)
+	writeErr := os.WriteFile(filepath.Join(cached, "hooks", "register.ts"), []byte("old"), 0o600)
+
+	fake := &installedClaude{
+		fakeClaude: &fakeClaude{
+			mutex: sync.Mutex{}, calls: nil, markets: map[string]string{mod.MarketplaceName: folder},
+			plugin: true,
+		},
+		version: manifest.Version, path: cached,
+	}
+
+	err := InstallAddOn(t.Context(), fake.run, folder, "/tmp/p.sock")
+
+	want := []string{
+		"plugin marketplace update " + mod.MarketplaceName,
+		"plugin update " + mod.PluginID() + " --scope user",
+	}
+	got := fake.changes()
+
+	if filesErr != nil || manifestErr != nil || mkErr != nil || writeErr != nil || err != nil ||
+		strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("errors = %v, %v, %v; changes = %q, want %q", filesErr, manifestErr, err, got, want)
+	}
+}
+
+func TestInstallAddOnLeavesACurrentAddOnAlone(t *testing.T) {
+	t.Parallel()
+
+	folder := filepath.Join(t.TempDir(), "addon")
+	files, filesErr := mod.Files("/tmp/p.sock")
+
+	var manifest pluginManifest
+
+	manifestErr := json.Unmarshal(files[manifestFile], &manifest)
+
+	cached := t.TempDir()
+	mkErr := os.MkdirAll(filepath.Join(cached, "hooks"), 0o700)
+	writeErr := os.WriteFile(
+		filepath.Join(cached, "hooks", "register.ts"), files[registerFile], 0o600,
+	)
+
+	fake := &installedClaude{
+		fakeClaude: &fakeClaude{
+			mutex: sync.Mutex{}, calls: nil, markets: map[string]string{mod.MarketplaceName: folder},
+			plugin: true,
+		},
+		version: manifest.Version, path: cached,
+	}
+
+	err := InstallAddOn(t.Context(), fake.run, folder, "/tmp/p.sock")
+
+	if filesErr != nil || manifestErr != nil || mkErr != nil || writeErr != nil || err != nil ||
+		len(fake.changes()) != 0 {
+		t.Fatalf(
+			"errors = %v, %v, %v; changes = %q, want none", filesErr, manifestErr, err, fake.changes(),
+		)
+	}
+}

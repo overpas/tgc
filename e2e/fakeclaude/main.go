@@ -17,6 +17,7 @@ const (
 	leftoverWait = time.Minute
 	longLines    = 300
 	logMode      = 0o600
+	cacheMode    = 0o750
 	exitEarly    = 3
 	openTries    = 50
 	openWait     = 10 * time.Millisecond
@@ -762,6 +763,8 @@ type pluginState struct {
 	Marketplace     string `json:"marketplace"`
 	MarketplacePath string `json:"marketplacePath"`
 	Plugin          string `json:"plugin"`
+	PluginVersion   string `json:"pluginVersion"`
+	PluginPath      string `json:"pluginPath"`
 }
 
 func runPlugin(logFile *os.File, root *os.Root, stateName string) int {
@@ -789,22 +792,24 @@ func runPlugin(logFile *os.File, root *os.Root, stateName string) int {
 
 		return printJSON(listed)
 	case command == "list --json":
-		listed := []map[string]string{}
-		if state.Plugin != "" {
-			listed = append(listed, map[string]string{"id": state.Plugin, "scope": "user"})
-		}
-
-		return printJSON(listed)
+		return printJSON(listPlugins(state))
 	case len(args) >= 3 && args[0] == "marketplace" && args[1] == "add":
 		state.MarketplacePath = args[2]
 		state.Marketplace = "tgc-local"
 	case len(args) >= 3 && args[0] == "marketplace" && args[1] == "remove":
 		state.Marketplace = ""
 		state.MarketplacePath = ""
-	case len(args) >= 2 && args[0] == "install":
+	case len(args) >= 2 && (args[0] == "install" || args[0] == "update"):
 		state.Plugin = args[1]
+
+		cacheErr := cachePlugin(&state)
+		if cacheErr != nil {
+			return 1
+		}
 	case len(args) >= 2 && args[0] == "uninstall":
 		state.Plugin = ""
+		state.PluginVersion = ""
+		state.PluginPath = ""
 	}
 
 	data, err := json.Marshal(state)
@@ -817,6 +822,79 @@ func runPlugin(logFile *os.File, root *os.Root, stateName string) int {
 	}
 
 	return 0
+}
+
+func listPlugins(state pluginState) []map[string]string {
+	listed := []map[string]string{}
+	if state.Plugin != "" {
+		listed = append(listed, map[string]string{
+			"id": state.Plugin, "scope": "user", "version": state.PluginVersion,
+			"installPath": state.PluginPath,
+		})
+	}
+
+	return listed
+}
+
+func cachePlugin(state *pluginState) error {
+	source, err := os.OpenRoot(filepath.Join(state.MarketplacePath, "tgc"))
+	if err != nil {
+		return fmt.Errorf("open the plugin: %w", err)
+	}
+
+	defer func() { _ = source.Close() }()
+
+	manifest, err := source.ReadFile(".claude-plugin/plugin.json")
+	if err != nil {
+		return fmt.Errorf("read the manifest: %w", err)
+	}
+
+	var parsed struct {
+		Version string `json:"version"`
+	}
+
+	err = json.Unmarshal(manifest, &parsed)
+	if err != nil {
+		return fmt.Errorf("parse the manifest: %w", err)
+	}
+
+	register, err := source.ReadFile("hooks/register.ts")
+	if err != nil {
+		return fmt.Errorf("read the module: %w", err)
+	}
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("find the home: %w", err)
+	}
+
+	cache, err := os.OpenRoot(home)
+	if err != nil {
+		return fmt.Errorf("open the home: %w", err)
+	}
+
+	defer func() { _ = cache.Close() }()
+
+	versions := ".claude/plugins/cache/tgc-local/tgc"
+	target := versions + "/" + parsed.Version
+
+	err = cache.RemoveAll(versions)
+	if err == nil {
+		err = cache.MkdirAll(target+"/hooks", cacheMode)
+	}
+
+	if err == nil {
+		err = cache.WriteFile(target+"/hooks/register.ts", register, logMode)
+	}
+
+	if err != nil {
+		return fmt.Errorf("write the cache: %w", err)
+	}
+
+	state.PluginVersion = parsed.Version
+	state.PluginPath = filepath.Join(home, target)
+
+	return nil
 }
 
 func printJSON(value any) int {
