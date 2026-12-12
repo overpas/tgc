@@ -1,8 +1,14 @@
 # tgc
 
+[![CI](https://github.com/overpas/tgc/actions/workflows/ci.yml/badge.svg)](https://github.com/overpas/tgc/actions/workflows/ci.yml)
+
+> **Work in progress.** tgc is not released yet: there is no signed build, you build it from
+> the source, and the behavior can change between commits. Open work is in the
+> [issues](https://github.com/overpas/tgc/issues).
+
 tgc mirrors Claude Code on a Mac to Telegram. Each project with a live session is a group in one
 Community, and each session is a topic in that group. From the phone you read the sessions, send
-prompts, answer permission requests and start new sessions.
+prompts and files, answer permission requests, get files from Claude and start new sessions.
 
 ## Install
 
@@ -33,7 +39,7 @@ scan, adds what the new version needs and starts tgc again.
 |---|---|
 | Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. |
 | A project group, each topic | `/new` starts a session in this project. `/list` works too. |
-| A session topic | A message is a prompt. A permission request or a question shows buttons; the first answer wins, from the phone or from the desk. |
+| A session topic | A message is a prompt. A photo, a file or an album is a prompt with the path of each file. A permission request or a question shows buttons; the first answer wins, from the phone or from the desk. |
 | The closed topic of an ended session | A message starts that session again. |
 
 The sessions are of two kinds, and the commands in a topic depend on the kind.
@@ -44,11 +50,16 @@ The sessions are of two kinds, and the commands in a topic depend on the kind.
 - **A session at the desk** (the terminal or the desktop app): the topic takes text only. A message
   that you send while Claude works waits for the end of the turn. Commands work only at the desk.
 
-A line that starts with ⚙ and is in italic is from tgc itself, not from Claude. tgc also writes
+A line that starts with ⚙️ and is in italic is from tgc itself, not from Claude. tgc also writes
 such a line in the place of a prompt that the desktop app sends for you, such as "Create PR" or a
-CI event; the full text of that prompt is in the collapsed quote below the line.
+CI event, with the full text in a collapsed quote, and when a background task of the session
+ends.
 
-tgc closes the topic of an ended session and deletes it 14 days later.
+tgc saves the files that you send in the folder `.tgc-files` of the project, which git ignores.
+Claude can send a file back to the topic with the send tool of the tgc add-on: an image up to
+10 MB comes as a photo, each other file as a file.
+
+tgc closes the topic of an ended session and deletes it and its received files 14 days later.
 
 ## Commands in the terminal
 
@@ -85,7 +96,15 @@ picture in Telegram first, then run `tgc setup` again.
 - One owner: tgc answers only the account that ran the setup.
 - A session at the desk shows nothing for the time when tgc did not run.
 - A shell command that you run with `!` at the desk does not show in the topic.
-- No files or images, and no signed build. The [roadmap](docs/roadmap.md) lists what comes later.
+- A file from Telegram can be 20 MB at most, and a file from Claude 50 MB at most: the limits of
+  the Bot API.
+- Voice messages do not reach the session yet: they are an open roadmap feature.
+- No signed build. The [roadmap](docs/roadmap.md) lists what comes later.
 
 The specs of each feature are in [docs/features](docs/features), and the reasons for the design
-are in the [architecture plan](docs/architecture-plan.md) and [docs/decisions](docs/decisions).
+are in the [architecture plan](docs/architecture-plan.md), the
+[architecture overview](docs/architecture.md) and [docs/decisions](docs/decisions).
+
+## License
+
+[MIT](LICENSE)
