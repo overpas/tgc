@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"os"
@@ -20,6 +21,9 @@ const (
 	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
 		"/reload-plugins at the desk or a new start of the session."
 )
+
+//go:embed picture.png
+var defaultPicture []byte
 
 const errTerminalSetup notice = "tgc runs in a terminal. Stop it with Ctrl+C first, " +
 	"then run tgc setup again."
@@ -205,14 +209,7 @@ func setPictures(
 	}
 
 	if !found {
-		_, _ = fmt.Fprintf(
-			term.stdout,
-			"No picture for the bot and the Community. "+
-				"Put %s in %s, then run tgc setup again.\n",
-			dir.PictureHint(), dir.Path(),
-		)
-
-		return
+		picture = store.Picture{Name: "picture.png", Data: defaultPicture}
 	}
 
 	set, err := account.SetBotPicture(ctx, state.BotUserName, picture)

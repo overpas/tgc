@@ -147,16 +147,8 @@ func Open() (Dir, error) {
 	return Dir{path: filepath.Join(base, "tgc")}, nil
 }
 
-func (d Dir) Path() string {
-	return d.path
-}
-
 func pictureFiles() []string {
 	return []string{pictureJPEGFile, picturePNGFile}
-}
-
-func (d Dir) PictureHint() string {
-	return strings.Join(pictureFiles(), " or ")
 }
 
 func (d Dir) LoadPicture() (Picture, bool, error) {
