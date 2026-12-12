@@ -98,7 +98,7 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	first := "hello there, this is a rather long first message that goes on"
@@ -112,7 +112,7 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return call.Text() == "Only text reaches the session."
+		return call.Text() == noticeOpen+"Only text reaches the session."+noticeClose
 	})
 
 	bot.Say(group, 501, ownerID, "slow one")
@@ -123,7 +123,7 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "fail turn")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return call.Text() == "Error: Boom"
+		return call.Text() == noticeOpen+"Error: Boom"+noticeClose
 	})
 
 	for _, call := range bot.Calls("sendMessage") {

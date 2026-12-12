@@ -77,8 +77,8 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{}, Sessions: nil,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -93,6 +93,7 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 					Folder: deskFolder, WorkFolder: step.workFolder, Name: "", ProcessID: 0, Text: "",
 					Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 					RequestID: "", InputKey: "",
+					Notice: attached.Notice{Line: "", Detail: ""},
 				})
 			}
 
@@ -119,8 +120,8 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: []store.Session{{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
@@ -137,6 +138,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 		WorkFolder: workFolder, Name: "", ProcessID: 0, Text: "",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 		RequestID: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	if got := current.record(deskKey).WorkFolder; got != workFolder {
@@ -171,8 +173,8 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
 				endedProject: {
 					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 					Linked: true,
@@ -238,7 +240,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	})
 
 	note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.HasPrefix(call.text(), sessionEndedReason)
+		return strings.HasPrefix(call.text(), noticeOpen+sessionEndedReason)
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -251,7 +253,8 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	want := []string{workFolder, workFolder, workFolder}
 
 	command := owned.ResumeCommand(workFolder, conversationID)
-	if !reflect.DeepEqual(folders, want) || !strings.Contains(note.text(), command) {
+	if !reflect.DeepEqual(folders, want) ||
+		!strings.Contains(note.text(), strings.ReplaceAll(command, "&", "&amp;")) {
 		t.Fatalf("folders = %q, note = %q, want %q and %q", folders, note.text(), want, command)
 	}
 }
@@ -296,8 +299,8 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
 						endedProject: {
 							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 							Linked: true,
@@ -348,7 +351,8 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 			if test.answers {
 				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 					return call.thread() == deskThread &&
-						call.text() == anotherTopicText+" "+topicLink(deskChat, otherThread)+staysEndedText
+						call.text() == noticeOpen+anotherTopicText+" "+
+							topicLink(deskChat, otherThread)+staysEndedText+noticeClose
 				})
 			}
 

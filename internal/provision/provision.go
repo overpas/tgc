@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/overpas/tgc/internal/store"
 )
 
 type peerKind int
@@ -23,9 +25,15 @@ var (
 	errNoBotToken    = errors.New("BotFather gave no token")
 	errNotFound      = errors.New("not found in the account")
 	errBotKept       = errors.New("BotFather did not delete the bot")
+	errCommunityKept = errors.New("telegram still has the Community after its deletion")
 )
 
 type Group struct {
+	ChannelID  int64
+	AccessHash int64
+}
+
+type Community struct {
 	ChannelID  int64
 	AccessHash int64
 }
@@ -57,20 +65,30 @@ type UI struct {
 type Account interface {
 	SignIn(ctx context.Context, ui UI) (int64, error)
 	EnsureBot(ctx context.Context, userName string) (Bot, error)
-	FindCommunity(ctx context.Context, title string) (int64, bool, error)
 	CreateGroup(ctx context.Context, title, about string, forum bool) (Group, error)
 	AddBot(ctx context.Context, group Group, botUserName string, admin bool) error
-	CreateCommunity(ctx context.Context, title string, first Peer) (int64, error)
-	Link(ctx context.Context, communityID int64, peer Peer) error
 	PostToTopic(ctx context.Context, group Group, threadID int64, text string) (int64, error)
 	SignOut(ctx context.Context) error
+	communityRole
+	picturer
 	deleter
 }
 
+type communityRole interface {
+	FindCommunity(ctx context.Context, title string) (Community, bool, error)
+	CreateCommunity(ctx context.Context, title string, first Peer) (Community, error)
+	Link(ctx context.Context, communityID int64, peer Peer) error
+}
+
+type picturer interface {
+	SetBotPicture(ctx context.Context, userName string, picture store.Picture) (bool, error)
+	SetCommunityPicture(ctx context.Context, communityID int64, picture store.Picture) (bool, error)
+}
+
 type deleter interface {
-	DeleteBot(ctx context.Context, userName string, communityID int64) error
-	DeleteGroup(ctx context.Context, group Group, communityID int64) error
-	DeleteCommunity(ctx context.Context, communityID int64) error
+	DeleteBot(ctx context.Context, userName string, community Community) error
+	DeleteGroup(ctx context.Context, group Group, community Community) error
+	DeleteCommunity(ctx context.Context, community Community) error
 }
 
 type Options struct {

@@ -4,6 +4,7 @@ package e2e_test
 
 type docBot struct {
 	UserName string `json:"userName"`
+	Picture  string `json:"picture"`
 }
 
 type docGroup struct {
@@ -24,9 +25,10 @@ type docChat struct {
 }
 
 type docCommunity struct {
-	ID    int64     `json:"id"`
-	Title string    `json:"title"`
-	Chats []docChat `json:"chats"`
+	ID      int64     `json:"id"`
+	Title   string    `json:"title"`
+	Chats   []docChat `json:"chats"`
+	Picture string    `json:"picture"`
 }
 
 type docPost struct {

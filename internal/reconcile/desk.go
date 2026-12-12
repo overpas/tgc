@@ -20,6 +20,7 @@ const (
 	writeToContinueText = " Write here to continue it from Telegram."
 	deskFollowedText    = "Followed from now. The earlier work is at the desk."
 	deskPromptLabel     = "You at the desk"
+	unnamedDeskTitle    = "Session"
 	deskPostWait        = 2 * time.Second
 	unconfirmedWait     = time.Minute
 	endedGrace          = 15 * time.Second
@@ -207,7 +208,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	switch event.Kind {
 	case attached.EventNone, attached.EventListed:
 	case attached.EventPrompt:
-		l.deskPrompt(ctx, desk, event.Text)
+		l.deskPrompt(ctx, desk, event.Text, event.Notice)
 	case attached.EventStep:
 		l.deskStep(desk, event.Step)
 	case attached.EventNote:
@@ -282,18 +283,24 @@ func applyConversation(found *store.Session, event attached.Event) bool {
 	return changed
 }
 
-func deskTitle(event attached.Event) string {
-	name := cleanTopicName(event.Name)
-	if name != "" {
-		return name
+func deskTitle(event attached.Event) (string, bool) {
+	if name := cleanTopicName(event.Name); name != "" {
+		return name, false
 	}
 
-	name = cleanTopicName(event.PlaceholderName)
-	if name != "" {
-		return name
+	if name := strings.TrimSpace(nameFromPrompt(event.Text)); name != "" {
+		return name, false
 	}
 
-	return strings.TrimSpace(nameFromPrompt(event.Text))
+	if name := cleanTopicName(event.PlaceholderName); name != "" {
+		return name, true
+	}
+
+	if name := folderTitle(event.Folder); name != "" {
+		return name, true
+	}
+
+	return unnamedDeskTitle, true
 }
 
 func (l *loop) deskRecord(event attached.Event) *store.Session {
@@ -372,7 +379,9 @@ func (l *loop) createDeskTopic(
 
 	l.desks.starts[event.Key] = later
 
-	err = l.sends.CreateTopic(chatID, deskTitle(event), func(threadID int64, err error) {
+	title, _ := deskTitle(event)
+
+	err = l.sends.CreateTopic(chatID, title, func(threadID int64, err error) {
 		l.post(func() { l.topicMade(ctx, event, chatID, threadID, err, retried) })
 	})
 	if err != nil {
@@ -411,7 +420,7 @@ func (l *loop) topicMade(
 	desk := l.registerDesk(event, chatID, threadID)
 
 	if event.Kind != attached.EventPrompt && !slices.ContainsFunc(later, isPrompt) {
-		l.send(desk.topic, deskFollowedText)
+		l.sendNotice(desk.topic, deskFollowedText)
 	}
 
 	l.applyDeskEvent(ctx, desk, event)
@@ -445,9 +454,11 @@ func (l *loop) finishStart(ctx context.Context, events []attached.Event) {
 }
 
 func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskSession {
+	title, fallback := deskTitle(event)
+
 	l.state.Sessions = append(l.state.Sessions, store.Session{
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
-		TopicName: deskTitle(event), Status: store.StatusOpen, StartedAt: time.Now(),
+		TopicName: title, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
 		Desk: true, ConversationID: "", WorkFolder: "",
 	})
@@ -455,7 +466,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 	l.desks.relist(event.Key)
 
 	desk := l.followAtDesk(l.record(event.Key), event)
-	desk.placeholder = event.Kind == attached.EventListed && event.Name == ""
+	desk.placeholder = fallback
 
 	return desk
 }
@@ -496,14 +507,26 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 	l.setTopicName(desk.key, desk.topic, name)
 }
 
-func (l *loop) deskPrompt(ctx context.Context, desk *deskSession, text string) {
+func (l *loop) deskPrompt(
+	ctx context.Context, desk *deskSession, text string, notice attached.Notice,
+) {
+	if notice.Line != "" && desk.turn != nil {
+		l.sendPromptNotice(desk.topic, notice)
+		desk.changed = time.Now()
+
+		return
+	}
+
 	l.closeDeskRequests(desk, answeredAtDeskText)
 
-	posted := !desk.takeHanded(text)
+	posted := notice.Line == "" && text != "" && !desk.takeHanded(text)
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
-	if posted {
+	switch {
+	case notice.Line != "":
+		l.sendPromptNotice(desk.topic, notice)
+	case posted:
 		l.postPrompt(ctx, desk, text)
 	}
 
@@ -521,6 +544,13 @@ func (d *deskSession) working() bool {
 func (d *deskSession) openTurn() {
 	d.turns++
 	d.turn = newTurn(d.turns, nil)
+}
+
+func (l *loop) sendPromptNotice(target topicKey, notice attached.Notice) {
+	err := l.sends.SendFolded(target.chatID, target.threadID, notice.Line, notice.Detail)
+	if err != nil {
+		l.reportf("Cannot send a message: %v", err)
+	}
 }
 
 func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
@@ -546,7 +576,7 @@ func (l *loop) postPrompt(ctx context.Context, desk *deskSession, text string) {
 				topic: desk.topic, text: strings.TrimSpace(part),
 				until: time.Now().Add(unconfirmedWait),
 			})
-			l.send(desk.topic, deskPromptLabel+":\n"+strings.Join(parts[index:], "\n"))
+			l.sendNotice(desk.topic, deskPromptLabel+":\n"+strings.Join(parts[index:], "\n"))
 
 			return
 		}
@@ -645,7 +675,7 @@ func (l *loop) endDesk(desk *deskSession) {
 
 	found := l.record(desk.key)
 	if found != nil {
-		l.send(
+		l.sendNotice(
 			desk.topic,
 			deskEndNoticeText+deletionSentence(*found, l.options.Settings)+writeToContinueText,
 		)

@@ -184,7 +184,9 @@ func (a *telegramAccount) existingBot(
 	return Bot{UserName: userName, Token: token}, nil
 }
 
-func (a *telegramAccount) DeleteBot(ctx context.Context, userName string, communityID int64) error {
+func (a *telegramAccount) DeleteBot(
+	ctx context.Context, userName string, community Community,
+) error {
 	_, err := a.botUser(ctx, userName)
 	if tgerr.Is(err, "USERNAME_NOT_OCCUPIED", "USERNAME_INVALID") {
 		return nil
@@ -194,7 +196,10 @@ func (a *telegramAccount) DeleteBot(ctx context.Context, userName string, commun
 		return err
 	}
 
-	a.unlink(ctx, communityID, BotPeer(userName))
+	err = a.unlink(ctx, community, BotPeer(userName))
+	if err != nil {
+		return err
+	}
 
 	father, err := a.father(ctx)
 	if err != nil {

@@ -83,26 +83,26 @@ func TestNewInProjectGroupStartsSessionInItsProject(t *testing.T) {
 
 	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/501")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
 
 	bot.Say(group, 0, ownerID, "/new")
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/502")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/502"+noticeClose)
 	})
 
 	bot.Say(group, 501, ownerID, "/new")
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: ") &&
-			strings.HasSuffix(call.Text(), "/503")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ") &&
+			strings.HasSuffix(call.Text(), "/503"+noticeClose)
 	})
 
 	fromTopic := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == 501 && strings.HasSuffix(call.Text(), "/503")
+		return call.Thread() == 501 && strings.HasSuffix(call.Text(), "/503"+noticeClose)
 	})
 
 	removeErr := os.RemoveAll(project)

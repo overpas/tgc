@@ -26,7 +26,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 		{
 			name: "session of tgc", desk: false,
 			want: "Session ended. This topic will be deleted on " + day + ". " +
-				"To continue at the desk: cd '/work/app' && claude --resume local_x. " +
+				"To continue at the desk: cd '/work/app' &amp;&amp; claude --resume local_x. " +
 				"Or write here to continue it from Telegram.",
 		},
 		{
@@ -52,8 +52,8 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{},
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
 						ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: "Fix build", Status: store.StatusOpen, StartedAt: time.Time{},
@@ -86,13 +86,14 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 					Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 					Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+					Notice: attached.Notice{Line: "", Detail: ""},
 				})
 			} else {
 				current.endRecorded(deskChat, deskThread, deskKey, "Session ended.")
 			}
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.thread() == deskThread && call.text() == test.want
+				return call.thread() == deskThread && call.text() == noticeOpen+test.want+noticeClose
 			})
 		})
 	}

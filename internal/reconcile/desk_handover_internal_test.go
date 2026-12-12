@@ -41,8 +41,8 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: []store.Session{{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
@@ -76,7 +76,8 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: conversation, Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: "",
-			Step: attached.Step{Tool: toolBash, Detail: testDetail},
+			Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+			Notice: attached.Notice{Line: "", Detail: ""},
 		})
 
 		got = append(got, current.record(deskKey).ConversationID)
@@ -108,8 +109,8 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
 				deskFolder: {
 					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 					Linked: true,
@@ -189,11 +190,12 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: fromDeskText,
-		Step: attached.Step{Tool: "", Detail: ""},
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == continuesAtDeskText
+		return call.thread() == deskThread && call.text() == noticeOpen+continuesAtDeskText+noticeClose
 	})
 	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "<b>Stopped")
@@ -210,6 +212,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -304,8 +307,8 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
 						deskFolder: {
 							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 							Linked: true,
@@ -355,7 +358,8 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: 4242, Text: "",
-				Step: attached.Step{Tool: toolBash, Detail: testDetail},
+				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+				Notice: attached.Notice{Line: "", Detail: ""},
 			})
 
 			closed := fake.waitFor(t, methodEdit, func(call telegramCall) bool {
@@ -366,7 +370,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 			rows, _ := markup["inline_keyboard"].([]any)
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.thread() == deskThread && call.text() == continuesAtDeskText
+				return call.thread() == deskThread && call.text() == noticeOpen+continuesAtDeskText+noticeClose
 			})
 
 			got := []any{len(rows), len(current.pending), len(current.questions), len(current.plans)}
@@ -418,8 +422,8 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
 						deskFolder: {
 							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 							Linked: true,
@@ -463,7 +467,8 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: key, SessionID: sessionID, Folder: deskFolder, Name: ownName,
 				ProcessID: 4242, Text: fromDeskText,
-				Step: attached.Step{Tool: toolBash, Detail: testDetail},
+				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+				Notice: attached.Notice{Line: "", Detail: ""},
 			}
 
 			if test.listed {
@@ -473,7 +478,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 			}
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.thread() == deskThread && call.text() == continuesAtDeskText
+				return call.thread() == deskThread && call.text() == noticeOpen+continuesAtDeskText+noticeClose
 			})
 
 			found := current.record(key)
@@ -510,8 +515,8 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
 				deskFolder: {
 					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 					Linked: true,
@@ -558,10 +563,12 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: sessionID, SessionID: sessionID, Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && call.text() == continuesAtDeskText+droppedText(1)
+		return call.thread() == deskThread && call.text() ==
+			noticeOpen+continuesAtDeskText+droppedText(1)+noticeClose
 	})
 }
 
@@ -586,8 +593,8 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
 				deskFolder: {
 					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 					Linked: true,
@@ -631,11 +638,12 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
-	current.send(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
+	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.text() == sentinelText
+		return call.text() == noticeOpen+sentinelText+noticeClose
 	})
 
 	keptEdits := len(fake.all(editTopicMethod))
@@ -645,7 +653,8 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: "Renamed at the desk", ProcessID: 4242, Text: "",
-		Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	renamed := fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
@@ -674,8 +683,8 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: []store.Session{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{
 				{
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
@@ -725,7 +734,8 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: 4242, Text: "",
-		Step: attached.Step{Tool: toolBash, Detail: testDetail},
+		Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	if current.live[topic] != nil || session.stopped() != 1 {
@@ -785,8 +795,8 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-					Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-					Projects: map[string]store.Project{
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
 						deskFolder: {
 							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
 							Linked: true,
@@ -837,7 +847,8 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				Busy: false, PlaceholderName: "", RequestID: "request-1", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: test.process, Text: fromDeskText,
-				Step: attached.Step{Tool: toolBash, Detail: testDetail},
+				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
+				Notice: attached.Notice{Line: "", Detail: ""},
 			}
 
 			if test.listed {
@@ -854,9 +865,9 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				return
 			}
 
-			current.send(topic, markerText)
+			current.sendNotice(topic, markerText)
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.text() == markerText
+				return call.text() == noticeOpen+markerText+noticeClose
 			})
 
 			found := current.record(sessionID)
@@ -905,8 +916,8 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{}, Sessions: []store.Session{
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{
 				{
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
@@ -956,7 +967,8 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: stoppedID, Text: "",
-		Step: attached.Step{Tool: "", Detail: ""},
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	followed := current.record(hostKey)
@@ -968,14 +980,14 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 		t.Fatal("the followed desk session was ended by the late end event of the process of tgc")
 	}
 
-	current.send(topicKey{chatID: deskChat, threadID: deskThread + 1}, markerText)
+	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread + 1}, markerText)
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.text() == markerText
+		return call.text() == noticeOpen+markerText+noticeClose
 	})
 
 	for _, call := range fake.all(methodSendMessage) {
 		thread, _ := call.params["message_thread_id"].(float64)
-		if thread == float64(deskThread+1) && call.text() != markerText {
+		if thread == float64(deskThread+1) && call.text() != noticeOpen+markerText+noticeClose {
 			t.Fatalf("the topic of the followed desk session got a message: %v", call.text())
 		}
 	}

@@ -32,8 +32,8 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	}
 	state := store.State{
 		Version: 0, OwnerID: 0, BotUserName: botUserName, CommunityChannelID: 7,
-		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-		Projects: map[string]store.Project{}, Sessions: nil,
+		CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+		MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 	}
 	options := Options{
 		Bot: nil, Account: account, SaveState: save, State: state,
@@ -65,6 +65,35 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	}
 }
 
+func TestGroupForTheRootFolderMakesAGroupWithATitle(t *testing.T) {
+	t.Parallel()
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: nil, Account: account, SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: 0, BotUserName: botUserName, CommunityChannelID: 7,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil,
+		DeskHandOver: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+	})
+
+	_, err := current.groupFor(t.Context(), "/")
+
+	if err != nil || account.created != 1 || account.lastTitle == "" {
+		t.Fatalf("groupFor() = %v with %d groups titled %q, want one group with a title",
+			err, account.created, account.lastTitle)
+	}
+}
+
 func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 	t.Parallel()
 
@@ -87,8 +116,8 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{},
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "New session",
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
@@ -161,8 +190,8 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
-			Projects: map[string]store.Project{},
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,

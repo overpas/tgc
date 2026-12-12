@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 )
 
@@ -91,6 +92,17 @@ func (c clientAPI) JoinedCommunities(ctx context.Context) ([]tg.ChatClass, error
 	return nil, nil
 }
 
+func (c clientAPI) FullChannel(
+	ctx context.Context, channel tg.InputChannelClass,
+) (*tg.MessagesChatFull, error) {
+	full, err := c.client.ChannelsGetFullChannel(ctx, channel)
+	if err != nil {
+		return nil, fmt.Errorf("channels.getFullChannel: %w", err)
+	}
+
+	return full, nil
+}
+
 func (c clientAPI) TogglePeerLink(
 	ctx context.Context, request *tg.CommunitiesTogglePeerLinkRequest,
 ) error {
@@ -165,4 +177,35 @@ func (c clientAPI) SendMessage(
 	}
 
 	return nil, nil
+}
+
+func (c clientAPI) UploadFile(
+	ctx context.Context, name string, data []byte,
+) (uploadedFile, error) {
+	file, err := uploader.NewUploader(c.client).FromBytes(ctx, name, data)
+	if err != nil {
+		return uploadedFile{input: nil}, fmt.Errorf("upload.saveFilePart: %w", err)
+	}
+
+	return uploadedFile{input: file}, nil
+}
+
+func (c clientAPI) UploadProfilePhoto(
+	ctx context.Context, request *tg.PhotosUploadProfilePhotoRequest,
+) error {
+	_, err := c.client.PhotosUploadProfilePhoto(ctx, request)
+	if err != nil {
+		return fmt.Errorf("photos.uploadProfilePhoto: %w", err)
+	}
+
+	return nil
+}
+
+func (c clientAPI) EditPhoto(ctx context.Context, request *tg.ChannelsEditPhotoRequest) error {
+	_, err := c.client.ChannelsEditPhoto(ctx, request)
+	if err != nil {
+		return fmt.Errorf("channels.editPhoto: %w", err)
+	}
+
+	return nil
 }

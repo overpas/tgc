@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -33,12 +34,20 @@ const (
 	minKeepDays      = 1
 	maxKeepDays      = 365
 	defaultKeep      = 14
+	maxPictureMiB    = 10
+	bytesInMiB       = 1 << 20
+	maxPictureBytes  = maxPictureMiB * bytesInMiB
+	pictureJPEGFile  = "picture.jpg"
+	picturePNGFile   = "picture.png"
 )
 
 var (
 	errUnknownVersion = errors.New("unknown state version")
 	ErrLocked         = errors.New("tgc already runs")
 	errSetting        = errors.New("invalid setting")
+	errNotPicture     = errors.New("the picture file is not a JPEG or a PNG image")
+	errPictureSize    = errors.New("the picture file is too large")
+	errPictureLink    = errors.New("the picture file is a link")
 )
 
 type SettingError struct {
@@ -86,14 +95,15 @@ type Session struct {
 }
 
 type State struct {
-	Version            int                `json:"version"`
-	OwnerID            int64              `json:"ownerId"`
-	BotUserName        string             `json:"botUserName"`
-	CommunityChannelID int64              `json:"communityChannelId"`
-	Group              Group              `json:"group"`
-	MainLinked         bool               `json:"mainLinked"`
-	Projects           map[string]Project `json:"projects"`
-	Sessions           []Session          `json:"sessions"`
+	Version             int                `json:"version"`
+	OwnerID             int64              `json:"ownerId"`
+	BotUserName         string             `json:"botUserName"`
+	CommunityChannelID  int64              `json:"communityChannelId"`
+	CommunityAccessHash int64              `json:"communityAccessHash,omitempty"`
+	Group               Group              `json:"group"`
+	MainLinked          bool               `json:"mainLinked"`
+	Projects            map[string]Project `json:"projects"`
+	Sessions            []Session          `json:"sessions"`
 }
 
 type Settings struct {
@@ -115,6 +125,11 @@ type Run struct {
 	Problem   string    `json:"problem"`
 }
 
+type Picture struct {
+	Name string
+	Data []byte
+}
+
 type Dir struct {
 	path string
 }
@@ -130,6 +145,60 @@ func Open() (Dir, error) {
 	}
 
 	return Dir{path: filepath.Join(base, "tgc")}, nil
+}
+
+func pictureFiles() []string {
+	return []string{pictureJPEGFile, picturePNGFile}
+}
+
+func (d Dir) LoadPicture() (Picture, bool, error) {
+	root, err := os.OpenRoot(d.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return Picture{Name: "", Data: nil}, false, nil
+	}
+
+	if err != nil {
+		return Picture{Name: "", Data: nil}, false, fmt.Errorf("open the folder of tgc: %w", err)
+	}
+
+	defer func() { _ = root.Close() }()
+
+	for _, name := range pictureFiles() {
+		info, err := root.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+
+		if err != nil {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("read %s: %w", name, err)
+		}
+
+		if info.Mode()&os.ModeSymlink != 0 {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf(
+				"%s: %w (copy the file into the tgc folder, do not link it)", name, errPictureLink,
+			)
+		}
+
+		if info.Size() > maxPictureBytes {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf(
+				"%s: %w (the limit is %d MiB)", name, errPictureSize, maxPictureMiB,
+			)
+		}
+
+		data, err := root.ReadFile(name)
+		if err != nil {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("read %s: %w", name, err)
+		}
+
+		kind := http.DetectContentType(data)
+		if kind != "image/jpeg" && kind != "image/png" {
+			return Picture{Name: "", Data: nil}, false, fmt.Errorf("%s: %w", name, errNotPicture)
+		}
+
+		return Picture{Name: name, Data: data}, true, nil
+	}
+
+	return Picture{Name: "", Data: nil}, false, nil
 }
 
 func (d Dir) SocketPath() string {

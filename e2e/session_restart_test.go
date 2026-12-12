@@ -95,7 +95,7 @@ func TestRestartStartsTheSessionAgainFromAMessageInItsClosedTopic(t *testing.T) 
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(group, 501, ownerID, "hello")
@@ -121,7 +121,8 @@ func TestRestartStartsTheSessionAgainFromAMessageInItsClosedTopic(t *testing.T) 
 	sessionID := regexp.MustCompile(`--resume ([0-9a-f-]{36})`).FindStringSubmatch(note.Text())
 	logData, logErr := root.ReadFile("claude.log")
 
-	if logErr != nil || len(sessionID) != 2 || !strings.HasSuffix(note.Text(), textEndTail) ||
+	if logErr != nil || len(sessionID) != 2 ||
+		!strings.HasSuffix(note.Text(), textEndTail+noticeClose) ||
 		!strings.Contains(string(logData), `"--resume","`+sessionID[1]+`"`) {
 		t.Fatalf("note = %q, log = %v, want the end note with the offer and a resume of the session:\n%s",
 			note.Text(), logErr, logData)
@@ -208,7 +209,7 @@ func TestRestartIsRefusedForAClosedTopicOfASessionOpenAtTheDesk(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(group, 501, ownerID, "hello")
@@ -242,7 +243,7 @@ func TestRestartIsRefusedForAClosedTopicOfASessionOpenAtTheDesk(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "back again")
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == textOpenAtDesk && call.Thread() == 501
+		return call.Text() == noticeOpen+textOpenAtDesk+noticeClose && call.Thread() == 501
 	})
 
 	logData, logErr := root.ReadFile("claude.log")
@@ -364,7 +365,8 @@ func TestRestartStartsAnEndedDeskSessionUnderTgc(t *testing.T) {
 
 	note := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Thread() == deskThreadID &&
-			strings.HasPrefix(call.Text(), "The session ended at the desk. This topic will be deleted on ")
+			strings.HasPrefix(call.Text(),
+				noticeOpen+"The session ended at the desk. This topic will be deleted on ")
 	})
 	bot.WaitCall(t, "closeForumTopic", func(call fakeCall) bool {
 		return call.Thread() == deskThreadID
@@ -381,7 +383,7 @@ func TestRestartStartsAnEndedDeskSessionUnderTgc(t *testing.T) {
 		return call.Thread() == deskThreadID
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == textRunsInTgc && call.Thread() == deskThreadID
+		return call.Text() == noticeOpen+textRunsInTgc+noticeClose && call.Thread() == deskThreadID
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Text() == "You said: continue here" && call.Thread() == deskThreadID
@@ -389,7 +391,8 @@ func TestRestartStartsAnEndedDeskSessionUnderTgc(t *testing.T) {
 
 	logData, logErr := root.ReadFile("claude.log")
 
-	if logErr != nil || !strings.HasSuffix(note.Text(), "Write here to continue it from Telegram.") ||
+	if logErr != nil ||
+		!strings.HasSuffix(note.Text(), "Write here to continue it from Telegram."+noticeClose) ||
 		!strings.Contains(string(logData), `"--resume","s1"`) {
 		t.Fatalf("note = %q, log = %v, want the desk note with the offer and a resume of s1:\n%s",
 			note.Text(), logErr, logData)

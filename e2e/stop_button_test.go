@@ -98,7 +98,7 @@ func TestStopButtonEndsTheTurnAndDropsTheWaitingMessages(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.Say(group, 501, ownerID, "work until stopped")
@@ -116,7 +116,7 @@ func TestStopButtonEndsTheTurnAndDropsTheWaitingMessages(t *testing.T) {
 	})
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Stopped. 1 waiting message was not sent."
+		return call.Text() == noticeOpen+"Stopped. 1 waiting message was not sent."+noticeClose
 	})
 
 	bot.Say(group, 501, ownerID, "hello")
@@ -134,7 +134,7 @@ func TestStopButtonEndsTheTurnAndDropsTheWaitingMessages(t *testing.T) {
 	bot.Say(group, 501, ownerID, "/stop")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Nothing runs in this session."
+		return call.Text() == noticeOpen+"Nothing runs in this session."+noticeClose
 	})
 
 	data, err := root.ReadFile("claude.log")
@@ -169,7 +169,7 @@ func TestStopButtonEndsTheTurnAndDropsTheWaitingMessages(t *testing.T) {
 	}
 
 	for _, call := range bot.Calls(methodSend) {
-		if strings.HasPrefix(call.Text(), "Error") {
+		if strings.HasPrefix(call.Text(), noticeOpen+"Error") {
 			t.Fatalf("sent %q, want no error text for a stop", call.Text())
 		}
 	}

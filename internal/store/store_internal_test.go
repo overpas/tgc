@@ -70,7 +70,8 @@ func TestLoadStateRoundTrip(t *testing.T) {
 
 	want := State{
 		Version: 0, OwnerID: 7, BotUserName: "b_bot", CommunityChannelID: 4,
-		Group: Group{ChannelID: 5, AccessHash: 6, BotAdded: true}, MainLinked: true,
+		CommunityAccessHash: 8, Group: Group{ChannelID: 5, AccessHash: 6, BotAdded: true},
+		MainLinked: true,
 		Projects: map[string]Project{
 			"/p": {Group: Group{ChannelID: 9, AccessHash: 0, BotAdded: true}, Linked: false},
 		},
@@ -90,6 +91,7 @@ func TestLoadStateRoundTrip(t *testing.T) {
 	want.Version = got.Version
 	if got.OwnerID != want.OwnerID || got.BotUserName != want.BotUserName ||
 		got.CommunityChannelID != want.CommunityChannelID ||
+		got.CommunityAccessHash != want.CommunityAccessHash ||
 		got.Group != want.Group || !got.MainLinked ||
 		got.Projects["/p"] != want.Projects["/p"] {
 		t.Fatalf("state = %+v, want %+v", got, want)
@@ -581,5 +583,101 @@ func TestLoadStateReadsAVersionTwoFileWithNoConversationID(t *testing.T) {
 			"LoadState() = %+v, %v, %v, want one desk session with no conversation id",
 			got, found, loadErr,
 		)
+	}
+}
+
+const (
+	jpgName = "picture.jpg"
+	pngName = "picture.png"
+)
+
+func TestLoadPictureReadsTheFileOfTheOwner(t *testing.T) {
+	t.Parallel()
+
+	jpeg := []byte("\xff\xd8\xff\xe0 jpeg body")
+	png := []byte("\x89PNG\r\n\x1a\n png body")
+
+	large := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 10<<20)...)
+
+	tests := []struct {
+		name      string
+		files     map[string][]byte
+		link      bool
+		wantName  string
+		wantData  []byte
+		wantFound bool
+		wantError bool
+	}{
+		{
+			name: "jpg", files: map[string][]byte{jpgName: jpeg}, link: false,
+			wantName: jpgName, wantData: jpeg, wantFound: true, wantError: false,
+		},
+		{
+			name: "png", files: map[string][]byte{pngName: png}, link: false,
+			wantName: pngName, wantData: png, wantFound: true, wantError: false,
+		},
+		{
+			name: "jpg before png", files: map[string][]byte{jpgName: jpeg, pngName: png}, link: false,
+			wantName: jpgName, wantData: jpeg, wantFound: true, wantError: false,
+		},
+		{
+			name: "no file", files: map[string][]byte{}, link: false,
+			wantName: "", wantData: nil, wantFound: false, wantError: false,
+		},
+		{
+			name: "not an image", files: map[string][]byte{pngName: []byte("plain text")}, link: false,
+			wantName: "", wantData: nil, wantFound: false, wantError: true,
+		},
+		{
+			name: "linked file", files: nil, link: true,
+			wantName: "", wantData: nil, wantFound: false, wantError: true,
+		},
+		{
+			name: "too large", files: map[string][]byte{pngName: large}, link: false,
+			wantName: "", wantData: nil, wantFound: false, wantError: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			path := t.TempDir()
+
+			for name, data := range test.files {
+				err := os.WriteFile(filepath.Join(path, name), data, 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if test.link {
+				target := filepath.Join(t.TempDir(), "elsewhere.png")
+
+				err := os.WriteFile(target, png, 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				err = os.Symlink(target, filepath.Join(path, pngName))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			picture, found, err := Dir{path: path}.LoadPicture()
+
+			if test.link && (err == nil || !strings.Contains(err.Error(), "copy the file")) {
+				t.Fatalf("LoadPicture() error = %v, want the copy hint", err)
+			}
+
+			if (err != nil) != test.wantError || found != test.wantFound ||
+				picture.Name != test.wantName || string(picture.Data) != string(test.wantData) {
+				t.Fatalf(
+					"LoadPicture() = %q, %v, %v, want %q, %v, error %v",
+					picture.Name, found, err, test.wantName, test.wantFound, test.wantError,
+				)
+			}
+		})
 	}
 }

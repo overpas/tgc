@@ -19,12 +19,16 @@ import (
 	"github.com/gotd/td/tgerr"
 
 	"github.com/overpas/tgc/internal/secret"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
 	unauthorizedCode  = 401
 	passwordTries     = 2
 	passwordRetryWait = time.Second
+	serverErrorCode   = 500
+	serverTries       = 3
+	serverRetryWait   = 5 * time.Second
 )
 
 type groupAPI interface {
@@ -42,6 +46,7 @@ type communityAPI interface {
 	) ([]tg.ChatClass, error)
 	JoinedCommunities(ctx context.Context) ([]tg.ChatClass, error)
 	TogglePeerLink(ctx context.Context, request *tg.CommunitiesTogglePeerLinkRequest) error
+	FullChannel(ctx context.Context, channel tg.InputChannelClass) (*tg.MessagesChatFull, error)
 }
 
 type directAPI interface {
@@ -56,10 +61,21 @@ type directAPI interface {
 	) ([]tg.UpdateClass, error)
 }
 
+type uploadedFile struct {
+	input tg.InputFileClass
+}
+
+type photoAPI interface {
+	UploadFile(ctx context.Context, name string, data []byte) (uploadedFile, error)
+	UploadProfilePhoto(ctx context.Context, request *tg.PhotosUploadProfilePhotoRequest) error
+	EditPhoto(ctx context.Context, request *tg.ChannelsEditPhotoRequest) error
+}
+
 type rawAPI interface {
 	groupAPI
 	communityAPI
 	directAPI
+	photoAPI
 }
 
 type telegramAccount struct {
@@ -340,21 +356,21 @@ func (a *telegramAccount) EnsureBot(ctx context.Context, userName string) (Bot, 
 
 func (a *telegramAccount) FindCommunity(
 	ctx context.Context, title string,
-) (int64, bool, error) {
+) (Community, bool, error) {
 	joined, err := a.joined(ctx)
 	if err != nil {
-		return 0, false, err
+		return Community{ChannelID: 0, AccessHash: 0}, false, err
 	}
 
 	for _, community := range joined {
 		if community.Creator && community.Title == title {
 			a.communities[community.ID] = community
 
-			return community.ID, true, nil
+			return Community{ChannelID: community.ID, AccessHash: community.AccessHash}, true, nil
 		}
 	}
 
-	return 0, false, nil
+	return Community{ChannelID: 0, AccessHash: 0}, false, nil
 }
 
 func (a *telegramAccount) CreateGroup(
@@ -428,32 +444,125 @@ func (a *telegramAccount) AddBot(
 	return a.promote(ctx, channel, input)
 }
 
+func (a *telegramAccount) SetBotPicture(
+	ctx context.Context, userName string, picture store.Picture,
+) (bool, error) {
+	user, err := a.botUser(ctx, userName)
+	if err != nil {
+		return false, err
+	}
+
+	_, hasPhoto := user.Photo.(*tg.UserProfilePhoto)
+	if hasPhoto {
+		return false, nil
+	}
+
+	file, err := a.api.UploadFile(ctx, picture.Name, picture.Data)
+	if err != nil {
+		return false, fmt.Errorf("upload the picture of the bot: %w", err)
+	}
+
+	var request tg.PhotosUploadProfilePhotoRequest
+
+	request.SetBot(&tg.InputUser{UserID: user.ID, AccessHash: user.AccessHash})
+	request.SetFile(file.input)
+
+	err = a.retry(ctx, func() error {
+		return a.api.UploadProfilePhoto(ctx, &request)
+	})
+	if err != nil {
+		return false, fmt.Errorf("set the picture of the bot: %w", err)
+	}
+
+	return true, nil
+}
+
+func (a *telegramAccount) SetCommunityPicture(
+	ctx context.Context, communityID int64, picture store.Picture,
+) (bool, error) {
+	community, err := a.community(ctx, communityID)
+	if err != nil {
+		return false, err
+	}
+
+	_, hasPhoto := community.Photo.(*tg.ChatPhoto)
+	if hasPhoto {
+		return false, nil
+	}
+
+	file, err := a.api.UploadFile(ctx, picture.Name, picture.Data)
+	if err != nil {
+		return false, fmt.Errorf("upload the picture of the Community: %w", err)
+	}
+
+	var uploaded tg.InputChatUploadedPhoto
+
+	uploaded.SetFile(file.input)
+
+	var request tg.ChannelsEditPhotoRequest
+
+	request.Channel = &tg.InputChannel{ChannelID: community.ID, AccessHash: community.AccessHash}
+	request.Photo = &uploaded
+
+	err = a.retry(ctx, func() error {
+		return a.api.EditPhoto(ctx, &request)
+	})
+	if err != nil {
+		return false, fmt.Errorf("set the picture of the Community: %w", err)
+	}
+
+	return true, nil
+}
+
 func (a *telegramAccount) CreateCommunity(
 	ctx context.Context, title string, first Peer,
-) (int64, error) {
-	var request tg.CommunitiesCreateRequest
+) (Community, error) {
+	var (
+		request tg.CommunitiesCreateRequest
+		none    Community
+	)
 
 	request.Title = title
 
 	err := a.withPeer(ctx, first, func(input tg.InputPeerClass) { request.Peer = input })
 	if err != nil {
-		return 0, err
+		return none, err
 	}
 
 	var chats []tg.ChatClass
 
-	err = a.retry(ctx, func() error {
-		var callErr error
+	for try := 1; ; try++ {
+		err = a.retry(ctx, func() error {
+			var callErr error
 
-		chats, callErr = a.api.CreateCommunity(ctx, &request)
-		if callErr != nil {
-			return fmt.Errorf("create the Community: %w", callErr)
+			chats, callErr = a.api.CreateCommunity(ctx, &request)
+			if callErr != nil {
+				return fmt.Errorf("create the Community: %w", callErr)
+			}
+
+			return nil
+		})
+		if !serverFailed(err) || try == serverTries {
+			break
 		}
 
-		return nil
-	})
+		a.notify(fmt.Sprintf(
+			"Telegram could not make the Community. tgc waits %v and tries again.", serverRetryWait,
+		))
+
+		err = a.sleep(ctx, serverRetryWait)
+		if err != nil {
+			return none, err
+		}
+
+		made, found, findErr := a.FindCommunity(ctx, title)
+		if findErr != nil || found {
+			return made, findErr
+		}
+	}
+
 	if err != nil {
-		return 0, fmt.Errorf("create the Community: %w", err)
+		return none, fmt.Errorf("create the Community: %w", err)
 	}
 
 	for _, chat := range chats {
@@ -461,11 +570,11 @@ func (a *telegramAccount) CreateCommunity(
 		if ok {
 			a.communities[community.ID] = community
 
-			return community.ID, nil
+			return Community{ChannelID: community.ID, AccessHash: community.AccessHash}, nil
 		}
 	}
 
-	return 0, fmt.Errorf("%w: the answer has no Community", errNotFound)
+	return none, fmt.Errorf("%w: the answer has no Community", errNotFound)
 }
 
 func (a *telegramAccount) Link(ctx context.Context, communityID int64, peer Peer) error {
@@ -539,16 +648,19 @@ func (a *telegramAccount) PostToTopic(
 	return messageID, nil
 }
 
-func (a *telegramAccount) DeleteGroup(ctx context.Context, group Group, communityID int64) error {
-	a.unlink(ctx, communityID, GroupPeer(group))
+func (a *telegramAccount) DeleteGroup(ctx context.Context, group Group, community Community) error {
+	err := a.unlink(ctx, community, GroupPeer(group))
+	if err != nil {
+		return err
+	}
 
 	return a.deleteChannel(ctx, &tg.InputChannel{
 		ChannelID: group.ChannelID, AccessHash: group.AccessHash,
 	})
 }
 
-func (a *telegramAccount) DeleteCommunity(ctx context.Context, communityID int64) error {
-	community, err := a.community(ctx, communityID)
+func (a *telegramAccount) DeleteCommunity(ctx context.Context, known Community) error {
+	community, err := a.resolve(ctx, known)
 	if errors.Is(err, errNotFound) {
 		return nil
 	}
@@ -557,9 +669,27 @@ func (a *telegramAccount) DeleteCommunity(ctx context.Context, communityID int64
 		return err
 	}
 
-	return a.deleteChannel(ctx, &tg.InputChannel{
+	unlinkErr := a.unlinkAll(ctx, community)
+
+	err = a.deleteChannel(ctx, &tg.InputChannel{
 		ChannelID: community.ID, AccessHash: community.AccessHash,
 	})
+	if err != nil {
+		return errors.Join(err, unlinkErr)
+	}
+
+	_, err = a.fullCommunity(ctx, community)
+	if chatGone(err) {
+		delete(a.communities, community.ID)
+
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("check the deletion of the Community: %w", err)
+	}
+
+	return errors.Join(errCommunityKept, unlinkErr)
 }
 
 func (a *telegramAccount) deleteChannel(ctx context.Context, channel *tg.InputChannel) error {
@@ -571,7 +701,7 @@ func (a *telegramAccount) deleteChannel(ctx context.Context, channel *tg.InputCh
 
 		return nil
 	})
-	if tgerr.Is(err, "CHANNEL_INVALID", "CHANNEL_PRIVATE", "PEER_ID_INVALID") {
+	if chatGone(err) {
 		return nil
 	}
 
@@ -597,27 +727,146 @@ func (a *telegramAccount) toggleLink(
 	return nil
 }
 
-func (a *telegramAccount) unlink(ctx context.Context, communityID int64, peer Peer) {
-	if communityID == 0 {
-		return
+func (a *telegramAccount) unlink(ctx context.Context, known Community, peer Peer) error {
+	if known.ChannelID == 0 {
+		return nil
 	}
 
-	community, err := a.community(ctx, communityID)
+	community, err := a.resolve(ctx, known)
+	if errors.Is(err, errNotFound) {
+		return nil
+	}
+
 	if err != nil {
-		return
+		return err
 	}
 
+	var input tg.InputPeerClass
+
+	err = a.withPeer(ctx, peer, func(found tg.InputPeerClass) { input = found })
+	if err != nil {
+		return err
+	}
+
+	return a.unlinkPeer(ctx, community, input)
+}
+
+func (a *telegramAccount) unlinkAll(ctx context.Context, community *tg.Community) error {
+	full, err := a.fullCommunity(ctx, community)
+	if err != nil {
+		return fmt.Errorf("read the chats of the Community: %w", err)
+	}
+
+	details, isCommunity := full.FullChat.(*tg.CommunityFull)
+	if !isCommunity {
+		return nil
+	}
+
+	failures := make([]error, 0, len(details.LinkedPeers))
+
+	for _, linked := range details.LinkedPeers {
+		var input tg.InputPeerClass
+
+		found := inputPeerOf(linked.Peer, full.Chats, full.Users, func(peer tg.InputPeerClass) {
+			input = peer
+		})
+		if !found {
+			failures = append(failures, fmt.Errorf("%w: a chat of the Community", errNotFound))
+
+			continue
+		}
+
+		failures = append(failures, a.unlinkPeer(ctx, community, input))
+	}
+
+	return errors.Join(failures...)
+}
+
+func (a *telegramAccount) fullCommunity(
+	ctx context.Context, community *tg.Community,
+) (*tg.MessagesChatFull, error) {
+	var full *tg.MessagesChatFull
+
+	err := a.retry(ctx, func() error {
+		var callErr error
+
+		full, callErr = a.api.FullChannel(ctx, &tg.InputChannel{
+			ChannelID: community.ID, AccessHash: community.AccessHash,
+		})
+		if callErr != nil {
+			return fmt.Errorf("get the full chat: %w", callErr)
+		}
+
+		return nil
+	})
+
+	return full, err
+}
+
+func (a *telegramAccount) unlinkPeer(
+	ctx context.Context, community *tg.Community, peer tg.InputPeerClass,
+) error {
 	var request tg.CommunitiesTogglePeerLinkRequest
 
 	request.Deleted = true
 	request.Community = &tg.InputChannel{ChannelID: community.ID, AccessHash: community.AccessHash}
+	request.Peer = peer
 
-	err = a.withPeer(ctx, peer, func(input tg.InputPeerClass) { request.Peer = input })
-	if err != nil {
-		return
+	err := a.toggleLink(ctx, &request)
+	if chatGone(err) {
+		return nil
 	}
 
-	_ = a.toggleLink(ctx, &request)
+	if err != nil {
+		return fmt.Errorf("remove the chat from the Community: %w", err)
+	}
+
+	return nil
+}
+
+func inputPeerOf(
+	peer tg.PeerClass, chats []tg.ChatClass, users []tg.UserClass, use func(tg.InputPeerClass),
+) bool {
+	switch linked := peer.(type) {
+	case *tg.PeerChannel:
+		for _, chat := range chats {
+			switch known := chat.(type) {
+			case *tg.Channel:
+				if known.ID == linked.ChannelID {
+					use(&tg.InputPeerChannel{ChannelID: known.ID, AccessHash: known.AccessHash})
+
+					return true
+				}
+			case *tg.ChannelForbidden:
+				if known.ID == linked.ChannelID {
+					use(&tg.InputPeerChannel{ChannelID: known.ID, AccessHash: known.AccessHash})
+
+					return true
+				}
+			}
+		}
+	case *tg.PeerUser:
+		for _, user := range users {
+			known, isUser := user.(*tg.User)
+			if isUser && known.ID == linked.UserID {
+				use(&tg.InputPeerUser{UserID: known.ID, AccessHash: known.AccessHash})
+
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func serverFailed(err error) bool {
+	rpcErr, isRPC := tgerr.As(err)
+
+	return isRPC && rpcErr.Code >= serverErrorCode
+}
+
+func chatGone(err error) bool {
+	return tgerr.Is(err, "CHANNEL_INVALID", "CHANNEL_PRIVATE", "PEER_ID_INVALID")
 }
 
 func (a *telegramAccount) botUser(ctx context.Context, userName string) (*tg.User, error) {
@@ -647,7 +896,18 @@ func (a *telegramAccount) botUser(ctx context.Context, userName string) (*tg.Use
 }
 
 func (a *telegramAccount) joined(ctx context.Context) ([]*tg.Community, error) {
-	chats, err := a.api.JoinedCommunities(ctx)
+	var chats []tg.ChatClass
+
+	err := a.retry(ctx, func() error {
+		var callErr error
+
+		chats, callErr = a.api.JoinedCommunities(ctx)
+		if callErr != nil {
+			return fmt.Errorf("get the joined Communities: %w", callErr)
+		}
+
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list the Communities of the account: %w", err)
 	}
@@ -683,6 +943,18 @@ func (a *telegramAccount) withPeer(
 	use(&tg.InputPeerUser{UserID: user.ID, AccessHash: user.AccessHash})
 
 	return nil
+}
+
+func (a *telegramAccount) resolve(ctx context.Context, known Community) (*tg.Community, error) {
+	if known.AccessHash == 0 {
+		return a.community(ctx, known.ChannelID)
+	}
+
+	community := new(tg.Community)
+	community.ID = known.ChannelID
+	community.AccessHash = known.AccessHash
+
+	return community, nil
 }
 
 func (a *telegramAccount) community(ctx context.Context, communityID int64) (*tg.Community, error) {

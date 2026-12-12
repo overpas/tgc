@@ -4,6 +4,8 @@ package provision
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/standin"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -28,6 +31,7 @@ var errStandinRefused = errors.New("CHAT_SAVE_PMC_FAILED")
 
 type standinBot struct {
 	UserName string `json:"userName"`
+	Picture  string `json:"picture,omitempty"`
 }
 
 type standinGroup struct {
@@ -49,9 +53,10 @@ type standinChat struct {
 }
 
 type standinCommunity struct {
-	ID    int64         `json:"id"`
-	Title string        `json:"title"`
-	Chats []standinChat `json:"chats"`
+	ID      int64         `json:"id"`
+	Title   string        `json:"title"`
+	Chats   []standinChat `json:"chats"`
+	Picture string        `json:"picture,omitempty"`
 }
 
 type standinPost struct {
@@ -73,6 +78,8 @@ type standinDoc struct {
 	Groups      []standinGroup     `json:"groups"`
 	Communities []standinCommunity `json:"communities"`
 	Posts       []standinPost      `json:"posts"`
+
+	CommunityPictureRefused bool `json:"communityPictureRefused"`
 }
 
 type standinAccount struct {
@@ -181,14 +188,16 @@ func (a *standinAccount) EnsureBot(_ context.Context, userName string) (Bot, err
 	return Bot{UserName: name, Token: a.doc.BotToken}, a.save()
 }
 
-func (a *standinAccount) FindCommunity(_ context.Context, title string) (int64, bool, error) {
+func (a *standinAccount) FindCommunity(_ context.Context, title string) (Community, bool, error) {
 	for _, community := range a.doc.Communities {
 		if community.Title == title {
-			return community.ID, true, nil
+			return Community{
+				ChannelID: community.ID, AccessHash: community.ID * standinHashFactor,
+			}, true, nil
 		}
 	}
 
-	return 0, false, nil
+	return Community{ChannelID: 0, AccessHash: 0}, false, nil
 }
 
 func (a *standinAccount) CreateGroup(
@@ -232,6 +241,17 @@ func (a *standinAccount) groupIndex(group Group) (int, error) {
 	return index, nil
 }
 
+func (a *standinAccount) communityIndex(communityID int64) (int, error) {
+	index := slices.IndexFunc(a.doc.Communities, func(community standinCommunity) bool {
+		return community.ID == communityID
+	})
+	if index < 0 {
+		return 0, fmt.Errorf("%w: the Community %d", errNotFound, communityID)
+	}
+
+	return index, nil
+}
+
 func (a *standinAccount) AddBot(
 	_ context.Context, group Group, botUserName string, admin bool,
 ) error {
@@ -252,14 +272,16 @@ func (a *standinAccount) AddBot(
 
 func (a *standinAccount) CreateCommunity(
 	_ context.Context, title string, first Peer,
-) (int64, error) {
+) (Community, error) {
+	none := Community{ChannelID: 0, AccessHash: 0}
+
 	if first.kind == peerBot {
-		return 0, errStandinRefused
+		return none, errStandinRefused
 	}
 
 	_, err := a.groupIndex(first.group)
 	if err != nil {
-		return 0, err
+		return none, err
 	}
 
 	community := standinCommunity{
@@ -268,21 +290,67 @@ func (a *standinAccount) CreateCommunity(
 	}
 	a.doc.Communities = append(a.doc.Communities, community)
 
-	return community.ID, a.save()
+	return Community{
+		ChannelID: community.ID, AccessHash: community.ID * standinHashFactor,
+	}, a.save()
+}
+
+func (a *standinAccount) SetBotPicture(
+	_ context.Context, userName string, picture store.Picture,
+) (bool, error) {
+	index := slices.IndexFunc(a.doc.Bots, func(known standinBot) bool {
+		return known.UserName == userName
+	})
+	if index < 0 {
+		return false, fmt.Errorf("%w: the bot %s", errNotFound, userName)
+	}
+
+	if a.doc.Bots[index].Picture != "" {
+		return false, nil
+	}
+
+	a.doc.Bots[index].Picture = pictureDigest(picture)
+
+	return true, a.save()
+}
+
+func (a *standinAccount) SetCommunityPicture(
+	_ context.Context, communityID int64, picture store.Picture,
+) (bool, error) {
+	if a.doc.CommunityPictureRefused {
+		return false, errStandinRefused
+	}
+
+	index, err := a.communityIndex(communityID)
+	if err != nil {
+		return false, err
+	}
+
+	if a.doc.Communities[index].Picture != "" {
+		return false, nil
+	}
+
+	a.doc.Communities[index].Picture = pictureDigest(picture)
+
+	return true, a.save()
+}
+
+func pictureDigest(picture store.Picture) string {
+	sum := sha256.Sum256(picture.Data)
+
+	return hex.EncodeToString(sum[:])
 }
 
 func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) error {
-	index := slices.IndexFunc(a.doc.Communities, func(community standinCommunity) bool {
-		return community.ID == communityID
-	})
-	if index < 0 {
-		return fmt.Errorf("%w: the Community %d", errNotFound, communityID)
+	index, err := a.communityIndex(communityID)
+	if err != nil {
+		return err
 	}
 
 	chat := standinChat{Kind: "bot", ID: 0, UserName: peer.userName}
 
 	if peer.kind == peerGroup {
-		_, err := a.groupIndex(peer.group)
+		_, err = a.groupIndex(peer.group)
 		if err != nil {
 			return err
 		}
@@ -295,7 +363,7 @@ func (a *standinAccount) Link(_ context.Context, communityID int64, peer Peer) e
 	return a.save()
 }
 
-func (a *standinAccount) DeleteBot(_ context.Context, userName string, _ int64) error {
+func (a *standinAccount) DeleteBot(_ context.Context, userName string, _ Community) error {
 	a.doc.Bots = slices.DeleteFunc(a.doc.Bots, func(known standinBot) bool {
 		return known.UserName == userName
 	})
@@ -311,7 +379,7 @@ func (a *standinAccount) DeleteBot(_ context.Context, userName string, _ int64) 
 	return a.save()
 }
 
-func (a *standinAccount) DeleteGroup(_ context.Context, group Group, _ int64) error {
+func (a *standinAccount) DeleteGroup(_ context.Context, group Group, _ Community) error {
 	index := slices.IndexFunc(a.doc.Groups, func(known standinGroup) bool {
 		return known.ID == group.ChannelID
 	})
@@ -336,9 +404,9 @@ func (a *standinAccount) DeleteGroup(_ context.Context, group Group, _ int64) er
 	return a.save()
 }
 
-func (a *standinAccount) DeleteCommunity(_ context.Context, communityID int64) error {
+func (a *standinAccount) DeleteCommunity(_ context.Context, community Community) error {
 	a.doc.Communities = slices.DeleteFunc(a.doc.Communities, func(known standinCommunity) bool {
-		return known.ID == communityID
+		return known.ID == community.ChannelID
 	})
 
 	return a.save()

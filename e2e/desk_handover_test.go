@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const textContinuesAt = "This session continues at the desk."
+const textContinuesAt = noticeOpen + "This session continues at the desk." + noticeClose
 
 func TestDeskSessionWithTheIdOfASessionOfTgcTakesItOver(t *testing.T) {
 	t.Parallel()
@@ -107,7 +107,7 @@ func TestDeskSessionWithTheIdOfASessionOfTgcTakesItOver(t *testing.T) {
 
 	bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true })
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	group := bot.Calls("createForumTopic")[0].Chat()
