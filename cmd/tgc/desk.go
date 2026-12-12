@@ -63,12 +63,12 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	events := make(chan attached.Event, deskEventBuffer)
 	stopped := make(chan struct{})
 
-	emit := emitTo(events, stopped)
+	emit := forwardUntil(events, stopped)
 
 	requested := make(chan attached.FileRequest)
 
 	requests := openRequests(
-		ctx, term, driver, prepared.dir.PromptSocketPath(), requestFilesTo(requested, stopped), emit,
+		ctx, term, driver, prepared.dir.PromptSocketPath(), forwardUntil(requested, stopped), emit,
 	)
 	if requests != nil {
 		link.files = requested
@@ -103,17 +103,6 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	return link
 }
 
-func requestFilesTo(
-	requested chan<- attached.FileRequest, stopped <-chan struct{},
-) func(attached.FileRequest) {
-	return func(request attached.FileRequest) {
-		select {
-		case requested <- request:
-		case <-stopped:
-		}
-	}
-}
-
 func listenHooks(ctx context.Context, term terminal, path string) *ipc.Server {
 	server, err := ipc.Listen(ctx, path)
 	if errors.Is(err, ipc.ErrPathTooLong) {
@@ -133,10 +122,10 @@ func listenHooks(ctx context.Context, term terminal, path string) *ipc.Server {
 	return server
 }
 
-func emitTo(events chan<- attached.Event, stopped <-chan struct{}) func(attached.Event) {
-	return func(event attached.Event) {
+func forwardUntil[T any](to chan<- T, stopped <-chan struct{}) func(T) {
+	return func(value T) {
 		select {
-		case events <- event:
+		case to <- value:
 		case <-stopped:
 		}
 	}

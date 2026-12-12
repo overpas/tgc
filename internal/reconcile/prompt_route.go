@@ -24,10 +24,6 @@ type promptRoute struct {
 	refusesAll bool
 }
 
-func (r promptRoute) refusesEveryMessage() bool {
-	return r.refusesAll
-}
-
 func (l *loop) refuse(topic topicKey, route promptRoute) {
 	if route.refusal != "" {
 		l.sendNotice(topic, route.refusal)

@@ -36,37 +36,49 @@ type fileTopic struct {
 }
 
 type fileTracker struct {
-	topics  map[topicKey]*fileTopic
-	folders map[string][]string
+	topics       map[topicKey]*fileTopic
+	topicFolders map[string][]string
 }
 
 func newFileTracker() fileTracker {
-	return fileTracker{topics: map[topicKey]*fileTopic{}, folders: map[string][]string{}}
+	return fileTracker{topics: map[topicKey]*fileTopic{}, topicFolders: map[string][]string{}}
 }
 
 func (t *fileTracker) remember(sessionID string, paths []string) {
 	for _, path := range paths {
 		directory := filepath.Dir(path)
 
-		if !slices.Contains(t.folders[sessionID], directory) {
-			t.folders[sessionID] = append(t.folders[sessionID], directory)
+		if !slices.Contains(t.topicFolders[sessionID], directory) {
+			t.topicFolders[sessionID] = append(t.topicFolders[sessionID], directory)
 		}
 	}
 }
 
 func (t *fileTracker) take(sessionID string) []string {
-	folders := t.folders[sessionID]
+	topicFolders := t.topicFolders[sessionID]
 
-	delete(t.folders, sessionID)
+	delete(t.topicFolders, sessionID)
 
-	return folders
+	return topicFolders
 }
 
 func (t *fileTracker) move(oldID, newID string) {
-	if folders, has := t.folders[oldID]; has {
-		t.folders[newID] = slices.Concat(t.folders[newID], folders)
+	if topicFolders, has := t.topicFolders[oldID]; has {
+		t.topicFolders[newID] = slices.Concat(t.topicFolders[newID], topicFolders)
 
-		delete(t.folders, oldID)
+		delete(t.topicFolders, oldID)
+	}
+}
+
+func (t *fileTracker) stop() {
+	for _, work := range t.topics {
+		if work.timer != nil {
+			work.timer.Stop()
+		}
+
+		if work.cancel != nil {
+			work.cancel()
+		}
 	}
 }
 

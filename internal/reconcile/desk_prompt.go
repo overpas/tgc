@@ -27,7 +27,7 @@ func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	text := strings.TrimSpace(message.Text)
 
 	switch {
-	case route.refusesEveryMessage():
+	case route.refusesAll:
 		l.refuse(topic, route)
 	case text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)

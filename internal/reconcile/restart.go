@@ -21,7 +21,7 @@ func (l *loop) handleEndedMessage(
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
-	case route.refusesEveryMessage():
+	case route.refusesAll:
 		l.refuse(topic, route)
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)

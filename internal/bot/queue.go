@@ -766,19 +766,31 @@ func (q *SendQueue) finishUpload(
 	messageID, err := call(ctx)
 
 	q.mutex.Lock()
-	chat.endUpload(next)
-
-	if _, limited := errors.AsType[*tooManyError](err); limited {
-		chat.putBackUpload(next, now)
-	}
-
-	q.settle(chat, next, messageID, err, now)
+	q.settleUpload(chat, next, messageID, err, now)
 	q.unlockAndNotify()
 
 	select {
 	case q.wake <- struct{}{}:
 	default:
 	}
+}
+
+func (q *SendQueue) settleUpload(
+	chat *chatQueue, done *item, messageID int64, err error, now time.Time,
+) {
+	chat.endUpload(done)
+
+	done.sending = false
+
+	if waiting, limited := errors.AsType[*tooManyError](err); limited {
+		chat.pausedUntil = now.Add(waiting.wait)
+
+		chat.putBackUpload(done, now)
+
+		return
+	}
+
+	q.finish(chat, done, messageID, err)
 }
 
 func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
@@ -891,7 +903,7 @@ func (q *SendQueue) settle(
 		return
 	}
 
-	if !done.topicCall() && done.kind != kindFile {
+	if !done.topicCall() {
 		chat.calls = append(chat.calls, now)
 	}
 

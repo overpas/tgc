@@ -19,7 +19,6 @@ const (
 	ignoreFile    = ".gitignore"
 	ignoreContent = "*\n"
 	firstCopy     = 2
-	prepareTries  = 3
 	dirMode       = 0o700
 	fileMode      = 0o600
 )
@@ -41,19 +40,7 @@ func Save(found store.Session, name string, write func(io.Writer) error) (string
 		return "", errNoFolder
 	}
 
-	var (
-		file *os.File
-		path string
-		err  error
-	)
-
-	for range prepareTries {
-		file, path, err = prepare(folder, topicFolder(found), name)
-		if err == nil {
-			break
-		}
-	}
-
+	file, path, err := prepare(folder, topicFolder(found), name)
 	if err != nil {
 		return "", err
 	}
@@ -151,8 +138,8 @@ func Discard(paths []string) {
 	}
 }
 
-func RemoveTopic(found store.Session, folders []string) error {
-	directories := slices.Clone(folders)
+func RemoveTopic(found store.Session, topicFolders []string) error {
+	directories := slices.Clone(topicFolders)
 
 	for _, folder := range []string{found.WorkFolder, found.Folder} {
 		directory := filepath.Join(folder, filesFolder, topicFolder(found))

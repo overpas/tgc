@@ -274,15 +274,7 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 
 	l.releaseDesks()
 
-	for _, work := range l.files.topics {
-		if work.timer != nil {
-			work.timer.Stop()
-		}
-
-		if work.cancel != nil {
-			work.cancel()
-		}
-	}
+	l.files.stop()
 
 	close(l.quit)
 	l.forwarders.Wait()

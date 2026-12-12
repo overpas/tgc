@@ -427,7 +427,7 @@ func (l *loop) prompt(live *liveSession, text string) {
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(live, nameFromPrompt(text))
+		l.renameTopic(live, text)
 	}
 
 	if live.busy {
@@ -439,7 +439,8 @@ func (l *loop) prompt(live *liveSession, text string) {
 	l.deliver(live, text)
 }
 
-func (l *loop) renameTopic(live *liveSession, name string) {
+func (l *loop) renameTopic(live *liveSession, text string) {
+	name := nameFromPrompt(text)
 	if name == "" {
 		return
 	}

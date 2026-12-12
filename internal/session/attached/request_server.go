@@ -100,25 +100,34 @@ func (d *Driver) requestHandler(
 			return
 		}
 
-		text, status := awaitFileAnswer(lifetime, request, body, handleFile)
+		text, outcome := awaitFileAnswer(lifetime, request, body, handleFile)
 
-		switch status {
-		case http.StatusOK:
+		switch outcome {
+		case fileAnswered:
 			writer.Header().Set("Content-Type", "application/json")
 
 			_ = json.NewEncoder(writer).Encode(sendFileAnswer{Text: text})
-		case http.StatusServiceUnavailable:
-			writer.WriteHeader(status)
+		case fileStopping:
+			writer.WriteHeader(http.StatusServiceUnavailable)
+		case fileCallerGone:
 		}
 	})
 
 	return mux
 }
 
+type fileOutcome int
+
+const (
+	fileAnswered fileOutcome = iota
+	fileStopping
+	fileCallerGone
+)
+
 func awaitFileAnswer(
 	lifetime context.Context, request *http.Request, body sendFileRequest,
 	handle func(FileRequest),
-) (string, int) {
+) (string, fileOutcome) {
 	answered := make(chan string, 1)
 
 	handle(FileRequest{
@@ -133,11 +142,11 @@ func awaitFileAnswer(
 
 	select {
 	case text := <-answered:
-		return text, http.StatusOK
+		return text, fileAnswered
 	case <-lifetime.Done():
-		return "", http.StatusServiceUnavailable
+		return "", fileStopping
 	case <-request.Context().Done():
-		return "", 0
+		return "", fileCallerGone
 	}
 }
 
