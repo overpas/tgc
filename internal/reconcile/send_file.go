@@ -7,22 +7,21 @@ import (
 	"time"
 
 	"github.com/overpas/tgc/internal/session/attached"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
-	noTopicText      = "This session has no Telegram topic, so the file was not sent."
-	uploadLimit      = 50 << 20
-	uploadLimitName  = "50 MB"
-	photoLimit       = 10 << 20
-	queueClosedText  = "tgc stops, so the file was not sent."
-	sentTextSuffix   = " to the Telegram topic."
-	notSentTextInfix = " was not sent: "
-	sendDeadline     = 15 * time.Minute
+	noTopicText     = "This session has no Telegram topic, so the file was not sent."
+	uploadLimit     = 50 << 20
+	uploadLimitName = "50 MB"
+	photoLimit      = 10 << 20
+	queueClosedText = "tgc stops, so the file was not sent."
+	sendDeadline    = 15 * time.Minute
 )
 
 func (l *loop) handleFileRequest(request attached.FileRequest) {
-	topic, folder, found := l.topicOfSession(request.SessionID)
-	if !found {
+	topic, found := l.targetOfSession(request.SessionID)
+	if found == nil {
 		request.Reply(noTopicText)
 
 		return
@@ -30,7 +29,7 @@ func (l *loop) handleFileRequest(request attached.FileRequest) {
 
 	path := request.Path
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(folder, path)
+		path = filepath.Join(found.RunFolder(), path)
 	}
 
 	size, refusal := checkUpload(path)
@@ -47,12 +46,12 @@ func (l *loop) handleFileRequest(request attached.FileRequest) {
 		time.Now().Add(sendDeadline),
 		func(sendErr error) {
 			if sendErr != nil {
-				request.Reply("The file " + name + notSentTextInfix + sendErr.Error() + ".")
+				request.Reply(notSentText(name, sendErr))
 
 				return
 			}
 
-			request.Reply("Sent " + name + sentTextSuffix)
+			request.Reply(sentText(name))
 		},
 	)
 	if err != nil {
@@ -60,46 +59,61 @@ func (l *loop) handleFileRequest(request attached.FileRequest) {
 	}
 }
 
-func (l *loop) topicOfSession(sessionID string) (topicKey, string, bool) {
+func sentText(name string) string {
+	return "Sent " + name + " to the Telegram topic."
+}
+
+func notSentText(name string, reason error) string {
+	return "The file " + name + " was not sent: " + reason.Error() + "."
+}
+
+func missingFileText(path string) string {
+	return "The file " + path + " does not exist or cannot be read."
+}
+
+func folderNotFileText(path string) string {
+	return path + " is a folder, not a file."
+}
+
+func notRegularFileText(path string) string {
+	return path + " is not a regular file."
+}
+
+func tooLargeUploadText(name string) string {
+	return "The file " + name + " is larger than " + uploadLimitName +
+		", the limit for files that tgc sends."
+}
+
+func (l *loop) targetOfSession(sessionID string) (topicKey, *store.Session) {
 	for _, live := range l.live {
 		if live.id == sessionID {
-			return live.key, l.folderOf(live.id), true
+			return live.key, l.record(live.id)
 		}
 	}
 
 	for key, desk := range l.desks.sessions {
 		found := l.record(key)
 		if found != nil && (key == sessionID || found.ConversationID == sessionID) {
-			return desk.topic, found.RunFolder(), true
+			return desk.topic, found
 		}
 	}
 
-	return topicKey{chatID: 0, threadID: 0}, "", false
-}
-
-func (l *loop) folderOf(sessionID string) string {
-	found := l.record(sessionID)
-	if found == nil {
-		return ""
-	}
-
-	return found.RunFolder()
+	return topicKey{chatID: 0, threadID: 0}, nil
 }
 
 func checkUpload(path string) (int64, string) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return 0, "The file " + path + " does not exist or cannot be read."
+		return 0, missingFileText(path)
 	}
 
 	switch {
 	case info.IsDir():
-		return 0, path + " is a folder, not a file."
+		return 0, folderNotFileText(path)
 	case !info.Mode().IsRegular():
-		return 0, path + " is not a regular file."
+		return 0, notRegularFileText(path)
 	case info.Size() > uploadLimit:
-		return 0, "The file " + filepath.Base(path) + " is larger than " + uploadLimitName +
-			", the limit for files that tgc sends."
+		return 0, tooLargeUploadText(filepath.Base(path))
 	}
 
 	return info.Size(), ""

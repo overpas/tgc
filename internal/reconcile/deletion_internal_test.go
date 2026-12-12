@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -132,5 +133,51 @@ func TestFinishedDeletionDeletesTheFilesOfADeskSessionThatMovedOn(t *testing.T) 
 
 	if !errors.Is(firstStat, os.ErrNotExist) || !errors.Is(secondStat, os.ErrNotExist) {
 		t.Fatalf("stat %v and %v, want the files of both folders gone", firstStat, secondStat)
+	}
+}
+
+func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T) {
+	t.Parallel()
+
+	folder := t.TempDir()
+	firstTree := t.TempDir()
+	secondTree := t.TempDir()
+	inFirst := store.Session{
+		ID: "local_k", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
+		Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
+		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conv-1", WorkFolder: firstTree,
+	}
+	inSecond := inFirst
+	inSecond.WorkFolder = secondTree
+
+	first, firstErr := received.Save(inFirst, "a.txt", func(io.Writer) error { return nil })
+	second, secondErr := received.Save(inSecond, "b.txt", func(io.Writer) error { return nil })
+
+	if firstErr != nil || secondErr != nil {
+		t.Fatal(firstErr, secondErr)
+	}
+
+	current := newLoop(Options{
+		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{inSecond},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+	})
+
+	current.rememberSaved("local_k", []string{first, second})
+	current.finishDeletion("local_k", deskChat, nil)
+
+	_, firstStat := os.Stat(first)
+	_, secondStat := os.Stat(second)
+	_, rootStat := os.Stat(filepath.Join(firstTree, ".tgc-files"))
+
+	if !errors.Is(firstStat, os.ErrNotExist) || !errors.Is(secondStat, os.ErrNotExist) ||
+		!errors.Is(rootStat, os.ErrNotExist) {
+		t.Fatalf("stat %v, %v and %v, want both worktrees clean", firstStat, secondStat, rootStat)
 	}
 }

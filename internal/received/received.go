@@ -129,27 +129,47 @@ func Discard(paths []string) {
 	for _, path := range paths {
 		_ = os.Remove(path)
 	}
+
+	for _, path := range paths {
+		directory := filepath.Dir(path)
+
+		_ = os.Remove(directory)
+
+		_ = removeEmptyRoot(filepath.Dir(directory))
+	}
 }
 
-func RemoveSession(found store.Session) error {
+func RemoveSession(found store.Session, saved []string) error {
+	directories := slices.Clone(saved)
+
+	for _, folder := range []string{found.WorkFolder, found.Folder} {
+		directory := filepath.Join(folder, filesFolder, sessionFolder(found))
+		if folder != "" && !slices.Contains(directories, directory) {
+			directories = append(directories, directory)
+		}
+	}
+
 	var failure error
 
-	folders := []string{found.RunFolder(), found.WorkFolder, found.Folder}
-	for index, folder := range folders {
-		if folder != "" && !slices.Contains(folders[:index], folder) {
-			failure = errors.Join(failure, removeFolder(folder, sessionFolder(found)))
-		}
+	for _, directory := range directories {
+		failure = errors.Join(failure, removeDirectory(directory))
 	}
 
 	return failure
 }
 
-func removeFolder(folder, name string) error {
-	root := filepath.Join(folder, filesFolder)
-
-	err := os.RemoveAll(filepath.Join(root, name))
+func removeDirectory(directory string) error {
+	err := os.RemoveAll(directory)
 	if err != nil {
 		return fmt.Errorf("remove the files of a session: %w", err)
+	}
+
+	return removeEmptyRoot(filepath.Dir(directory))
+}
+
+func removeEmptyRoot(root string) error {
+	if filepath.Base(root) != filesFolder {
+		return nil
 	}
 
 	entries, err := os.ReadDir(root)

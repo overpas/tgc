@@ -203,10 +203,10 @@ func TestRemoveSessionDeletesTheFolderOfOneSessionAndTheEmptyRoot(t *testing.T) 
 		}
 	}
 
-	firstErr := RemoveSession(first)
+	firstErr := RemoveSession(first, nil)
 	_, stillThere := os.Stat(filepath.Join(project, ".tgc-files", "1_2", "a.txt"))
 	_, goneOne := os.Stat(filepath.Join(project, ".tgc-files", "1_1"))
-	secondErr := RemoveSession(second)
+	secondErr := RemoveSession(second, nil)
 	_, goneRoot := os.Stat(filepath.Join(project, ".tgc-files"))
 
 	if firstErr != nil || secondErr != nil || stillThere != nil ||
@@ -241,7 +241,7 @@ func TestRemoveSessionDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T)
 		t.Fatal(err)
 	}
 
-	removeErr := RemoveSession(after)
+	removeErr := RemoveSession(after, nil)
 	_, inProject := os.Stat(filepath.Join(project, ".tgc-files"))
 	_, inWorktree := os.Stat(filepath.Join(worktree, ".tgc-files"))
 
@@ -258,7 +258,7 @@ func TestRemoveSessionAcceptsAFolderThatIsGone(t *testing.T) {
 		ID: "", Folder: filepath.Join(t.TempDir(), "missing"), ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("RemoveSession() = %v, want no error", err)
 	}
@@ -284,5 +284,77 @@ func TestDiscardRemovesTheFilesOfAGroup(t *testing.T) {
 	_, statErr := os.Stat(path)
 	if !errors.Is(statErr, os.ErrNotExist) {
 		t.Fatalf("Stat() = %v, want the file gone", statErr)
+	}
+}
+
+func TestRemoveSessionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T) {
+	t.Parallel()
+
+	project := t.TempDir()
+	first := t.TempDir()
+	second := t.TempDir()
+	inFirst := store.Session{
+		ID: "conv", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: true, ConversationID: "", WorkFolder: first,
+	}
+	inSecond := inFirst
+	inSecond.WorkFolder = second
+
+	firstPath, firstErr := Save(inFirst, "a.txt", func(io.Writer) error { return nil })
+	secondPath, secondErr := Save(inSecond, "b.txt", func(io.Writer) error { return nil })
+
+	removeErr := RemoveSession(inSecond, []string{filepath.Dir(firstPath), filepath.Dir(secondPath)})
+	_, inFirstErr := os.Stat(filepath.Join(first, ".tgc-files"))
+	_, inSecondErr := os.Stat(filepath.Join(second, ".tgc-files"))
+
+	if firstErr != nil || secondErr != nil || removeErr != nil ||
+		!errors.Is(inFirstErr, os.ErrNotExist) || !errors.Is(inSecondErr, os.ErrNotExist) {
+		t.Fatalf("errors %v, %v, %v, %v, %v, want both worktrees clean",
+			firstErr, secondErr, removeErr, inFirstErr, inSecondErr)
+	}
+}
+
+func TestDiscardRemovesTheEmptyFoldersAboveTheFiles(t *testing.T) {
+	t.Parallel()
+
+	project := t.TempDir()
+	session := store.Session{
+		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
+
+	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	Discard([]string{path})
+
+	_, statErr := os.Stat(filepath.Join(project, ".tgc-files"))
+	if !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("Stat() = %v, want the received folder gone", statErr)
+	}
+}
+
+func TestDiscardKeepsTheFolderOfAnotherFile(t *testing.T) {
+	t.Parallel()
+
+	project := t.TempDir()
+	session := store.Session{
+		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
+
+	kept, keptErr := Save(session, "a.txt", func(io.Writer) error { return nil })
+	dropped, droppedErr := Save(session, "b.txt", func(io.Writer) error { return nil })
+
+	Discard([]string{dropped})
+
+	_, statErr := os.Stat(kept)
+	if keptErr != nil || droppedErr != nil || statErr != nil {
+		t.Fatalf("errors %v, %v, %v, want the other file to stay", keptErr, droppedErr, statErr)
 	}
 }

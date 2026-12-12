@@ -22,17 +22,21 @@ type handedText struct {
 	forgetAtTurn int
 }
 
-func (l *loop) handleDeskMessage(ctx context.Context, message bot.Message) {
+func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 	text := strings.TrimSpace(message.Text)
 
 	switch {
+	case route.refusedFirst():
+		l.refuse(topic, route)
 	case text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case strings.HasPrefix(text, "/"):
 		l.sendNotice(topic, deskCommandText)
+	case route.deliver == nil:
+		l.refuse(topic, route)
 	default:
-		l.promptTopic(ctx, message, text, "")
+		route.deliver(text, "")
 	}
 }
 

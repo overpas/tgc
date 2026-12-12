@@ -254,6 +254,12 @@ func (f *fakeBotAPI) ServeFile(fileID string, content []byte) {
 func (f *fakeBotAPI) SayFile(
 	chatID, threadID, fromID, messageID int, caption, field string, attachment any,
 ) {
+	f.SayAlbumPart(chatID, threadID, fromID, messageID, "", caption, field, attachment)
+}
+
+func (f *fakeBotAPI) SayAlbumPart(
+	chatID, threadID, fromID, messageID int, album, caption, field string, attachment any,
+) {
 	message := map[string]any{
 		keyMessageID: messageID,
 		keyFrom:      map[string]any{"id": fromID},
@@ -262,6 +268,10 @@ func (f *fakeBotAPI) SayFile(
 	}
 	if caption != "" {
 		message["caption"] = caption
+	}
+
+	if album != "" {
+		message["media_group_id"] = album
 	}
 
 	if threadID != 0 {

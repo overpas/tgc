@@ -54,7 +54,7 @@ type resultRequest struct {
 }
 
 func (d *Driver) requestHandler(
-	lifetime context.Context, emit func(Event), handleFile func(FileRequest),
+	lifetime context.Context, handleFile func(FileRequest), emit func(Event),
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -110,12 +110,6 @@ func answerFileRequest(
 	lifetime context.Context, writer http.ResponseWriter, request *http.Request,
 	body sendFileRequest, handle func(FileRequest),
 ) {
-	if handle == nil {
-		writer.WriteHeader(http.StatusServiceUnavailable)
-
-		return
-	}
-
 	answered := make(chan string, 1)
 
 	handle(FileRequest{
@@ -163,7 +157,7 @@ func (d *Driver) ServeRequests(
 	}
 
 	server := new(http.Server)
-	server.Handler = d.requestHandler(ctx, emit, handleFile)
+	server.Handler = d.requestHandler(ctx, handleFile, emit)
 	server.ReadHeaderTimeout = headerWait
 
 	current := &RequestServer{driver: d, server: server, serving: sync.WaitGroup{}}

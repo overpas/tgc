@@ -3,21 +3,39 @@ package reconcile
 import (
 	"context"
 
-	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/store"
 )
 
+type routeKind int
+
+const (
+	routeNone routeKind = iota
+	routeLive
+	routeEnded
+	routeDesk
+	routePaused
+)
+
 type promptRoute struct {
+	kind    routeKind
 	session store.Session
 	deliver func(text, name string)
+	refusal string
+	first   bool
 }
 
-func (l *loop) promptRoute(
-	ctx context.Context, topic topicKey, messageID int64,
-) (promptRoute, string) {
-	var none store.Session
+func (r promptRoute) refusedFirst() bool {
+	return r.deliver == nil && r.first
+}
 
-	refused := promptRoute{session: none, deliver: nil}
+func (l *loop) refuse(topic topicKey, route promptRoute) {
+	if route.refusal != "" {
+		l.sendNotice(topic, route.refusal)
+	}
+}
+
+func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64) promptRoute {
+	var none store.Session
 
 	if live := l.live[topic]; live != nil {
 		var session store.Session
@@ -27,62 +45,74 @@ func (l *loop) promptRoute(
 		}
 
 		return promptRoute{
-			session: session,
+			kind: routeLive, session: session, refusal: "", first: false,
 			deliver: func(text, name string) { l.handleFreeText(live, text, name) },
-		}, ""
+		}
 	}
 
 	found := l.recordAt(topic)
 
 	switch {
 	case found == nil:
-		return refused, notRunningText
-	case l.deletions.inProgress[found.ID]:
-		return refused, ""
+		return promptRoute{
+			kind: routeNone, session: none, deliver: nil, refusal: notRunningText, first: false,
+		}
 	case found.Status == store.StatusEnded:
-		if found.Desk && found.ConversationID == "" {
-			return refused, noConversationText
-		}
-
-		return promptRoute{
-			session: *found,
-			deliver: func(text, name string) { l.restartSession(ctx, *found, text, name) },
-		}, ""
+		return l.endedRoute(ctx, *found)
 	case found.Desk:
-		desk := l.desks.sessions[found.ID]
-
-		switch {
-		case desk == nil:
-			return refused, notRunningText
-		case l.options.DeskHandOver == nil:
-			return refused, deskNotReachedText
-		}
-
-		return promptRoute{
-			session: *found,
-			deliver: func(text, _ string) { l.promptDesk(ctx, desk, messageID, text) },
-		}, ""
+		return l.deskRoute(ctx, *found, messageID)
 	case found.Status == store.StatusPaused:
 		return promptRoute{
-			session: *found,
+			kind: routePaused, session: *found, refusal: "", first: false,
 			deliver: func(text, name string) { l.continueSession(ctx, *found, text, name) },
-		}, ""
+		}
 	}
 
-	return refused, notRunningText
+	return promptRoute{
+		kind: routeNone, session: none, deliver: nil, refusal: notRunningText, first: false,
+	}
 }
 
-func (l *loop) promptTopic(ctx context.Context, message bot.Message, text, name string) {
-	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
-
-	route, refusal := l.promptRoute(ctx, topic, message.ID)
-	if route.deliver == nil {
-		if refusal != "" {
-			l.sendNotice(topic, refusal)
-		}
-
-		return
+func (l *loop) endedRoute(ctx context.Context, ended store.Session) promptRoute {
+	refused := promptRoute{
+		kind: routeEnded, session: ended, deliver: nil, refusal: "", first: false,
 	}
 
-	route.deliver(text, name)
+	switch {
+	case l.deletions.inProgress[ended.ID]:
+		refused.first = true
+
+		return refused
+	case ended.Desk && ended.ConversationID == "":
+		refused.refusal = noConversationText
+
+		return refused
+	}
+
+	refused.deliver = func(text, name string) { l.restartSession(ctx, ended, text, name) }
+
+	return refused
+}
+
+func (l *loop) deskRoute(ctx context.Context, found store.Session, messageID int64) promptRoute {
+	refused := promptRoute{
+		kind: routeDesk, session: found, deliver: nil, refusal: "", first: false,
+	}
+
+	desk := l.desks.sessions[found.ID]
+
+	switch {
+	case desk == nil:
+		refused.refusal, refused.first = notRunningText, true
+
+		return refused
+	case l.options.DeskHandOver == nil:
+		refused.refusal = deskNotReachedText
+
+		return refused
+	}
+
+	refused.deliver = func(text, _ string) { l.promptDesk(ctx, desk, messageID, text) }
+
+	return refused
 }

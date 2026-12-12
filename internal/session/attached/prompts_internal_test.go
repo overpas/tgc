@@ -384,7 +384,7 @@ func TestServeRequestsProtectsTheSocketAndItsFolder(t *testing.T) {
 
 	t.Cleanup(func() { _ = os.RemoveAll(base) })
 
-	server, serveErr := New(t.TempDir()).ServeRequests(t.Context(), path, nil, func(Event) {})
+	server, serveErr := New(t.TempDir()).ServeRequests(t.Context(), path, noFiles, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}
@@ -428,7 +428,7 @@ func TestServeRequestsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T
 
 	driver := New(home)
 
-	server, serveErr := driver.ServeRequests(t.Context(), path, nil, func(Event) {})
+	server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}
@@ -618,3 +618,5 @@ func TestServeRequestsPassesASendFileRequestToTheLoopAndItsAnswerBack(t *testing
 		t.Fatalf("request = %+v", got)
 	}
 }
+
+func noFiles(FileRequest) {}

@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"slices"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/store"
@@ -16,17 +17,21 @@ const (
 )
 
 func (l *loop) handleEndedMessage(
-	ctx context.Context, message bot.Message, command string, isCommand bool,
+	message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
+	case route.refusedFirst():
+		l.refuse(topic, route)
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
+	case route.deliver == nil:
+		l.refuse(topic, route)
 	default:
-		l.promptTopic(ctx, message, message.Text, nameFromPrompt(message.Text))
+		route.deliver(message.Text, nameFromPrompt(message.Text))
 	}
 }
 
@@ -62,7 +67,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text, na
 		l.sendNotice(topic, runsInTgcText)
 	}
 
-	l.promptNamed(live, text, name)
+	l.prompt(live, text, name)
 }
 
 func (l *loop) takeFromDesk(deskID, conversationID string) {
@@ -72,6 +77,12 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 	}
 
 	l.desks.clearRetry(deskID)
+
+	if saved, has := l.files.saved[deskID]; has {
+		l.files.saved[conversationID] = slices.Concat(l.files.saved[conversationID], saved)
+
+		delete(l.files.saved, deskID)
+	}
 
 	found.ID = conversationID
 	found.Desk = false

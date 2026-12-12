@@ -186,9 +186,7 @@ func TestInstallAddOnRefreshesAnAddOnOfAnEarlierVersionAndKeepsOneCopy(t *testin
 	folder := filepath.Join(t.TempDir(), "addon")
 	files, filesErr := mod.Files("/tmp/p.sock")
 
-	var manifest pluginManifest
-
-	manifestErr := json.Unmarshal(files[manifestFile], &manifest)
+	version, manifestErr := mod.PluginVersion(files)
 
 	fake := &installedClaude{
 		fakeClaude: &fakeClaude{
@@ -206,7 +204,7 @@ func TestInstallAddOnRefreshesAnAddOnOfAnEarlierVersionAndKeepsOneCopy(t *testin
 	}
 	got := fake.changes()
 
-	if filesErr != nil || manifestErr != nil || manifest.Version == "0.0.1" || err != nil ||
+	if filesErr != nil || manifestErr != nil || version == "0.0.1" || err != nil ||
 		strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("errors = %v, %v, %v; changes = %q, want %q", filesErr, manifestErr, err, got, want)
 	}
@@ -218,9 +216,7 @@ func TestInstallAddOnRefreshesACachedCopyThatDiffersFromTheFilesOfTheVersion(t *
 	folder := filepath.Join(t.TempDir(), "addon")
 	files, filesErr := mod.Files("/tmp/p.sock")
 
-	var manifest pluginManifest
-
-	manifestErr := json.Unmarshal(files[manifestFile], &manifest)
+	version, manifestErr := mod.PluginVersion(files)
 
 	cached := t.TempDir()
 	mkErr := os.MkdirAll(filepath.Join(cached, "hooks"), 0o700)
@@ -231,7 +227,7 @@ func TestInstallAddOnRefreshesACachedCopyThatDiffersFromTheFilesOfTheVersion(t *
 			mutex: sync.Mutex{}, calls: nil, markets: map[string]string{mod.MarketplaceName: folder},
 			plugin: true,
 		},
-		version: manifest.Version, path: cached,
+		version: version, path: cached,
 	}
 
 	err := InstallAddOn(t.Context(), fake.run, folder, "/tmp/p.sock")
@@ -254,14 +250,12 @@ func TestInstallAddOnLeavesACurrentAddOnAlone(t *testing.T) {
 	folder := filepath.Join(t.TempDir(), "addon")
 	files, filesErr := mod.Files("/tmp/p.sock")
 
-	var manifest pluginManifest
-
-	manifestErr := json.Unmarshal(files[manifestFile], &manifest)
+	version, manifestErr := mod.PluginVersion(files)
 
 	cached := t.TempDir()
 	mkErr := os.MkdirAll(filepath.Join(cached, "hooks"), 0o700)
 	writeErr := os.WriteFile(
-		filepath.Join(cached, "hooks", "register.ts"), files[registerFile], 0o600,
+		filepath.Join(cached, "hooks", "register.ts"), mod.PluginFile(files, mod.ModulePath), 0o600,
 	)
 
 	fake := &installedClaude{
@@ -269,7 +263,7 @@ func TestInstallAddOnLeavesACurrentAddOnAlone(t *testing.T) {
 			mutex: sync.Mutex{}, calls: nil, markets: map[string]string{mod.MarketplaceName: folder},
 			plugin: true,
 		},
-		version: manifest.Version, path: cached,
+		version: version, path: cached,
 	}
 
 	err := InstallAddOn(t.Context(), fake.run, folder, "/tmp/p.sock")

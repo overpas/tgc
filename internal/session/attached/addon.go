@@ -17,8 +17,6 @@ import (
 const (
 	pluginCacheDir = ".claude/plugins/cache"
 	userScope      = "user"
-	manifestFile   = "tgc/.claude-plugin/plugin.json"
-	registerFile   = "tgc/hooks/register.ts"
 )
 
 var errNoClaude = errors.New("the claude command is not on the PATH")
@@ -33,10 +31,6 @@ type listedPlugin struct {
 	Scope       string `json:"scope"`
 	Version     string `json:"version"`
 	InstallPath string `json:"installPath"`
-}
-
-type pluginManifest struct {
-	Version string `json:"version"`
 }
 
 func claudeList[T any](ctx context.Context, run ClaudeRunner, args ...string) ([]T, error) {
@@ -127,10 +121,8 @@ func InstallAddOn(ctx context.Context, run ClaudeRunner, folder, socketPath stri
 }
 
 func staleAddOn(installed listedPlugin, files map[string][]byte) bool {
-	var manifest pluginManifest
-
-	err := json.Unmarshal(files[manifestFile], &manifest)
-	if err != nil || installed.Version != "" && installed.Version != manifest.Version {
+	version, err := mod.PluginVersion(files)
+	if err != nil || installed.Version != "" && installed.Version != version {
 		return true
 	}
 
@@ -138,9 +130,9 @@ func staleAddOn(installed listedPlugin, files map[string][]byte) bool {
 		return false
 	}
 
-	cached, err := os.ReadFile(filepath.Join(installed.InstallPath, "hooks", "register.ts"))
+	cached, err := os.ReadFile(filepath.Join(installed.InstallPath, mod.ModulePath))
 
-	return err != nil || !bytes.Equal(cached, files[registerFile])
+	return err != nil || !bytes.Equal(cached, mod.PluginFile(files, mod.ModulePath))
 }
 
 func ownPlugin(ctx context.Context, run ClaudeRunner) (listedPlugin, bool, error) {

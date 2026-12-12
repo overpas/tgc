@@ -101,6 +101,7 @@ type loop struct {
 	quit           chan struct{}
 	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
 	forwarders     sync.WaitGroup
+	downloads      sync.WaitGroup
 	files          fileTracker
 	albumWait      time.Duration
 	sends          *bot.SendQueue
@@ -135,6 +136,7 @@ func newLoop(options Options) *loop {
 		quit:           make(chan struct{}),
 		startContinued: continueOwned,
 		forwarders:     sync.WaitGroup{},
+		downloads:      sync.WaitGroup{},
 		files:          newFileTracker(),
 		albumWait:      albumWait,
 		sends:          nil,
@@ -276,10 +278,15 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 		if work.timer != nil {
 			work.timer.Stop()
 		}
+
+		if work.cancel != nil {
+			work.cancel()
+		}
 	}
 
 	close(l.quit)
 	l.forwarders.Wait()
+	l.downloads.Wait()
 
 	stopWaiting := context.AfterFunc(stopCtx, stopSending)
 	defer stopWaiting()

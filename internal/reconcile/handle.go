@@ -14,7 +14,6 @@ import (
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
-	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -198,7 +197,7 @@ func (l *loop) handleFreeText(live *liveSession, text, name string) {
 		return
 	}
 
-	l.promptNamed(live, text, name)
+	l.prompt(live, text, name)
 }
 
 func (l *loop) handleOutsideSession(
@@ -216,34 +215,35 @@ func (l *loop) handleOutsideSession(
 		return
 	}
 
-	found := l.recordAt(topicKey{chatID: message.ChatID, threadID: message.ThreadID})
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+	route := l.promptRoute(ctx, topic, message.ID)
 
-	switch {
-	case found == nil:
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
-	case found.Status == store.StatusEnded:
-		l.handleEndedMessage(ctx, message, command, isCommand)
-	case found.Desk:
-		l.handleDeskMessage(ctx, message)
-	case found.Status == store.StatusPaused:
-		l.handlePausedMessage(ctx, *found, message, command, isCommand)
-	default:
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
+	switch route.kind {
+	case routeEnded:
+		l.handleEndedMessage(message, route, command, isCommand)
+	case routeDesk:
+		l.handleDeskMessage(message, route)
+	case routePaused:
+		l.handlePausedMessage(message, route, command, isCommand)
+	case routeNone, routeLive:
+		l.refuse(topic, route)
 	}
 }
 
 func (l *loop) handlePausedMessage(
-	ctx context.Context, paused store.Session, message bot.Message, command string, isCommand bool,
+	message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+
 	switch {
 	case message.Text == "":
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextAndFilesText)
+		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
-		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, sessionEndedReason)
+		l.endRecorded(route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason)
 	case isCommand:
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
+		l.sendNotice(topic, pausedCommandText)
 	default:
-		l.promptTopic(ctx, message, message.Text, nameFromPrompt(message.Text))
+		route.deliver(message.Text, nameFromPrompt(message.Text))
 	}
 }
 
@@ -421,11 +421,7 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(live *liveSession, text string) {
-	l.promptNamed(live, text, nameFromPrompt(text))
-}
-
-func (l *loop) promptNamed(live *liveSession, text, name string) {
+func (l *loop) prompt(live *liveSession, text, name string) {
 	if !live.named {
 		live.named = true
 

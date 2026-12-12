@@ -131,5 +131,5 @@ func (l *loop) continueSession(ctx context.Context, paused store.Session, text, 
 	}
 
 	l.markRunning(paused.ID, live.session.ProcessID())
-	l.promptNamed(live, text, name)
+	l.prompt(live, text, name)
 }

@@ -131,6 +131,16 @@ func TestPhotoWithCaptionReachesAnOwnedSessionAndRefusedFilesReachNothing(t *tes
 			"the limit for files from Telegram. The message did not reach the session."+noticeClose
 	})
 
+	bot.ServeFile("album-1", []byte("first bytes"))
+	bot.ServeFile("album-2", []byte("second bytes"))
+	bot.SayAlbumPart(group, filesThread, ownerID, photoMessage+3, "album-7", "Both photos", "photo",
+		[]any{map[string]any{keyFileID: "album-1", keyFileSize: 11}})
+	bot.SayAlbumPart(group, filesThread, ownerID, photoMessage+4, "album-7", "", "photo",
+		[]any{map[string]any{keyFileID: "album-2", keyFileSize: 12}})
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == filesThread && strings.HasPrefix(call.Text(), "You said: Both photos")
+	})
+
 	data, readErr := root.ReadFile("claude.log")
 
 	var prompts []string
@@ -158,9 +168,13 @@ func TestPhotoWithCaptionReachesAnOwnedSessionAndRefusedFilesReachNothing(t *tes
 	ignore, ignoreErr := tree.ReadFile(".tgc-files/.gitignore")
 
 	wantPrompt := "look at this\n[File from Telegram: " + saved + "]"
+	wantAlbum := "Both photos\n[File from Telegram: " +
+		filepath.Join(project, ".tgc-files", topicFolder, "photo-34.jpg") + "]\n" +
+		"[File from Telegram: " + filepath.Join(project, ".tgc-files", topicFolder, "photo-35.jpg") + "]"
 
-	if errors.Join(readErr, contentErr, ignoreErr) != nil || len(prompts) != 1 ||
-		prompts[0] != wantPrompt || string(content) != "png bytes" || string(ignore) != "*\n" {
+	if errors.Join(readErr, contentErr, ignoreErr) != nil || len(prompts) != 2 ||
+		prompts[0] != wantPrompt || prompts[1] != wantAlbum || string(content) != "png bytes" ||
+		string(ignore) != "*\n" {
 		t.Fatalf("prompts = %q, want %q; file %q (%v), ignore %q (%v), log error %v",
 			prompts, wantPrompt, content, contentErr, ignore, ignoreErr, readErr)
 	}

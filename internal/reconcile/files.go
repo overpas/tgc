@@ -32,15 +32,17 @@ type fileTopic struct {
 	album      string
 	collecting bool
 	timer      *time.Timer
+	cancel     context.CancelFunc
 	later      []bot.Message
 }
 
 type fileTracker struct {
 	topics map[topicKey]*fileTopic
+	saved  map[string][]string
 }
 
 func newFileTracker() fileTracker {
-	return fileTracker{topics: map[topicKey]*fileTopic{}}
+	return fileTracker{topics: map[topicKey]*fileTopic{}, saved: map[string][]string{}}
 }
 
 type fileItem struct {
@@ -59,7 +61,7 @@ func (l *loop) absorbFiles(ctx context.Context, message bot.Message) bool {
 
 		work = &fileTopic{
 			group: []bot.Message{message}, album: message.AlbumID, collecting: false,
-			timer: nil, later: nil,
+			timer: nil, cancel: nil, later: nil,
 		}
 		l.files.topics[topic] = work
 
@@ -120,40 +122,24 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 		return
 	}
 
-	route, refusal := l.promptRoute(ctx, topic, work.group[0].ID)
+	route := l.promptRoute(ctx, topic, work.group[0].ID)
 	if route.deliver == nil {
-		if refusal != "" {
-			l.sendNotice(topic, refusal)
-		}
-
+		l.refuse(topic, route)
 		l.finishFiles(ctx, topic, work)
 
 		return
 	}
 
-	downloading, cancel := l.workContext(ctx)
+	downloading, cancel := context.WithCancel(ctx)
+	work.cancel = cancel
 
-	l.forwarders.Go(func() {
+	l.downloads.Go(func() {
 		defer cancel()
 
 		paths, failure := l.saveFiles(downloading, route.session, items)
 
 		l.post(func() { l.deliverFiles(ctx, topic, work, paths, failure) })
 	})
-}
-
-func (l *loop) workContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	work, cancel := context.WithCancel(ctx)
-
-	l.forwarders.Go(func() {
-		select {
-		case <-l.quit:
-			cancel()
-		case <-work.Done():
-		}
-	})
-
-	return work, cancel
 }
 
 func planFiles(group []bot.Message) []fileItem {
@@ -273,16 +259,15 @@ func (l *loop) deliverFiles(
 
 	first := work.group[0]
 
-	route, refusal := l.promptRoute(ctx, topic, first.ID)
+	route := l.promptRoute(ctx, topic, first.ID)
 	if route.deliver == nil {
 		received.Discard(paths)
-
-		if refusal != "" {
-			l.sendNotice(topic, refusal)
-		}
+		l.refuse(topic, route)
 
 		return
 	}
+
+	l.rememberSaved(route.session.ID, paths)
 
 	var captions []string
 
@@ -300,6 +285,16 @@ func (l *loop) deliverFiles(
 	}
 
 	route.deliver(filePrompt(caption, paths), name)
+}
+
+func (l *loop) rememberSaved(sessionID string, paths []string) {
+	for _, path := range paths {
+		directory := filepath.Dir(path)
+
+		if !slices.Contains(l.files.saved[sessionID], directory) {
+			l.files.saved[sessionID] = append(l.files.saved[sessionID], directory)
+		}
+	}
 }
 
 func (l *loop) finishFiles(ctx context.Context, topic topicKey, work *fileTopic) {
