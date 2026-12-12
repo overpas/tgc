@@ -16,24 +16,21 @@ const (
 )
 
 func (l *loop) handleEndedMessage(
-	ctx context.Context, ended store.Session, message bot.Message, command string, isCommand bool,
+	ctx context.Context, message bot.Message, command string, isCommand bool,
 ) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
-	case l.deletions.inProgress[ended.ID]:
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
-	case ended.Desk && ended.ConversationID == "":
-		l.sendNotice(topic, noConversationText)
 	default:
-		l.restartSession(ctx, ended, message.Text)
+		l.promptTopic(ctx, message, message.Text, nameFromPrompt(message.Text))
 	}
 }
 
-func (l *loop) restartSession(ctx context.Context, ended store.Session, text string) {
+func (l *loop) restartSession(ctx context.Context, ended store.Session, text, name string) {
 	conversationID, prompted := ended.ID, ended.Prompted
 	if ended.Desk {
 		conversationID, prompted = ended.ConversationID, true
@@ -48,7 +45,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 		return
 	}
 
-	live := l.openContinued(ctx, topic, runFolder(ended), conversationID, prompted, staysEndedText)
+	live := l.openContinued(ctx, topic, ended.RunFolder(), conversationID, prompted, staysEndedText)
 	if live == nil {
 		return
 	}
@@ -65,7 +62,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 		l.sendNotice(topic, runsInTgcText)
 	}
 
-	l.prompt(live, text)
+	l.promptNamed(live, text, name)
 }
 
 func (l *loop) takeFromDesk(deskID, conversationID string) {

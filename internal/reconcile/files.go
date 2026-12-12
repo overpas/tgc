@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"io"
 	"mime"
-	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/received"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -29,7 +30,6 @@ const (
 type fileTopic struct {
 	group      []bot.Message
 	album      string
-	parts      int
 	collecting bool
 	timer      *time.Timer
 	later      []bot.Message
@@ -43,22 +43,9 @@ func newFileTracker() fileTracker {
 	return fileTracker{topics: map[topicKey]*fileTopic{}}
 }
 
-type fileTarget struct {
-	folder string
-	owner  string
-}
-
 type fileItem struct {
 	attachment bot.Attachment
 	name       string
-}
-
-func fileOwner(found store.Session) string {
-	if found.Desk && found.ConversationID != "" {
-		return found.ConversationID
-	}
-
-	return found.ID
 }
 
 func (l *loop) absorbFiles(ctx context.Context, message bot.Message) bool {
@@ -66,12 +53,12 @@ func (l *loop) absorbFiles(ctx context.Context, message bot.Message) bool {
 	work := l.files.topics[topic]
 
 	if work == nil {
-		if len(message.Attachments) == 0 || !l.inSessionGroup(message) {
+		if len(message.Attachments) == 0 || !l.hasSession(topic) {
 			return false
 		}
 
 		work = &fileTopic{
-			group: []bot.Message{message}, album: message.AlbumID, parts: 0, collecting: false,
+			group: []bot.Message{message}, album: message.AlbumID, collecting: false,
 			timer: nil, later: nil,
 		}
 		l.files.topics[topic] = work
@@ -100,9 +87,8 @@ func (l *loop) absorbFiles(ctx context.Context, message bot.Message) bool {
 	return true
 }
 
-func (l *loop) inSessionGroup(message bot.Message) bool {
-	return message.ChatID != l.mainChat() && message.ThreadID != 0 &&
-		slices.Contains(l.groupChats(), message.ChatID)
+func (l *loop) hasSession(topic topicKey) bool {
+	return l.live[topic] != nil || l.recordAt(topic) != nil
 }
 
 func (l *loop) armAlbum(ctx context.Context, topic topicKey, work *fileTopic) {
@@ -110,13 +96,11 @@ func (l *loop) armAlbum(ctx context.Context, topic topicKey, work *fileTopic) {
 		work.timer.Stop()
 	}
 
-	work.parts++
-
-	seen := work.parts
+	seen := len(work.group)
 
 	work.timer = time.AfterFunc(l.albumWait, func() {
 		l.post(func() {
-			if l.files.topics[topic] == work && work.collecting && work.parts == seen {
+			if l.files.topics[topic] == work && work.collecting && len(work.group) == seen {
 				l.processFiles(ctx, topic, work)
 			}
 		})
@@ -136,9 +120,12 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 		return
 	}
 
-	target, found := l.fileTarget(topic)
-	if !found {
-		l.sendNotice(topic, notRunningText)
+	route, refusal := l.promptRoute(ctx, topic, work.group[0].ID)
+	if route.deliver == nil {
+		if refusal != "" {
+			l.sendNotice(topic, refusal)
+		}
+
 		l.finishFiles(ctx, topic, work)
 
 		return
@@ -149,7 +136,7 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 	l.forwarders.Go(func() {
 		defer cancel()
 
-		paths, failure := l.saveFiles(downloading, target, items)
+		paths, failure := l.saveFiles(downloading, route.session, items)
 
 		l.post(func() { l.deliverFiles(ctx, topic, work, paths, failure) })
 	})
@@ -169,27 +156,6 @@ func (l *loop) workContext(ctx context.Context) (context.Context, context.Cancel
 	return work, cancel
 }
 
-func (l *loop) fileTarget(topic topicKey) (fileTarget, bool) {
-	live := l.live[topic]
-
-	var found *store.Session
-
-	if live != nil {
-		found = l.record(live.id)
-	} else {
-		found = l.recordAt(topic)
-	}
-
-	if found == nil {
-		return fileTarget{folder: "", owner: ""}, false
-	}
-
-	takes := live != nil || found.Desk || found.Status == store.StatusEnded ||
-		found.Status == store.StatusPaused
-
-	return fileTarget{folder: runFolder(*found), owner: fileOwner(*found)}, takes
-}
-
 func planFiles(group []bot.Message) []fileItem {
 	var items []fileItem
 
@@ -205,7 +171,7 @@ func planFiles(group []bot.Message) []fileItem {
 }
 
 func nameOfFile(attachment bot.Attachment, messageID int64) string {
-	name := store.CleanFileName(attachment.Name)
+	name := received.CleanName(attachment.Name)
 	if name != "" {
 		return name
 	}
@@ -226,25 +192,7 @@ func nameOfFile(attachment bot.Attachment, messageID int64) string {
 		}
 	}
 
-	return kindName(attachment.Kind) + "-" + number + extension
-}
-
-func kindName(kind bot.AttachmentKind) string {
-	switch kind {
-	case bot.AttachmentPhoto:
-		return "photo"
-	case bot.AttachmentVideo:
-		return "video"
-	case bot.AttachmentAudio:
-		return "audio"
-	case bot.AttachmentAnimation:
-		return "animation"
-	case bot.AttachmentVoice:
-		return "voice"
-	case bot.AttachmentDocument:
-	}
-
-	return "document"
+	return attachment.Kind.String() + "-" + number + extension
 }
 
 func refusalOf(items []fileItem) string {
@@ -273,15 +221,15 @@ func failedFileText(name string, reason error) string {
 }
 
 func (l *loop) saveFiles(
-	ctx context.Context, target fileTarget, items []fileItem,
+	ctx context.Context, session store.Session, items []fileItem,
 ) ([]string, string) {
 	paths := make([]string, 0, len(items))
 
 	for _, item := range items {
 		var downloadErr error
 
-		path, err := store.SaveFile(
-			target.folder, target.owner, item.name, func(destination io.Writer) error {
+		path, err := received.Save(
+			session, item.name, func(destination io.Writer) error {
 				downloadErr = l.options.Bot.Download(
 					ctx, item.attachment.FileID, downloadLimit, destination,
 				)
@@ -297,9 +245,7 @@ func (l *loop) saveFiles(
 				err = downloadErr
 			}
 
-			for _, saved := range paths {
-				_ = os.Remove(saved)
-			}
+			received.Discard(paths)
 
 			if errors.Is(err, bot.ErrFileTooLarge) {
 				return nil, tooLargeText(item.name)
@@ -317,14 +263,26 @@ func (l *loop) saveFiles(
 func (l *loop) deliverFiles(
 	ctx context.Context, topic topicKey, work *fileTopic, paths []string, failure string,
 ) {
+	defer l.finishFiles(ctx, topic, work)
+
 	if failure != "" {
 		l.sendNotice(topic, failure)
-		l.finishFiles(ctx, topic, work)
 
 		return
 	}
 
 	first := work.group[0]
+
+	route, refusal := l.promptRoute(ctx, topic, first.ID)
+	if route.deliver == nil {
+		received.Discard(paths)
+
+		if refusal != "" {
+			l.sendNotice(topic, refusal)
+		}
+
+		return
+	}
 
 	var captions []string
 
@@ -334,12 +292,14 @@ func (l *loop) deliverFiles(
 		}
 	}
 
-	l.routeMessage(ctx, bot.Message{
-		ID: first.ID, ChatID: first.ChatID, ThreadID: first.ThreadID,
-		Text: filePrompt(strings.Join(captions, "\n"), paths), Caption: "", AlbumID: "",
-		Attachments: nil,
-	})
-	l.finishFiles(ctx, topic, work)
+	caption := strings.Join(captions, "\n")
+
+	name := nameFromPrompt(caption)
+	if name == "" {
+		name = truncate(filepath.Base(paths[0]), topicNameLimit)
+	}
+
+	route.deliver(filePrompt(caption, paths), name)
 }
 
 func (l *loop) finishFiles(ctx context.Context, topic topicKey, work *fileTopic) {
@@ -366,12 +326,4 @@ func filePrompt(caption string, paths []string) string {
 	}
 
 	return caption + "\n" + files
-}
-
-func fileLinePath(line string) (string, bool) {
-	if !strings.HasPrefix(line, fileLinePrefix) || !strings.HasSuffix(line, fileLineSuffix) {
-		return "", false
-	}
-
-	return strings.TrimSuffix(strings.TrimPrefix(line, fileLinePrefix), fileLineSuffix), true
 }

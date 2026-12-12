@@ -10,6 +10,7 @@ import (
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/received"
 	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
@@ -359,7 +360,7 @@ func removeReceivedFiles(dir store.Dir) error {
 
 	if err == nil && found {
 		for _, session := range state.Sessions {
-			failure = errors.Join(failure, store.RemoveSessionFiles(session))
+			failure = errors.Join(failure, received.RemoveSession(session))
 		}
 	}
 

@@ -8,7 +8,6 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/attached"
-	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -23,30 +22,21 @@ type handedText struct {
 	forgetAtTurn int
 }
 
-func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, message bot.Message) {
+func (l *loop) handleDeskMessage(ctx context.Context, message bot.Message) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
-	desk := l.desks.sessions[found.ID]
 	text := strings.TrimSpace(message.Text)
 
 	switch {
-	case desk == nil:
-		l.sendNotice(topic, notRunningText)
 	case text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case strings.HasPrefix(text, "/"):
 		l.sendNotice(topic, deskCommandText)
 	default:
-		l.promptDesk(ctx, desk, message.ID, text)
+		l.promptTopic(ctx, message, text, "")
 	}
 }
 
 func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int64, text string) {
-	if l.options.DeskHandOver == nil {
-		l.sendNotice(desk.topic, deskNotReachedText)
-
-		return
-	}
-
 	key := desk.key
 	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 

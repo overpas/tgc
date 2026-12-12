@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/received"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -40,7 +41,7 @@ func deletionSentence(found store.Session, settings store.Settings) string {
 
 func (l *loop) endNote(reason string, found store.Session) string {
 	return resumeNote(
-		reason+deletionSentence(found, l.options.Settings), runFolder(found), found.ID,
+		reason+deletionSentence(found, l.options.Settings), found.RunFolder(), found.ID,
 	)
 }
 
@@ -90,7 +91,7 @@ func (l *loop) removeFiles(sessionID string) {
 		return
 	}
 
-	err := store.RemoveSessionFiles(*found)
+	err := received.RemoveSession(*found)
 	if err != nil {
 		l.reportf("Cannot delete the received files of a session: %v", err)
 	}

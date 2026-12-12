@@ -65,9 +65,11 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 
 	emit := emitTo(events, stopped)
 
-	requested := requestFilesFrom(driver, stopped)
+	requested := make(chan attached.FileRequest)
 
-	requests := openRequests(ctx, term, driver, prepared.dir.PromptSocketPath(), emit)
+	requests := openRequests(
+		ctx, term, driver, prepared.dir.PromptSocketPath(), requestFilesTo(requested, stopped), emit,
+	)
 	if requests != nil {
 		link.files = requested
 		link.handOver = driver.Offer
@@ -101,19 +103,15 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	return link
 }
 
-func requestFilesFrom(
-	driver *attached.Driver, stopped <-chan struct{},
-) <-chan attached.FileRequest {
-	requested := make(chan attached.FileRequest)
-
-	driver.SendFilesTo(func(request attached.FileRequest) {
+func requestFilesTo(
+	requested chan<- attached.FileRequest, stopped <-chan struct{},
+) func(attached.FileRequest) {
+	return func(request attached.FileRequest) {
 		select {
 		case requested <- request:
 		case <-stopped:
 		}
-	})
-
-	return requested
+	}
 }
 
 func listenHooks(ctx context.Context, term terminal, path string) *ipc.Server {
@@ -146,9 +144,9 @@ func emitTo(events chan<- attached.Event, stopped <-chan struct{}) func(attached
 
 func openRequests(
 	ctx context.Context, term terminal, driver *attached.Driver, path string,
-	emit func(attached.Event),
+	handleFile func(attached.FileRequest), emit func(attached.Event),
 ) *attached.RequestServer {
-	requests, err := driver.ServeRequests(ctx, path, emit)
+	requests, err := driver.ServeRequests(ctx, path, handleFile, emit)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stdout, "%s Reason: %v.\n", requestsOffText, err)
 

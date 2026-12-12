@@ -161,14 +161,15 @@ func TestDeskDocumentFromThePhoneReachesTheDeskSessionThroughTheAddOn(t *testing
 		t.Fatal("the file never reached the add-on")
 	}
 
-	saved := filepath.Join(project, ".tgc-files", "s1", "report.txt")
+	topicFolder := strconv.Itoa(group) + "_" + strconv.Itoa(deskThreadID)
+	saved := filepath.Join(project, ".tgc-files", topicFolder, "report.txt")
 
 	tree, treeErr := os.OpenRoot(project)
 	if treeErr != nil {
 		t.Fatal(treeErr)
 	}
 
-	content, contentErr := tree.ReadFile(".tgc-files/s1/report.txt")
+	content, contentErr := tree.ReadFile(".tgc-files/" + topicFolder + "/report.txt")
 
 	want := "check it\n[File from Telegram: " + saved + "]"
 

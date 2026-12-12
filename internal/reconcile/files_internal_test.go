@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -120,8 +121,10 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		}
 	}
 
-	firstPath := filepath.Join(firstFolder, ".tgc-files", filesSessionID, "photo-11.jpg")
-	secondPath := filepath.Join(secondFolder, ".tgc-files", "own-2", "log.txt")
+	firstTopic := strconv.FormatInt(deskChat, 10) + "_" + strconv.FormatInt(deskThread, 10)
+	secondTopic := strconv.FormatInt(deskChat, 10) + "_" + strconv.FormatInt(deskThread+1, 10)
+	firstPath := filepath.Join(firstFolder, ".tgc-files", firstTopic, "photo-11.jpg")
+	secondPath := filepath.Join(secondFolder, ".tgc-files", secondTopic, "log.txt")
 
 	tree, treeErr := os.OpenRoot(firstFolder)
 	if treeErr != nil {
@@ -130,7 +133,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 
 	defer func() { _ = tree.Close() }()
 
-	content, readErr := tree.ReadFile(".tgc-files/own-1/photo-11.jpg")
+	content, readErr := tree.ReadFile(".tgc-files/" + firstTopic + "/photo-11.jpg")
 	ignore, ignoreErr := tree.ReadFile(".tgc-files/.gitignore")
 
 	if readErr != nil || ignoreErr != nil || string(content) != "file bytes" ||
@@ -329,7 +332,8 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 		}
 	}
 
-	base := filepath.Join(folder, ".tgc-files", "own-1")
+	topicFolder := strconv.FormatInt(deskChat, 10) + "_" + strconv.FormatInt(deskThread, 10)
+	base := filepath.Join(folder, ".tgc-files", topicFolder)
 	want := "[File from Telegram: " + filepath.Join(base, "photo-21.jpg") + "]\n" +
 		"[File from Telegram: " + filepath.Join(base, "photo-22.jpg") + "]\n/close now"
 
@@ -396,7 +400,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "see",
 		AlbumID: "", Attachments: []bot.Attachment{{
-			Kind: bot.AttachmentDocument, FileID: "broken-1", Name: "a.txt", MIME: "", Size: 1,
+			Kind: bot.AttachmentDocument, FileID: "broken-1", Name: attachmentName, MIME: "", Size: 1,
 		}},
 	})
 
@@ -593,8 +597,9 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 				}
 			}
 
+			topicFolder := strconv.FormatInt(deskChat, 10) + "_" + strconv.FormatInt(deskThread, 10)
 			want := "go on\n[File from Telegram: " +
-				filepath.Join(folder, ".tgc-files", "again-1", "notes.md") + "]"
+				filepath.Join(folder, ".tgc-files", topicFolder, "notes.md") + "]"
 
 			if got := started.texts(); got[0] != want || len(continuer.started()) != 1 {
 				t.Fatalf("prompts = %q after %d starts, want %q", got, len(continuer.started()), want)
@@ -667,9 +672,9 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 	current.desks.sessions[deskKey].busy = true
 
 	current.handleMessage(t.Context(), bot.Message{
-		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: "", Caption: "check it",
+		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: "", Caption: checkCaption,
 		AlbumID: "", Attachments: []bot.Attachment{{
-			Kind: bot.AttachmentDocument, FileID: "d1", Name: "a.txt", MIME: "", Size: 1,
+			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 		}},
 	})
 
@@ -682,8 +687,9 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 		}
 	}
 
+	topicFolder := strconv.FormatInt(found.ChatID, 10) + "_" + strconv.FormatInt(found.ThreadID, 10)
 	want := "check it\n[File from Telegram: " +
-		filepath.Join(folder, ".tgc-files", deskConversationID, "a.txt") + "]"
+		filepath.Join(folder, ".tgc-files", topicFolder, attachmentName) + "]"
 
 	if got := port.taken(); len(got) != 1 || got[0].key != deskKey || got[0].text != want {
 		t.Fatalf("offers = %+v, want %q", got, want)

@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -131,8 +133,6 @@ func TestPhotoWithCaptionReachesAnOwnedSessionAndRefusedFilesReachNothing(t *tes
 
 	data, readErr := root.ReadFile("claude.log")
 
-	var start claudeEntry
-
 	var prompts []string
 
 	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
@@ -141,23 +141,20 @@ func TestPhotoWithCaptionReachesAnOwnedSessionAndRefusedFilesReachNothing(t *tes
 		lineErr := json.Unmarshal([]byte(line), &entry)
 		readErr = errors.Join(readErr, lineErr)
 
-		switch {
-		case slices.Contains(entry.Args, "--session-id"):
-			start = entry
-		case entry.Event == "in" && entry.Type == "user":
+		if entry.Event == "in" && entry.Type == "user" {
 			prompts = append(prompts, entry.Text)
 		}
 	}
 
-	sessionID := start.Args[len(start.Args)-1]
-	saved := filepath.Join(project, ".tgc-files", sessionID, "photo-31.jpg")
+	topicFolder := strconv.Itoa(group) + "_" + strconv.Itoa(filesThread)
+	saved := filepath.Join(project, ".tgc-files", topicFolder, "photo-31.jpg")
 
 	tree, treeErr := os.OpenRoot(project)
 	if treeErr != nil {
 		t.Fatal(treeErr)
 	}
 
-	content, contentErr := tree.ReadFile(".tgc-files/" + sessionID + "/photo-31.jpg")
+	content, contentErr := tree.ReadFile(".tgc-files/" + topicFolder + "/photo-31.jpg")
 	ignore, ignoreErr := tree.ReadFile(".tgc-files/.gitignore")
 
 	wantPrompt := "look at this\n[File from Telegram: " + saved + "]"
@@ -264,11 +261,12 @@ func TestClaudeSendsAPhotoAndADocumentThroughTheAddOnOfAnOwnedSession(t *testing
 
 	data, readErr := root.ReadFile("claude.log")
 
-	sessionID := claudeLog(data).sessionID()
-	if readErr != nil || sessionID == "" {
+	started := regexp.MustCompile(`"--session-id","([^"]+)"`).FindSubmatch(data)
+	if readErr != nil || started == nil {
 		t.Fatal(readErr, "no start of the session in the log")
 	}
 
+	sessionID := string(started[1])
 	mod := modSocket{path: filepath.Join(home, promptSocketPath)}
 
 	first, firstErr := mod.sendFile(t.Context(),

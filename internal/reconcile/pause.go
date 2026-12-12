@@ -120,14 +120,16 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 	l.applyProbeResult(id, chatID, err)
 }
 
-func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
+func (l *loop) continueSession(ctx context.Context, paused store.Session, text, name string) {
 	topic := topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}
 
-	live := l.openContinued(ctx, topic, runFolder(paused), paused.ID, paused.Prompted, staysPausedText)
+	live := l.openContinued(
+		ctx, topic, paused.RunFolder(), paused.ID, paused.Prompted, staysPausedText,
+	)
 	if live == nil {
 		return
 	}
 
 	l.markRunning(paused.ID, live.session.ProcessID())
-	l.prompt(live, text)
+	l.promptNamed(live, text, name)
 }

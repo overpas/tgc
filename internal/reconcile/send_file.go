@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/overpas/tgc/internal/session/attached"
 )
@@ -16,6 +17,7 @@ const (
 	queueClosedText  = "tgc stops, so the file was not sent."
 	sentTextSuffix   = " to the Telegram topic."
 	notSentTextInfix = " was not sent: "
+	sendDeadline     = 15 * time.Minute
 )
 
 func (l *loop) handleFileRequest(request attached.FileRequest) {
@@ -42,6 +44,7 @@ func (l *loop) handleFileRequest(request attached.FileRequest) {
 
 	err := l.sends.SendFile(
 		topic.chatID, topic.threadID, path, request.Caption, isPhoto(path, size, request.AsFile),
+		time.Now().Add(sendDeadline),
 		func(sendErr error) {
 			if sendErr != nil {
 				request.Reply("The file " + name + notSentTextInfix + sendErr.Error() + ".")
@@ -67,7 +70,7 @@ func (l *loop) topicOfSession(sessionID string) (topicKey, string, bool) {
 	for key, desk := range l.desks.sessions {
 		found := l.record(key)
 		if found != nil && (key == sessionID || found.ConversationID == sessionID) {
-			return desk.topic, runFolder(*found), true
+			return desk.topic, found.RunFolder(), true
 		}
 	}
 
@@ -80,7 +83,7 @@ func (l *loop) folderOf(sessionID string) string {
 		return ""
 	}
 
-	return runFolder(*found)
+	return found.RunFolder()
 }
 
 func checkUpload(path string) (int64, string) {

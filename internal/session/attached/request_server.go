@@ -53,7 +53,9 @@ type resultRequest struct {
 	Entered bool   `json:"entered"`
 }
 
-func (d *Driver) requestHandler(lifetime context.Context, emit func(Event)) http.Handler {
+func (d *Driver) requestHandler(
+	lifetime context.Context, emit func(Event), handleFile func(FileRequest),
+) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.Handle(askRoute, d.askHandler(emit))
@@ -98,17 +100,16 @@ func (d *Driver) requestHandler(lifetime context.Context, emit func(Event)) http
 			return
 		}
 
-		d.answerFileRequest(lifetime, writer, request, body)
+		answerFileRequest(lifetime, writer, request, body, handleFile)
 	})
 
 	return mux
 }
 
-func (d *Driver) answerFileRequest(
+func answerFileRequest(
 	lifetime context.Context, writer http.ResponseWriter, request *http.Request,
-	body sendFileRequest,
+	body sendFileRequest, handle func(FileRequest),
 ) {
-	handle := d.files
 	if handle == nil {
 		writer.WriteHeader(http.StatusServiceUnavailable)
 
@@ -154,7 +155,7 @@ type RequestServer struct {
 }
 
 func (d *Driver) ServeRequests(
-	ctx context.Context, path string, emit func(Event),
+	ctx context.Context, path string, handleFile func(FileRequest), emit func(Event),
 ) (*RequestServer, error) {
 	listener, err := ipc.Bind(ctx, path)
 	if err != nil {
@@ -162,7 +163,7 @@ func (d *Driver) ServeRequests(
 	}
 
 	server := new(http.Server)
-	server.Handler = d.requestHandler(ctx, emit)
+	server.Handler = d.requestHandler(ctx, emit, handleFile)
 	server.ReadHeaderTimeout = headerWait
 
 	current := &RequestServer{driver: d, server: server, serving: sync.WaitGroup{}}

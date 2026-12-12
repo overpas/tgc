@@ -181,11 +181,11 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(live, message.Text)
+		l.handleFreeText(live, message.Text, nameFromPrompt(message.Text))
 	}
 }
 
-func (l *loop) handleFreeText(live *liveSession, text string) {
+func (l *loop) handleFreeText(live *liveSession, text, name string) {
 	if asked := oldestQuestion(l.questions, live); asked != nil {
 		l.commitAnswer(asked, []string{text})
 
@@ -198,7 +198,7 @@ func (l *loop) handleFreeText(live *liveSession, text string) {
 		return
 	}
 
-	l.prompt(live, text)
+	l.promptNamed(live, text, name)
 }
 
 func (l *loop) handleOutsideSession(
@@ -222,9 +222,9 @@ func (l *loop) handleOutsideSession(
 	case found == nil:
 		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
 	case found.Status == store.StatusEnded:
-		l.handleEndedMessage(ctx, *found, message, command, isCommand)
+		l.handleEndedMessage(ctx, message, command, isCommand)
 	case found.Desk:
-		l.handleDeskMessage(ctx, *found, message)
+		l.handleDeskMessage(ctx, message)
 	case found.Status == store.StatusPaused:
 		l.handlePausedMessage(ctx, *found, message, command, isCommand)
 	default:
@@ -243,7 +243,7 @@ func (l *loop) handlePausedMessage(
 	case isCommand:
 		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
 	default:
-		l.continueSession(ctx, paused, message.Text)
+		l.promptTopic(ctx, message, message.Text, nameFromPrompt(message.Text))
 	}
 }
 
@@ -422,10 +422,14 @@ func (l *loop) answerRequest(
 }
 
 func (l *loop) prompt(live *liveSession, text string) {
+	l.promptNamed(live, text, nameFromPrompt(text))
+}
+
+func (l *loop) promptNamed(live *liveSession, text, name string) {
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(live, text)
+		l.renameTopic(live, name)
 	}
 
 	if live.busy {
@@ -437,8 +441,7 @@ func (l *loop) prompt(live *liveSession, text string) {
 	l.deliver(live, text)
 }
 
-func (l *loop) renameTopic(live *liveSession, text string) {
-	name := nameFromPrompt(text)
+func (l *loop) renameTopic(live *liveSession, name string) {
 	if name == "" {
 		return
 	}
@@ -489,27 +492,7 @@ func truncate(text string, limit int) string {
 }
 
 func nameFromPrompt(text string) string {
-	var kept []string
-
-	firstFile := ""
-
-	for line := range strings.SplitSeq(text, "\n") {
-		path, isFile := fileLinePath(line)
-
-		switch {
-		case !isFile:
-			kept = append(kept, line)
-		case firstFile == "":
-			firstFile = filepath.Base(path)
-		}
-	}
-
-	name := strings.Join(strings.Fields(strings.Join(kept, " ")), " ")
-	if name == "" {
-		name = firstFile
-	}
-
-	return truncate(name, topicNameLimit)
+	return truncate(strings.Join(strings.Fields(text), " "), topicNameLimit)
 }
 
 func cleanTopicName(text string) string {

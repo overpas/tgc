@@ -1,4 +1,4 @@
-package store
+package received
 
 import (
 	"errors"
@@ -8,14 +8,22 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/overpas/tgc/internal/store"
 )
 
-func TestSaveFileMakesAnIgnoredFolderOnlyTheOwnerCanRead(t *testing.T) {
+func TestSaveMakesAnIgnoredFolderOnlyTheOwnerCanRead(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
+	session := store.Session{
+		ID: "", Folder: project, ChatID: -100, ThreadID: 7, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
 
-	path, err := SaveFile(project, "s1", "log.txt", func(destination io.Writer) error {
+	path, err := Save(session, "log.txt", func(destination io.Writer) error {
 		_, writeErr := io.WriteString(destination, "content")
 		if writeErr != nil {
 			return fmt.Errorf("write: %w", writeErr)
@@ -31,37 +39,72 @@ func TestSaveFileMakesAnIgnoredFolderOnlyTheOwnerCanRead(t *testing.T) {
 
 	defer func() { _ = tree.Close() }()
 
-	content, readErr := tree.ReadFile(".tgc-files/s1/log.txt")
+	content, readErr := tree.ReadFile(".tgc-files/-100_7/log.txt")
 	ignore, ignoreErr := tree.ReadFile(".tgc-files/.gitignore")
 	root, rootErr := os.Stat(filepath.Join(project, ".tgc-files"))
-	owner, ownerErr := os.Stat(filepath.Join(project, ".tgc-files", "s1"))
+	folder, folderErr := os.Stat(filepath.Join(project, ".tgc-files", "-100_7"))
 	saved, savedErr := os.Stat(path)
 
-	for _, got := range []error{err, readErr, ignoreErr, rootErr, ownerErr, savedErr} {
+	for _, got := range []error{err, readErr, ignoreErr, rootErr, folderErr, savedErr} {
 		if got != nil {
 			t.Fatal(got)
 		}
 	}
 
-	if path != filepath.Join(project, ".tgc-files", "s1", "log.txt") || string(content) != "content" ||
-		string(ignore) != "*\n" {
+	if path != filepath.Join(project, ".tgc-files", "-100_7", "log.txt") ||
+		string(content) != "content" || string(ignore) != "*\n" {
 		t.Fatalf("path %q, content %q, ignore %q", path, content, ignore)
 	}
 
-	if root.Mode().Perm() != 0o700 || owner.Mode().Perm() != 0o700 || saved.Mode().Perm() != 0o600 {
-		t.Fatalf("modes = %v, %v, %v, want 700, 700, 600", root.Mode(), owner.Mode(), saved.Mode())
+	if root.Mode().Perm() != 0o700 || folder.Mode().Perm() != 0o700 || saved.Mode().Perm() != 0o600 {
+		t.Fatalf("modes = %v, %v, %v, want 700, 700, 600", root.Mode(), folder.Mode(), saved.Mode())
 	}
 }
 
-func TestSaveFileKeepsAFileThatHasTheSameName(t *testing.T) {
+func TestSaveUsesTheWorkFolderOfASession(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
+	worktree := t.TempDir()
+	session := store.Session{
+		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
+	}
 
+	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
+
+	if err != nil || path != filepath.Join(worktree, ".tgc-files", "1_2", "a.txt") {
+		t.Fatalf("Save() = %q, %v, want a path in the work folder", path, err)
+	}
+}
+
+func TestSaveRefusesASessionWithoutAFolder(t *testing.T) {
+	t.Parallel()
+
+	_, err := Save(store.Session{
+		ID: "", Folder: "", ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}, "a.txt", func(io.Writer) error { return nil })
+	if err == nil {
+		t.Fatal("Save() = nil, want an error")
+	}
+}
+
+func TestSaveKeepsAFileThatHasTheSameName(t *testing.T) {
+	t.Parallel()
+
+	project := t.TempDir()
+	session := store.Session{
+		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
 	paths := make([]string, 0, 3)
 
 	for _, text := range []string{"one", "two", "three"} {
-		path, err := SaveFile(project, "s1", "report.final.pdf", func(destination io.Writer) error {
+		path, err := Save(session, "report.final.pdf", func(destination io.Writer) error {
 			_, writeErr := io.WriteString(destination, text)
 			if writeErr != nil {
 				return fmt.Errorf("write: %w", writeErr)
@@ -83,8 +126,8 @@ func TestSaveFileKeepsAFileThatHasTheSameName(t *testing.T) {
 
 	defer func() { _ = tree.Close() }()
 
-	first, firstErr := tree.ReadFile(".tgc-files/s1/report.final.pdf")
-	third, thirdErr := tree.ReadFile(".tgc-files/s1/report.final (3).pdf")
+	first, firstErr := tree.ReadFile(".tgc-files/1_2/report.final.pdf")
+	third, thirdErr := tree.ReadFile(".tgc-files/1_2/report.final (3).pdf")
 
 	if firstErr != nil || thirdErr != nil || string(first) != "one" || string(third) != "three" ||
 		strings.Join(paths, "|") != "report.final.pdf|report.final (2).pdf|report.final (3).pdf" {
@@ -92,22 +135,29 @@ func TestSaveFileKeepsAFileThatHasTheSameName(t *testing.T) {
 	}
 }
 
-func TestSaveFileRemovesAFileThatFailsToWrite(t *testing.T) {
+func TestSaveRemovesAFileThatFailsToWrite(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
 	failure := io.ErrUnexpectedEOF
 
-	_, err := SaveFile(project, "s1", "a.bin", func(io.Writer) error { return failure })
+	_, err := Save(
+		store.Session{
+			ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+			Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+			ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		}, "a.bin",
+		func(io.Writer) error { return failure },
+	)
 
-	entries, readErr := os.ReadDir(filepath.Join(project, ".tgc-files", "s1"))
+	entries, readErr := os.ReadDir(filepath.Join(project, ".tgc-files", "1_2"))
 
 	if !errors.Is(err, failure) || readErr != nil || len(entries) != 0 {
-		t.Fatalf("SaveFile() = %v, entries %v (%v), want the error and no file", err, entries, readErr)
+		t.Fatalf("Save() = %v, entries %v (%v), want the error and no file", err, entries, readErr)
 	}
 }
 
-func TestCleanFileNameKeepsOnlyTheBaseName(t *testing.T) {
+func TestCleanNameKeepsOnlyTheBaseName(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]string{
@@ -124,46 +174,115 @@ func TestCleanFileNameKeepsOnlyTheBaseName(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := CleanFileName(name); got != want {
-				t.Fatalf("CleanFileName(%q) = %q, want %q", name, got, want)
+			if got := CleanName(name); got != want {
+				t.Fatalf("CleanName(%q) = %q, want %q", name, got, want)
 			}
 		})
 	}
 }
 
-func TestRemoveFilesDeletesTheFolderOfOneSessionAndTheEmptyRoot(t *testing.T) {
+func TestRemoveSessionDeletesTheFolderOfOneSessionAndTheEmptyRoot(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
-	save := func(owner string) {
-		_, err := SaveFile(project, owner, "a.txt", func(io.Writer) error { return nil })
+	first := store.Session{
+		ID: "", Folder: project, ChatID: 1, ThreadID: 1, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
+	second := store.Session{
+		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
+
+	for _, session := range []store.Session{first, second} {
+		_, err := Save(session, "a.txt", func(io.Writer) error { return nil })
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	save("s1")
-	save("s2")
-
-	firstErr := RemoveFiles(project, "s1")
-	_, stillThere := os.Stat(filepath.Join(project, ".tgc-files", "s2", "a.txt"))
-	_, goneOne := os.Stat(filepath.Join(project, ".tgc-files", "s1"))
-	secondErr := RemoveFiles(project, "s2")
+	firstErr := RemoveSession(first)
+	_, stillThere := os.Stat(filepath.Join(project, ".tgc-files", "1_2", "a.txt"))
+	_, goneOne := os.Stat(filepath.Join(project, ".tgc-files", "1_1"))
+	secondErr := RemoveSession(second)
 	_, goneRoot := os.Stat(filepath.Join(project, ".tgc-files"))
-	unsafeErr := RemoveFiles(project, "..")
 
-	if firstErr != nil || secondErr != nil || stillThere != nil || unsafeErr == nil ||
+	if firstErr != nil || secondErr != nil || stillThere != nil ||
 		!errors.Is(goneOne, os.ErrNotExist) || !errors.Is(goneRoot, os.ErrNotExist) {
-		t.Fatalf("errors %v, %v, %v, %v, %v, %v",
-			firstErr, secondErr, stillThere, goneOne, goneRoot, unsafeErr)
+		t.Fatalf("errors %v, %v, %v, %v, %v", firstErr, secondErr, stillThere, goneOne, goneRoot)
 	}
 }
 
-func TestRemoveFilesAcceptsAFolderThatIsGone(t *testing.T) {
+func TestRemoveSessionDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T) {
 	t.Parallel()
 
-	err := RemoveFiles(filepath.Join(t.TempDir(), "missing"), "s1")
+	project := t.TempDir()
+	worktree := t.TempDir()
+	before := store.Session{
+		ID: "conv-1", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
+	after := store.Session{
+		ID: "conv-2", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
+	}
+
+	_, err := Save(before, "a.txt", func(io.Writer) error { return nil })
 	if err != nil {
-		t.Fatalf("RemoveFiles() = %v, want no error", err)
+		t.Fatal(err)
+	}
+
+	_, err = Save(after, "b.txt", func(io.Writer) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	removeErr := RemoveSession(after)
+	_, inProject := os.Stat(filepath.Join(project, ".tgc-files"))
+	_, inWorktree := os.Stat(filepath.Join(worktree, ".tgc-files"))
+
+	if removeErr != nil || !errors.Is(inProject, os.ErrNotExist) ||
+		!errors.Is(inWorktree, os.ErrNotExist) {
+		t.Fatalf("errors %v, %v, %v, want both folders gone", removeErr, inProject, inWorktree)
+	}
+}
+
+func TestRemoveSessionAcceptsAFolderThatIsGone(t *testing.T) {
+	t.Parallel()
+
+	err := RemoveSession(store.Session{
+		ID: "", Folder: filepath.Join(t.TempDir(), "missing"), ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	})
+	if err != nil {
+		t.Fatalf("RemoveSession() = %v, want no error", err)
+	}
+}
+
+func TestDiscardRemovesTheFilesOfAGroup(t *testing.T) {
+	t.Parallel()
+
+	project := t.TempDir()
+	session := store.Session{
+		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	}
+
+	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	Discard([]string{path})
+
+	_, statErr := os.Stat(path)
+	if !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("Stat() = %v, want the file gone", statErr)
 	}
 }
