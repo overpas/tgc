@@ -385,7 +385,7 @@ func TestUploadSendsAMultipartPhotoWithAThreadAndACaptionCutToTheLimit(t *testin
 
 	messageID, err := New(server.URL, "123:tok", 7, nil).upload(
 		t.Context(), -1001, 5,
-		upload{path: file, caption: strings.Repeat("é", 1100), asPhoto: true, deadline: time.Time{}},
+		outgoingFile{path: file, caption: strings.Repeat("é", 1100), asPhoto: true},
 	)
 
 	mutex.Lock()
@@ -432,7 +432,7 @@ func TestUploadSendsADocumentAgainWhenTelegramRefusesThePhoto(t *testing.T) {
 	writeErr := os.WriteFile(file, []byte("png bytes"), 0o600)
 
 	messageID, err := New(server.URL, "123:tok", 7, nil).upload(
-		t.Context(), -1001, 0, upload{path: file, caption: "", asPhoto: true, deadline: time.Time{}},
+		t.Context(), -1001, 0, outgoingFile{path: file, caption: "", asPhoto: true},
 	)
 
 	mutex.Lock()
@@ -480,7 +480,7 @@ func TestUploadCutsTheCaptionByUTF16UnitsNotByCharacters(t *testing.T) {
 
 	_, err := New(server.URL, "123:tok", 7, nil).upload(
 		t.Context(), -1001, 0,
-		upload{path: file, caption: strings.Repeat("😀", 600), asPhoto: false, deadline: time.Time{}},
+		outgoingFile{path: file, caption: strings.Repeat("😀", 600), asPhoto: false},
 	)
 
 	mutex.Lock()

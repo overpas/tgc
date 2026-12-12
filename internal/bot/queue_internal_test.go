@@ -140,7 +140,7 @@ func (f *fakeSender) deleteTopic(_ context.Context, chatID, threadID int64) erro
 }
 
 func (f *fakeSender) upload(
-	_ context.Context, chatID, threadID int64, file upload,
+	_ context.Context, chatID, threadID int64, file outgoingFile,
 ) (int64, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
@@ -1631,7 +1631,7 @@ type holdingSender struct {
 }
 
 func (h *holdingSender) upload(
-	ctx context.Context, chatID, threadID int64, file upload,
+	ctx context.Context, chatID, threadID int64, file outgoingFile,
 ) (int64, error) {
 	h.started <- struct{}{}
 
@@ -1706,6 +1706,43 @@ func TestQueueGoesOnInOtherTopicsOfTheChatWhileAFileUploads(t *testing.T) {
 
 	if len(after) != 4 || after[2] != textFile+"/a/big.log" || after[3] != textBehindFile {
 		t.Fatalf("after the upload: %q, want the message behind the file last", after)
+	}
+}
+
+func TestQueueSendsProbesAndTopicCallsOfOtherTopicsWhileAFileUploads(t *testing.T) {
+	t.Parallel()
+
+	inner := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	sent := &holdingSender{
+		fakeSender: inner, release: make(chan struct{}), started: make(chan struct{}, 1),
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
+	_ = queue.enqueue(newItem(1, 5, []string{textBehindFile}, levelMessage))
+	_ = queue.ProbeTopic(1, 6, func(error) {})
+	_ = queue.CreateTopic(1, "new", func(int64, error) {})
+	_ = queue.RenameTopic(1, 6, "renamed", func(error) {})
+
+	queue.process(t.Context())
+
+	during := inner.texts()
+
+	close(sent.release)
+	queue.uploads.Wait()
+	queue.process(t.Context())
+
+	after := inner.texts()
+
+	want := []string{textCreate + "new", textRename + "renamed", textProbe}
+
+	if !slices.Equal(during, want) {
+		t.Fatalf("while the file uploads: %q, want %q", during, want)
+	}
+
+	if len(after) != 5 || after[3] != textFile+"/a/big.log" || after[4] != textBehindFile {
+		t.Fatalf("after the upload: %q, want the file and then the message behind it", after)
 	}
 }
 

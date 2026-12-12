@@ -177,14 +177,15 @@ func refusedWith(err error, phrase string) bool {
 		strings.Contains(strings.ToLower(failure.description), phrase)
 }
 
-type upload struct {
-	path     string
-	caption  string
-	asPhoto  bool
-	deadline time.Time
+type outgoingFile struct {
+	path    string
+	caption string
+	asPhoto bool
 }
 
-func (c *Client) upload(ctx context.Context, chatID, threadID int64, file upload) (int64, error) {
+func (c *Client) upload(
+	ctx context.Context, chatID, threadID int64, file outgoingFile,
+) (int64, error) {
 	data, err := os.ReadFile(file.path)
 	if err != nil {
 		return 0, fmt.Errorf("read the file: %w", err)
@@ -203,7 +204,7 @@ func (c *Client) upload(ctx context.Context, chatID, threadID int64, file upload
 }
 
 func (c *Client) sendFile(
-	ctx context.Context, chatID, threadID int64, file upload, content []byte, asPhoto bool,
+	ctx context.Context, chatID, threadID int64, file outgoingFile, content []byte, asPhoto bool,
 ) (int64, error) {
 	method, field := methodDocument, fieldDocument
 	if asPhoto {
