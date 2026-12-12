@@ -242,9 +242,6 @@ bot; the official Telegram plugin should be disabled to avoid two consumers on o
   a false positive on bursts of group creation → one group per project (not per session), lazy
   creation, a provisioning queue that honours `FLOOD_WAIT`, a daily cap. Probability can't be quantified; the consequence is losing the main
   account.
-  - **Optional isolated mode:** log tgc into a *second* Telegram account that owns the Community
-    and the chats and invites the main account as a member. tgc never touches the main account.
-    Costs: a second phone number; desk-typed prompts can't be mirrored as the user's own bubbles.
 - **AI clauses.** API Terms §1.5 (client API): no using data obtained from Telegram to "train,
   fine-tune or otherwise engage in the development, enhancement or deployment" of AI models; no
   exception wording; also points to separate Content Licensing / AI Scraping terms (not reviewed).

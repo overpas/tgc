@@ -45,5 +45,4 @@ The deadline of the send, the split of a long prompt, and where the loop keeps t
 ## Consequences
 
 - The account makes one call for each desk prompt, not only a few calls for each project.
-- The later isolated mode cannot mirror desk prompts as the owner.
 - Only the manual check on a real phone tests the real send; the build tests a stand-in.
