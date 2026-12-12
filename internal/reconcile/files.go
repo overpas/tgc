@@ -321,3 +321,32 @@ func filePrompt(caption string, paths []string) string {
 
 	return caption + "\n" + files
 }
+
+func titleFromPrompt(text string) string {
+	var (
+		caption []string
+		first   string
+	)
+
+	for line := range strings.SplitSeq(text, "\n") {
+		path, isFile := strings.CutPrefix(line, fileLinePrefix)
+		path, closed := strings.CutSuffix(path, fileLineSuffix)
+
+		if !isFile || !closed {
+			caption = append(caption, line)
+
+			continue
+		}
+
+		if first == "" {
+			first = filepath.Base(path)
+		}
+	}
+
+	name := nameFromPrompt(strings.Join(caption, "\n"))
+	if name == "" {
+		name = truncate(first, topicNameLimit)
+	}
+
+	return name
+}
