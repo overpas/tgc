@@ -21,26 +21,28 @@ const (
 		"Send /new to see your recent projects. Tap one to start a session in its own topic."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
-	notRunningText      = "This session is not running. Send /new in the Main chat to start a new one."
-	pausedCommandText   = "This session is paused. Write a message here to continue it."
-	commandNew          = "new"
-	commandList         = "list"
-	noTextNote          = "The session sent no text."
-	newSessionTitle     = "New session"
-	topicNameLimit      = 40
-	titleLimit          = 128
-	hashLength          = 8
-	refuseMessage       = "The owner refused this."
-	noLongerOpenText    = "This request is no longer open."
-	sessionEndedOutcome = "Not answered: the session ended."
-	sessionEndedReason  = "Session ended."
-	allowedText         = "Allowed."
-	refusedText         = "Refused."
-	commandClose        = "close"
-	folderPrefix        = "f:"
-	allowPrefix         = "p:a:"
-	refusePrefix        = "p:r:"
-	checkMark           = "✓ "
+	notRunningText = "This session is not running. Send /new in the Main chat to " +
+		"start a new one."
+	pausedCommandText    = "This session is paused. Write a message here to continue it."
+	commandNew           = "new"
+	commandList          = "list"
+	noTextNote           = "The session sent no text."
+	newSessionTitle      = "New session"
+	topicNameLimit       = 40
+	titleLimit           = 128
+	hashLength           = 8
+	refuseMessage        = "The owner refused this."
+	noLongerOpenText     = "This request is no longer open."
+	onlyTextAndFilesText = "Only text and files reach the session."
+	sessionEndedOutcome  = "Not answered: the session ended."
+	sessionEndedReason   = "Session ended."
+	allowedText          = "Allowed."
+	refusedText          = "Refused."
+	commandClose         = "close"
+	folderPrefix         = "f:"
+	allowPrefix          = "p:a:"
+	refusePrefix         = "p:r:"
+	checkMark            = "✓ "
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {

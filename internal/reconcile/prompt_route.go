@@ -17,15 +17,15 @@ const (
 )
 
 type promptRoute struct {
-	kind    routeKind
-	session store.Session
-	deliver func(text, name string)
-	refusal string
-	first   bool
+	kind       routeKind
+	session    store.Session
+	deliver    func(text, name string)
+	refusal    string
+	refusesAll bool
 }
 
-func (r promptRoute) refusedFirst() bool {
-	return r.deliver == nil && r.first
+func (r promptRoute) refusesEveryMessage() bool {
+	return r.deliver == nil && r.refusesAll
 }
 
 func (l *loop) refuse(topic topicKey, route promptRoute) {
@@ -45,7 +45,7 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 		}
 
 		return promptRoute{
-			kind: routeLive, session: session, refusal: "", first: false,
+			kind: routeLive, session: session, refusal: "", refusesAll: false,
 			deliver: func(text, name string) { l.handleFreeText(live, text, name) },
 		}
 	}
@@ -55,7 +55,7 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 	switch {
 	case found == nil:
 		return promptRoute{
-			kind: routeNone, session: none, deliver: nil, refusal: notRunningText, first: false,
+			kind: routeNone, session: none, deliver: nil, refusal: notRunningText, refusesAll: false,
 		}
 	case found.Status == store.StatusEnded:
 		return l.endedRoute(ctx, *found)
@@ -63,56 +63,56 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 		return l.deskRoute(ctx, *found, messageID)
 	case found.Status == store.StatusPaused:
 		return promptRoute{
-			kind: routePaused, session: *found, refusal: "", first: false,
+			kind: routePaused, session: *found, refusal: "", refusesAll: false,
 			deliver: func(text, name string) { l.continueSession(ctx, *found, text, name) },
 		}
 	}
 
 	return promptRoute{
-		kind: routeNone, session: none, deliver: nil, refusal: notRunningText, first: false,
+		kind: routeNone, session: none, deliver: nil, refusal: notRunningText, refusesAll: false,
 	}
 }
 
 func (l *loop) endedRoute(ctx context.Context, ended store.Session) promptRoute {
-	refused := promptRoute{
-		kind: routeEnded, session: ended, deliver: nil, refusal: "", first: false,
+	route := promptRoute{
+		kind: routeEnded, session: ended, deliver: nil, refusal: "", refusesAll: false,
 	}
 
 	switch {
 	case l.deletions.inProgress[ended.ID]:
-		refused.first = true
+		route.refusesAll = true
 
-		return refused
+		return route
 	case ended.Desk && ended.ConversationID == "":
-		refused.refusal = noConversationText
+		route.refusal = noConversationText
 
-		return refused
+		return route
 	}
 
-	refused.deliver = func(text, name string) { l.restartSession(ctx, ended, text, name) }
+	route.deliver = func(text, name string) { l.restartSession(ctx, ended, text, name) }
 
-	return refused
+	return route
 }
 
 func (l *loop) deskRoute(ctx context.Context, found store.Session, messageID int64) promptRoute {
-	refused := promptRoute{
-		kind: routeDesk, session: found, deliver: nil, refusal: "", first: false,
+	route := promptRoute{
+		kind: routeDesk, session: found, deliver: nil, refusal: "", refusesAll: false,
 	}
 
 	desk := l.desks.sessions[found.ID]
 
 	switch {
 	case desk == nil:
-		refused.refusal, refused.first = notRunningText, true
+		route.refusal, route.refusesAll = notRunningText, true
 
-		return refused
+		return route
 	case l.options.DeskHandOver == nil:
-		refused.refusal = deskNotReachedText
+		route.refusal = deskNotReachedText
 
-		return refused
+		return route
 	}
 
-	refused.deliver = func(text, _ string) { l.promptDesk(ctx, desk, messageID, text) }
+	route.deliver = func(text, _ string) { l.promptDesk(ctx, desk, messageID, text) }
 
-	return refused
+	return route
 }

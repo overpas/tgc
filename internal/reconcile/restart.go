@@ -22,7 +22,7 @@ func (l *loop) handleEndedMessage(
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
-	case route.refusedFirst():
+	case route.refusesEveryMessage():
 		l.refuse(topic, route)
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)

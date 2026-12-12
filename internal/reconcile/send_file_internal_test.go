@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
+	"github.com/overpas/tgc/mod"
 )
 
 const (
@@ -344,5 +347,29 @@ func TestSendFileRequestsFindADeskSessionByItsConversationID(t *testing.T) {
 	if writeErr != nil || reply != "Sent out.txt to the Telegram topic." ||
 		call.thread() != found.ThreadID {
 		t.Fatalf("reply %q (%v), call %+v, want the topic %d", reply, writeErr, call, found.ThreadID)
+	}
+}
+
+func TestAddOnWaitsLongerForTheSendAnswerThanTheUploadMayTake(t *testing.T) {
+	t.Parallel()
+
+	files, err := mod.Files("/tmp/p.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	found := regexp.MustCompile(`const sendTimeoutMs = (\d+)`).
+		FindSubmatch(mod.PluginFile(files, mod.ModulePath))
+	if found == nil {
+		t.Fatal("the add-on has no send timeout")
+	}
+
+	millis, parseErr := strconv.Atoi(string(found[1]))
+	if parseErr != nil {
+		t.Fatal(parseErr)
+	}
+
+	if time.Duration(millis)*time.Millisecond <= sendDeadline {
+		t.Fatalf("send timeout %dms, want more than the upload deadline %v", millis, sendDeadline)
 	}
 }

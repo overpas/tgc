@@ -18,13 +18,12 @@ import (
 )
 
 const (
-	albumWait            = 1500 * time.Millisecond
-	downloadLimit        = 20 << 20
-	downloadLimitName    = "20 MB"
-	fileLinePrefix       = "[File from Telegram: "
-	fileLineSuffix       = "]"
-	voiceText            = "Voice messages do not reach the session yet."
-	onlyTextAndFilesText = "Only text and files reach the session."
+	albumWait         = 1500 * time.Millisecond
+	downloadLimit     = 20 << 20
+	downloadLimitName = "20 MB"
+	fileLinePrefix    = "[File from Telegram: "
+	fileLineSuffix    = "]"
+	voiceText         = "Voice messages do not reach the session yet."
 )
 
 type fileTopic struct {

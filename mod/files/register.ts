@@ -110,9 +110,6 @@ export const register: Register = (on) => {
 
     const loopKey = { plugin: pluginName, key: 'loop' } as const
 
-    const ask = (route: string, body: object, timeoutMs: number) =>
-      post($.http, route, body, timeoutMs)
-
     const serve = async () => {
       let claimed = false
 
@@ -131,7 +128,7 @@ export const register: Register = (on) => {
           }
 
           const session = await $.session.id()
-          const answer = await ask('/next', { session }, pollTimeoutMs)
+          const answer = await post($.http, '/next', { session }, pollTimeoutMs)
 
           if (answer.status === 200) {
             const prompt = JSON.parse(answer.text)
@@ -144,7 +141,7 @@ export const register: Register = (on) => {
               entered = false
             }
 
-            await ask('/result', { session, id: prompt.id, entered }, answerTimeoutMs)
+            await post($.http, '/result', { session, id: prompt.id, entered }, answerTimeoutMs)
           } else if (answer.status !== 204) {
             await $.clock.sleep(retryDelayMs)
           }
