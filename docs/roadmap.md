@@ -1,7 +1,9 @@
 # tgc roadmap: features in build order
 
 This roadmap splits the build order of the [architecture plan](architecture-plan.md) into features.
-Each feature is one run of `/feature-factory`: give it the text of the "Intent" column. The plan
+Each feature is one run of `/feature-factory`: give it the text of the "Intent" column. An open
+feature keeps its intent, its prerequisites and its open questions in its GitHub issue, so that
+the text is in one place. The plan
 stays the source for how the tool works; this file says only what to build and in which order.
 The results of the experiments that the plan names are in the
 [spike notes](investigations/m0-spikes.md).
@@ -64,18 +66,15 @@ The order inside this stage is open.
 | # | Feature | Intent | Needs | Status |
 |---|---|---|---|---|
 | 10 | Files and images | The owner can send a file or an image to a session, and Claude can send files back. | 3 | merged |
-| 11 | Assistant in the Main chat | Free text in the Main chat goes to an assistant that can start, list and stop sessions. | 4 | open |
-| 13 | Release build | A signed build that carries the app id of tgc, with a way to install and to update it. | 5 | open |
+| 11 | Assistant in the Main chat | [overpas/tgc#1](https://github.com/overpas/tgc/issues/1) | 4 | open |
+| 13 | Release build | [overpas/tgc#2](https://github.com/overpas/tgc/issues/2) | 5 | open |
 | 14 | Clean prompts of desk sessions | Claude Code sends its own blocks for the model with the prompt of a desk session. The topic shows only the text that the owner typed: tgc removes the context blocks for the model and posts no message when no text stays. When a background task of the session ends, the topic shows one short service line with the result, such as completed or failed, and the name of the task, not as a message of the owner. A message that the desktop app sends in place of the owner, such as a request to create a pull request or a CI event, shows as one short service line with the full text in a folded quote. A prompt that Claude Code sends in the middle of a turn does not end the running progress. | 7 | merged |
-| 15 | Voice messages | The owner can send a voice message in a session topic, and the session gets the spoken words as its prompt. | 1 | open |
+| 15 | Voice messages | [overpas/tgc#3](https://github.com/overpas/tgc/issues/3) | 1 | open |
 
 ## Assumptions
 
 These bind nothing until the user confirms them.
 
-- Feature 1 keeps the sign-in in the keychain of the Mac. The limit of that keychain item to a
-  signed tgc build waits for feature 13, because that limit depends on a signed build. Feature 13
-  can move forward if the protection must be complete from the first use.
 - A Community needs a group at its creation, as the spike notes show. tgc can thus create the
   Community together with the group of the first project. The final choice is a decision for the
   design of feature 1.
@@ -90,6 +89,3 @@ These bind nothing until the user confirms them.
 - If one build cannot finish feature 1, the split is: first the conversation and the permission
   buttons in the Main chat with a bot that the owner gives, then the setup, the Community, the
   project groups and the session topics.
-- Feature 15 does not say where the words of a voice message become text, on the Mac or in a
-  service, if the topic shows the text before the prompt runs, and if Claude can answer with
-  voice. These are decisions for the board of feature 15.
