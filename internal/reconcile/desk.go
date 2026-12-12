@@ -510,6 +510,13 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 func (l *loop) deskPrompt(
 	ctx context.Context, desk *deskSession, text string, notice attached.Notice,
 ) {
+	if notice.Line != "" && desk.turn != nil {
+		l.sendPromptNotice(desk.topic, notice)
+		desk.changed = time.Now()
+
+		return
+	}
+
 	l.closeDeskRequests(desk, answeredAtDeskText)
 
 	posted := notice.Line == "" && text != "" && !desk.takeHanded(text)
