@@ -6,6 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -335,5 +338,107 @@ func TestDeliverSendsTheReplyParametersOfAReply(t *testing.T) {
 
 	if err != nil || reply["message_id"] != float64(777) || body["disable_notification"] != true {
 		t.Fatalf("deliver() = %v with body %v", err, body)
+	}
+}
+
+func TestUploadSendsAMultipartPhotoWithAThreadAndACaptionCutToTheLimit(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var (
+		path    string
+		fields  = map[string]string{}
+		content string
+	)
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		reader, readerErr := req.MultipartReader()
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		path = req.URL.Path
+
+		for readerErr == nil {
+			part, partErr := reader.NextPart()
+			if partErr != nil {
+				break
+			}
+
+			data, _ := io.ReadAll(part)
+
+			if part.FileName() != "" {
+				content = part.FileName() + ":" + string(data)
+			} else {
+				fields[part.FormName()] = string(data)
+			}
+		}
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":31}}`)
+	}))
+	defer server.Close()
+
+	file := filepath.Join(t.TempDir(), "chart.png")
+
+	writeErr := os.WriteFile(file, []byte("png bytes"), 0o600)
+
+	messageID, err := New(server.URL, "123:tok", 7, nil).upload(t.Context(), upload{
+		chatID: -1001, threadID: 5, path: file, caption: strings.Repeat("é", 1100), asPhoto: true,
+	})
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if writeErr != nil || err != nil || messageID != 31 {
+		t.Fatalf("upload() = %d, %v (write %v)", messageID, err, writeErr)
+	}
+
+	if path != "/bot123:tok/sendPhoto" || fields["chat_id"] != "-1001" ||
+		fields["message_thread_id"] != "5" || len([]rune(fields["caption"])) != 1024 ||
+		content != "chart.png:png bytes" {
+		t.Fatalf("path %q, fields %v, content %q", path, fields, content)
+	}
+}
+
+func TestUploadSendsADocumentAgainWhenTelegramRefusesThePhoto(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var paths []string
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		paths = append(paths, req.URL.Path)
+
+		if strings.HasSuffix(req.URL.Path, "/sendPhoto") {
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(res,
+				`{"ok":false,"error_code":400,"description":"Bad Request: PHOTO_INVALID_DIMENSIONS"}`)
+
+			return
+		}
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":32}}`)
+	}))
+	defer server.Close()
+
+	file := filepath.Join(t.TempDir(), "wide.png")
+
+	writeErr := os.WriteFile(file, []byte("png bytes"), 0o600)
+
+	messageID, err := New(server.URL, "123:tok", 7, nil).upload(t.Context(), upload{
+		chatID: -1001, threadID: 0, path: file, caption: "", asPhoto: true,
+	})
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if writeErr != nil || err != nil || messageID != 32 || len(paths) != 2 ||
+		paths[1] != "/bot123:tok/sendDocument" {
+		t.Fatalf("upload() = %d, %v after %v (write %v)", messageID, err, paths, writeErr)
 	}
 }

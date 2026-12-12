@@ -51,6 +51,7 @@ type sender interface {
 	reopenTopic(ctx context.Context, chatID, threadID int64) error
 	renameTopic(ctx context.Context, chatID, threadID int64, name string) error
 	deleteTopic(ctx context.Context, chatID, threadID int64) error
+	upload(ctx context.Context, file upload) (int64, error)
 	probeTopic(ctx context.Context, chatID, threadID int64) error
 	createTopic(ctx context.Context, chatID int64, name string) (int64, error)
 }
@@ -65,6 +66,7 @@ const (
 	kindDeleteTopic
 	kindProbeTopic
 	kindCreateTopic
+	kindFile
 )
 
 type Receipt struct {
@@ -104,17 +106,18 @@ type item struct {
 	kind      itemKind
 	finished  func(error)
 	created   func(threadID int64, err error)
+	file      *upload
 }
 
 func (i *item) topicCall() bool {
-	return i.kind != kindMessage
+	return i.kind != kindMessage && i.kind != kindFile
 }
 
 func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
-		replyTo: 0, silent: false, kind: kindMessage, finished: nil, created: nil,
+		replyTo: 0, silent: false, kind: kindMessage, finished: nil, created: nil, file: nil,
 	}
 }
 
@@ -439,6 +442,19 @@ func (q *SendQueue) CreateTopic(
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) SendFile(
+	chatID, threadID int64, path, caption string, asPhoto bool, done func(error),
+) error {
+	queued := newItem(chatID, threadID, []string{path}, levelMessage)
+	queued.kind = kindFile
+	queued.finished = done
+	queued.file = &upload{
+		chatID: chatID, threadID: threadID, path: path, caption: caption, asPhoto: asPhoto,
+	}
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) Update(
 	progress *Progress, markup string, state ProgressState, rows [][]Button,
 ) {
@@ -665,6 +681,12 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 
 		return func(ctx context.Context) (int64, error) {
 			return q.sender.createTopic(ctx, chatID, name)
+		}
+	case kindFile:
+		file := *next.file
+
+		return func(ctx context.Context) (int64, error) {
+			return q.sender.upload(ctx, file)
 		}
 	case kindMessage:
 	}

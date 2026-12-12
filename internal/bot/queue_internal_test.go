@@ -27,6 +27,7 @@ const (
 	textRename     = "rename the topic to "
 	textDelete     = "delete the topic"
 	textProbe      = "probe the topic"
+	textFile       = "upload "
 	textCreate     = "create the topic "
 	textTwo        = "two"
 	textProgress   = "progress"
@@ -136,6 +137,27 @@ func (f *fakeSender) deleteTopic(_ context.Context, chatID, threadID int64) erro
 	})
 
 	return f.failures[index]
+}
+
+func (f *fakeSender) upload(_ context.Context, file upload) (int64, error) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	index := len(f.calls)
+
+	f.calls = append(f.calls, delivery{
+		chatID: file.chatID, threadID: file.threadID, messageID: 0, text: textFile + file.path,
+		formatted: false, silent: false, replyTo: 0, rows: nil,
+	})
+
+	err := f.failures[index]
+	if err != nil {
+		return 0, err
+	}
+
+	f.nextID++
+
+	return 100 + f.nextID, nil
 }
 
 func (f *fakeSender) probeTopic(_ context.Context, chatID, threadID int64) error {
@@ -1530,5 +1552,63 @@ func TestQueueSendsASilentReplyToTheMessageThatItNames(t *testing.T) {
 	got := sent.calls[0]
 	if got.replyTo != 777 || !got.silent || got.threadID != 55 || got.text != "Waits" {
 		t.Fatalf("delivery = %+v, want a silent reply to 777 in thread 55", got)
+	}
+}
+
+func TestQueueKeepsAFileInItsPlaceAmongMessagesAndCountsItInTheWindow(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	var finished []error
+
+	_ = queue.enqueue(newItem(1, 5, []string{"before"}, levelMessage))
+	sendErr := queue.SendFile(1, 5, "/a/chart.png", "caption", true, func(err error) {
+		finished = append(finished, err)
+	})
+	_ = queue.enqueue(newItem(1, 5, []string{"after"}, levelMessage))
+
+	for range 18 {
+		_ = queue.enqueue(newItem(1, 5, []string{"more"}, levelMessage))
+	}
+
+	wait := queue.process(t.Context())
+
+	texts := sent.texts()
+
+	if sendErr != nil || len(texts) != 20 || wait != time.Minute {
+		t.Fatalf("sent %d, waits %v, error %v, want the window of 20 used", len(texts), wait, sendErr)
+	}
+
+	if texts[0] != "before" || texts[1] != textFile+"/a/chart.png" || texts[2] != "after" {
+		t.Fatalf("texts = %q, want the file between the two messages", texts[:3])
+	}
+
+	if len(finished) != 1 || finished[0] != nil {
+		t.Fatalf("finished = %v, want one report of success", finished)
+	}
+}
+
+func TestQueueReportsAFileThatTelegramRefuses(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{
+		mutex: sync.Mutex{}, calls: nil, failures: map[int]error{0: errRefused}, nextID: 0,
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	var finished []error
+
+	_ = queue.SendFile(1, 5, "/a/log.txt", "", false, func(err error) {
+		finished = append(finished, err)
+	})
+
+	queue.process(t.Context())
+
+	if len(finished) != 1 || !errors.Is(finished[0], errRefused) {
+		t.Fatalf("finished = %v, want the refusal", finished)
 	}
 }
