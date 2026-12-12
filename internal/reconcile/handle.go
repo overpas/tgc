@@ -485,6 +485,10 @@ func cleanTopicName(text string) string {
 	return truncate(strings.Join(strings.Fields(text), " "), titleLimit)
 }
 
+func folderTitle(folder string) string {
+	return cleanTopicName(filepath.Base(folder))
+}
+
 func topicLink(chatID, threadID int64) string {
 	return "https://t.me/c/" + strconv.FormatInt(provision.ChannelID(chatID), 10) + "/" +
 		strconv.FormatInt(threadID, 10)

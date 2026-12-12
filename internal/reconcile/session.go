@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -152,7 +151,7 @@ func (l *loop) groupFor(ctx context.Context, folder string) (int64, error) {
 	project := l.state.Projects[folder]
 
 	spec := provision.GroupSpec{
-		Title:    truncate(filepath.Base(folder), titleLimit),
+		Title:    folderTitle(folder),
 		About:    folder,
 		Forum:    true,
 		BotAdmin: true,

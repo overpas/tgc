@@ -205,14 +205,16 @@ func FitsOneMessage(text string) bool {
 }
 
 func CutToOneMessage(text string) string {
-	runes := []rune(text)
-	cut := fit(runes, messageLimit-1)
+	return cutToUnits(text, messageLimit)
+}
 
-	if cut == len(runes) {
+func cutToUnits(text string, limit int) string {
+	runes := []rune(text)
+	if fit(runes, limit) == len(runes) {
 		return text
 	}
 
-	return string(runes[:cut]) + ellipsis
+	return string(runes[:fit(runes, limit-utf16Units(ellipsis))]) + ellipsis
 }
 
 func FoldSpace(text string) string {

@@ -93,6 +93,7 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 					Folder: deskFolder, WorkFolder: step.workFolder, Name: "", ProcessID: 0, Text: "",
 					Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 					RequestID: "", InputKey: "",
+					Notice: attached.Notice{Line: "", Detail: ""},
 				})
 			}
 
@@ -137,6 +138,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 		WorkFolder: workFolder, Name: "", ProcessID: 0, Text: "",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 		RequestID: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	if got := current.record(deskKey).WorkFolder; got != workFolder {
