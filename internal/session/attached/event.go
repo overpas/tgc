@@ -22,6 +22,11 @@ type Step struct {
 	Detail string
 }
 
+type Notice struct {
+	Line   string
+	Detail string
+}
+
 type Event struct {
 	Kind            EventKind
 	Key             string
@@ -36,4 +41,5 @@ type Event struct {
 	PlaceholderName string
 	RequestID       string
 	InputKey        string
+	Notice          Notice
 }

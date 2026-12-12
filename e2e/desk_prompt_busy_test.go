@@ -146,7 +146,7 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingNoteAndRunsInOrder(t *testing.T
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		reply, _ := call.Params["reply_parameters"].(map[string]any)
 
-		return call.Text() == "Waits: Claude finishes the current turn first." &&
+		return call.Text() == noticeOpen+"Waits: Claude finishes the current turn first."+noticeClose &&
 			reply["message_id"] == float64(phoneMessageID+1) &&
 			call.Params["disable_notification"] == true
 	})

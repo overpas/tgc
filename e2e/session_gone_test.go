@@ -92,7 +92,7 @@ func TestDeletedProjectGroupIsMadeAgain(t *testing.T) {
 	oldChat := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.DeleteChat(oldChat)
@@ -105,7 +105,7 @@ func TestDeletedProjectGroupIsMadeAgain(t *testing.T) {
 	link := "https://t.me/c/" + strconv.Itoa(-newChat-1000000000000) + "/"
 
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: "+link)
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: "+link)
 	})
 
 	data, err := root.ReadFile(accountPath)

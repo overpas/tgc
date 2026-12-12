@@ -179,6 +179,73 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 	}
 }
 
+func TestHandleGivesAPromptOfTheAppAsANoticeAndKeepsAPromptOfContextOnlyWithoutText(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		prompt     string
+		wantText   string
+		wantNotice Notice
+	}{
+		{
+			name:     "context before typed text",
+			prompt:   `<system-reminder>note</system-reminder>\nrename the type`,
+			wantText: "rename the type", wantNotice: Notice{Line: "", Detail: ""},
+		},
+		{
+			name:     "a message of the app",
+			prompt:   `<create-pr-command>Open a PR.</create-pr-command>`,
+			wantText: "",
+			wantNotice: Notice{
+				Line: "Create PR", Detail: "<create-pr-command>Open a PR.</create-pr-command>",
+			},
+		},
+		{
+			name:     "context only",
+			prompt:   `<system-reminder>note</system-reminder>`,
+			wantText: "", wantNotice: Notice{Line: "", Detail: ""},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600)
+			}
+
+			payload := `{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"/work/app",` +
+				`"prompt":"` + test.prompt + `"}`
+
+			wrapped, wrapErr := Wrap(testPID, []byte(payload))
+			if err != nil || wrapErr != nil {
+				t.Fatalf("prepare failed: %v, %v", err, wrapErr)
+			}
+
+			got, accepted := New(home).Handle(context.Background(), wrapped)
+
+			if !accepted {
+				t.Fatalf("Handle() refused the prompt %q", test.prompt)
+			}
+
+			if got.Kind != EventPrompt || got.Text != test.wantText ||
+				got.Notice != test.wantNotice {
+				t.Fatalf("Handle() = %+v, want text %q and notice %+v",
+					got, test.wantText, test.wantNotice)
+			}
+		})
+	}
+}
+
 func TestHandleAssemblesANoteFromDeltasUntilFinal(t *testing.T) {
 	t.Parallel()
 

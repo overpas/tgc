@@ -30,11 +30,11 @@ func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, messa
 
 	switch {
 	case desk == nil:
-		l.send(topic, notRunningText)
+		l.sendNotice(topic, notRunningText)
 	case text == "":
-		l.send(topic, onlyTextText)
+		l.sendNotice(topic, onlyTextText)
 	case strings.HasPrefix(text, "/"):
-		l.send(topic, deskCommandText)
+		l.sendNotice(topic, deskCommandText)
 	default:
 		l.promptDesk(ctx, desk, message.ID, text)
 	}
@@ -42,7 +42,7 @@ func (l *loop) handleDeskMessage(ctx context.Context, found store.Session, messa
 
 func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int64, text string) {
 	if l.options.DeskHandOver == nil {
-		l.send(desk.topic, deskNotReachedText)
+		l.sendNotice(desk.topic, deskNotReachedText)
 
 		return
 	}
@@ -60,22 +60,22 @@ func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int6
 
 		refusal, refused := errors.AsType[attached.RefusalError](err)
 		if refused {
-			l.send(desk.topic, refusal.Text)
+			l.sendNotice(desk.topic, refusal.Text)
 		} else {
-			l.send(desk.topic, deskNotReachedText)
+			l.sendNotice(desk.topic, deskNotReachedText)
 		}
 
 		return
 	}
 
 	if queued {
-		l.replySilently(desk.topic, messageID, deskQueuedText)
+		l.replyNoticeSilently(desk.topic, messageID, deskQueuedText)
 	}
 }
 
-func (l *loop) replySilently(target topicKey, messageID int64, text string) {
+func (l *loop) replyNoticeSilently(target topicKey, messageID int64, text string) {
 	l.sendOutgoing(bot.Outgoing{
-		ChatID: target.chatID, ThreadID: target.threadID, Text: text, Markdown: false,
+		ChatID: target.chatID, ThreadID: target.threadID, Text: text, Format: bot.FormatNotice,
 		Urgent: false, Silent: true, ReplyTo: messageID, Rows: nil,
 	})
 }
@@ -93,7 +93,7 @@ func (l *loop) handedResult(key, text string, result attached.PromptResult) {
 	}
 
 	desk.dropHanded(text)
-	l.send(desk.topic, deskNotReachedText)
+	l.sendNotice(desk.topic, deskNotReachedText)
 }
 
 func (d *deskSession) firstNotEntered(text string) int {

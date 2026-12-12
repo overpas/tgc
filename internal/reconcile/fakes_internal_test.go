@@ -18,6 +18,11 @@ import (
 	"github.com/overpas/tgc/internal/session/owned"
 )
 
+const (
+	noticeOpen  = "⚙️ <i>"
+	noticeClose = "</i>"
+)
+
 var (
 	errPostRefused = errors.New("the post is refused")
 	errNetwork     = errors.New("network down")

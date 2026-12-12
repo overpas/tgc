@@ -121,12 +121,11 @@ func TestDeskPromptToASessionWithoutTheAddOnGetsTheReloadAnswer(t *testing.T) {
 	bot.SayWithID(group, deskThreadID, ownerID, phoneMessageID+1, "/stop")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && call.Text() == "This session cannot take messages "+
-			"from Telegram yet. At the desk, type /reload-plugins or start the session again."
+		return call.Thread() == deskThreadID && call.Text() == deskAnswer
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Thread() == deskThreadID &&
-			call.Text() == "This command works only at the desk for this session."
+			call.Text() == noticeOpen+"This command works only at the desk for this session."+noticeClose
 	})
 
 	if hookErr != nil {

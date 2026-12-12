@@ -18,8 +18,8 @@ import (
 const (
 	deskThreadID = 501
 	firstPostID  = 900001
-	deskAnswer   = "This session cannot take messages from Telegram yet. " +
-		"At the desk, type /reload-plugins or start the session again."
+	deskAnswer   = noticeOpen + "This session cannot take messages from Telegram yet. " +
+		"At the desk, type /reload-plugins or start the session again." + noticeClose
 	deskPromptText = "fix the bug"
 	deskTopicName  = "Desk work"
 	hookSocketPath = "Library/Application Support/tgc/hook.sock"
@@ -410,7 +410,8 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Thread() == deskThreadID &&
-			strings.HasPrefix(call.Text(), "The session ended at the desk. This topic will be deleted on ")
+			strings.HasPrefix(call.Text(),
+				noticeOpen+"The session ended at the desk. This topic will be deleted on ")
 	})
 	bot.WaitCall(t, "closeForumTopic", func(call fakeCall) bool {
 		return call.Thread() == deskThreadID

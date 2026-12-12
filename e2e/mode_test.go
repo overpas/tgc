@@ -98,11 +98,12 @@ func TestModeCommandChangesTheModeByTapOrByName(t *testing.T) {
 	group := bot.WaitCall(t, "createForumTopic", func(fakeCall) bool { return true }).Chat()
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return strings.HasPrefix(call.Text(), "Session started: https://t.me/c/")
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == 501 && strings.HasSuffix(call.Text(), "Mode: Auto · Model: Opus 5.5")
+		return call.Thread() == 501 &&
+			strings.HasSuffix(call.Text(), "Mode: Auto · Model: Opus 5.5"+noticeClose)
 	})
 
 	bot.Say(group, 501, ownerID, "/mode")
@@ -134,7 +135,7 @@ func TestModeCommandChangesTheModeByTapOrByName(t *testing.T) {
 	bot.Say(group, 501, ownerID, "/mode ACCEPT edits")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "Mode: Accept edits."
+		return call.Text() == noticeOpen+"Mode: Accept edits."+noticeClose
 	})
 
 	bot.Say(group, 501, ownerID, "/mode nonsense")
