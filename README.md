@@ -20,8 +20,8 @@ verification turned on.
 3. Run `tgc setup`. Scan the QR code in Telegram (Settings → Devices → Link Desktop Device), then
    type your two-step password.
 
-Setup makes a bot and the Community "Claude Code" in your account, adds hooks and an add-on to
-your Claude Code settings, and starts tgc now and at each login. A Claude Code session that was
+Setup makes a bot and the Community "Claude Code" in your account, puts a picture on both, adds
+hooks and an add-on to your Claude Code settings, and starts tgc now and at each login. A Claude Code session that was
 open during the setup takes prompts from Telegram only after `/reload-plugins` or a new start.
 
 After you build a new version to the same place, run `tgc setup` again. It asks for no new QR
@@ -43,6 +43,10 @@ The sessions are of two kinds, and the commands in a topic depend on the kind.
   that continues the session in the terminal.
 - **A session at the desk** (the terminal or the desktop app): the topic takes text only. A message
   that you send while Claude works waits for the end of the turn. Commands work only at the desk.
+
+A line that starts with ⚙ and is in italic is from tgc itself, not from Claude. tgc also writes
+such a line in the place of a prompt that the desktop app sends for you, such as "Create PR" or a
+CI event; the full text of that prompt is in the collapsed quote below the line.
 
 tgc closes the topic of an ended session and deletes it 14 days later.
 
@@ -66,6 +70,10 @@ The file `~/Library/Application Support/tgc/settings` has one `name: value` on e
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
 | `keep days` | Days until tgc deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
 
+To use your own picture, save it as `picture.png` or `picture.jpg` in the same folder before the
+setup. Setup does not replace a picture that the bot or the Community already has: remove that
+picture in Telegram first, then run `tgc setup` again.
+
 ## When something is wrong
 
 - A notification on the Mac names each problem that stops tgc, and the fix. `tgc status` shows it
@@ -76,7 +84,7 @@ The file `~/Library/Application Support/tgc/settings` has one `name: value` on e
 
 - One owner: tgc answers only the account that ran the setup.
 - A session at the desk shows nothing for the time when tgc did not run.
-- A prompt from the desk shows with the context blocks that Claude Code adds for the model.
+- A shell command that you run with `!` at the desk does not show in the topic.
 - No files or images, and no signed build. The [roadmap](docs/roadmap.md) lists what comes later.
 
 The specs of each feature are in [docs/features](docs/features), and the reasons for the design
