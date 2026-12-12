@@ -29,7 +29,7 @@ var (
 	errQueueClosed = errors.New("tgc stops and sends no more messages")
 	errNotSent     = errors.New("the message to change was not sent")
 	ErrNoText      = errors.New("the message has no text")
-	ErrTooSlow     = errors.New("the upload took too long")
+	errTooSlow     = errors.New("the upload took too long")
 )
 
 type clock interface {
@@ -173,7 +173,7 @@ func NewProgress(chatID, threadID int64, onSent func(messageID int64)) *Progress
 type chatQueue struct {
 	calls       []time.Time
 	pausedUntil time.Time
-	uploading   bool
+	uploading   map[int64]bool
 	lists       [levelCount][]*item
 }
 
@@ -196,10 +196,20 @@ func (c *chatQueue) eligible(next *item) bool {
 	case next.kind == kindProbeTopic:
 		return c.noneWaiting(levelPermission, levelMessage, levelProgress)
 	case next.topicCall():
-		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
+		return len(c.lists[levelPermission]) == 0 && c.firstMessageBeyondUploads() == next
 	}
 
 	return true
+}
+
+func (c *chatQueue) firstMessageBeyondUploads() *item {
+	for _, queued := range c.lists[levelMessage] {
+		if queued.kind != kindFile || !queued.sending {
+			return queued
+		}
+	}
+
+	return nil
 }
 
 func (c *chatQueue) noneWaiting(levels ...int) bool {
@@ -447,12 +457,12 @@ func (q *SendQueue) CreateTopic(
 }
 
 func (q *SendQueue) SendFile(
-	chatID, threadID int64, path, caption string, asPhoto bool, by time.Time, done func(error),
+	chatID, threadID int64, path, caption string, asPhoto bool, deadline time.Time, done func(error),
 ) error {
 	queued := newItem(chatID, threadID, nil, levelMessage)
 	queued.kind = kindFile
 	queued.finished = done
-	queued.file = &upload{path: path, caption: caption, asPhoto: asPhoto, by: by}
+	queued.file = &upload{path: path, caption: caption, asPhoto: asPhoto, deadline: deadline}
 
 	return q.enqueue(queued)
 }
@@ -546,7 +556,7 @@ func (q *SendQueue) add(queued *item) {
 	chat, found := q.chats[queued.chatID]
 	if !found {
 		chat = &chatQueue{
-			calls: nil, pausedUntil: time.Time{}, uploading: false, lists: [levelCount][]*item{},
+			calls: nil, pausedUntil: time.Time{}, uploading: nil, lists: [levelCount][]*item{},
 		}
 		q.chats[queued.chatID] = chat
 		q.order = append(q.order, queued.chatID)
@@ -609,7 +619,7 @@ func (q *SendQueue) busyUploading() bool {
 	defer q.mutex.Unlock()
 
 	return slices.ContainsFunc(slices.Collect(maps.Values(q.chats)), func(chat *chatQueue) bool {
-		return chat.uploading
+		return len(chat.uploading) > 0
 	})
 }
 
@@ -658,8 +668,8 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 			continue
 		}
 
-		if next.kind == kindFile && !now.Before(next.file.by) {
-			q.finish(chat, next, 0, ErrTooSlow)
+		if next.kind == kindFile && !now.Before(next.file.deadline) {
+			q.finish(chat, next, 0, errTooSlow)
 			q.unlockAndNotify()
 
 			continue
@@ -678,7 +688,11 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 		call := q.callFor(next)
 
 		if next.kind == kindFile {
-			chat.uploading = true
+			if chat.uploading == nil {
+				chat.uploading = map[int64]bool{}
+			}
+
+			chat.uploading[next.threadID] = true
 
 			q.mutex.Unlock()
 
@@ -704,7 +718,7 @@ func (q *SendQueue) finishUpload(
 	messageID, err := call(ctx)
 
 	q.mutex.Lock()
-	chat.uploading = false
+	delete(chat.uploading, next.threadID)
 
 	q.settle(chat, next, messageID, err, now)
 	q.unlockAndNotify()
@@ -743,12 +757,12 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 		chatID, threadID, file := next.chatID, next.threadID, *next.file
 
 		return func(ctx context.Context) (int64, error) {
-			limited, cancel := context.WithDeadline(ctx, file.by)
+			limited, cancel := context.WithDeadline(ctx, file.deadline)
 			defer cancel()
 
 			messageID, err := q.sender.upload(limited, chatID, threadID, file)
 			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
-				return 0, ErrTooSlow
+				return 0, errTooSlow
 			}
 
 			return messageID, err
@@ -780,13 +794,10 @@ func (q *SendQueue) pick(now time.Time) (*chatQueue, *item, time.Duration) {
 
 	for _, chatID := range q.order {
 		chat := q.chats[chatID]
-		if chat.uploading {
-			continue
-		}
 
 		for level := range chat.lists {
 			for _, queued := range chat.lists[level] {
-				if !chat.eligible(queued) {
+				if chat.uploading[queued.threadID] || !chat.eligible(queued) {
 					continue
 				}
 

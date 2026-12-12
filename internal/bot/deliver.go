@@ -28,6 +28,8 @@ const (
 	notModifiedAnswer = "message is not modified"
 	methodPhoto       = "sendPhoto"
 	methodDocument    = "sendDocument"
+	fieldPhoto        = "photo"
+	fieldDocument     = "document"
 	captionLimit      = 1024
 	photoRefusal      = "photo"
 	uploadTimeout     = 10 * time.Minute
@@ -176,10 +178,10 @@ func refusedWith(err error, phrase string) bool {
 }
 
 type upload struct {
-	path    string
-	caption string
-	asPhoto bool
-	by      time.Time
+	path     string
+	caption  string
+	asPhoto  bool
+	deadline time.Time
 }
 
 func (c *Client) upload(ctx context.Context, chatID, threadID int64, file upload) (int64, error) {
@@ -203,9 +205,9 @@ func (c *Client) upload(ctx context.Context, chatID, threadID int64, file upload
 func (c *Client) sendFile(
 	ctx context.Context, chatID, threadID int64, file upload, content []byte, asPhoto bool,
 ) (int64, error) {
-	method, field := methodDocument, documentField
+	method, field := methodDocument, fieldDocument
 	if asPhoto {
-		method, field = methodPhoto, "photo"
+		method, field = methodPhoto, fieldPhoto
 	}
 
 	var body bytes.Buffer
