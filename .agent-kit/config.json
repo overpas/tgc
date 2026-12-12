@@ -33,6 +33,23 @@
       "when": "code changed"
     },
     {
+      "id": "addon-check",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-tags=addon",
+        "./mod/..."
+      ],
+      "level": "L2: Project tests",
+      "when": "mod/ changed",
+      "needs": [
+        "lint",
+        "mod-tidy",
+        "unit-tests"
+      ]
+    },
+    {
       "id": "e2e-tests",
       "command": [
         "go",

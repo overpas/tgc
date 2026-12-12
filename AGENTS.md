@@ -101,6 +101,7 @@ writing rules, but it may keep names, versions and dated facts when they are the
 - Go, at the version that `go.mod` names.
 - golangci-lint, for the static analysis gate and the pre-commit hook: `brew install golangci-lint`.
 - Python 3, for the kit scripts and hooks.
+- Claude Code (`claude`), for the add-on check.
 - The pre-commit hook: `git config core.hooksPath .agent-kit/hooks`.
 
 ## Verification
@@ -121,6 +122,8 @@ tests run only after static analysis and unit tests pass, because they are slow.
 - Unit: `go test -race ./...`, when code changed.
 - Integration: none yet.
 - E2E: `go test -count=1 -tags=e2e ./e2e/...`, when user-facing behavior changed.
+- Add-on: `go test -count=1 -tags=addon ./mod/...`, when `mod/` changed. It runs the real
+  `claude plugin validate`, because the e2e tests run a fake `claude`.
 
 ### L3: Setup tests
 
