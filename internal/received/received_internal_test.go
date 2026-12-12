@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -356,5 +357,57 @@ func TestDiscardKeepsTheFolderOfAnotherFile(t *testing.T) {
 	_, statErr := os.Stat(kept)
 	if keptErr != nil || droppedErr != nil || statErr != nil {
 		t.Fatalf("errors %v, %v, %v, want the other file to stay", keptErr, droppedErr, statErr)
+	}
+}
+
+func TestSaveKeepsTheIgnoreFileWhileAnotherTopicRemovesTheEmptyRoot(t *testing.T) {
+	t.Parallel()
+
+	project := t.TempDir()
+	root := filepath.Join(project, ".tgc-files")
+
+	var group sync.WaitGroup
+
+	group.Go(func() {
+		for thread := range 300 {
+			path, err := Save(
+				folderSession(project, 1000+int64(thread)), "a.txt", func(io.Writer) error { return nil },
+			)
+			if err == nil {
+				Discard([]string{path})
+			}
+		}
+	})
+
+	var missing int
+
+	for thread := range 300 {
+		path, err := Save(
+			folderSession(project, int64(thread)), "a.txt", func(io.Writer) error { return nil },
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, statErr := os.Stat(filepath.Join(root, ".gitignore"))
+		if statErr != nil {
+			missing++
+		}
+
+		Discard([]string{path})
+	}
+
+	group.Wait()
+
+	if missing != 0 {
+		t.Fatalf("the ignore file was missing after %d of 300 saves", missing)
+	}
+}
+
+func folderSession(folder string, thread int64) store.Session {
+	return store.Session{
+		ID: "", Folder: folder, ChatID: 1, ThreadID: thread, TopicName: "",
+		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 	}
 }

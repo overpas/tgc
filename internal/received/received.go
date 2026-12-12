@@ -19,6 +19,7 @@ const (
 	ignoreFile    = ".gitignore"
 	ignoreContent = "*\n"
 	firstCopy     = 2
+	prepareTries  = 3
 	dirMode       = 0o700
 	fileMode      = 0o600
 )
@@ -40,25 +41,19 @@ func Save(found store.Session, name string, write func(io.Writer) error) (string
 		return "", errNoFolder
 	}
 
-	root := filepath.Join(folder, filesFolder)
-	directory := filepath.Join(root, sessionFolder(found))
+	var (
+		file *os.File
+		path string
+		err  error
+	)
 
-	err := os.MkdirAll(root, dirMode)
-	if err != nil {
-		return "", fmt.Errorf("make the folder of received files: %w", err)
+	for range prepareTries {
+		file, path, err = prepare(folder, sessionFolder(found), name)
+		if err == nil {
+			break
+		}
 	}
 
-	err = writeIgnoreFile(root)
-	if err != nil {
-		return "", err
-	}
-
-	err = os.MkdirAll(directory, dirMode)
-	if err != nil {
-		return "", fmt.Errorf("make the folder of the session files: %w", err)
-	}
-
-	file, path, err := createUnique(directory, name)
 	if err != nil {
 		return "", err
 	}
@@ -77,6 +72,23 @@ func Save(found store.Session, name string, write func(io.Writer) error) (string
 	}
 
 	return path, nil
+}
+
+func prepare(folder, session, name string) (*os.File, string, error) {
+	root := filepath.Join(folder, filesFolder)
+	directory := filepath.Join(root, session)
+
+	err := os.MkdirAll(directory, dirMode)
+	if err != nil {
+		return nil, "", fmt.Errorf("make the folder of the session files: %w", err)
+	}
+
+	err = writeIgnoreFile(root)
+	if err != nil {
+		return nil, "", err
+	}
+
+	return createUnique(directory, name)
 }
 
 var errNoFolder = errors.New("the session has no folder")
@@ -174,11 +186,22 @@ func removeEmptyRoot(root string) error {
 
 	entries, err := os.ReadDir(root)
 	if err == nil && len(entries) == 1 && entries[0].Name() == ignoreFile {
-		err = os.RemoveAll(root)
-		if err != nil {
-			return fmt.Errorf("remove the folder of received files: %w", err)
-		}
+		return dropRoot(root)
 	}
 
 	return nil
+}
+
+func dropRoot(root string) error {
+	err := os.Remove(filepath.Join(root, ignoreFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the ignore file of received files: %w", err)
+	}
+
+	err = os.Remove(root)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	return writeIgnoreFile(root)
 }
