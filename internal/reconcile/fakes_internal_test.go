@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -60,11 +61,36 @@ type fakeTelegram struct {
 }
 
 func (f *fakeTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
-	data, _ := io.ReadAll(req.Body)
+	if strings.Contains(req.URL.Path, "/file/bot") {
+		_, _ = io.WriteString(res, "file bytes")
+
+		return
+	}
 
 	var params map[string]any
 
-	_ = json.Unmarshal(data, &params)
+	if strings.HasPrefix(req.Header.Get("Content-Type"), "multipart/") {
+		params = map[string]any{}
+		form, _ := req.MultipartReader()
+
+		for part, partErr := form.NextPart(); partErr == nil; part, partErr = form.NextPart() {
+			value, _ := io.ReadAll(part)
+
+			switch number, numberErr := strconv.ParseInt(string(value), 10, 64); {
+			case part.FileName() != "":
+				params["file_name"] = part.FileName()
+				params["file_field"] = part.FormName()
+			case numberErr == nil:
+				params[part.FormName()] = float64(number)
+			default:
+				params[part.FormName()] = string(value)
+			}
+		}
+	} else {
+		data, _ := io.ReadAll(req.Body)
+
+		_ = json.Unmarshal(data, &params)
+	}
 
 	method := req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:]
 
@@ -72,6 +98,22 @@ func (f *fakeTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	f.calls = append(f.calls, telegramCall{method: method, params: params})
 
 	var result any = true
+
+	if method == "getFile" {
+		fileID, _ := params["file_id"].(string)
+		if strings.HasPrefix(fileID, "broken") {
+			f.mutex.Unlock()
+
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(
+				res, `{"ok":false,"error_code":400,"description":"Bad Request: wrong file_id"}`,
+			)
+
+			return
+		}
+
+		result = map[string]any{"file_id": fileID, "file_path": "files/" + fileID}
+	}
 
 	switch method {
 	case methodSendMessage:

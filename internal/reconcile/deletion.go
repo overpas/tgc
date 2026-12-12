@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/received"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -40,7 +41,7 @@ func deletionSentence(found store.Session, settings store.Settings) string {
 
 func (l *loop) endNote(reason string, found store.Session) string {
 	return resumeNote(
-		reason+deletionSentence(found, l.options.Settings), runFolder(found), found.ID,
+		reason+deletionSentence(found, l.options.Settings), found.RunFolder(), found.ID,
 	)
 }
 
@@ -77,8 +78,21 @@ func (l *loop) finishDeletion(sessionID string, chatID int64, err error) {
 		l.dropChat(chatID)
 	case err == nil || errors.Is(err, bot.ErrTopicGone):
 		delete(l.deletions.retryAt, sessionID)
+		l.removeFiles(sessionID)
 		l.forget(sessionID)
 	default:
 		l.deletions.retryAt[sessionID] = time.Now().Add(deleteRetryWait)
+	}
+}
+
+func (l *loop) removeFiles(sessionID string) {
+	found := l.record(sessionID)
+	if found == nil {
+		return
+	}
+
+	err := received.RemoveTopic(*found, l.files.take(found.ID))
+	if err != nil {
+		l.reportf("Cannot delete the received files of a topic: %v", err)
 	}
 }

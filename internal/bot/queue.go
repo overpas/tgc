@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -28,6 +29,7 @@ var (
 	errQueueClosed = errors.New("tgc stops and sends no more messages")
 	errNotSent     = errors.New("the message to change was not sent")
 	ErrNoText      = errors.New("the message has no text")
+	errTooSlow     = errors.New("the upload took too long")
 )
 
 type clock interface {
@@ -51,6 +53,7 @@ type sender interface {
 	reopenTopic(ctx context.Context, chatID, threadID int64) error
 	renameTopic(ctx context.Context, chatID, threadID int64, name string) error
 	deleteTopic(ctx context.Context, chatID, threadID int64) error
+	upload(ctx context.Context, chatID, threadID int64, file outgoingFile) (int64, error)
 	probeTopic(ctx context.Context, chatID, threadID int64) error
 	createTopic(ctx context.Context, chatID int64, name string) (int64, error)
 }
@@ -65,10 +68,12 @@ const (
 	kindDeleteTopic
 	kindProbeTopic
 	kindCreateTopic
+	kindFile
 )
 
 type Receipt struct {
 	chatID     int64
+	threadID   int64
 	id         atomic.Int64
 	lastPart   string
 	lastBlocks []block
@@ -104,17 +109,20 @@ type item struct {
 	kind      itemKind
 	finished  func(error)
 	created   func(threadID int64, err error)
+	file      *outgoingFile
+	deadline  time.Time
 }
 
 func (i *item) topicCall() bool {
-	return i.kind != kindMessage
+	return i.kind != kindMessage && i.kind != kindFile
 }
 
 func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
-		replyTo: 0, silent: false, kind: kindMessage, finished: nil, created: nil,
+		replyTo: 0, silent: false, kind: kindMessage, finished: nil, created: nil, file: nil,
+		deadline: time.Time{},
 	}
 }
 
@@ -168,6 +176,7 @@ func NewProgress(chatID, threadID int64, onSent func(messageID int64)) *Progress
 type chatQueue struct {
 	calls       []time.Time
 	pausedUntil time.Time
+	uploading   map[int64]struct{}
 	lists       [levelCount][]*item
 }
 
@@ -183,6 +192,47 @@ func (c *chatQueue) windowReady(limit int, now time.Time) time.Time {
 	return c.calls[len(c.calls)-limit].Add(windowSpan)
 }
 
+func (c *chatQueue) held(queued *item) bool {
+	if _, uploads := c.uploading[queued.threadID]; uploads {
+		return true
+	}
+
+	if queued.editOf == nil || queued.editOf.messageID() != 0 {
+		return false
+	}
+
+	_, uploads := c.uploading[queued.editOf.threadID]
+
+	return uploads
+}
+
+func (c *chatQueue) busyUploading() bool {
+	return len(c.uploading) > 0
+}
+
+func (c *chatQueue) beginUpload(next *item, now time.Time) {
+	if c.uploading == nil {
+		c.uploading = map[int64]struct{}{}
+	}
+
+	c.uploading[next.threadID] = struct{}{}
+	c.calls = append(c.calls, now)
+
+	c.remove(next)
+}
+
+func (c *chatQueue) endUpload(done *item) {
+	delete(c.uploading, done.threadID)
+}
+
+func (c *chatQueue) putBackUpload(limited *item, started time.Time) {
+	c.lists[limited.level] = slices.Insert(c.lists[limited.level], 0, limited)
+
+	if index := slices.Index(c.calls, started); index >= 0 {
+		c.calls = slices.Delete(c.calls, index, index+1)
+	}
+}
+
 func (c *chatQueue) eligible(next *item) bool {
 	switch {
 	case next.sending:
@@ -190,15 +240,27 @@ func (c *chatQueue) eligible(next *item) bool {
 	case next.kind == kindProbeTopic:
 		return c.noneWaiting(levelPermission, levelMessage, levelProgress)
 	case next.topicCall():
-		return len(c.lists[levelPermission]) == 0 && c.lists[levelMessage][0] == next
+		return c.noneWaiting(levelPermission) && c.firstMessageOutsideUploads() == next
 	}
 
 	return true
 }
 
+func (c *chatQueue) firstMessageOutsideUploads() *item {
+	for _, queued := range c.lists[levelMessage] {
+		if !c.held(queued) {
+			return queued
+		}
+	}
+
+	return nil
+}
+
 func (c *chatQueue) noneWaiting(levels ...int) bool {
 	return !slices.ContainsFunc(levels, func(level int) bool {
-		return len(c.lists[level]) > 0
+		return slices.ContainsFunc(c.lists[level], func(queued *item) bool {
+			return !c.held(queued)
+		})
 	})
 }
 
@@ -263,6 +325,7 @@ type SendQueue struct {
 	closeOnce   sync.Once
 	report      func(error)
 	afterUnlock []func()
+	uploads     sync.WaitGroup
 	gone        func(chatID, threadID int64)
 	chatGone    func(chatID int64)
 }
@@ -281,7 +344,7 @@ func newSendQueue(
 	return &SendQueue{
 		sender: send, clock: timeSource, mutex: sync.Mutex{}, chats: map[int64]*chatQueue{},
 		order: nil, closed: false, wake: make(chan struct{}, 1), closing: make(chan struct{}),
-		closeOnce: sync.Once{}, report: report, afterUnlock: nil,
+		closeOnce: sync.Once{}, report: report, afterUnlock: nil, uploads: sync.WaitGroup{},
 		gone: gone, chatGone: chatGone,
 	}
 }
@@ -335,7 +398,7 @@ func (q *SendQueue) Send(message Outgoing) (*Receipt, error) {
 	queued.silent = message.Silent
 	queued.replyTo = message.ReplyTo
 	queued.receipt = &Receipt{
-		chatID: message.ChatID, id: atomic.Int64{}, lastPart: lastPart,
+		chatID: message.ChatID, threadID: message.ThreadID, id: atomic.Int64{}, lastPart: lastPart,
 		lastBlocks: blocks, format: message.Format,
 	}
 
@@ -368,7 +431,8 @@ func (q *SendQueue) Note(target *Receipt, note string) error {
 
 func (q *SendQueue) EditMessage(chatID, messageID int64, text string) error {
 	target := &Receipt{
-		chatID: chatID, id: atomic.Int64{}, lastPart: "", lastBlocks: nil, format: FormatPlain,
+		chatID: chatID, threadID: 0, id: atomic.Int64{}, lastPart: "", lastBlocks: nil,
+		format: FormatPlain,
 	}
 	target.id.Store(messageID)
 
@@ -439,6 +503,18 @@ func (q *SendQueue) CreateTopic(
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) SendFile(
+	chatID, threadID int64, path, caption string, asPhoto bool, deadline time.Time, done func(error),
+) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.kind = kindFile
+	queued.finished = done
+	queued.file = &outgoingFile{path: path, caption: caption, asPhoto: asPhoto}
+	queued.deadline = deadline
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) Update(
 	progress *Progress, markup string, state ProgressState, rows [][]Button,
 ) {
@@ -488,7 +564,7 @@ func (q *SendQueue) Close() {
 
 func (q *SendQueue) Run(ctx context.Context) {
 	for {
-		wait := q.process(ctx)
+		wait, _ := q.process(ctx)
 
 		var timer <-chan time.Time
 		if wait > 0 {
@@ -503,6 +579,7 @@ func (q *SendQueue) Run(ctx context.Context) {
 
 			return
 		case <-ctx.Done():
+			q.uploads.Wait()
 			q.abort(ctx.Err())
 
 			return
@@ -526,7 +603,9 @@ func (q *SendQueue) enqueue(queued *item) error {
 func (q *SendQueue) add(queued *item) {
 	chat, found := q.chats[queued.chatID]
 	if !found {
-		chat = &chatQueue{calls: nil, pausedUntil: time.Time{}, lists: [levelCount][]*item{}}
+		chat = &chatQueue{
+			calls: nil, pausedUntil: time.Time{}, uploading: nil, lists: [levelCount][]*item{},
+		}
 		q.chats[queued.chatID] = chat
 		q.order = append(q.order, queued.chatID)
 	}
@@ -551,7 +630,7 @@ func (q *SendQueue) flush(ctx context.Context) {
 		chat.lists[levelProbe] = nil
 
 		for _, queued := range slices.Clone(chat.lists[levelMessage]) {
-			if queued.kind == kindCreateTopic {
+			if queued.kind == kindCreateTopic || queued.kind == kindFile {
 				q.finish(chat, queued, 0, errQueueClosed)
 			}
 		}
@@ -560,14 +639,22 @@ func (q *SendQueue) flush(ctx context.Context) {
 	q.unlockAndNotify()
 
 	for {
-		wait := q.process(ctx)
-		if wait <= 0 {
+		wait, busy := q.process(ctx)
+
+		var timer <-chan time.Time
+		if wait > 0 {
+			timer = q.clock.After(wait)
+		}
+
+		if wait <= 0 && !busy {
 			return
 		}
 
 		select {
-		case <-q.clock.After(wait):
+		case <-q.wake:
+		case <-timer:
 		case <-ctx.Done():
+			q.uploads.Wait()
 			q.abort(ctx.Err())
 
 			return
@@ -600,7 +687,7 @@ func (q *SendQueue) unlockAndNotify() {
 	}
 }
 
-func (q *SendQueue) process(ctx context.Context) time.Duration {
+func (q *SendQueue) process(ctx context.Context) (time.Duration, bool) {
 	for {
 		now := q.clock.Now()
 
@@ -608,13 +695,22 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 		chat, next, wait := q.pick(now)
 
 		if next == nil {
+			busy := q.busyUploading()
+
 			q.unlockAndNotify()
 
-			return wait
+			return wait, busy
 		}
 
 		if next.editOf != nil && next.target() == 0 {
 			q.finish(chat, next, 0, errNotSent)
+			q.unlockAndNotify()
+
+			continue
+		}
+
+		if next.kind == kindFile && !now.Before(next.deadline) {
+			q.finish(chat, next, 0, errTooSlow)
 			q.unlockAndNotify()
 
 			continue
@@ -632,6 +728,12 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 
 		call := q.callFor(next)
 
+		if next.kind == kindFile {
+			q.startUpload(ctx, chat, next, call, now)
+
+			continue
+		}
+
 		q.mutex.Unlock()
 
 		messageID, err := call(ctx)
@@ -640,6 +742,55 @@ func (q *SendQueue) process(ctx context.Context) time.Duration {
 		q.settle(chat, next, messageID, err, now)
 		q.unlockAndNotify()
 	}
+}
+
+func (q *SendQueue) busyUploading() bool {
+	return slices.ContainsFunc(slices.Collect(maps.Values(q.chats)), (*chatQueue).busyUploading)
+}
+
+func (q *SendQueue) startUpload(
+	ctx context.Context, chat *chatQueue, next *item, call func(context.Context) (int64, error),
+	now time.Time,
+) {
+	chat.beginUpload(next, now)
+
+	q.mutex.Unlock()
+
+	q.uploads.Go(func() { q.finishUpload(ctx, chat, next, call, now) })
+}
+
+func (q *SendQueue) finishUpload(
+	ctx context.Context, chat *chatQueue, next *item, call func(context.Context) (int64, error),
+	now time.Time,
+) {
+	messageID, err := call(ctx)
+
+	q.mutex.Lock()
+	q.settleUpload(chat, next, messageID, err, now)
+	q.unlockAndNotify()
+
+	select {
+	case q.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (q *SendQueue) settleUpload(
+	chat *chatQueue, done *item, messageID int64, err error, now time.Time,
+) {
+	chat.endUpload(done)
+
+	done.sending = false
+
+	if waiting, limited := errors.AsType[*tooManyError](err); limited {
+		chat.pausedUntil = now.Add(waiting.wait)
+
+		chat.putBackUpload(done, now)
+
+		return
+	}
+
+	q.finish(chat, done, messageID, err)
 }
 
 func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
@@ -665,6 +816,20 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 
 		return func(ctx context.Context) (int64, error) {
 			return q.sender.createTopic(ctx, chatID, name)
+		}
+	case kindFile:
+		chatID, threadID, file, deadline := next.chatID, next.threadID, *next.file, next.deadline
+
+		return func(ctx context.Context) (int64, error) {
+			limited, cancel := context.WithDeadline(ctx, deadline)
+			defer cancel()
+
+			messageID, err := q.sender.upload(limited, chatID, threadID, file)
+			if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+				return 0, errTooSlow
+			}
+
+			return messageID, err
 		}
 	case kindMessage:
 	}
@@ -696,7 +861,7 @@ func (q *SendQueue) pick(now time.Time) (*chatQueue, *item, time.Duration) {
 
 		for level := range chat.lists {
 			for _, queued := range chat.lists[level] {
-				if !chat.eligible(queued) {
+				if chat.held(queued) || !chat.eligible(queued) {
 					continue
 				}
 
@@ -732,6 +897,7 @@ func (q *SendQueue) settle(
 
 	if waiting, limited := errors.AsType[*tooManyError](err); limited {
 		chat.pausedUntil = now.Add(waiting.wait)
+
 		chat.retry(done)
 
 		return

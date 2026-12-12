@@ -45,7 +45,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 		inProgress bool
 		answers    []string
 	}{
-		{"no text", "", false, false, []string{noticeOpen + onlyTextText + noticeClose}},
+		{"no text", "", false, false, []string{noticeOpen + onlyTextAndFilesText + noticeClose}},
 		{
 			"stop", "/" + commandStop, false, false,
 			[]string{noticeOpen + endedCommandText + noticeClose},
@@ -108,7 +108,8 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil,
+				FileRequests: nil,
+				DeskRelease:  nil,
 			})
 
 			current.openQueue()
@@ -128,6 +129,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text,
+				Caption: "", AlbumID: "", Attachments: nil,
 			})
 			current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
@@ -246,7 +248,8 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil,
+				FileRequests: nil,
+				DeskRelease:  nil,
 			})
 
 			current.startContinued = continuer.start
@@ -266,6 +269,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+				Caption: "", AlbumID: "", Attachments: nil,
 			})
 
 			answer := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -333,6 +337,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.startContinued = continuer.start
@@ -357,6 +362,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: text,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	current.deleteDue()
@@ -433,6 +439,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.startContinued = continuer.start
@@ -458,6 +465,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: text,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	current.handleSessionEvent(sessionEvent{
@@ -486,6 +494,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	listing := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -586,7 +595,8 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil,
+				FileRequests: nil,
+				DeskRelease:  nil,
 			})
 
 			current.startContinued = continuer.start
@@ -608,6 +618,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+				Caption: "", AlbumID: "", Attachments: nil,
 			})
 
 			var wantCalls []continueCall

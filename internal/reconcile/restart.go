@@ -16,20 +16,21 @@ const (
 )
 
 func (l *loop) handleEndedMessage(
-	ctx context.Context, ended store.Session, message bot.Message, command string, isCommand bool,
+	message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
-	case l.deletions.inProgress[ended.ID]:
+	case route.refusesAll:
+		l.refuse(topic, route)
 	case message.Text == "":
-		l.sendNotice(topic, onlyTextText)
+		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
-	case ended.Desk && ended.ConversationID == "":
-		l.sendNotice(topic, noConversationText)
+	case route.deliver == nil:
+		l.refuse(topic, route)
 	default:
-		l.restartSession(ctx, ended, message.Text)
+		route.deliver(message.Text)
 	}
 }
 
@@ -48,7 +49,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 		return
 	}
 
-	live := l.openContinued(ctx, topic, runFolder(ended), conversationID, prompted, staysEndedText)
+	live := l.openContinued(ctx, topic, ended.RunFolder(), conversationID, prompted, staysEndedText)
 	if live == nil {
 		return
 	}
@@ -75,6 +76,8 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 	}
 
 	l.desks.clearRetry(deskID)
+
+	l.files.move(deskID, conversationID)
 
 	found.ID = conversationID
 	found.Desk = false

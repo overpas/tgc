@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,11 @@ const (
 	keyChatID      = "chat_id"
 	keyText        = "text"
 	keyThread      = "message_thread_id"
+	keyFileID      = "file_id"
+	keyFileSize    = "file_size"
+	keyFrom        = "from"
+	keyChat        = "chat"
+	keyMessage     = "message"
 	ownerID        = 4242
 	strangerID     = 9999
 	mainChat       = ownerID
@@ -105,6 +111,7 @@ type fakeBotAPI struct {
 	nextMessage int
 	nextThread  int
 	deleted     map[int]bool
+	files       map[string][]byte
 
 	refuseToken bool
 	goneChat    int
@@ -121,6 +128,7 @@ func newFakeBotAPI() *fakeBotAPI {
 		nextMessage: 100,
 		nextThread:  threadBase,
 		deleted:     map[int]bool{},
+		files:       map[string][]byte{},
 
 		refuseToken: false,
 		goneChat:    0,
@@ -140,11 +148,17 @@ func (f *fakeBotAPI) Close() {
 }
 
 func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
-	data, _ := io.ReadAll(req.Body)
+	if strings.Contains(req.URL.Path, "/file/bot") {
+		f.mutex.Lock()
+		content := f.files[req.URL.Path[strings.LastIndex(req.URL.Path, "/files/")+len("/files/"):]]
+		f.mutex.Unlock()
 
-	var params map[string]any
+		_, _ = res.Write(content)
 
-	_ = json.Unmarshal(data, &params)
+		return
+	}
+
+	params := f.readParams(req)
 
 	method := req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:]
 
@@ -214,6 +228,12 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		f.deleted[int(thread)] = true
 	case "getMe":
 		result = map[string]any{"id": 1, "username": "tgc_bot"}
+	case "getFile":
+		fileID, _ := params[keyFileID].(string)
+		result = map[string]any{keyFileID: fileID, "file_path": "files/" + fileID}
+	case "sendPhoto", "sendDocument":
+		f.nextMessage++
+		result = map[string]any{keyMessageID: f.nextMessage}
 	}
 
 	f.mutex.Unlock()
@@ -222,6 +242,43 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	if err == nil {
 		_, _ = res.Write(body)
 	}
+}
+
+func (f *fakeBotAPI) ServeFile(fileID string, content []byte) {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.files[fileID] = content
+}
+
+func (f *fakeBotAPI) SayFile(
+	chatID, threadID, fromID, messageID int, caption, field string, attachment any,
+) {
+	f.SayAlbumPart(chatID, threadID, fromID, messageID, "", caption, field, attachment)
+}
+
+func (f *fakeBotAPI) SayAlbumPart(
+	chatID, threadID, fromID, messageID int, album, caption, field string, attachment any,
+) {
+	message := map[string]any{
+		keyMessageID: messageID,
+		keyFrom:      map[string]any{"id": fromID},
+		keyChat:      map[string]any{"id": chatID},
+		field:        attachment,
+	}
+	if caption != "" {
+		message["caption"] = caption
+	}
+
+	if album != "" {
+		message["media_group_id"] = album
+	}
+
+	if threadID != 0 {
+		message["message_thread_id"] = threadID
+	}
+
+	f.push(map[string]any{keyMessage: message})
 }
 
 func (f *fakeBotAPI) RateLimitNextEdit() {
@@ -259,30 +316,30 @@ func (f *fakeBotAPI) Say(chatID, threadID, fromID int, text string) {
 func (f *fakeBotAPI) SayWithID(chatID, threadID, fromID, messageID int, text string) {
 	message := map[string]any{
 		keyMessageID: messageID,
-		"from":       map[string]any{"id": fromID},
-		"chat":       map[string]any{"id": chatID},
+		keyFrom:      map[string]any{"id": fromID},
+		keyChat:      map[string]any{"id": chatID},
 	}
 	if text != "" {
 		message["text"] = text
 	} else {
-		message["sticker"] = map[string]any{"file_id": "x"}
+		message["sticker"] = map[string]any{keyFileID: "x"}
 	}
 
 	if threadID != 0 {
 		message["message_thread_id"] = threadID
 	}
 
-	f.push(map[string]any{"message": message})
+	f.push(map[string]any{keyMessage: message})
 }
 
 func (f *fakeBotAPI) Tap(chatID, threadID, fromID, messageID int, data string) {
-	message := map[string]any{keyMessageID: messageID, "chat": map[string]any{"id": chatID}}
+	message := map[string]any{keyMessageID: messageID, keyChat: map[string]any{"id": chatID}}
 	if threadID != 0 {
 		message["message_thread_id"] = threadID
 	}
 
 	f.push(map[string]any{"callback_query": map[string]any{
-		"id": "cb" + data, "from": map[string]any{"id": fromID}, "data": data, "message": message,
+		"id": "cb" + data, keyFrom: map[string]any{"id": fromID}, "data": data, keyMessage: message,
 	}})
 }
 
@@ -321,6 +378,37 @@ func (f *fakeBotAPI) WaitCall(
 	t.Fatalf("no %s call matched; calls so far: %+v", method, f.Calls(method))
 
 	return fakeCall{Method: "", Params: nil}
+}
+
+func (f *fakeBotAPI) readParams(req *http.Request) map[string]any {
+	params := map[string]any{}
+
+	if !strings.HasPrefix(req.Header.Get("Content-Type"), "multipart/") {
+		data, _ := io.ReadAll(req.Body)
+
+		_ = json.Unmarshal(data, &params)
+
+		return params
+	}
+
+	form, _ := req.MultipartReader()
+
+	for part, partErr := form.NextPart(); partErr == nil; part, partErr = form.NextPart() {
+		value, _ := io.ReadAll(part)
+
+		switch number, numberErr := strconv.ParseInt(string(value), 10, 64); {
+		case part.FileName() != "":
+			params["file_name"] = part.FileName()
+			params["file_field"] = part.FormName()
+			params["file_bytes"] = string(value)
+		case numberErr == nil:
+			params[part.FormName()] = float64(number)
+		default:
+			params[part.FormName()] = string(value)
+		}
+	}
+
+	return params
 }
 
 func (f *fakeBotAPI) threadGone(method string, thread int) bool {

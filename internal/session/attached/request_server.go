@@ -14,9 +14,29 @@ import (
 const (
 	nextRoute      = "POST /next"
 	resultRoute    = "POST /result"
+	sendFileRoute  = "POST /send-file"
 	maxRequestBody = 1 << 16
 	headerWait     = 5 * time.Second
 )
+
+type FileRequest struct {
+	SessionID string
+	Path      string
+	Caption   string
+	AsFile    bool
+	Reply     func(text string)
+}
+
+type sendFileRequest struct {
+	Session string `json:"session"`
+	Path    string `json:"path"`
+	Caption string `json:"caption"`
+	AsFile  bool   `json:"asFile"`
+}
+
+type sendFileAnswer struct {
+	Text string `json:"text"`
+}
 
 type nextRequest struct {
 	Session string `json:"session"`
@@ -33,7 +53,9 @@ type resultRequest struct {
 	Entered bool   `json:"entered"`
 }
 
-func (d *Driver) requestHandler(lifetime context.Context, emit func(Event)) http.Handler {
+func (d *Driver) requestHandler(
+	lifetime context.Context, handleFile func(FileRequest), emit func(Event),
+) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.Handle(askRoute, d.askHandler(emit))
@@ -70,7 +92,62 @@ func (d *Driver) requestHandler(lifetime context.Context, emit func(Event)) http
 		writer.WriteHeader(http.StatusNoContent)
 	})
 
+	mux.HandleFunc(sendFileRoute, func(writer http.ResponseWriter, request *http.Request) {
+		var body sendFileRequest
+		if !decodeBody(writer, request, &body) || body.Session == "" || body.Path == "" {
+			http.Error(writer, "bad request", http.StatusBadRequest)
+
+			return
+		}
+
+		text, outcome := awaitFileAnswer(lifetime, request, body, handleFile)
+
+		switch outcome {
+		case fileAnswered:
+			writer.Header().Set("Content-Type", "application/json")
+
+			_ = json.NewEncoder(writer).Encode(sendFileAnswer{Text: text})
+		case fileStopping:
+			writer.WriteHeader(http.StatusServiceUnavailable)
+		case fileCallerGone:
+		}
+	})
+
 	return mux
+}
+
+type fileOutcome int
+
+const (
+	fileAnswered fileOutcome = iota
+	fileStopping
+	fileCallerGone
+)
+
+func awaitFileAnswer(
+	lifetime context.Context, request *http.Request, body sendFileRequest,
+	handle func(FileRequest),
+) (string, fileOutcome) {
+	answered := make(chan string, 1)
+
+	handle(FileRequest{
+		SessionID: body.Session, Path: body.Path, Caption: body.Caption, AsFile: body.AsFile,
+		Reply: func(text string) {
+			select {
+			case answered <- text:
+			default:
+			}
+		},
+	})
+
+	select {
+	case text := <-answered:
+		return text, fileAnswered
+	case <-lifetime.Done():
+		return "", fileStopping
+	case <-request.Context().Done():
+		return "", fileCallerGone
+	}
 }
 
 func decodeBody(writer http.ResponseWriter, request *http.Request, target any) bool {
@@ -86,7 +163,7 @@ type RequestServer struct {
 }
 
 func (d *Driver) ServeRequests(
-	ctx context.Context, path string, emit func(Event),
+	ctx context.Context, path string, handleFile func(FileRequest), emit func(Event),
 ) (*RequestServer, error) {
 	listener, err := ipc.Bind(ctx, path)
 	if err != nil {
@@ -94,7 +171,7 @@ func (d *Driver) ServeRequests(
 	}
 
 	server := new(http.Server)
-	server.Handler = d.requestHandler(ctx, emit)
+	server.Handler = d.requestHandler(ctx, handleFile, emit)
 	server.ReadHeaderTimeout = headerWait
 
 	current := &RequestServer{driver: d, server: server, serving: sync.WaitGroup{}}

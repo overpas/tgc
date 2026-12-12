@@ -91,6 +91,7 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -133,9 +134,11 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: first.ChatID, ThreadID: first.ThreadID, Text: "for the first",
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: second.ChatID, ThreadID: second.ThreadID, Text: "for the second",
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	want := []handedOffer{
@@ -167,7 +170,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 		{name: "model", text: "/model", answer: nil, wantText: deskCommandText, wantOffers: 0},
 		{name: "effort", text: "/effort", answer: nil, wantText: deskCommandText, wantOffers: 0},
 		{name: "close", text: "/close", answer: nil, wantText: deskCommandText, wantOffers: 0},
-		{name: "no text", text: "", answer: nil, wantText: onlyTextText, wantOffers: 0},
+		{name: "no text", text: "", answer: nil, wantText: onlyTextAndFilesText, wantOffers: 0},
 		{
 			name: "no add-on", text: phoneText, answer: attached.RefusalError{Text: refusalText},
 			wantText:   refusalText,
@@ -207,6 +210,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
 				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil,
 			})
 
 			current.openQueue()
@@ -242,6 +246,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: test.text,
+				Caption: "", AlbumID: "", Attachments: nil,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -282,6 +287,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -317,9 +323,11 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: compactCommand,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -385,6 +393,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
 				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil,
 			})
 
 			current.openQueue()
@@ -430,14 +439,17 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 			if test.earlier {
 				current.handleMessage(t.Context(), bot.Message{
 					ID: 10, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: "earlier",
+					Caption: "", AlbumID: "", Attachments: nil,
 				})
 			}
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+				Caption: "", AlbumID: "", Attachments: nil,
 			})
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: compactCommand,
+				Caption: "", AlbumID: "", Attachments: nil,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -492,6 +504,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -540,6 +553,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 	current.handleDeskEvent(t.Context(), prompt)
 
@@ -587,6 +601,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -621,6 +636,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 	found := current.record(deskKey)
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	port.finish(0, attached.PromptEntered)
@@ -674,6 +690,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -709,6 +726,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -743,6 +761,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -778,6 +797,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	port.finish(0, attached.PromptFailed)
@@ -832,6 +852,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -873,6 +894,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

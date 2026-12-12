@@ -14,7 +14,6 @@ import (
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
-	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -22,27 +21,28 @@ const (
 		"Send /new to see your recent projects. Tap one to start a session in its own topic."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
-	notRunningText      = "This session is not running. Send /new in the Main chat to start a new one."
-	pausedCommandText   = "This session is paused. Write a message here to continue it."
-	commandNew          = "new"
-	commandList         = "list"
-	onlyTextText        = "Only text reaches the session."
-	noTextNote          = "The session sent no text."
-	newSessionTitle     = "New session"
-	topicNameLimit      = 40
-	titleLimit          = 128
-	hashLength          = 8
-	refuseMessage       = "The owner refused this."
-	noLongerOpenText    = "This request is no longer open."
-	sessionEndedOutcome = "Not answered: the session ended."
-	sessionEndedReason  = "Session ended."
-	allowedText         = "Allowed."
-	refusedText         = "Refused."
-	commandClose        = "close"
-	folderPrefix        = "f:"
-	allowPrefix         = "p:a:"
-	refusePrefix        = "p:r:"
-	checkMark           = "✓ "
+	notRunningText = "This session is not running. Send /new in the Main chat to " +
+		"start a new one."
+	pausedCommandText    = "This session is paused. Write a message here to continue it."
+	commandNew           = "new"
+	commandList          = "list"
+	noTextNote           = "The session sent no text."
+	newSessionTitle      = "New session"
+	topicNameLimit       = 40
+	titleLimit           = 128
+	hashLength           = 8
+	refuseMessage        = "The owner refused this."
+	noLongerOpenText     = "This request is no longer open."
+	onlyTextAndFilesText = "Only text and files reach the session."
+	sessionEndedOutcome  = "Not answered: the session ended."
+	sessionEndedReason   = "Session ended."
+	allowedText          = "Allowed."
+	refusedText          = "Refused."
+	commandClose         = "close"
+	folderPrefix         = "f:"
+	allowPrefix          = "p:a:"
+	refusePrefix         = "p:r:"
+	checkMark            = "✓ "
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -82,6 +82,18 @@ func (l *loop) handleMessage(ctx context.Context, message bot.Message) {
 		return
 	}
 
+	l.admit(ctx, message)
+}
+
+func (l *loop) admit(ctx context.Context, message bot.Message) {
+	if l.absorbFiles(ctx, message) {
+		return
+	}
+
+	l.routeMessage(ctx, message)
+}
+
+func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
@@ -162,7 +174,7 @@ func (l *loop) handleTopicMessage(
 
 	switch {
 	case message.Text == "":
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
+		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
 		l.closeSession(live, sessionEndedReason)
 	case isCommand && command == commandStop:
@@ -205,34 +217,35 @@ func (l *loop) handleOutsideSession(
 		return
 	}
 
-	found := l.recordAt(topicKey{chatID: message.ChatID, threadID: message.ThreadID})
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+	route := l.promptRoute(ctx, topic, message.ID)
 
-	switch {
-	case found == nil:
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
-	case found.Status == store.StatusEnded:
-		l.handleEndedMessage(ctx, *found, message, command, isCommand)
-	case found.Desk:
-		l.handleDeskMessage(ctx, *found, message)
-	case found.Status == store.StatusPaused:
-		l.handlePausedMessage(ctx, *found, message, command, isCommand)
-	default:
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, notRunningText)
+	switch route.kind {
+	case routeEnded:
+		l.handleEndedMessage(message, route, command, isCommand)
+	case routeDesk:
+		l.handleDeskMessage(message, route)
+	case routePaused:
+		l.handlePausedMessage(message, route, command, isCommand)
+	case routeNone, routeLive:
+		l.refuse(topic, route)
 	}
 }
 
 func (l *loop) handlePausedMessage(
-	ctx context.Context, paused store.Session, message bot.Message, command string, isCommand bool,
+	message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+
 	switch {
 	case message.Text == "":
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextText)
+		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
-		l.endRecorded(paused.ChatID, paused.ThreadID, paused.ID, sessionEndedReason)
+		l.endRecorded(route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason)
 	case isCommand:
-		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, pausedCommandText)
+		l.sendNotice(topic, pausedCommandText)
 	default:
-		l.continueSession(ctx, paused, message.Text)
+		route.deliver(message.Text)
 	}
 }
 
@@ -478,7 +491,32 @@ func truncate(text string, limit int) string {
 }
 
 func nameFromPrompt(text string) string {
-	return truncate(strings.Join(strings.Fields(text), " "), topicNameLimit)
+	var (
+		caption []string
+		first   string
+	)
+
+	for line := range strings.SplitSeq(text, "\n") {
+		path, isFile := strings.CutPrefix(line, fileLinePrefix)
+		path, closed := strings.CutSuffix(path, fileLineSuffix)
+
+		if !isFile || !closed {
+			caption = append(caption, line)
+
+			continue
+		}
+
+		if first == "" {
+			first = filepath.Base(path)
+		}
+	}
+
+	name := truncate(strings.Join(strings.Fields(strings.Join(caption, "\n")), " "), topicNameLimit)
+	if name == "" {
+		name = truncate(first, topicNameLimit)
+	}
+
+	return name
 }
 
 func cleanTopicName(text string) string {

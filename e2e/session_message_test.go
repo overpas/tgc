@@ -112,7 +112,7 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "")
 	bot.WaitCall(t, "sendMessage", func(call fakeCall) bool {
-		return call.Text() == noticeOpen+"Only text reaches the session."+noticeClose
+		return call.Text() == noticeOpen+"Only text and files reach the session."+noticeClose
 	})
 
 	bot.Say(group, 501, ownerID, "slow one")

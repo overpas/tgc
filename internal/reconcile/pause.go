@@ -123,7 +123,9 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 func (l *loop) continueSession(ctx context.Context, paused store.Session, text string) {
 	topic := topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}
 
-	live := l.openContinued(ctx, topic, runFolder(paused), paused.ID, paused.Prompted, staysPausedText)
+	live := l.openContinued(
+		ctx, topic, paused.RunFolder(), paused.ID, paused.Prompted, staysPausedText,
+	)
 	if live == nil {
 		return
 	}

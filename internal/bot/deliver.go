@@ -1,10 +1,17 @@
 package bot
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"mime/multipart"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -19,6 +26,13 @@ const (
 	probeReplyID      = 2147480000
 	parseFailure      = "can't parse entities"
 	notModifiedAnswer = "message is not modified"
+	methodPhoto       = "sendPhoto"
+	methodDocument    = "sendDocument"
+	fieldPhoto        = "photo"
+	fieldDocument     = "document"
+	captionLimit      = 1024
+	photoRefusal      = "photo"
+	uploadTimeout     = 10 * time.Minute
 )
 
 type delivery struct {
@@ -161,4 +175,88 @@ func refusedWith(err error, phrase string) bool {
 
 	return failure.code == http.StatusBadRequest &&
 		strings.Contains(strings.ToLower(failure.description), phrase)
+}
+
+type outgoingFile struct {
+	path    string
+	caption string
+	asPhoto bool
+}
+
+func (c *Client) upload(
+	ctx context.Context, chatID, threadID int64, file outgoingFile,
+) (int64, error) {
+	data, err := os.ReadFile(file.path)
+	if err != nil {
+		return 0, fmt.Errorf("read the file: %w", err)
+	}
+
+	result, err := c.sendFile(ctx, chatID, threadID, file, data, file.asPhoto)
+	if file.asPhoto && refusedWith(err, photoRefusal) {
+		result, err = c.sendFile(ctx, chatID, threadID, file, data, false)
+	}
+
+	if err != nil {
+		return 0, err
+	}
+
+	return result, nil
+}
+
+func (c *Client) sendFile(
+	ctx context.Context, chatID, threadID int64, file outgoingFile, content []byte, asPhoto bool,
+) (int64, error) {
+	method, field := methodDocument, fieldDocument
+	if asPhoto {
+		method, field = methodPhoto, fieldPhoto
+	}
+
+	var body bytes.Buffer
+
+	form := multipart.NewWriter(&body)
+
+	fields := map[string]string{keyChatID: strconv.FormatInt(chatID, 10)}
+	if threadID != 0 {
+		fields[keyThreadID] = strconv.FormatInt(threadID, 10)
+	}
+
+	if file.caption != "" {
+		fields["caption"] = cutCaption(file.caption)
+	}
+
+	for name, value := range fields {
+		err := form.WriteField(name, value)
+		if err != nil {
+			return 0, fmt.Errorf("build %s: %w", method, err)
+		}
+	}
+
+	part, err := form.CreateFormFile(field, filepath.Base(file.path))
+	if err == nil {
+		_, err = part.Write(content)
+	}
+
+	if err == nil {
+		err = form.Close()
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("build %s: %w", method, err)
+	}
+
+	result, err := c.post(
+		ctx, method, payload{body: body.Bytes(), contentType: form.FormDataContentType()},
+		uploadTimeout, retryQueuedNoDuplicate,
+	)
+	if err != nil {
+		return 0, err
+	}
+
+	return result.Key("message_id").Int(), nil
+}
+
+func cutCaption(caption string) string {
+	runes := []rune(caption)
+
+	return string(runes[:fit(runes, captionLimit)])
 }

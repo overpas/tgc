@@ -83,6 +83,7 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil,
 			})
 
 			events := make([]attached.Event, 0, len(test.events))
@@ -131,6 +132,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.followAtDesk(current.record(deskKey), attached.Event{
@@ -190,6 +192,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	var (
@@ -229,14 +232,17 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	topic := topicKey{chatID: deskChat, threadID: deskThread}
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 	current.pauseSession(current.live[topic])
 	current.setStatus(conversationID, store.StatusPaused)
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -245,6 +251,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 14, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
 	mutex.Lock()
@@ -324,6 +331,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: test.forever},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil,
 			})
 
 			current.startContinued = continuer.start
@@ -346,6 +354,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+				Caption: "", AlbumID: "", Attachments: nil,
 			})
 
 			if test.answers {

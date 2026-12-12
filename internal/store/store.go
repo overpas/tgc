@@ -94,6 +94,14 @@ type Session struct {
 	WorkFolder        string        `json:"workFolder,omitempty"`
 }
 
+func (s Session) RunFolder() string {
+	if s.WorkFolder != "" {
+		return s.WorkFolder
+	}
+
+	return s.Folder
+}
+
 type State struct {
 	Version             int                `json:"version"`
 	OwnerID             int64              `json:"ownerId"`

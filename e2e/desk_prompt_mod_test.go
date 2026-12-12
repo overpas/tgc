@@ -5,6 +5,7 @@ package e2e_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -84,4 +85,24 @@ func (m modSocket) report(ctx context.Context, session, id string, entered bool)
 	}
 
 	return nil
+}
+
+func (m modSocket) sendFile(ctx context.Context, body string) (string, error) {
+	response, err := m.post(ctx, "/send-file", body)
+	if err != nil {
+		return "", err
+	}
+
+	var answer struct {
+		Text string `json:"text"`
+	}
+
+	decodeErr := json.NewDecoder(response.Body).Decode(&answer)
+	closeErr := response.Body.Close()
+
+	if decodeErr != nil || closeErr != nil {
+		return "", errors.Join(decodeErr, closeErr)
+	}
+
+	return answer.Text, nil
 }

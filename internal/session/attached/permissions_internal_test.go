@@ -83,7 +83,7 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 			driver := New(home)
 			events := make(chan Event, 4)
 
-			server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
+			server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(event Event) {
 				events <- event
 			})
 			if serveErr != nil {
@@ -166,7 +166,7 @@ func TestAskRequestEndsWithNoDecisionWhenTheServerCloses(t *testing.T) {
 	driver := New(home)
 	events := make(chan Event, 4)
 
-	server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
+	server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(event Event) {
 		events <- event
 	})
 	if serveErr != nil {
@@ -224,7 +224,7 @@ func TestAskRequestEndsWithAGoneEventWhenTheHookGoesAway(t *testing.T) {
 	driver := New(home)
 	events := make(chan Event, 4)
 
-	server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
+	server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(event Event) {
 		events <- event
 	})
 	if serveErr != nil {
@@ -296,7 +296,7 @@ func TestAskRequestEndsWithNoDecisionAndAnExpiredEventAtTheTimeLimitOfTgc(t *tes
 	driver.requests.limit = 50 * time.Millisecond
 	events := make(chan Event, 4)
 
-	server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
+	server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(event Event) {
 		events <- event
 	})
 	if serveErr != nil {
@@ -410,7 +410,7 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 
 			events := make(chan Event, 4)
 
-			server, serveErr := driver.ServeRequests(t.Context(), path, func(event Event) {
+			server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(event Event) {
 				events <- event
 			})
 			if serveErr != nil {

@@ -6,11 +6,13 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -382,7 +384,7 @@ func TestServeRequestsProtectsTheSocketAndItsFolder(t *testing.T) {
 
 	t.Cleanup(func() { _ = os.RemoveAll(base) })
 
-	server, serveErr := New(t.TempDir()).ServeRequests(t.Context(), path, func(Event) {})
+	server, serveErr := New(t.TempDir()).ServeRequests(t.Context(), path, noFiles, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}
@@ -426,7 +428,7 @@ func TestServeRequestsCarriesAPromptFromTheDeskKeyToTheAddOnAndBack(t *testing.T
 
 	driver := New(home)
 
-	server, serveErr := driver.ServeRequests(t.Context(), path, func(Event) {})
+	server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(Event) {})
 	if serveErr != nil {
 		t.Fatal(serveErr)
 	}
@@ -552,3 +554,69 @@ func TestATakenPromptWhoseRequesterIsGoneFailsAfterANewRequestArrives(t *testing
 		t.Fatal("a taken prompt of a gone requester stayed taken")
 	}
 }
+
+func TestServeRequestsPassesASendFileRequestToTheLoopAndItsAnswerBack(t *testing.T) {
+	t.Parallel()
+
+	base := filepath.Join("/tmp", "snd"+rand.Text()[:8])
+	path := filepath.Join(base, "prompt.sock")
+
+	t.Cleanup(func() { _ = os.RemoveAll(base) })
+
+	driver := New(t.TempDir())
+	seen := make(chan FileRequest, 1)
+
+	server, serveErr := driver.ServeRequests(t.Context(), path, func(request FileRequest) {
+		seen <- request
+
+		request.Reply("Sent chart.png to the Telegram topic.")
+	}, func(Event) {})
+	if serveErr != nil {
+		t.Fatal(serveErr)
+	}
+
+	t.Cleanup(func() { _ = server.Close() })
+
+	transport := new(http.Transport)
+	transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var dialer net.Dialer
+
+		return dialer.DialContext(ctx, "unix", path)
+	}
+
+	client := new(http.Client)
+	client.Transport = transport
+
+	post := func(body string) (int, string) {
+		request, _ := http.NewRequestWithContext(
+			t.Context(), http.MethodPost, "http://tgc/send-file", strings.NewReader(body),
+		)
+
+		response, doErr := client.Do(request)
+		if doErr != nil {
+			t.Fatal(doErr)
+		}
+
+		defer func() { _ = response.Body.Close() }()
+
+		data, _ := io.ReadAll(response.Body)
+
+		return response.StatusCode, string(data)
+	}
+
+	badStatus, _ := post(`{"session":"s1"}`)
+	status, answer := post(`{"session":"s1","path":"out/chart.png","caption":"Chart","asFile":true}`)
+
+	got := <-seen
+
+	if badStatus != http.StatusBadRequest || status != http.StatusOK ||
+		strings.TrimSpace(answer) != `{"text":"Sent chart.png to the Telegram topic."}` {
+		t.Fatalf("statuses %d and %d, answer %q", badStatus, status, answer)
+	}
+
+	if got.SessionID != "s1" || got.Path != "out/chart.png" || got.Caption != "Chart" || !got.AsFile {
+		t.Fatalf("request = %+v", got)
+	}
+}
+
+func noFiles(FileRequest) {}

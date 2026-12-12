@@ -171,10 +171,25 @@ func (c *Client) request(
 		return wire.Node{}, fmt.Errorf("encode %s: %w", method, err)
 	}
 
+	return c.post(ctx, method, payload{body: body, contentType: "application/json"}, timeout, policy)
+}
+
+type payload struct {
+	body        []byte
+	contentType string
+}
+
+func (c *Client) post(
+	ctx context.Context,
+	method string,
+	data payload,
+	timeout time.Duration,
+	policy retryPolicy,
+) (wire.Node, error) {
 	backoff := firstBackoff
 
 	for {
-		result := c.once(ctx, method, body, timeout)
+		result := c.once(ctx, method, data, timeout)
 
 		if ctx.Err() != nil && result.retry != retryNone {
 			return wire.Node{}, fmt.Errorf("call %s: %w", method, ctx.Err())
@@ -210,7 +225,7 @@ func (c *Client) request(
 }
 
 func (c *Client) once(
-	ctx context.Context, method string, body []byte, timeout time.Duration,
+	ctx context.Context, method string, outgoing payload, timeout time.Duration,
 ) attempt {
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -218,13 +233,13 @@ func (c *Client) once(
 	address := c.base + "/bot" + c.token + "/" + method
 
 	request, err := http.NewRequestWithContext(
-		callCtx, http.MethodPost, address, bytes.NewReader(body),
+		callCtx, http.MethodPost, address, bytes.NewReader(outgoing.body),
 	)
 	if err != nil {
 		return finished(wire.Node{}, fmt.Errorf("build %s: %w", method, c.hide(err)))
 	}
 
-	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Content-Type", outgoing.contentType)
 
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {

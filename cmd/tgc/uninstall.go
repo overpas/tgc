@@ -10,6 +10,7 @@ import (
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/received"
 	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
@@ -30,6 +31,7 @@ const (
 		"- the add-on of tgc in Claude Code, with its copy in the plugin folder\n" +
 		"- the sign-in of tgc in Telegram\n" +
 		"- the sign-in and the bot token in the keychain\n" +
+		"- the files that Telegram sent to the sessions, in the project folders\n" +
 		"- the folder of tgc with the state, the settings and the log\n"
 	deleteQuestion = "Also delete them in Telegram with all their messages? " +
 		"Type delete to delete them, or press Return to keep them. "
@@ -343,12 +345,29 @@ func removeFromMac(ctx context.Context, term terminal, home string, dir store.Di
 		return err
 	}
 
-	err = errors.Join(background.RemoveLog(home), dir.Remove())
+	err = errors.Join(background.RemoveLog(home), removeReceivedFiles(dir), dir.Remove())
 	if err != nil {
 		return fmt.Errorf("delete the files of tgc: %w", err)
 	}
 
 	return nil
+}
+
+func removeReceivedFiles(dir store.Dir) error {
+	state, found, err := dir.LoadState()
+	if err != nil {
+		return fmt.Errorf("read the state to find the received files: %w", err)
+	}
+
+	var failure error
+
+	if found {
+		for _, session := range state.Sessions {
+			failure = errors.Join(failure, received.RemoveAll(session))
+		}
+	}
+
+	return failure
 }
 
 func stays(items []telegramItem, deleted bool) string {

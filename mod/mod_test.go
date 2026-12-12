@@ -2,6 +2,8 @@ package mod_test
 
 import (
 	"encoding/json"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -70,5 +72,49 @@ func TestFilesHoldTheManifestTheHooksAndARegisterModuleWithTheSocketPath(t *test
 	if !strings.Contains(register, "const socketPath = "+string(literal)+"\n") ||
 		strings.Contains(register, "__SOCKET_PATH__") {
 		t.Fatalf("register module = %q, want the socket path as a JSON string", register)
+	}
+}
+
+func TestRegisterModuleServesTheSendToolAtToolRunOnly(t *testing.T) {
+	t.Parallel()
+
+	files, err := mod.Files("/tmp/prompt.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	register := string(files["tgc/hooks/register.ts"])
+
+	if !strings.Contains(register, "const toolName = 'send_file'") ||
+		!strings.Contains(register, "name: toolName") ||
+		!strings.Contains(register, "const sendToolName = 'mcp__tgc__send_file'") ||
+		!strings.Contains(register, "on('tool.run', { tool: sendToolName }") ||
+		strings.Contains(register, "'tool.call'") {
+		t.Fatal("register module = want the send tool served at tool.run and never at tool.call")
+	}
+}
+
+func TestRegisterModuleWaitsNoLongerThanClaudeCodeLetsAFetchWait(t *testing.T) {
+	t.Parallel()
+
+	const fetchLimitMs = 600000
+
+	files, err := mod.Files("/tmp/prompt.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	register := string(files["tgc/hooks/register.ts"])
+	timeouts := regexp.MustCompile(`const (\w+TimeoutMs) = (\d+)`).FindAllStringSubmatch(register, -1)
+
+	if len(timeouts) == 0 {
+		t.Fatal("register module = want its fetch timeouts as constants")
+	}
+
+	for _, timeout := range timeouts {
+		value, parseErr := strconv.Atoi(timeout[2])
+		if parseErr != nil || value > fetchLimitMs {
+			t.Errorf("%s = %s, want at most %d", timeout[1], timeout[2], fetchLimitMs)
+		}
 	}
 }

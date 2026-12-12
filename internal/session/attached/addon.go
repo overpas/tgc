@@ -1,6 +1,7 @@
 package attached
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -26,8 +27,10 @@ type marketplaceEntry struct {
 }
 
 type listedPlugin struct {
-	ID    string `json:"id"`
-	Scope string `json:"scope"`
+	ID          string `json:"id"`
+	Scope       string `json:"scope"`
+	Version     string `json:"version"`
+	InstallPath string `json:"installPath"`
 }
 
 func claudeList[T any](ctx context.Context, run ClaudeRunner, args ...string) ([]T, error) {
@@ -46,16 +49,11 @@ func claudeList[T any](ctx context.Context, run ClaudeRunner, args ...string) ([
 	return found, nil
 }
 
-func writeAddOn(folder, socketPath string) error {
-	files, err := mod.Files(socketPath)
-	if err != nil {
-		return fmt.Errorf("prepare the add-on: %w", err)
-	}
-
+func writeAddOn(folder string, files map[string][]byte) error {
 	for name, data := range files {
 		target := filepath.Join(folder, name)
 
-		err = os.MkdirAll(filepath.Dir(target), dirMode)
+		err := os.MkdirAll(filepath.Dir(target), dirMode)
 		if err == nil {
 			err = store.WriteFileAtomic(target, data, newFileMode)
 		}
@@ -73,7 +71,12 @@ func InstallAddOn(ctx context.Context, run ClaudeRunner, folder, socketPath stri
 		return errNoClaude
 	}
 
-	err := writeAddOn(folder, socketPath)
+	files, err := mod.Files(socketPath)
+	if err != nil {
+		return fmt.Errorf("prepare the add-on: %w", err)
+	}
+
+	err = writeAddOn(folder, files)
 	if err != nil {
 		return err
 	}
@@ -99,25 +102,59 @@ func InstallAddOn(ctx context.Context, run ClaudeRunner, folder, socketPath stri
 		}
 	}
 
-	has, err := hasPlugin(ctx, run)
-	if err != nil || has {
+	installed, has, err := ownPlugin(ctx, run)
+	if err != nil {
 		return err
 	}
 
-	_, err = run(ctx, "plugin", "install", mod.PluginID(), "--scope", userScope)
+	switch {
+	case !has:
+		_, err = run(ctx, "plugin", "install", mod.PluginID(), "--scope", userScope)
+	case staleAddOn(installed, files):
+		_, err = run(ctx, "plugin", "marketplace", "update", mod.MarketplaceName)
+		if err == nil {
+			_, err = run(ctx, "plugin", "update", mod.PluginID(), "--scope", userScope)
+		}
+	}
 
 	return err
 }
 
-func hasPlugin(ctx context.Context, run ClaudeRunner) (bool, error) {
-	plugins, err := claudeList[listedPlugin](ctx, run, "plugin", "list", "--json")
-	if err != nil {
-		return false, err
+func staleAddOn(installed listedPlugin, files map[string][]byte) bool {
+	version, err := mod.PluginVersion(files)
+	if err != nil || installed.Version != "" && installed.Version != version {
+		return true
 	}
 
-	return slices.ContainsFunc(plugins, func(plugin listedPlugin) bool {
+	if installed.InstallPath == "" {
+		return false
+	}
+
+	cached, err := os.ReadFile(filepath.Join(installed.InstallPath, mod.ModulePath))
+
+	return err != nil || !bytes.Equal(cached, mod.PluginFile(files, mod.ModulePath))
+}
+
+func ownPlugin(ctx context.Context, run ClaudeRunner) (listedPlugin, bool, error) {
+	plugins, err := claudeList[listedPlugin](ctx, run, "plugin", "list", "--json")
+	if err != nil {
+		return listedPlugin{ID: "", Scope: "", Version: "", InstallPath: ""}, false, err
+	}
+
+	index := slices.IndexFunc(plugins, func(plugin listedPlugin) bool {
 		return plugin.ID == mod.PluginID() && plugin.Scope == userScope
-	}), nil
+	})
+	if index < 0 {
+		return listedPlugin{ID: "", Scope: "", Version: "", InstallPath: ""}, false, nil
+	}
+
+	return plugins[index], true, nil
+}
+
+func hasPlugin(ctx context.Context, run ClaudeRunner) (bool, error) {
+	_, has, err := ownPlugin(ctx, run)
+
+	return has, err
 }
 
 func ownMarketplace(ctx context.Context, run ClaudeRunner) (marketplaceEntry, bool, error) {

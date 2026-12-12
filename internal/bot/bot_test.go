@@ -342,3 +342,68 @@ func TestPollRetriesAnswersThatAreNotBotAPIJSON(t *testing.T) {
 		t.Fatalf("notes = %v, want one line that says Telegram cannot be reached", notes)
 	}
 }
+
+func TestPollReadsTheAttachmentsOfAMessage(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(res, `{"ok":true,"result":[
+{"update_id":1,"message":{"message_id":1,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "caption":"look","photo":[{"file_id":"small","file_size":10},{"file_id":"big","file_size":900}]}},
+{"update_id":2,"message":{"message_id":2,"from":{"id":7},"chat":{"id":-1001},
+ "document":{"file_id":"doc","file_name":"log.txt","mime_type":"text/plain","file_size":42}}},
+{"update_id":3,"message":{"message_id":3,"from":{"id":7},"chat":{"id":-1001},"media_group_id":"alb",
+ "document":{"file_id":"part","file_name":"a.pdf","file_size":5}}},
+{"update_id":4,"message":{"message_id":4,"from":{"id":7},"chat":{"id":-1001},
+ "voice":{"file_id":"vo","mime_type":"audio/ogg","file_size":7}}},
+{"update_id":5,"message":{"message_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "animation":{"file_id":"gif","file_name":"a.mp4","file_size":8},
+ "document":{"file_id":"gif","file_name":"a.mp4","file_size":8}}},
+{"update_id":6,"message":{"message_id":6,"from":{"id":7},"chat":{"id":-1001},
+ "sticker":{"file_id":"st"}}}]}`)
+	}))
+	defer server.Close()
+
+	client := bot.New(server.URL, "123:tok", 7, nil)
+
+	updates, err := client.Poll(t.Context())
+	if err != nil || len(updates) != 6 {
+		t.Fatalf("Poll() = %d updates, %v", len(updates), err)
+	}
+
+	photo := updates[0].Message
+	document := updates[1].Message
+	part := updates[2].Message
+	voice := updates[3].Message
+	animation := updates[4].Message
+	sticker := updates[5].Message
+
+	if photo.Caption != "look" || len(photo.Attachments) != 1 ||
+		photo.Attachments[0] != (bot.Attachment{
+			Kind: bot.AttachmentPhoto, FileID: "big", Name: "", MIME: "image/jpeg", Size: 900,
+		}) {
+		t.Fatalf("photo message = %+v", photo)
+	}
+
+	if len(document.Attachments) != 1 || document.Attachments[0] != (bot.Attachment{
+		Kind: bot.AttachmentDocument, FileID: "doc", Name: "log.txt", MIME: "text/plain", Size: 42,
+	}) {
+		t.Fatalf("document message = %+v", document)
+	}
+
+	if part.AlbumID != "alb" || len(part.Attachments) != 1 {
+		t.Fatalf("album part = %+v", part)
+	}
+
+	if len(voice.Attachments) != 1 || voice.Attachments[0].Kind != bot.AttachmentVoice {
+		t.Fatalf("voice message = %+v", voice)
+	}
+
+	if len(animation.Attachments) != 1 || animation.Attachments[0].Kind != bot.AttachmentAnimation {
+		t.Fatalf("animation message = %+v, want one animation", animation)
+	}
+
+	if len(sticker.Attachments) != 0 || sticker.Text != "" || sticker.Caption != "" {
+		t.Fatalf("sticker message = %+v, want no file and no text", sticker)
+	}
+}
