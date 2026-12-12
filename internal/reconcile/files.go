@@ -304,8 +304,6 @@ func (l *loop) deliverFiles(
 		return
 	}
 
-	l.files.remember(route.session.ID, paths)
-
 	var captions []string
 
 	for _, message := range work.group {
@@ -316,7 +314,13 @@ func (l *loop) deliverFiles(
 
 	caption := strings.Join(captions, "\n")
 
-	route.deliver(filePrompt(caption, paths))
+	if !route.deliver(filePrompt(caption, paths)) {
+		received.Discard(paths)
+
+		return
+	}
+
+	l.files.remember(route.session.ID, paths)
 }
 
 func (l *loop) finishFiles(ctx context.Context, topic topicKey, work *fileTopic) {

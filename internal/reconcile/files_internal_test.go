@@ -2,7 +2,9 @@ package reconcile
 
 import (
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -697,5 +699,100 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.Contains(call.text(), deskQueuedText)
+	})
+}
+
+func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	folder := t.TempDir()
+	refusal := attached.RefusalError{Text: "The add-on does not answer."}
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: refusal}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: port.offer,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleListed(t.Context(), attached.Event{
+		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record(deskKey)
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: "", Caption: checkCaption,
+		AlbumID: "", Attachments: []bot.Attachment{{
+			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
+		}},
+	})
+
+	for len(port.taken()) < 1 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the file never reached the add-on")
+		}
+	}
+
+	topicFolder := strconv.FormatInt(found.ChatID, 10) + "_" + strconv.FormatInt(found.ThreadID, 10)
+
+	_, statErr := os.Stat(filepath.Join(folder, ".tgc-files", topicFolder, attachmentName))
+	if !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("the refused file is still saved: %v", statErr)
+	}
+
+	if remembered := current.files.take(deskKey); len(remembered) != 0 {
+		t.Fatalf("remembered folders = %q, want none", remembered)
+	}
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), refusal.Text)
 	})
 }

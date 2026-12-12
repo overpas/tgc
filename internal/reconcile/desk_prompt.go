@@ -40,7 +40,9 @@ func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	}
 }
 
-func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int64, text string) {
+func (l *loop) promptDesk(
+	ctx context.Context, desk *deskSession, messageID int64, text string,
+) bool {
 	key := desk.key
 	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 
@@ -59,12 +61,14 @@ func (l *loop) promptDesk(ctx context.Context, desk *deskSession, messageID int6
 			l.sendNotice(desk.topic, deskNotReachedText)
 		}
 
-		return
+		return false
 	}
 
 	if queued {
 		l.replyNoticeSilently(desk.topic, messageID, deskQueuedText)
 	}
+
+	return true
 }
 
 func (l *loop) replyNoticeSilently(target topicKey, messageID int64, text string) {

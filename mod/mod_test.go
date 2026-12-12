@@ -85,7 +85,7 @@ func TestRegisterModuleServesTheSendToolAtToolRunOnly(t *testing.T) {
 
 	if !strings.Contains(register, "const toolName = 'send_file'") ||
 		!strings.Contains(register, "name: toolName") ||
-		!strings.Contains(register, "const sendToolName = 'mcp__' + pluginName + '__' + toolName") ||
+		!strings.Contains(register, "const sendToolName = 'mcp__tgc__send_file'") ||
 		!strings.Contains(register, "on('tool.run', { tool: sendToolName }") ||
 		strings.Contains(register, "'tool.call'") {
 		t.Fatal("register module = want the send tool served at tool.run and never at tool.call")

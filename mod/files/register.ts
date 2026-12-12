@@ -6,9 +6,8 @@ const pollTimeoutMs = 35000
 const answerTimeoutMs = 10000
 const retryDelayMs = 4000
 const sendTimeoutMs = 1200000
-const pluginName = 'tgc'
 const toolName = 'send_file'
-const sendToolName = 'mcp__' + pluginName + '__' + toolName
+const sendToolName = 'mcp__tgc__send_file'
 const notRunningText = 'tgc does not run, so the file was not sent.'
 const timeoutText = 'tgc did not answer in time. The file may still arrive in the Telegram topic.'
 const needsPathText = 'The tool needs the path of a file.'
@@ -19,17 +18,6 @@ let running = false
 let registered = false
 
 type SendInput = { path?: string; caption?: string; as_file?: boolean }
-type Http = {
-  fetch: (url: string, options: object) => Promise<{ status: number; text: string }>
-}
-
-const post = (http: Http, route: string, body: object, timeoutMs: number) =>
-  http.fetch(origin + route, {
-    socketPath,
-    timeoutMs,
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
 
 export const register: Register = (on) => {
   on('tool.run', { tool: sendToolName }, async ($, e) => {
@@ -39,17 +27,17 @@ export const register: Register = (on) => {
 
     try {
       const session = await $.session.id()
-      const answer = await post(
-        $.http,
-        '/send-file',
-        {
+      const answer = await $.http.fetch(origin + '/send-file', {
+        socketPath,
+        timeoutMs: sendTimeoutMs,
+        method: 'POST',
+        body: JSON.stringify({
           session,
           path: input.path ?? '',
           caption: input.caption ?? '',
           asFile: input.as_file === true,
-        },
-        sendTimeoutMs,
-      )
+        }),
+      })
 
       if (answer.status === 200) {
         text = String(JSON.parse(answer.text).text)
@@ -108,7 +96,15 @@ export const register: Register = (on) => {
 
     running = true
 
-    const loopKey = { plugin: pluginName, key: 'loop' } as const
+    const loopKey = { plugin: 'tgc', key: 'loop' } as const
+
+    const ask = (route: string, body: object, timeoutMs: number) =>
+      $.http.fetch(origin + route, {
+        socketPath,
+        timeoutMs,
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
 
     const serve = async () => {
       let claimed = false
@@ -128,7 +124,7 @@ export const register: Register = (on) => {
           }
 
           const session = await $.session.id()
-          const answer = await post($.http, '/next', { session }, pollTimeoutMs)
+          const answer = await ask('/next', { session }, pollTimeoutMs)
 
           if (answer.status === 200) {
             const prompt = JSON.parse(answer.text)
@@ -141,7 +137,7 @@ export const register: Register = (on) => {
               entered = false
             }
 
-            await post($.http, '/result', { session, id: prompt.id, entered }, answerTimeoutMs)
+            await ask('/result', { session, id: prompt.id, entered }, answerTimeoutMs)
           } else if (answer.status !== 204) {
             await $.clock.sleep(retryDelayMs)
           }
