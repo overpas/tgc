@@ -241,7 +241,7 @@ func (d *deskSession) nameAfter(event attached.Event) string {
 		return ""
 	}
 
-	name := titleFromPrompt(event.Text)
+	name := nameFromPrompt(event.Text)
 	d.placeholder = name == ""
 
 	return name
@@ -288,7 +288,7 @@ func deskTitle(event attached.Event) (string, bool) {
 		return name, false
 	}
 
-	if name := strings.TrimSpace(titleFromPrompt(event.Text)); name != "" {
+	if name := strings.TrimSpace(nameFromPrompt(event.Text)); name != "" {
 		return name, false
 	}
 

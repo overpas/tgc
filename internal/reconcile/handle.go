@@ -427,7 +427,7 @@ func (l *loop) prompt(live *liveSession, text string) {
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(live, titleFromPrompt(text))
+		l.renameTopic(live, nameFromPrompt(text))
 	}
 
 	if live.busy {
@@ -490,7 +490,32 @@ func truncate(text string, limit int) string {
 }
 
 func nameFromPrompt(text string) string {
-	return truncate(strings.Join(strings.Fields(text), " "), topicNameLimit)
+	var (
+		caption []string
+		first   string
+	)
+
+	for line := range strings.SplitSeq(text, "\n") {
+		path, isFile := strings.CutPrefix(line, fileLinePrefix)
+		path, closed := strings.CutSuffix(path, fileLineSuffix)
+
+		if !isFile || !closed {
+			caption = append(caption, line)
+
+			continue
+		}
+
+		if first == "" {
+			first = filepath.Base(path)
+		}
+	}
+
+	name := truncate(strings.Join(strings.Fields(strings.Join(caption, "\n")), " "), topicNameLimit)
+	if name == "" {
+		name = truncate(first, topicNameLimit)
+	}
+
+	return name
 }
 
 func cleanTopicName(text string) string {

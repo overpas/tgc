@@ -176,7 +176,7 @@ func NewProgress(chatID, threadID int64, onSent func(messageID int64)) *Progress
 type chatQueue struct {
 	calls       []time.Time
 	pausedUntil time.Time
-	uploading   map[int64]bool
+	uploading   map[int64]struct{}
 	lists       [levelCount][]*item
 }
 
@@ -193,26 +193,29 @@ func (c *chatQueue) windowReady(limit int, now time.Time) time.Time {
 }
 
 func (c *chatQueue) held(queued *item) bool {
-	if c.uploading[queued.threadID] {
+	if _, uploads := c.uploading[queued.threadID]; uploads {
 		return true
 	}
 
-	return queued.editOf != nil && queued.editOf.messageID() == 0 &&
-		c.uploading[queued.editOf.threadID]
+	if queued.editOf == nil || queued.editOf.messageID() != 0 {
+		return false
+	}
+
+	_, uploads := c.uploading[queued.editOf.threadID]
+
+	return uploads
 }
 
 func (c *chatQueue) busyUploading() bool {
-	return slices.ContainsFunc(slices.Collect(maps.Values(c.uploading)), func(running bool) bool {
-		return running
-	})
+	return len(c.uploading) > 0
 }
 
 func (c *chatQueue) beginUpload(next *item, now time.Time) {
 	if c.uploading == nil {
-		c.uploading = map[int64]bool{}
+		c.uploading = map[int64]struct{}{}
 	}
 
-	c.uploading[next.threadID] = true
+	c.uploading[next.threadID] = struct{}{}
 	c.calls = append(c.calls, now)
 
 	c.remove(next)
@@ -245,7 +248,7 @@ func (c *chatQueue) eligible(next *item) bool {
 
 func (c *chatQueue) firstMessageOutsideUploads() *item {
 	for _, queued := range c.lists[levelMessage] {
-		if !c.uploading[queued.threadID] {
+		if !c.held(queued) {
 			return queued
 		}
 	}
@@ -256,7 +259,7 @@ func (c *chatQueue) firstMessageOutsideUploads() *item {
 func (c *chatQueue) noneWaiting(levels ...int) bool {
 	return !slices.ContainsFunc(levels, func(level int) bool {
 		return slices.ContainsFunc(c.lists[level], func(queued *item) bool {
-			return !c.uploading[queued.threadID]
+			return !c.held(queued)
 		})
 	})
 }

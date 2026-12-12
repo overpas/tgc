@@ -1749,6 +1749,53 @@ func TestQueueSendsProbesAndTopicCallsOfOtherTopicsWhileAFileUploads(t *testing.
 	}
 }
 
+func TestQueueSendsTopicCallsOfOtherTopicsWhileANoteOfTheUploadingTopicWaits(t *testing.T) {
+	t.Parallel()
+
+	inner := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	sent := &holdingSender{
+		fakeSender: inner, release: make(chan struct{}), started: make(chan struct{}, 1),
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
+
+	queue.process(t.Context())
+
+	<-sent.started
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 5, Text: textBehindFile, Format: FormatPlain, Urgent: true,
+		Silent: false, ReplyTo: 0, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = queue.Note(receipt, "Approved.")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = queue.ProbeTopic(1, 6, func(error) {})
+	_ = queue.CreateTopic(1, "new", func(int64, error) {})
+	_ = queue.RenameTopic(1, 6, "renamed", func(error) {})
+
+	queue.process(t.Context())
+
+	during := inner.texts()
+
+	close(sent.release)
+	queue.uploads.Wait()
+
+	want := []string{textCreate + "new", textRename + "renamed", textProbe}
+
+	if !slices.Equal(during, want) {
+		t.Fatalf("while the file uploads: %q, want %q", during, want)
+	}
+}
+
 func TestQueueDropsAFileThatWaitsBehindAnUploadWhenItCloses(t *testing.T) {
 	t.Parallel()
 

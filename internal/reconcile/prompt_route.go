@@ -25,7 +25,7 @@ type promptRoute struct {
 }
 
 func (r promptRoute) refusesEveryMessage() bool {
-	return r.deliver == nil && r.refusesAll
+	return r.refusesAll
 }
 
 func (l *loop) refuse(topic topicKey, route promptRoute) {
