@@ -8,6 +8,8 @@ import (
 	"github.com/overpas/tgc/internal/wire"
 )
 
+const documentField = "document"
+
 type AttachmentKind int
 
 const (
@@ -18,6 +20,24 @@ const (
 	AttachmentAnimation
 	AttachmentVoice
 )
+
+func (k AttachmentKind) String() string {
+	switch k {
+	case AttachmentPhoto:
+		return "photo"
+	case AttachmentVideo:
+		return "video"
+	case AttachmentAudio:
+		return "audio"
+	case AttachmentAnimation:
+		return "animation"
+	case AttachmentVoice:
+		return "voice"
+	case AttachmentDocument:
+	}
+
+	return documentField
+}
 
 type Attachment struct {
 	Kind   AttachmentKind
@@ -144,7 +164,7 @@ type attachmentField struct {
 
 func attachmentFields() []attachmentField {
 	return []attachmentField{
-		{key: "document", kind: AttachmentDocument},
+		{key: documentField, kind: AttachmentDocument},
 		{key: "video", kind: AttachmentVideo},
 		{key: "audio", kind: AttachmentAudio},
 		{key: "animation", kind: AttachmentAnimation},

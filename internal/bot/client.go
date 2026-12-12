@@ -171,7 +171,7 @@ func (c *Client) request(
 		return wire.Node{}, fmt.Errorf("encode %s: %w", method, err)
 	}
 
-	return c.send(ctx, method, payload{body: body, contentType: "application/json"}, timeout, policy)
+	return c.post(ctx, method, payload{body: body, contentType: "application/json"}, timeout, policy)
 }
 
 type payload struct {
@@ -179,7 +179,7 @@ type payload struct {
 	contentType string
 }
 
-func (c *Client) send(
+func (c *Client) post(
 	ctx context.Context,
 	method string,
 	data payload,

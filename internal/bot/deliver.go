@@ -29,6 +29,7 @@ const (
 	methodPhoto       = "sendPhoto"
 	methodDocument    = "sendDocument"
 	captionLimit      = 1024
+	photoRefusal      = "photo"
 	uploadTimeout     = 10 * time.Minute
 )
 
@@ -175,22 +176,21 @@ func refusedWith(err error, phrase string) bool {
 }
 
 type upload struct {
-	chatID   int64
-	threadID int64
-	path     string
-	caption  string
-	asPhoto  bool
+	path    string
+	caption string
+	asPhoto bool
+	by      time.Time
 }
 
-func (c *Client) upload(ctx context.Context, file upload) (int64, error) {
+func (c *Client) upload(ctx context.Context, chatID, threadID int64, file upload) (int64, error) {
 	data, err := os.ReadFile(file.path)
 	if err != nil {
 		return 0, fmt.Errorf("read the file: %w", err)
 	}
 
-	result, err := c.sendFile(ctx, file, data, file.asPhoto)
-	if file.asPhoto && refusedPhoto(err) {
-		result, err = c.sendFile(ctx, file, data, false)
+	result, err := c.sendFile(ctx, chatID, threadID, file, data, file.asPhoto)
+	if file.asPhoto && refusedWith(err, photoRefusal) {
+		result, err = c.sendFile(ctx, chatID, threadID, file, data, false)
 	}
 
 	if err != nil {
@@ -201,9 +201,9 @@ func (c *Client) upload(ctx context.Context, file upload) (int64, error) {
 }
 
 func (c *Client) sendFile(
-	ctx context.Context, file upload, content []byte, asPhoto bool,
+	ctx context.Context, chatID, threadID int64, file upload, content []byte, asPhoto bool,
 ) (int64, error) {
-	method, field := methodDocument, "document"
+	method, field := methodDocument, documentField
 	if asPhoto {
 		method, field = methodPhoto, "photo"
 	}
@@ -212,9 +212,9 @@ func (c *Client) sendFile(
 
 	form := multipart.NewWriter(&body)
 
-	fields := map[string]string{keyChatID: strconv.FormatInt(file.chatID, 10)}
-	if file.threadID != 0 {
-		fields[keyThreadID] = strconv.FormatInt(file.threadID, 10)
+	fields := map[string]string{keyChatID: strconv.FormatInt(chatID, 10)}
+	if threadID != 0 {
+		fields[keyThreadID] = strconv.FormatInt(threadID, 10)
 	}
 
 	if file.caption != "" {
@@ -241,7 +241,7 @@ func (c *Client) sendFile(
 		return 0, fmt.Errorf("build %s: %w", method, err)
 	}
 
-	result, err := c.send(
+	result, err := c.post(
 		ctx, method, payload{body: body.Bytes(), contentType: form.FormDataContentType()},
 		uploadTimeout, retryQueuedNoDuplicate,
 	)
@@ -255,12 +255,5 @@ func (c *Client) sendFile(
 func cutCaption(caption string) string {
 	runes := []rune(caption)
 
-	return string(runes[:min(len(runes), captionLimit)])
-}
-
-func refusedPhoto(err error) bool {
-	var failure *apiError
-
-	return errors.As(err, &failure) && failure.code == http.StatusBadRequest &&
-		strings.Contains(strings.ToLower(failure.description), "photo")
+	return string(runes[:fit(runes, captionLimit)])
 }

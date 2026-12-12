@@ -383,9 +383,10 @@ func TestUploadSendsAMultipartPhotoWithAThreadAndACaptionCutToTheLimit(t *testin
 
 	writeErr := os.WriteFile(file, []byte("png bytes"), 0o600)
 
-	messageID, err := New(server.URL, "123:tok", 7, nil).upload(t.Context(), upload{
-		chatID: -1001, threadID: 5, path: file, caption: strings.Repeat("é", 1100), asPhoto: true,
-	})
+	messageID, err := New(server.URL, "123:tok", 7, nil).upload(
+		t.Context(), -1001, 5,
+		upload{path: file, caption: strings.Repeat("é", 1100), asPhoto: true, by: time.Time{}},
+	)
 
 	mutex.Lock()
 	defer mutex.Unlock()
@@ -430,9 +431,9 @@ func TestUploadSendsADocumentAgainWhenTelegramRefusesThePhoto(t *testing.T) {
 
 	writeErr := os.WriteFile(file, []byte("png bytes"), 0o600)
 
-	messageID, err := New(server.URL, "123:tok", 7, nil).upload(t.Context(), upload{
-		chatID: -1001, threadID: 0, path: file, caption: "", asPhoto: true,
-	})
+	messageID, err := New(server.URL, "123:tok", 7, nil).upload(
+		t.Context(), -1001, 0, upload{path: file, caption: "", asPhoto: true, by: time.Time{}},
+	)
 
 	mutex.Lock()
 	defer mutex.Unlock()
@@ -440,5 +441,53 @@ func TestUploadSendsADocumentAgainWhenTelegramRefusesThePhoto(t *testing.T) {
 	if writeErr != nil || err != nil || messageID != 32 || len(paths) != 2 ||
 		paths[1] != "/bot123:tok/sendDocument" {
 		t.Fatalf("upload() = %d, %v after %v (write %v)", messageID, err, paths, writeErr)
+	}
+}
+
+func TestUploadCutsTheCaptionByUTF16UnitsNotByCharacters(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	caption := ""
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		reader, readerErr := req.MultipartReader()
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		for readerErr == nil {
+			part, partErr := reader.NextPart()
+			if partErr != nil {
+				break
+			}
+
+			data, _ := io.ReadAll(part)
+
+			if part.FormName() == "caption" {
+				caption = string(data)
+			}
+		}
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":33}}`)
+	}))
+	defer server.Close()
+
+	file := filepath.Join(t.TempDir(), "log.txt")
+
+	writeErr := os.WriteFile(file, []byte("log"), 0o600)
+
+	_, err := New(server.URL, "123:tok", 7, nil).upload(
+		t.Context(), -1001, 0,
+		upload{path: file, caption: strings.Repeat("😀", 600), asPhoto: false, by: time.Time{}},
+	)
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if writeErr != nil || err != nil || utf16Units(caption) != 1024 {
+		t.Fatalf("upload() = %v (write %v), caption of %d units, want 1024",
+			err, writeErr, utf16Units(caption))
 	}
 }
