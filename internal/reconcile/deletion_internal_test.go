@@ -1,6 +1,9 @@
 package reconcile
 
 import (
+	"errors"
+	"io"
+	"os"
 	"testing"
 	"time"
 
@@ -42,5 +45,44 @@ func TestDueForDeletionNeedsAnEndedSessionPastItsKeepTime(t *testing.T) {
 		if got != test.want {
 			t.Fatalf("%s: dueForDeletion() = %v, want %v", test.name, got, test.want)
 		}
+	}
+}
+
+func TestFinishedDeletionOfATopicDeletesTheFilesOfItsSession(t *testing.T) {
+	t.Parallel()
+
+	folder := t.TempDir()
+
+	kept, keptErr := store.SaveFile(folder, "other", "a.txt", func(io.Writer) error { return nil })
+	gone, goneErr := store.SaveFile(folder, "ended-1", "a.txt", func(io.Writer) error { return nil })
+
+	if keptErr != nil || goneErr != nil {
+		t.Fatal(keptErr, goneErr)
+	}
+
+	current := newLoop(Options{
+		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
+				ID: "ended-1", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
+				Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
+				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+	})
+
+	current.finishDeletion("ended-1", deskChat, nil)
+
+	_, goneStat := os.Stat(gone)
+	_, keptStat := os.Stat(kept)
+
+	if !errors.Is(goneStat, os.ErrNotExist) || keptStat != nil || current.record("ended-1") != nil {
+		t.Fatalf("stat %v and %v, record %v, want only the other session's file kept",
+			goneStat, keptStat, current.record("ended-1"))
 	}
 }

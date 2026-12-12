@@ -52,11 +52,7 @@ func (l *loop) forgetChat(chatID int64) {
 }
 
 func runFolder(found store.Session) string {
-	if found.WorkFolder != "" {
-		return found.WorkFolder
-	}
-
-	return found.Folder
+	return found.RunFolder()
 }
 
 func applyStatus(found *store.Session, status store.SessionStatus, processID int) {

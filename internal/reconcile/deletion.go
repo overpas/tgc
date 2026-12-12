@@ -77,8 +77,21 @@ func (l *loop) finishDeletion(sessionID string, chatID int64, err error) {
 		l.dropChat(chatID)
 	case err == nil || errors.Is(err, bot.ErrTopicGone):
 		delete(l.deletions.retryAt, sessionID)
+		l.removeFiles(sessionID)
 		l.forget(sessionID)
 	default:
 		l.deletions.retryAt[sessionID] = time.Now().Add(deleteRetryWait)
+	}
+}
+
+func (l *loop) removeFiles(sessionID string) {
+	found := l.record(sessionID)
+	if found == nil {
+		return
+	}
+
+	err := store.RemoveSessionFiles(*found)
+	if err != nil {
+		l.reportf("Cannot delete the received files of a session: %v", err)
 	}
 }

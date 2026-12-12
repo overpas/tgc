@@ -146,3 +146,23 @@ func RemoveFiles(folder, owner string) error {
 
 	return nil
 }
+
+func (s Session) RunFolder() string {
+	if s.WorkFolder != "" {
+		return s.WorkFolder
+	}
+
+	return s.Folder
+}
+
+func RemoveSessionFiles(found Session) error {
+	var failure error
+
+	for _, owner := range []string{found.ID, found.ConversationID} {
+		if owner != "" {
+			failure = errors.Join(failure, RemoveFiles(found.RunFolder(), owner))
+		}
+	}
+
+	return failure
+}
