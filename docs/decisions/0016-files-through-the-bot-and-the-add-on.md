@@ -33,7 +33,7 @@ Facts:
 - Received files: the bot client reads the attachments of a message (each kind of attachment, with
   its file id, name, size and kind) and downloads any of them by file id to a folder, with a size
   limit. The loop decides which kinds reach a session, saves the files under `.tgc-files` in the
-  folder of the session, one folder for each session, and gives the session a prompt with the
+  folder of the session, one folder for each topic, and gives the session a prompt with the
   caption and the paths. It hands that prompt on the same paths as a text message: to a session
   that tgc runs, to a desk session through the add-on, to an ended or a paused session that starts
   again.

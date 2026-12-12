@@ -15,6 +15,13 @@
   spec, criterion 4 and security). Enforced by: a unit test of the file store.
 - The messages of one topic reach the session in the order that the owner sent them. Source: user
   (feature 8, criterion 12). Enforced by: a unit test of the loop.
+- An upload holds only the later sends of its own topic. The sends of the other topics of the
+  group go on during an upload, topic calls and topic checks included. Why: an upload can take
+  minutes, and a new session must not stay silent for that time. Source: user (board,
+  upload-holds). Enforced by: unit tests of the send queue.
+- Uninstall removes the whole `.tgc-files` folder in each session folder that the state names.
+  Source: user (board, stale-files; business spec, criterion 2). Enforced by: a unit test of
+  uninstall.
 - The size limits are 20 MB down, 50 MB up and 10 MB for a photo. Source: external: Bot API.
   Enforced by: unit tests.
 - No text that starts with `/` reaches a session, also from a caption. Source: user (decision
@@ -56,5 +63,8 @@ Names, routes, request formats, waits, the name scheme of saved files and the pr
 
 - The mod interface of Claude Code can change with an update; the send tool then breaks until
   the add-on follows.
+- After a restart of tgc, the deletion of a topic can leave the received files of an older folder
+  of its session: a worktree that the desk session left, or a topic that the owner deleted by hand.
+  Uninstall removes them. The owner accepted this limit (board, stale-files).
 - A slow download delays the later messages of the same topic, because they keep their order.
 - A desk session that runs before the setup lists no send tool until `/reload-plugins`.
