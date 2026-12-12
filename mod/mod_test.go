@@ -72,3 +72,21 @@ func TestFilesHoldTheManifestTheHooksAndARegisterModuleWithTheSocketPath(t *test
 		t.Fatalf("register module = %q, want the socket path as a JSON string", register)
 	}
 }
+
+func TestRegisterModuleServesTheSendToolAtToolRunOnly(t *testing.T) {
+	t.Parallel()
+
+	files, err := mod.Files("/tmp/prompt.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	register := string(files["tgc/hooks/register.ts"])
+
+	if !strings.Contains(register, "name: 'send_file'") ||
+		!strings.Contains(register, "const sendToolName = 'mcp__tgc__send_file'") ||
+		!strings.Contains(register, "on('tool.run', { tool: sendToolName }") ||
+		strings.Contains(register, "'tool.call'") {
+		t.Fatal("register module = want the send tool served at tool.run and never at tool.call")
+	}
+}
