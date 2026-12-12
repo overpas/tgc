@@ -937,7 +937,7 @@ func (q *SendQueue) settle(
 		}
 	}
 
-	if done.kind != kindMessage || done.next == len(done.parts) {
+	if done.topicCall() || done.next == len(done.parts) {
 		q.finish(chat, done, messageID, nil)
 	}
 }

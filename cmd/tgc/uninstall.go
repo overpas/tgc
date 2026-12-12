@@ -355,10 +355,13 @@ func removeFromMac(ctx context.Context, term terminal, home string, dir store.Di
 
 func removeReceivedFiles(dir store.Dir) error {
 	state, found, err := dir.LoadState()
+	if err != nil {
+		return fmt.Errorf("read the state to find the received files: %w", err)
+	}
 
 	var failure error
 
-	if err == nil && found {
+	if found {
 		for _, session := range state.Sessions {
 			failure = errors.Join(failure, received.RemoveAll(session))
 		}

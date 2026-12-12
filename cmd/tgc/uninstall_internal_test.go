@@ -82,3 +82,29 @@ func TestRemoveReceivedFilesDeletesTheFolderOfReceivedFilesOfEachSessionOfTheSta
 			err, oldErr, rootErr, treeErr)
 	}
 }
+
+func TestRemoveReceivedFilesReportsAStateThatCannotBeRead(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	dir, err := store.Open()
+	if err != nil {
+		t.Fatalf("Open() = %v", err)
+	}
+
+	stateFolder := filepath.Join(home, "Library", "Application Support", "tgc")
+
+	mkErr := os.MkdirAll(stateFolder, 0o700)
+	if mkErr == nil {
+		mkErr = os.WriteFile(filepath.Join(stateFolder, "state.json"), []byte("{not json"), 0o600)
+	}
+
+	if mkErr != nil {
+		t.Fatal(mkErr)
+	}
+
+	err = removeReceivedFiles(dir)
+	if err == nil {
+		t.Fatal("removeReceivedFiles() = nil, want the error of the state that cannot be read")
+	}
+}
