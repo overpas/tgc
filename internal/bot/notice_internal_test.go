@@ -162,8 +162,8 @@ func TestNoteOnANoticeKeepsTheGearAndTheItalicAndFitsOneMessage(t *testing.T) {
 	t.Parallel()
 
 	receipt := &Receipt{
-		chatID: 1, id: atomic.Int64{}, lastPart: strings.Repeat("a", messageLimit), lastBlocks: nil,
-		format: FormatNotice,
+		chatID: 1, threadID: 0, id: atomic.Int64{}, lastPart: strings.Repeat("a", messageLimit),
+		lastBlocks: nil, format: FormatNotice,
 	}
 
 	got := receipt.noted("Done <1>")

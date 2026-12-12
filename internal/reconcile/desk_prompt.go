@@ -36,7 +36,7 @@ func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		route.deliver(text, "")
+		route.deliver(text)
 	}
 }
 

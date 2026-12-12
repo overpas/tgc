@@ -174,7 +174,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 
 	live := current.live[topic]
 
-	current.prompt(live, "work until stopped", "work until stopped")
+	current.prompt(live, "work until stopped")
 
 	current.handleSessionEvent(sessionEvent{
 		live: live, event: owned.Event{
@@ -561,8 +561,8 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 
 	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-	current.prompt(live, "first", "first")
-	current.prompt(live, "second", "second")
+	current.prompt(live, "first")
+	current.prompt(live, "second")
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",

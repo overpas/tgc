@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"slices"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/store"
@@ -31,11 +30,11 @@ func (l *loop) handleEndedMessage(
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		route.deliver(message.Text, nameFromPrompt(message.Text))
+		route.deliver(message.Text)
 	}
 }
 
-func (l *loop) restartSession(ctx context.Context, ended store.Session, text, name string) {
+func (l *loop) restartSession(ctx context.Context, ended store.Session, text string) {
 	conversationID, prompted := ended.ID, ended.Prompted
 	if ended.Desk {
 		conversationID, prompted = ended.ConversationID, true
@@ -67,7 +66,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text, na
 		l.sendNotice(topic, runsInTgcText)
 	}
 
-	l.prompt(live, text, name)
+	l.prompt(live, text)
 }
 
 func (l *loop) takeFromDesk(deskID, conversationID string) {
@@ -78,11 +77,7 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 
 	l.desks.clearRetry(deskID)
 
-	if folders, has := l.files.folders[deskID]; has {
-		l.files.folders[conversationID] = slices.Concat(l.files.folders[conversationID], folders)
-
-		delete(l.files.folders, deskID)
-	}
+	l.files.move(deskID, conversationID)
 
 	found.ID = conversationID
 	found.Desk = false

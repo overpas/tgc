@@ -44,6 +44,32 @@ func newFileTracker() fileTracker {
 	return fileTracker{topics: map[topicKey]*fileTopic{}, folders: map[string][]string{}}
 }
 
+func (t *fileTracker) remember(sessionID string, paths []string) {
+	for _, path := range paths {
+		directory := filepath.Dir(path)
+
+		if !slices.Contains(t.folders[sessionID], directory) {
+			t.folders[sessionID] = append(t.folders[sessionID], directory)
+		}
+	}
+}
+
+func (t *fileTracker) take(sessionID string) []string {
+	folders := t.folders[sessionID]
+
+	delete(t.folders, sessionID)
+
+	return folders
+}
+
+func (t *fileTracker) move(oldID, newID string) {
+	if folders, has := t.folders[oldID]; has {
+		t.folders[newID] = slices.Concat(t.folders[newID], folders)
+
+		delete(t.folders, oldID)
+	}
+}
+
 type fileItem struct {
 	attachment bot.Attachment
 	name       string
@@ -266,7 +292,7 @@ func (l *loop) deliverFiles(
 		return
 	}
 
-	l.rememberSaved(route.session.ID, paths)
+	l.files.remember(route.session.ID, paths)
 
 	var captions []string
 
@@ -278,22 +304,7 @@ func (l *loop) deliverFiles(
 
 	caption := strings.Join(captions, "\n")
 
-	name := nameFromPrompt(caption)
-	if name == "" {
-		name = truncate(filepath.Base(paths[0]), topicNameLimit)
-	}
-
-	route.deliver(filePrompt(caption, paths), name)
-}
-
-func (l *loop) rememberSaved(sessionID string, paths []string) {
-	for _, path := range paths {
-		directory := filepath.Dir(path)
-
-		if !slices.Contains(l.files.folders[sessionID], directory) {
-			l.files.folders[sessionID] = append(l.files.folders[sessionID], directory)
-		}
-	}
+	route.deliver(filePrompt(caption, paths))
 }
 
 func (l *loop) finishFiles(ctx context.Context, topic topicKey, work *fileTopic) {

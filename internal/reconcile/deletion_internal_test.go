@@ -169,7 +169,7 @@ func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
 	})
 
-	current.rememberSaved("local_k", []string{first, second})
+	current.files.remember("local_k", []string{first, second})
 	current.finishDeletion("local_k", deskChat, nil)
 
 	_, firstStat := os.Stat(first)

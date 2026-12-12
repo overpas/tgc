@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -182,7 +181,7 @@ func TestCleanNameKeepsOnlyTheBaseName(t *testing.T) {
 	}
 }
 
-func TestRemoveSessionDeletesTheFolderOfOneSessionAndTheEmptyRoot(t *testing.T) {
+func TestRemoveTopicDeletesTheFolderOfOneTopicAndTheEmptyRoot(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
@@ -204,10 +203,10 @@ func TestRemoveSessionDeletesTheFolderOfOneSessionAndTheEmptyRoot(t *testing.T) 
 		}
 	}
 
-	firstErr := RemoveSession(first, nil)
+	firstErr := RemoveTopic(first, nil)
 	_, stillThere := os.Stat(filepath.Join(project, ".tgc-files", "1_2", "a.txt"))
 	_, goneOne := os.Stat(filepath.Join(project, ".tgc-files", "1_1"))
-	secondErr := RemoveSession(second, nil)
+	secondErr := RemoveTopic(second, nil)
 	_, goneRoot := os.Stat(filepath.Join(project, ".tgc-files"))
 
 	if firstErr != nil || secondErr != nil || stillThere != nil ||
@@ -216,7 +215,7 @@ func TestRemoveSessionDeletesTheFolderOfOneSessionAndTheEmptyRoot(t *testing.T) 
 	}
 }
 
-func TestRemoveSessionDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T) {
+func TestRemoveTopicDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
@@ -242,7 +241,7 @@ func TestRemoveSessionDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T)
 		t.Fatal(err)
 	}
 
-	removeErr := RemoveSession(after, nil)
+	removeErr := RemoveTopic(after, nil)
 	_, inProject := os.Stat(filepath.Join(project, ".tgc-files"))
 	_, inWorktree := os.Stat(filepath.Join(worktree, ".tgc-files"))
 
@@ -252,16 +251,16 @@ func TestRemoveSessionDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T)
 	}
 }
 
-func TestRemoveSessionAcceptsAFolderThatIsGone(t *testing.T) {
+func TestRemoveTopicAcceptsAFolderThatIsGone(t *testing.T) {
 	t.Parallel()
 
-	err := RemoveSession(store.Session{
+	err := RemoveTopic(store.Session{
 		ID: "", Folder: filepath.Join(t.TempDir(), "missing"), ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 	}, nil)
 	if err != nil {
-		t.Fatalf("RemoveSession() = %v, want no error", err)
+		t.Fatalf("RemoveTopic() = %v, want no error", err)
 	}
 }
 
@@ -288,7 +287,7 @@ func TestDiscardRemovesTheFilesOfAGroup(t *testing.T) {
 	}
 }
 
-func TestRemoveSessionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T) {
+func TestRemoveTopicDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
@@ -305,7 +304,7 @@ func TestRemoveSessionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T)
 	firstPath, firstErr := Save(inFirst, "a.txt", func(io.Writer) error { return nil })
 	secondPath, secondErr := Save(inSecond, "b.txt", func(io.Writer) error { return nil })
 
-	removeErr := RemoveSession(inSecond, []string{filepath.Dir(firstPath), filepath.Dir(secondPath)})
+	removeErr := RemoveTopic(inSecond, []string{filepath.Dir(firstPath), filepath.Dir(secondPath)})
 	_, inFirstErr := os.Stat(filepath.Join(first, ".tgc-files"))
 	_, inSecondErr := os.Stat(filepath.Join(second, ".tgc-files"))
 
@@ -360,54 +359,29 @@ func TestDiscardKeepsTheFolderOfAnotherFile(t *testing.T) {
 	}
 }
 
-func TestSaveKeepsTheIgnoreFileWhileAnotherTopicRemovesTheEmptyRoot(t *testing.T) {
+func TestDropRootRestoresTheIgnoreFileWhenAnotherTopicFolderIsThere(t *testing.T) {
 	t.Parallel()
 
 	project := t.TempDir()
 	root := filepath.Join(project, ".tgc-files")
 
-	var group sync.WaitGroup
+	mkdirErr := os.MkdirAll(filepath.Join(root, "1_2"), 0o700)
+	writeErr := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("*\n"), 0o600)
 
-	group.Go(func() {
-		for thread := range 300 {
-			path, err := Save(
-				folderSession(project, 1000+int64(thread)), "a.txt", func(io.Writer) error { return nil },
-			)
-			if err == nil {
-				Discard([]string{path})
-			}
-		}
-	})
+	dropErr := dropRoot(root)
 
-	var missing int
-
-	for thread := range 300 {
-		path, err := Save(
-			folderSession(project, int64(thread)), "a.txt", func(io.Writer) error { return nil },
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		_, statErr := os.Stat(filepath.Join(root, ".gitignore"))
-		if statErr != nil {
-			missing++
-		}
-
-		Discard([]string{path})
+	tree, treeErr := os.OpenRoot(project)
+	if treeErr != nil {
+		t.Fatal(treeErr)
 	}
 
-	group.Wait()
+	defer func() { _ = tree.Close() }()
 
-	if missing != 0 {
-		t.Fatalf("the ignore file was missing after %d of 300 saves", missing)
-	}
-}
+	content, readErr := tree.ReadFile(".tgc-files/.gitignore")
 
-func folderSession(folder string, thread int64) store.Session {
-	return store.Session{
-		ID: "", Folder: folder, ChatID: 1, ThreadID: thread, TopicName: "",
-		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+	if mkdirErr != nil || writeErr != nil || dropErr != nil || readErr != nil ||
+		string(content) != "*\n" {
+		t.Fatalf("errors %v, %v, %v, %v, content %q, want the ignore file restored",
+			mkdirErr, writeErr, dropErr, readErr, content)
 	}
 }

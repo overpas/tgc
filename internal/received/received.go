@@ -31,7 +31,7 @@ func CleanName(name string) string {
 	return strings.TrimLeft(strings.TrimSpace(name), ".")
 }
 
-func sessionFolder(found store.Session) string {
+func topicFolder(found store.Session) string {
 	return strconv.FormatInt(found.ChatID, 10) + "_" + strconv.FormatInt(found.ThreadID, 10)
 }
 
@@ -48,7 +48,7 @@ func Save(found store.Session, name string, write func(io.Writer) error) (string
 	)
 
 	for range prepareTries {
-		file, path, err = prepare(folder, sessionFolder(found), name)
+		file, path, err = prepare(folder, topicFolder(found), name)
 		if err == nil {
 			break
 		}
@@ -74,13 +74,13 @@ func Save(found store.Session, name string, write func(io.Writer) error) (string
 	return path, nil
 }
 
-func prepare(folder, session, name string) (*os.File, string, error) {
+func prepare(folder, topic, name string) (*os.File, string, error) {
 	root := filepath.Join(folder, filesFolder)
-	directory := filepath.Join(root, session)
+	directory := filepath.Join(root, topic)
 
 	err := os.MkdirAll(directory, dirMode)
 	if err != nil {
-		return nil, "", fmt.Errorf("make the folder of the session files: %w", err)
+		return nil, "", fmt.Errorf("make the folder of the topic files: %w", err)
 	}
 
 	err = writeIgnoreFile(root)
@@ -112,7 +112,7 @@ func writeIgnoreFile(root string) error {
 func createUnique(directory, name string) (*os.File, string, error) {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
-		return nil, "", fmt.Errorf("open the folder of the session files: %w", err)
+		return nil, "", fmt.Errorf("open the folder of the topic files: %w", err)
 	}
 
 	defer func() { _ = root.Close() }()
@@ -151,11 +151,11 @@ func Discard(paths []string) {
 	}
 }
 
-func RemoveSession(found store.Session, folders []string) error {
+func RemoveTopic(found store.Session, folders []string) error {
 	directories := slices.Clone(folders)
 
 	for _, folder := range []string{found.WorkFolder, found.Folder} {
-		directory := filepath.Join(folder, filesFolder, sessionFolder(found))
+		directory := filepath.Join(folder, filesFolder, topicFolder(found))
 		if folder != "" && !slices.Contains(directories, directory) {
 			directories = append(directories, directory)
 		}
@@ -190,7 +190,7 @@ func RemoveAll(found store.Session) error {
 func removeDirectory(directory string) error {
 	err := os.RemoveAll(directory)
 	if err != nil {
-		return fmt.Errorf("remove the files of a session: %w", err)
+		return fmt.Errorf("remove the files of a topic: %w", err)
 	}
 
 	return removeEmptyRoot(filepath.Dir(directory))

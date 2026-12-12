@@ -64,7 +64,8 @@ Names, routes, request formats, waits, the name scheme of saved files and the pr
 - The mod interface of Claude Code can change with an update; the send tool then breaks until
   the add-on follows.
 - After a restart of tgc, the deletion of a topic can leave the received files of an older folder
-  of its session: a worktree that the desk session left, or a topic that the owner deleted by hand.
-  Uninstall removes them. The owner accepted this limit (board, stale-files).
+  of its session. Uninstall removes the received files in each folder that the state names; the
+  files in a worktree that the desk session left stay. The owner accepted this limit (board,
+  stale-files).
 - A slow download delays the later messages of the same topic, because they keep their order.
 - A desk session that runs before the setup lists no send tool until `/reload-plugins`.

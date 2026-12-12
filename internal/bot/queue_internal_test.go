@@ -236,7 +236,7 @@ func TestQueueSendsAtMostTwentyCallsPerMinuteForEachChat(t *testing.T) {
 		_ = queue.enqueue(newItem(2, 0, []string{"b"}, levelMessage))
 	}
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 
 	if got := len(sent.texts()); got != 23 || wait != time.Minute {
 		t.Fatalf("sent %d calls and waits %v, want 23 (20 + 3) and a wait of 1m", got, wait)
@@ -244,7 +244,7 @@ func TestQueueSendsAtMostTwentyCallsPerMinuteForEachChat(t *testing.T) {
 
 	timeSource.Advance(time.Minute)
 
-	wait = queue.process(t.Context())
+	wait, _ = queue.process(t.Context())
 
 	if got := len(sent.texts()); got != 28 || wait != 0 {
 		t.Fatalf("sent %d calls and waits %v, want all 28 sent", got, wait)
@@ -270,7 +270,7 @@ func TestQueueSendsPermissionsBeforeMessagesBeforeProgress(t *testing.T) {
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
 
-	first := queue.process(t.Context())
+	first, _ := queue.process(t.Context())
 
 	timeSource.Advance(time.Second)
 
@@ -325,7 +325,7 @@ func TestQueueKeepsFivePlacesFreeFromProgressChanges(t *testing.T) {
 	queue.Update(progress, textProgress, ProgressWorking, nil)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 1 || texts[0] != textMessage || wait != time.Minute {
 		t.Fatalf("sent %q and waits %v, want only the message and a wait of 1m", texts, wait)
@@ -352,7 +352,7 @@ func TestQueueWaitsThreeSecondsBetweenChangesOfOneProgressMessage(t *testing.T) 
 	queue.process(t.Context())
 	queue.Update(progress, textTwo, ProgressWorking, nil)
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 
 	if len(sent.texts()) != 1 || wait != 3*time.Second {
 		t.Fatalf("sent %q and waits %v, want one call and a wait of 3s", sent.texts(), wait)
@@ -383,7 +383,7 @@ func TestQueueKeepsAChangeAtProgressPriorityWhileTheFirstSendIsInFlight(t *testi
 
 	queue.Update(progress, "one", ProgressWorking, nil)
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 
 	if len(sent.texts()) != 1 || wait != 3*time.Second {
 		t.Fatalf("sent %q and waits %v, want one call and a wait of 3s", sent.texts(), wait)
@@ -532,7 +532,7 @@ func TestQueuePausesTheChatOnTooManyRequestsThenSendsTheHighestPriority(t *testi
 	_ = queue.enqueue(newItem(1, 0, []string{textPermission}, levelPermission))
 	_ = queue.enqueue(newItem(2, 0, []string{"other chat"}, levelMessage))
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 
 	if texts := sent.texts(); len(texts) != 2 || texts[1] != "other chat" || wait != 2*time.Second {
 		t.Fatalf("sent %q and waits %v, want the other chat only and a wait of 2s", texts, wait)
@@ -643,7 +643,7 @@ func TestQueueSendsAPermissionRequestBeforeAnAnswerThatWaitsForTheWindow(t *test
 		Silent: false, ReplyTo: 0, Rows: nil,
 	})
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 
 	if answerErr != nil || requestErr != nil || wait != time.Minute || len(sent.texts()) != 0 ||
 		answer.messageID() != 0 || request.messageID() != 0 {
@@ -1099,7 +1099,7 @@ func TestQueueDeletesTopicsBehindMessagesAndWaitsButNotBehindTheWindow(t *testin
 		}
 	}
 
-	first := queue.process(t.Context())
+	first, _ := queue.process(t.Context())
 
 	timeSource.Advance(time.Second)
 
@@ -1128,12 +1128,12 @@ func TestQueueKeepsTopicProbesOutsideTheWindowAndHoldsThemForATelegramWait(t *te
 		}
 	}
 
-	first := queue.process(t.Context())
+	first, _ := queue.process(t.Context())
 	afterWait := len(sent.texts())
 
 	timeSource.Advance(2 * time.Second)
 
-	second := queue.process(t.Context())
+	second, _ := queue.process(t.Context())
 
 	if first != 2*time.Second || afterWait != 1 || second != 0 || len(sent.texts()) != 26 {
 		t.Fatalf("waits %v, %v and calls %d, %d, want a Telegram wait after the first call and "+
@@ -1463,7 +1463,7 @@ func TestQueueCreatesTheTopicsInOrderAndWaitsOutATelegramWait(t *testing.T) {
 		}
 	}
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 	before := len(created)
 
 	timeSource.Advance(wait)
@@ -1583,7 +1583,7 @@ func TestQueueKeepsAFileInItsPlaceAmongMessagesAndCountsItInTheWindow(t *testing
 	queue.process(t.Context())
 	queue.uploads.Wait()
 
-	wait := queue.process(t.Context())
+	wait, _ := queue.process(t.Context())
 
 	texts := sent.texts()
 
@@ -1640,7 +1640,10 @@ func (h *holdingSender) upload(
 	return h.fakeSender.upload(ctx, chatID, threadID, file)
 }
 
-const textBehindFile = "behind the file"
+const (
+	textBehindFile = "behind the file"
+	textElsewhere  = "elsewhere"
+)
 
 func TestQueueGoesOnInOtherChatsWhileAFileUploads(t *testing.T) {
 	t.Parallel()
@@ -1654,7 +1657,7 @@ func TestQueueGoesOnInOtherChatsWhileAFileUploads(t *testing.T) {
 
 	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
 	_ = queue.enqueue(newItem(1, 5, []string{textBehindFile}, levelMessage))
-	_ = queue.enqueue(newItem(2, 6, []string{"elsewhere"}, levelMessage))
+	_ = queue.enqueue(newItem(2, 6, []string{textElsewhere}, levelMessage))
 
 	queue.process(t.Context())
 
@@ -1666,7 +1669,7 @@ func TestQueueGoesOnInOtherChatsWhileAFileUploads(t *testing.T) {
 
 	after := inner.texts()
 
-	if len(during) != 1 || during[0] != "elsewhere" {
+	if len(during) != 1 || during[0] != textElsewhere {
 		t.Fatalf("while the file uploads: %q, want only the message of the other chat", during)
 	}
 
@@ -1826,5 +1829,170 @@ func TestQueueDoesNotUploadAFileThatPassedItsDeadline(t *testing.T) {
 
 	if len(finished) != 1 || !errors.Is(finished[0], errTooSlow) || len(sent.texts()) != 0 {
 		t.Fatalf("finished = %v, sent %q, want the file refused as too slow", finished, sent.texts())
+	}
+}
+
+func TestQueueHoldsTheEditOfAMessageBehindAnUploadOfItsTopic(t *testing.T) {
+	t.Parallel()
+
+	inner := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	sent := &holdingSender{
+		fakeSender: inner, release: make(chan struct{}), started: make(chan struct{}, 1),
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	errs := make(chan error, 4)
+	queue := newSendQueue(
+		sent, timeSource, func(err error) { errs <- err }, func(int64, int64) {}, func(int64) {},
+	)
+
+	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
+
+	queue.process(t.Context())
+
+	receipt, sendErr := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 5, Text: "allow it", Format: FormatPlain, Urgent: true, Silent: false,
+		ReplyTo: 0, Rows: nil,
+	})
+	noteErr := queue.Note(receipt, "Settled.")
+
+	queue.process(t.Context())
+
+	during := inner.texts()
+
+	close(sent.release)
+	queue.uploads.Wait()
+	queue.process(t.Context())
+
+	after := inner.texts()
+
+	if sendErr != nil || noteErr != nil || len(during) != 0 {
+		t.Fatalf("while the file uploads: %q, want nothing of the topic", during)
+	}
+
+	if len(after) != 3 || after[0] != textFile+"/a/big.log" || after[1] != "allow it" ||
+		!strings.Contains(after[2], "Settled.") {
+		t.Fatalf("after the upload: %q, want the file, the message and then its edit", after)
+	}
+
+	if len(errs) != 0 {
+		t.Fatalf("reported %v, want no failure", <-errs)
+	}
+}
+
+func TestQueueReportsThatAnUploadStillRunsWhileMessagesWaitBehindIt(t *testing.T) {
+	t.Parallel()
+
+	inner := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	sent := &holdingSender{
+		fakeSender: inner, release: make(chan struct{}), started: make(chan struct{}, 1),
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
+	_ = queue.enqueue(newItem(1, 5, []string{textBehindFile}, levelMessage))
+
+	wait, busy := queue.process(t.Context())
+
+	close(sent.release)
+	queue.uploads.Wait()
+
+	waitAfter, busyAfter := queue.process(t.Context())
+
+	if wait != 0 || !busy || waitAfter != 0 || busyAfter {
+		t.Fatalf("while uploading: wait %v busy %v; after: wait %v busy %v, want busy then idle",
+			wait, busy, waitAfter, busyAfter)
+	}
+
+	if texts := inner.texts(); len(texts) != 2 || texts[1] != textBehindFile {
+		t.Fatalf("sent %q, want the message behind the file after the upload", texts)
+	}
+}
+
+func TestQueueSendsTheMessagesBehindAnUploadWhenItCloses(t *testing.T) {
+	t.Parallel()
+
+	inner := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	sent := &holdingSender{
+		fakeSender: inner, release: make(chan struct{}), started: make(chan struct{}, 1),
+	}
+	queue := newSendQueue(
+		sent, &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)},
+		func(error) {}, func(int64, int64) {}, func(int64) {},
+	)
+
+	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
+	_ = queue.enqueue(newItem(1, 5, []string{textBehindFile}, levelMessage))
+
+	done := make(chan struct{})
+
+	go func() {
+		queue.Run(t.Context())
+		close(done)
+	}()
+
+	<-sent.started
+
+	queue.Close()
+	close(sent.release)
+
+	<-done
+
+	if texts := inner.texts(); len(texts) != 2 || texts[1] != textBehindFile {
+		t.Fatalf("sent %q, want the message behind the file sent at close", texts)
+	}
+}
+
+func TestQueueCountsARunningUploadInTheWindow(t *testing.T) {
+	t.Parallel()
+
+	inner := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	sent := &holdingSender{
+		fakeSender: inner, release: make(chan struct{}), started: make(chan struct{}, 1),
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
+
+	for range 25 {
+		_ = queue.enqueue(newItem(1, 6, []string{textElsewhere}, levelMessage))
+	}
+
+	wait, _ := queue.process(t.Context())
+
+	during := len(inner.texts())
+
+	close(sent.release)
+	queue.uploads.Wait()
+
+	if during != windowSize-1 || wait != windowSpan {
+		t.Fatalf("sent %d during the upload, wait %v, want %d and the window", during, wait, windowSize-1)
+	}
+}
+
+func TestQueueTakesAnUploadOutOfTheWindowWhenTelegramAsksToWait(t *testing.T) {
+	t.Parallel()
+
+	inner := &fakeSender{
+		mutex: sync.Mutex{}, calls: nil, failures: map[int]error{0: &tooManyError{wait: time.Minute}},
+		nextID: 0,
+	}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(inner, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	_ = queue.SendFile(1, 5, "/a/big.log", "", false, time.Now().Add(time.Hour), func(error) {})
+
+	queue.process(t.Context())
+	queue.uploads.Wait()
+
+	queue.mutex.Lock()
+	defer queue.mutex.Unlock()
+
+	chat := queue.chats[1]
+
+	if len(chat.calls) != 0 || len(chat.lists[levelMessage]) != 1 {
+		t.Fatalf("calls %v, waiting %d, want the upload out of the window and back in the list",
+			chat.calls, len(chat.lists[levelMessage]))
 	}
 }

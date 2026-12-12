@@ -182,11 +182,11 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(live, message.Text, nameFromPrompt(message.Text))
+		l.handleFreeText(live, message.Text)
 	}
 }
 
-func (l *loop) handleFreeText(live *liveSession, text, name string) {
+func (l *loop) handleFreeText(live *liveSession, text string) {
 	if asked := oldestQuestion(l.questions, live); asked != nil {
 		l.commitAnswer(asked, []string{text})
 
@@ -199,7 +199,7 @@ func (l *loop) handleFreeText(live *liveSession, text, name string) {
 		return
 	}
 
-	l.prompt(live, text, name)
+	l.prompt(live, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -245,7 +245,7 @@ func (l *loop) handlePausedMessage(
 	case isCommand:
 		l.sendNotice(topic, pausedCommandText)
 	default:
-		route.deliver(message.Text, nameFromPrompt(message.Text))
+		route.deliver(message.Text)
 	}
 }
 
@@ -423,11 +423,11 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(live *liveSession, text, name string) {
+func (l *loop) prompt(live *liveSession, text string) {
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(live, name)
+		l.renameTopic(live, titleFromPrompt(text))
 	}
 
 	if live.busy {

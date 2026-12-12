@@ -91,12 +91,8 @@ func (l *loop) removeFiles(sessionID string) {
 		return
 	}
 
-	folders := l.files.folders[found.ID]
-
-	delete(l.files.folders, found.ID)
-
-	err := received.RemoveSession(*found, folders)
+	err := received.RemoveTopic(*found, l.files.take(found.ID))
 	if err != nil {
-		l.reportf("Cannot delete the received files of a session: %v", err)
+		l.reportf("Cannot delete the received files of a topic: %v", err)
 	}
 }

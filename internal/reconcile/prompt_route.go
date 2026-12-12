@@ -19,7 +19,7 @@ const (
 type promptRoute struct {
 	kind       routeKind
 	session    store.Session
-	deliver    func(text, name string)
+	deliver    func(text string)
 	refusal    string
 	refusesAll bool
 }
@@ -46,7 +46,7 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 
 		return promptRoute{
 			kind: routeLive, session: session, refusal: "", refusesAll: false,
-			deliver: func(text, name string) { l.handleFreeText(live, text, name) },
+			deliver: func(text string) { l.handleFreeText(live, text) },
 		}
 	}
 
@@ -64,7 +64,7 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 	case found.Status == store.StatusPaused:
 		return promptRoute{
 			kind: routePaused, session: *found, refusal: "", refusesAll: false,
-			deliver: func(text, name string) { l.continueSession(ctx, *found, text, name) },
+			deliver: func(text string) { l.continueSession(ctx, *found, text) },
 		}
 	}
 
@@ -89,7 +89,7 @@ func (l *loop) endedRoute(ctx context.Context, ended store.Session) promptRoute 
 		return route
 	}
 
-	route.deliver = func(text, name string) { l.restartSession(ctx, ended, text, name) }
+	route.deliver = func(text string) { l.restartSession(ctx, ended, text) }
 
 	return route
 }
@@ -112,7 +112,7 @@ func (l *loop) deskRoute(ctx context.Context, found store.Session, messageID int
 		return route
 	}
 
-	route.deliver = func(text, _ string) { l.promptDesk(ctx, desk, messageID, text) }
+	route.deliver = func(text string) { l.promptDesk(ctx, desk, messageID, text) }
 
 	return route
 }
