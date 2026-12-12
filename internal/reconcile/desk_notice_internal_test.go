@@ -50,6 +50,7 @@ func TestDeskPromptOfTheAppAsTheFirstEventMakesATopicNamedByTheFolderUntilTheTyp
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -135,6 +136,7 @@ func TestDeskPromptOfTheAppAsTheFirstEventNamesTheTopicByTheNameOfClaudeCode(t *
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -210,6 +212,7 @@ func TestDeskPromptOfContextOnlyKeepsTheTurnSoThatTheTextAnswerShows(t *testing.
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -284,6 +287,7 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()

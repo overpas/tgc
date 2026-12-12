@@ -57,18 +57,23 @@ type Driver struct {
 	attachments map[int]attachment
 	prompts     *promptQueues
 	requests    *waitingRequests
+	files       func(FileRequest)
 }
 
 func New(home string) *Driver {
 	driver := &Driver{
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
-		prompts: nil, requests: newWaitingRequests(),
+		prompts: nil, requests: newWaitingRequests(), files: nil,
 	}
 
 	driver.prompts = newPromptQueues(defaultTiming(), driver.sessionRunning)
 
 	return driver
+}
+
+func (d *Driver) SendFilesTo(handle func(FileRequest)) {
+	d.files = handle
 }
 
 func (d *Driver) Alive(ctx context.Context, pid int, key string) bool {

@@ -18,10 +18,11 @@ import (
 )
 
 const (
-	filesProject   = "/work/files"
-	filesSessionID = "own-1"
-	filesTopicName = "Files topic"
-	megabyte       = 1 << 20
+	filesProject       = "/work/files"
+	filesSessionID     = "own-1"
+	filesTopicName     = "Files topic"
+	deskConversationID = "conversation-9"
+	megabyte           = 1 << 20
 )
 
 func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T) {
@@ -74,6 +75,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -215,7 +217,8 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil,
+				FileRequests: nil,
+				DeskRelease:  nil,
 			})
 
 			current.openQueue()
@@ -287,6 +290,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.albumWait = 30 * time.Millisecond
@@ -371,6 +375,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -466,7 +471,8 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil,
+				FileRequests: nil,
+				DeskRelease:  nil,
 			})
 
 			current.openQueue()
@@ -550,7 +556,8 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil,
+				FileRequests: nil,
+				DeskRelease:  nil,
 			})
 
 			current.startContinued = continuer.start
@@ -624,6 +631,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil,
 	})
 
 	current.openQueue()
@@ -640,7 +648,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Kind: attached.EventListed, Key: deskKey, SessionID: "conversation-9", Folder: deskFolder,
+		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -675,7 +683,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 	}
 
 	want := "check it\n[File from Telegram: " +
-		filepath.Join(folder, ".tgc-files", "conversation-9", "a.txt") + "]"
+		filepath.Join(folder, ".tgc-files", deskConversationID, "a.txt") + "]"
 
 	if got := port.taken(); len(got) != 1 || got[0].key != deskKey || got[0].text != want {
 		t.Fatalf("offers = %+v, want %q", got, want)

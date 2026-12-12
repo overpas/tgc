@@ -14,9 +14,29 @@ import (
 const (
 	nextRoute      = "POST /next"
 	resultRoute    = "POST /result"
+	sendFileRoute  = "POST /send-file"
 	maxRequestBody = 1 << 16
 	headerWait     = 5 * time.Second
 )
+
+type FileRequest struct {
+	SessionID string
+	Path      string
+	Caption   string
+	AsFile    bool
+	Reply     func(text string)
+}
+
+type sendFileRequest struct {
+	Session string `json:"session"`
+	Path    string `json:"path"`
+	Caption string `json:"caption"`
+	AsFile  bool   `json:"asFile"`
+}
+
+type sendFileAnswer struct {
+	Text string `json:"text"`
+}
 
 type nextRequest struct {
 	Session string `json:"session"`
@@ -70,7 +90,55 @@ func (d *Driver) requestHandler(lifetime context.Context, emit func(Event)) http
 		writer.WriteHeader(http.StatusNoContent)
 	})
 
+	mux.HandleFunc(sendFileRoute, func(writer http.ResponseWriter, request *http.Request) {
+		var body sendFileRequest
+		if !decodeBody(writer, request, &body) || body.Session == "" || body.Path == "" {
+			http.Error(writer, "bad request", http.StatusBadRequest)
+
+			return
+		}
+
+		d.answerFileRequest(lifetime, writer, request, body)
+	})
+
 	return mux
+}
+
+func (d *Driver) answerFileRequest(
+	lifetime context.Context, writer http.ResponseWriter, request *http.Request,
+	body sendFileRequest,
+) {
+	handle := d.files
+	if handle == nil {
+		writer.WriteHeader(http.StatusServiceUnavailable)
+
+		return
+	}
+
+	answered := make(chan string, 1)
+
+	handle(FileRequest{
+		SessionID: body.Session, Path: body.Path, Caption: body.Caption, AsFile: body.AsFile,
+		Reply: func(text string) {
+			select {
+			case answered <- text:
+			default:
+			}
+		},
+	})
+
+	select {
+	case text := <-answered:
+		writer.Header().Set("Content-Type", "application/json")
+
+		err := json.NewEncoder(writer).Encode(sendFileAnswer{Text: text})
+		if err != nil {
+			return
+		}
+	case <-request.Context().Done():
+	case <-lifetime.Done():
+		writer.WriteHeader(http.StatusServiceUnavailable)
+	}
 }
 
 func decodeBody(writer http.ResponseWriter, request *http.Request, target any) bool {

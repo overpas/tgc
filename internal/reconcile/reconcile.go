@@ -47,6 +47,7 @@ type Options struct {
 	DeskAllow    func(id string) error
 	DeskRefuse   func(id, reason string) error
 	DeskRelease  func(id string) error
+	FileRequests <-chan attached.FileRequest
 }
 
 type topicKey struct {
@@ -152,12 +153,7 @@ func Run(ctx context.Context, options Options) error {
 
 	current.sending.Go(func() { current.sends.Run(sendCtx) })
 
-	current.setCommands(ctx)
-	current.recoverSessions(ctx)
-	current.recoverDesks(ctx)
-	current.listDesks(ctx)
-	current.probeAllPaused()
-	current.deleteDue()
+	current.start(ctx)
 
 	ticker := time.NewTicker(sweepPeriod)
 	defer ticker.Stop()
@@ -184,6 +180,8 @@ func Run(ctx context.Context, options Options) error {
 			current.handleDeskEvent(ctx, event)
 		case call := <-current.calls:
 			call()
+		case request := <-options.FileRequests:
+			current.handleFileRequest(request)
 		case <-lister.C:
 			current.listDesks(ctx)
 		case <-ticker.C:
@@ -202,6 +200,15 @@ func Run(ctx context.Context, options Options) error {
 			return nil
 		}
 	}
+}
+
+func (l *loop) start(ctx context.Context) {
+	l.setCommands(ctx)
+	l.recoverSessions(ctx)
+	l.recoverDesks(ctx)
+	l.listDesks(ctx)
+	l.probeAllPaused()
+	l.deleteDue()
 }
 
 func (l *loop) post(call func()) {

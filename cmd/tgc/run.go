@@ -233,6 +233,7 @@ func serve(
 		DeskHandOver: link.handOver,
 		DeskAllow:    link.allow,
 		DeskRefuse:   link.refuse,
+		FileRequests: nil,
 		DeskRelease:  link.release,
 	})
 	if err != nil {

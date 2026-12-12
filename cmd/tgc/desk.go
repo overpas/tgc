@@ -25,6 +25,7 @@ type deskLink struct {
 	allow    func(id string) error
 	refuse   func(id, reason string) error
 	release  func(id string) error
+	files    <-chan attached.FileRequest
 	stop     func()
 }
 
@@ -44,8 +45,8 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	driver := attached.New(prepared.home)
 	link := deskLink{
 		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, allow: nil, refuse: nil,
-		release: nil,
-		stop:    func() {},
+		release: nil, files: nil,
+		stop: func() {},
 	}
 
 	if !deskOn(prepared.home) {
@@ -64,8 +65,11 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 
 	emit := emitTo(events, stopped)
 
+	requested := requestFilesFrom(driver, stopped)
+
 	requests := openRequests(ctx, term, driver, prepared.dir.PromptSocketPath(), emit)
 	if requests != nil {
+		link.files = requested
 		link.handOver = driver.Offer
 		link.allow = driver.Allow
 		link.refuse = driver.Refuse
@@ -95,6 +99,21 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	}
 
 	return link
+}
+
+func requestFilesFrom(
+	driver *attached.Driver, stopped <-chan struct{},
+) <-chan attached.FileRequest {
+	requested := make(chan attached.FileRequest)
+
+	driver.SendFilesTo(func(request attached.FileRequest) {
+		select {
+		case requested <- request:
+		case <-stopped:
+		}
+	})
+
+	return requested
 }
 
 func listenHooks(ctx context.Context, term terminal, path string) *ipc.Server {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -66,11 +67,30 @@ func (f *fakeTelegram) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	data, _ := io.ReadAll(req.Body)
-
 	var params map[string]any
 
-	_ = json.Unmarshal(data, &params)
+	if strings.HasPrefix(req.Header.Get("Content-Type"), "multipart/") {
+		params = map[string]any{}
+		form, _ := req.MultipartReader()
+
+		for part, partErr := form.NextPart(); partErr == nil; part, partErr = form.NextPart() {
+			value, _ := io.ReadAll(part)
+
+			switch number, numberErr := strconv.ParseInt(string(value), 10, 64); {
+			case part.FileName() != "":
+				params["file_name"] = part.FileName()
+				params["file_field"] = part.FormName()
+			case numberErr == nil:
+				params[part.FormName()] = float64(number)
+			default:
+				params[part.FormName()] = string(value)
+			}
+		}
+	} else {
+		data, _ := io.ReadAll(req.Body)
+
+		_ = json.Unmarshal(data, &params)
+	}
 
 	method := req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:]
 
