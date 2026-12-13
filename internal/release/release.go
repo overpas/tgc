@@ -15,7 +15,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -32,12 +31,10 @@ const (
 	binaryMode      = 0o755
 	tagPrefix       = "v"
 	tagFolder       = "tag"
-	versionParts    = 3
 )
 
 var (
 	errNoRelease  = errors.New("the release page names no version")
-	errBadVersion = errors.New("not a version")
 	errStatus     = errors.New("unexpected answer from the release server")
 	errTooLarge   = errors.New("the download is too large")
 	errNoChecksum = errors.New("checksums.txt has no line for the archive")
@@ -45,112 +42,13 @@ var (
 	errNoBinary   = errors.New("the archive holds no tgc file")
 )
 
-type semver struct {
-	numbers [versionParts]int
-	pre     []string
-}
-
-func parse(text string) (semver, error) {
-	text = strings.TrimPrefix(text, tagPrefix)
-
-	core, pre, hasPre := strings.Cut(text, "-")
-	fields := strings.Split(core, ".")
-
-	if len(fields) != versionParts {
-		return semver{}, fmt.Errorf("%w: %q", errBadVersion, text)
-	}
-
-	var parsed semver
-
-	for index, field := range fields {
-		number, err := strconv.Atoi(field)
-		if err != nil || number < 0 {
-			return semver{}, fmt.Errorf("%w: %q", errBadVersion, text)
-		}
-
-		parsed.numbers[index] = number
-	}
-
-	if hasPre {
-		parsed.pre = strings.Split(pre, ".")
-	}
-
-	return parsed, nil
-}
-
-func comparePre(left, right []string) int {
-	switch {
-	case len(left) == 0 && len(right) == 0:
-		return 0
-	case len(left) == 0:
-		return 1
-	case len(right) == 0:
-		return -1
-	}
-
-	for index := range min(len(left), len(right)) {
-		if order := compareIdentifier(left[index], right[index]); order != 0 {
-			return order
-		}
-	}
-
-	return compareInts(len(left), len(right))
-}
-
-func compareIdentifier(left, right string) int {
-	leftNumber, leftErr := strconv.Atoi(left)
-	rightNumber, rightErr := strconv.Atoi(right)
-
-	switch {
-	case leftErr == nil && rightErr == nil:
-		return compareInts(leftNumber, rightNumber)
-	case leftErr == nil:
-		return -1
-	case rightErr == nil:
-		return 1
-	}
-
-	return strings.Compare(left, right)
-}
-
-func compareInts(left, right int) int {
-	switch {
-	case left < right:
-		return -1
-	case left > right:
-		return 1
-	}
-
-	return 0
-}
-
-func Newer(candidate, current string) (bool, error) {
-	left, err := parse(candidate)
-	if err != nil {
-		return false, err
-	}
-
-	right, err := parse(current)
-	if err != nil {
-		return false, err
-	}
-
-	for index := range versionParts {
-		if order := compareInts(left.numbers[index], right.numbers[index]); order != 0 {
-			return order > 0, nil
-		}
-	}
-
-	return comparePre(left.pre, right.pre) > 0, nil
-}
-
 type Source struct {
 	base string
 	arch string
 }
 
 func Default(ctx context.Context) Source {
-	return Source{base: base(), arch: Arch(ctx)}
+	return Source{base: base(), arch: arch(ctx)}
 }
 
 func (s Source) Latest(ctx context.Context) (string, error) {
@@ -180,6 +78,33 @@ func (s Source) Latest(ctx context.Context) (string, error) {
 	}
 
 	return versionOfTag(location)
+}
+
+func (s Source) Fetch(ctx context.Context, version, destination string) error {
+	name := "tgc-darwin-" + s.arch + ".tar.gz"
+	folder := s.base + "/releases/download/" + tagPrefix + version + "/"
+
+	sums, err := get(ctx, folder+"checksums.txt", maxChecksums)
+	if err != nil {
+		return err
+	}
+
+	want, err := checksumOf(sums, name)
+	if err != nil {
+		return err
+	}
+
+	archive, err := get(ctx, folder+name, maxDownload)
+	if err != nil {
+		return err
+	}
+
+	sum := sha256.Sum256(archive)
+	if hex.EncodeToString(sum[:]) != want {
+		return fmt.Errorf("%w: %s", errMismatch, name)
+	}
+
+	return extract(archive, destination)
 }
 
 func versionOfTag(location *url.URL) (string, error) {
@@ -305,31 +230,4 @@ func writeBinary(destination string, source io.Reader) error {
 	}
 
 	return nil
-}
-
-func (s Source) Fetch(ctx context.Context, version, destination string) error {
-	name := "tgc-darwin-" + s.arch + ".tar.gz"
-	folder := s.base + "/releases/download/" + tagPrefix + version + "/"
-
-	sums, err := get(ctx, folder+"checksums.txt", maxChecksums)
-	if err != nil {
-		return err
-	}
-
-	want, err := checksumOf(sums, name)
-	if err != nil {
-		return err
-	}
-
-	archive, err := get(ctx, folder+name, maxDownload)
-	if err != nil {
-		return err
-	}
-
-	sum := sha256.Sum256(archive)
-	if hex.EncodeToString(sum[:]) != want {
-		return fmt.Errorf("%w: %s", errMismatch, name)
-	}
-
-	return extract(archive, destination)
 }

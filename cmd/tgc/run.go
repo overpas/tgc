@@ -220,12 +220,12 @@ func serve(
 	link := openDesk(ctx, term, prepared)
 	defer link.stop()
 
-	ownerTexts := make(chan string)
+	ownerMessages := make(chan string)
 	checkCtx, stopChecking := context.WithCancel(ctx)
 
 	var checking sync.WaitGroup
 
-	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, ownerTexts) })
+	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, ownerMessages) })
 
 	err := reconcile.Run(ctx, reconcile.Options{
 		Bot:           bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
@@ -243,7 +243,7 @@ func serve(
 		DeskRefuse:    link.refuse,
 		FileRequests:  link.files,
 		DeskRelease:   link.release,
-		OwnerMessages: ownerTexts,
+		OwnerMessages: ownerMessages,
 	})
 
 	stopChecking()

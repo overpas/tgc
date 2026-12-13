@@ -20,7 +20,7 @@ const (
 	settingsFile     = "settings"
 	lockFile         = "lock"
 	runFile          = "run.json"
-	updateFile       = "update.json"
+	releaseCheckFile = "update.json"
 	socketFile       = "hook.sock"
 	promptSocketFile = "prompt.sock"
 	addOnFolder      = "addon"
@@ -311,7 +311,7 @@ func (d Dir) SaveRun(run Run) error {
 }
 
 func (d Dir) LoadReleaseCheck() (ReleaseCheck, error) {
-	data, err := os.ReadFile(filepath.Join(d.path, updateFile))
+	data, err := os.ReadFile(filepath.Join(d.path, releaseCheckFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return ReleaseCheck{Latest: "", Notified: ""}, nil
 	}
@@ -320,23 +320,23 @@ func (d Dir) LoadReleaseCheck() (ReleaseCheck, error) {
 		return ReleaseCheck{}, fmt.Errorf("read the release check file: %w", err)
 	}
 
-	var update ReleaseCheck
+	var check ReleaseCheck
 
-	err = json.Unmarshal(data, &update)
+	err = json.Unmarshal(data, &check)
 	if err != nil {
 		return ReleaseCheck{}, fmt.Errorf("parse the release check file: %w", err)
 	}
 
-	return update, nil
+	return check, nil
 }
 
-func (d Dir) SaveReleaseCheck(update ReleaseCheck) error {
-	data, err := json.MarshalIndent(update, "", "  ")
+func (d Dir) SaveReleaseCheck(check ReleaseCheck) error {
+	data, err := json.MarshalIndent(check, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode the release check file: %w", err)
 	}
 
-	return d.writeAtomic(updateFile, append(data, '\n'))
+	return d.writeAtomic(releaseCheckFile, append(data, '\n'))
 }
 
 func (d Dir) Remove() error {

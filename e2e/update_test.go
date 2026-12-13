@@ -209,11 +209,15 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 
 			built, buildErr := build.CombinedOutput()
 			home := t.TempDir()
+			otherDir := t.TempDir()
 			root, rootErr := os.OpenRoot(home)
 			binRoot, binRootErr := os.OpenRoot(binDir)
+			program, programErr := binRoot.ReadFile("tgc")
+			otherRoot, otherRootErr := os.OpenRoot(otherDir)
 
 			err := errors.Join(
-				buildErr, rootErr, binRootErr,
+				buildErr, rootErr, binRootErr, programErr, otherRootErr,
+				otherRoot.WriteFile("tgc", program, 0o700),
 				os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
 				os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
 				root.MkdirAll(".tgc-standin", 0o750),
@@ -288,8 +292,13 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 
 			installedBefore, readErr := binRoot.ReadFile("tgc")
 
+			runner := binDir + "/tgc"
+			if scenario.copied {
+				runner = otherDir + "/tgc"
+			}
+
 			update := new(exec.Cmd)
-			update.Path = runnerOf(t, binDir, scenario.copied)
+			update.Path = runner
 			update.Args = []string{update.Path, verbUpdate}
 			update.Env = env
 
@@ -549,25 +558,4 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl:\n%s", got, want, updateOutput, after)
 	}
-}
-
-func runnerOf(t *testing.T, binDir string, copied bool) string {
-	t.Helper()
-
-	if !copied {
-		return binDir + "/tgc"
-	}
-
-	runner := t.TempDir() + "/tgc"
-
-	copying := new(exec.Cmd)
-	copying.Path = "/bin/cp"
-	copying.Args = []string{copying.Path, binDir + "/tgc", runner}
-
-	output, err := copying.CombinedOutput()
-	if err != nil {
-		t.Fatalf("copy tgc: %v\n%s", err, output)
-	}
-
-	return runner
 }

@@ -682,7 +682,7 @@ func TestLoadPictureReadsTheFileOfTheOwner(t *testing.T) {
 	}
 }
 
-func TestLoadUpdateReturnsWhatSaveUpdateWrote(t *testing.T) {
+func TestLoadReleaseCheckReturnsWhatSaveReleaseCheckWrote(t *testing.T) {
 	t.Parallel()
 
 	dir := Dir{path: t.TempDir()}
@@ -699,7 +699,7 @@ func TestLoadUpdateReturnsWhatSaveUpdateWrote(t *testing.T) {
 	}
 }
 
-func TestLoadUpdateOfANewFolderIsEmpty(t *testing.T) {
+func TestLoadReleaseCheckOfANewFolderIsEmpty(t *testing.T) {
 	t.Parallel()
 
 	dir := Dir{path: t.TempDir()}

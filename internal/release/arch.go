@@ -13,17 +13,15 @@ const (
 	arm64Arch  = "arm64"
 )
 
-func Arch(ctx context.Context) string {
-	if runtime.GOARCH != amd64Arch {
-		return runtime.GOARCH
+func arch(ctx context.Context) string {
+	probe := ""
+
+	if runtime.GOARCH == amd64Arch {
+		output, _ := exec.CommandContext(ctx, sysctlPath, "-n", "hw.optional.arm64").Output()
+		probe = string(output)
 	}
 
-	output, err := exec.CommandContext(ctx, sysctlPath, "-n", "hw.optional.arm64").Output()
-	if err != nil {
-		return assetArch(runtime.GOARCH, "")
-	}
-
-	return assetArch(runtime.GOARCH, string(output))
+	return assetArch(runtime.GOARCH, probe)
 }
 
 func assetArch(goarch, armProbe string) string {

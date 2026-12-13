@@ -8,41 +8,58 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
-func TestAnnounceKeepsAVersionUnsentUntilTheLoopTakesIt(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+const foundVersion = "0.2.0"
 
-	dir, err := store.Open()
-	if err != nil {
-		t.Fatalf("Open() = %v", err)
-	}
+type memoryChecks struct {
+	check store.ReleaseCheck
+}
+
+func (m *memoryChecks) LoadReleaseCheck() (store.ReleaseCheck, error) {
+	return m.check, nil
+}
+
+func (m *memoryChecks) SaveReleaseCheck(check store.ReleaseCheck) error {
+	m.check = check
+
+	return nil
+}
+
+func TestAnnounceKeepsAVersionUnsentWhenTheLoopNeverReads(t *testing.T) {
+	t.Parallel()
 
 	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: io.Discard}
-	texts := make(chan string)
+	checks := new(memoryChecks)
 
 	gone, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	announce(gone, term, dir, "0.1.0", "0.2.0", texts)
+	announce(gone, term, checks, "0.1.0", foundVersion, make(chan string))
 
-	missed, err := dir.LoadReleaseCheck()
-	if err != nil || missed.Latest != "0.2.0" || missed.Notified != "" {
-		t.Fatalf("after a loop that never read = %+v, %v, want latest 0.2.0 and nothing notified",
-			missed, err)
+	want := store.ReleaseCheck{Latest: foundVersion, Notified: ""}
+	if checks.check != want {
+		t.Fatalf("check = %+v, want %+v", checks.check, want)
 	}
+}
 
+func TestAnnounceSendsTheTextAndMarksTheVersionNotified(t *testing.T) {
+	t.Parallel()
+
+	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: io.Discard}
+	checks := new(memoryChecks)
+	texts := make(chan string)
 	received := make(chan string, 1)
 
 	go func() { received <- <-texts }()
 
-	announce(t.Context(), term, dir, "0.1.0", "0.2.0", texts)
+	announce(t.Context(), term, checks, "0.1.0", foundVersion, texts)
 
 	got := <-received
 	if want := "tgc 0.2.0 is available. Run tgc update at the Mac."; got != want {
 		t.Fatalf("text = %q, want %q", got, want)
 	}
 
-	sent, err := dir.LoadReleaseCheck()
-	if err != nil || sent.Notified != "0.2.0" {
-		t.Fatalf("after the loop took it = %+v, %v, want notified 0.2.0", sent, err)
+	want := store.ReleaseCheck{Latest: foundVersion, Notified: foundVersion}
+	if checks.check != want {
+		t.Fatalf("check = %+v, want %+v", checks.check, want)
 	}
 }
