@@ -42,6 +42,32 @@ main() {
   tar -xzf "$work/$name" -C "$work" tgc || fail "cannot unpack $name."
 
   mkdir -p "$dir"
+  real_dir="$(cd "$dir" && pwd -P)"
+
+  tgc_cmd="tgc"
+  on_path=1
+  case ":$PATH:" in
+    *":$dir:"*) ;;
+    *)
+      tgc_cmd="$dir/tgc"
+      on_path=0
+      ;;
+  esac
+
+  agent="$HOME/Library/LaunchAgents/com.github.overpas.tgc.plist"
+  update=0
+  if [ -f "$agent" ]; then
+    program="$(plutil -extract ProgramArguments.0 raw -o - "$agent" 2>/dev/null || true)"
+    if [ "$program" = "$real_dir/tgc" ]; then
+      update=1
+    fi
+  fi
+
+  if [ "$update" = 1 ] && [ -e "$dir/tgc" ]; then
+    "$dir/tgc" stop </dev/null ||
+      fail "cannot stop tgc in the background. Nothing is installed."
+  fi
+
   cp "$work/tgc" "$dir/.tgc.new.$$"
   chmod 755 "$dir/.tgc.new.$$"
   mv -f "$dir/.tgc.new.$$" "$dir/tgc"
@@ -50,24 +76,30 @@ main() {
   echo "tgc is installed at $dir/tgc"
   echo "Keep it there: the start at login uses that file."
 
-  setup_cmd="tgc"
-  case ":$PATH:" in
-    *":$dir:"*) ;;
-    *)
-      setup_cmd="$dir/tgc"
-      echo
-      echo "$dir is not on your PATH. Add this line to ~/.zprofile:"
-      echo "  export PATH=\"$dir:\$PATH\""
-      echo "Until you open a new terminal, use the full path: $dir/tgc"
-      ;;
-  esac
+  if [ "$update" = 1 ]; then
+    echo
+    echo "macOS can now ask for your login password up to two times, once for each keychain item,"
+    echo "so that the new tgc can read them. Click \"Always Allow\" each time."
+    "$dir/tgc" start </dev/null ||
+      fail "tgc is installed but does not run. If you clicked Deny or closed a prompt, run: $tgc_cmd start, and click Always Allow."
+  fi
+
+  if [ "$on_path" = 0 ]; then
+    echo
+    echo "$dir is not on your PATH. Add this line to ~/.zprofile:"
+    echo "  export PATH=\"$dir:\$PATH\""
+    echo "Until you open a new terminal, use the full path: $dir/tgc"
+  fi
 
   echo
-  echo "Next steps:"
-  echo "  1. Get an app id and an app hash from https://my.telegram.org."
-  echo "  2. Set them in the terminal as TGC_API_ID and TGC_API_HASH."
-  echo "  3. Run: $setup_cmd setup"
-  echo "After an update, run $setup_cmd setup again."
+  if [ "$update" = 1 ]; then
+    echo "Run: $tgc_cmd setup, to add what the new version needs."
+  else
+    echo "Next steps:"
+    echo "  1. Get an app id and an app hash from https://my.telegram.org."
+    echo "  2. Set them in the terminal as TGC_API_ID and TGC_API_HASH."
+    echo "  3. Run: $tgc_cmd setup"
+  fi
 }
 
 main "$@"
