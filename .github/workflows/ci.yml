@@ -52,7 +52,12 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go test -count=1 -timeout=30m -tags=e2e ./e2e/...
+      - name: Build the release executable
+        timeout-minutes: 10
+        run: go build -v -o "$RUNNER_TEMP/tgc" ./cmd/tgc
+      - name: E2E tests
+        timeout-minutes: 35
+        run: go test -count=1 -timeout=30m -tags=e2e ./e2e/...
 
   addon:
     name: "L2: Add-on check"
