@@ -41,7 +41,7 @@ so that the new tgc can read them. Click "Always Allow" each time. If you click 
 prompt, `tgc update` puts the old file back and starts it again. Run `tgc update` again and click
 "Always Allow".
 
-A tgc from before 0.1.0 has no `tgc update`, and a failed update leaves the old file. In both cases
+A tgc that is older than the update command has no `tgc update`, and a failed update leaves the old file. In both cases
 run the install line again, then `tgc setup`. The install line stops tgc, replaces the file and
 starts tgc again, with the same keychain prompts. `tgc setup` asks for no new QR scan and adds what
 the new version needs.
