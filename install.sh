@@ -44,17 +44,21 @@ main() {
   mkdir -p "$dir"
   real_dir="$(cd "$dir" && pwd -P)"
 
-  setup_cmd="tgc"
+  tgc_cmd="tgc"
+  on_path=1
   case ":$PATH:" in
     *":$dir:"*) ;;
-    *) setup_cmd="$dir/tgc" ;;
+    *)
+      tgc_cmd="$dir/tgc"
+      on_path=0
+      ;;
   esac
 
   agent="$HOME/Library/LaunchAgents/com.github.overpas.tgc.plist"
   update=0
   if [ -f "$agent" ]; then
     program="$(plutil -extract ProgramArguments.0 raw -o - "$agent" 2>/dev/null || true)"
-    if [ "$program" = "$real_dir/tgc" ] || [ "$program" = "$dir/tgc" ]; then
+    if [ "$program" = "$real_dir/tgc" ]; then
       update=1
     fi
   fi
@@ -77,10 +81,10 @@ main() {
     echo "macOS can now ask for your login password up to two times, once for each keychain item,"
     echo "so that the new tgc can read them. Click \"Always Allow\" each time."
     "$dir/tgc" start </dev/null ||
-      fail "tgc is installed but does not run. If you clicked Deny or closed a prompt, run: $setup_cmd start, and click Always Allow."
+      fail "tgc is installed but does not run. If you clicked Deny or closed a prompt, run: $tgc_cmd start, and click Always Allow."
   fi
 
-  if [ "$setup_cmd" != "tgc" ]; then
+  if [ "$on_path" = 0 ]; then
     echo
     echo "$dir is not on your PATH. Add this line to ~/.zprofile:"
     echo "  export PATH=\"$dir:\$PATH\""
@@ -89,12 +93,12 @@ main() {
 
   echo
   if [ "$update" = 1 ]; then
-    echo "Run: $setup_cmd setup, to add what the new version needs."
+    echo "Run: $tgc_cmd setup, to add what the new version needs."
   else
     echo "Next steps:"
     echo "  1. Get an app id and an app hash from https://my.telegram.org."
     echo "  2. Set them in the terminal as TGC_API_ID and TGC_API_HASH."
-    echo "  3. Run: $setup_cmd setup"
+    echo "  3. Run: $tgc_cmd setup"
   fi
 }
 

@@ -57,7 +57,7 @@ const fakeTgc = `#!/bin/sh
 echo "fake tgc"
 `
 
-const agentFile = `<?xml version="1.0" encoding="UTF-8"?>
+const agentPlist = `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
 <key>ProgramArguments</key>
@@ -320,24 +320,27 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 		wantOutput []string
 	}{
 		{
-			"stops the old file and starts the new one", "", false, false,
-			logStopStart, fakeNewTgc,
-			[]string{wordAlwaysAllow, "to add what the new version needs"},
+			name: "stops the old file and starts the new one", fail: "", linked: false, wantErr: false,
+			wantLog: logStopStart, wantFile: fakeNewTgc,
+			wantOutput: []string{wordAlwaysAllow, "to add what the new version needs"},
 		},
 		{
-			"stops the old file when the install folder is a symlink", "", true, false,
-			logStopStart, fakeNewTgc,
-			[]string{wordAlwaysAllow, "to add what the new version needs"},
+			name:   "stops the old file when the install folder is a symlink",
+			fail:   "",
+			linked: true, wantErr: false,
+			wantLog: logStopStart, wantFile: fakeNewTgc,
+			wantOutput: []string{wordAlwaysAllow, "to add what the new version needs"},
 		},
 		{
-			"explains a refused keychain", "new-start", false, true,
-			logStopStart, fakeNewTgc,
-			[]string{"keychain access denied", "tgc start", wordAlwaysAllow},
+			name: "explains a refused keychain", fail: "new-start", linked: false, wantErr: true,
+			wantLog: logStopStart, wantFile: fakeNewTgc,
+			wantOutput: []string{"keychain access denied", "tgc start", wordAlwaysAllow},
 		},
 		{
-			"keeps the old file when tgc does not stop", "old-stop", false, true,
-			"old stop\n", fakeOldTgc,
-			[]string{"cannot stop tgc in the background", "Nothing is installed"},
+			name: "keeps the old file when tgc does not stop",
+			fail: "old-stop", linked: false, wantErr: true,
+			wantLog: "old stop\n", wantFile: fakeOldTgc,
+			wantOutput: []string{"cannot stop tgc in the background", "Nothing is installed"},
 		},
 	}
 
@@ -351,10 +354,9 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 			home := t.TempDir()
 			dest := filepath.Join(t.TempDir(), "bin")
 			installDir := dest
-			agentTarget := dest
 			logDir := t.TempDir()
 			logPath := filepath.Join(logDir, "tgc.log")
-			agentDir := filepath.Join(home, "Library", "LaunchAgents")
+			agentFile := filepath.Join(home, agentPath)
 			script, readErr := os.ReadFile("../install.sh")
 
 			chmod := exec.CommandContext(t.Context(), "chmod")
@@ -371,13 +373,14 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 			err := errors.Join(
 				readErr,
 				os.MkdirAll(dest, 0o700),
-				os.MkdirAll(agentDir, 0o700),
+				os.MkdirAll(filepath.Dir(agentFile), 0o700),
 			)
+			agentTarget, resolveErr := filepath.EvalSymlinks(dest)
+			err = errors.Join(err, resolveErr)
+
 			if scenario.linked {
 				installDir = filepath.Join(t.TempDir(), "link")
-				resolved, resolveErr := filepath.EvalSymlinks(dest)
-				agentTarget = resolved
-				err = errors.Join(err, resolveErr, os.Symlink(dest, installDir))
+				err = errors.Join(err, os.Symlink(dest, installDir))
 			}
 
 			err = errors.Join(
@@ -387,8 +390,8 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 				os.WriteFile(filepath.Join(fakes, "sysctl"), []byte(fakeSysctl), 0o600),
 				os.WriteFile(filepath.Join(stage, "tgc"), []byte(fakeNewTgc), 0o600),
 				os.WriteFile(filepath.Join(dest, "tgc"), []byte(fakeOldTgc), 0o600),
-				os.WriteFile(filepath.Join(agentDir, "com.github.overpas.tgc.plist"),
-					[]byte(fmt.Sprintf(agentFile, agentTarget+"/tgc")), 0o600),
+				os.WriteFile(agentFile,
+					[]byte(fmt.Sprintf(agentPlist, agentTarget+"/tgc")), 0o600),
 				chmod.Run(),
 				tar.Run(),
 			)
@@ -455,7 +458,7 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 		agent string
 	}{
 		{"no agent file", ""},
-		{"agent file of another tgc file", fmt.Sprintf(agentFile, "/elsewhere/tgc")},
+		{"agent file of another tgc file", fmt.Sprintf(agentPlist, "/elsewhere/tgc")},
 	}
 
 	for _, scenario := range cases {
@@ -469,7 +472,7 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 			dest := filepath.Join(t.TempDir(), "bin")
 			logDir := t.TempDir()
 			logPath := filepath.Join(logDir, "tgc.log")
-			agentDir := filepath.Join(home, "Library", "LaunchAgents")
+			agentFile := filepath.Join(home, agentPath)
 			script, readErr := os.ReadFile("../install.sh")
 
 			chmod := exec.CommandContext(t.Context(), "chmod")
@@ -486,7 +489,7 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 			err := errors.Join(
 				readErr,
 				os.MkdirAll(dest, 0o700),
-				os.MkdirAll(agentDir, 0o700),
+				os.MkdirAll(filepath.Dir(agentFile), 0o700),
 				os.WriteFile(filepath.Join(fakes, "curl"), []byte(fakeCurl), 0o600),
 				os.WriteFile(filepath.Join(fakes, "uname"), []byte(fakeUname), 0o600),
 				os.WriteFile(filepath.Join(fakes, "sysctl"), []byte(fakeSysctl), 0o600),
@@ -499,8 +502,7 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 			err = errors.Join(err, sumErr,
 				os.WriteFile(filepath.Join(release, "checksums.txt"), sums, 0o600))
 			if scenario.agent != "" {
-				err = errors.Join(err, os.WriteFile(
-					filepath.Join(agentDir, "com.github.overpas.tgc.plist"),
+				err = errors.Join(err, os.WriteFile(agentFile,
 					[]byte(scenario.agent), 0o600))
 			}
 
