@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/release"
@@ -18,6 +19,7 @@ const (
 	finishUpdateVerb         = "finish-update"
 	newFilePrefix            = ".tgc.new."
 	oldFilePrefix            = ".tgc.old."
+	finishStopWait           = time.Minute
 	errTerminalUpdate notice = "tgc runs in a terminal. Stop it with Ctrl+C first, " +
 		"then run tgc update again."
 	errDevUpdate notice = "This tgc is a build from the source. " +
@@ -165,6 +167,8 @@ func swapFiles(plan updatePlan) error {
 func runFinish(ctx context.Context, term terminal, target string) error {
 	command := exec.CommandContext(ctx, target, finishUpdateVerb)
 	command.Stdin = nil
+	command.Cancel = func() error { return command.Process.Signal(os.Interrupt) }
+	command.WaitDelay = finishStopWait
 	command.Stdout = term.stdout
 	command.Stderr = term.stderr
 
