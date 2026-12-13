@@ -93,7 +93,7 @@ func TestLatestReadsTheVersionFromTheRedirect(t *testing.T) {
 
 			t.Cleanup(server.Close)
 
-			got, err := Latest(t.Context(), server.URL+"/o/tgc")
+			got, err := Source{base: server.URL + "/o/tgc", arch: arm64Arch}.Latest(t.Context())
 
 			if got != testCase.want || (err != nil) != testCase.fails {
 				t.Fatalf("Latest = %q, %v, want %q, fails %v", got, err, testCase.want, testCase.fails)
@@ -149,7 +149,7 @@ func TestFetchWritesTheBinaryOfAnArchiveWithAMatchingChecksum(t *testing.T) {
 
 			target := filepath.Join(folder, ".tgc.new")
 
-			err = Fetch(t.Context(), server.URL+"/o/tgc", newVersion, "arm64", target)
+			err = Source{base: server.URL + "/o/tgc", arch: arm64Arch}.Fetch(t.Context(), newVersion, target)
 
 			written, readErr := root.ReadFile(".tgc.new")
 			info, statErr := root.Stat(".tgc.new")
@@ -221,12 +221,40 @@ func TestFetchRefusesADamagedOrIncompleteRelease(t *testing.T) {
 
 			target := filepath.Join(folder, ".tgc.new")
 
-			err = Fetch(t.Context(), server.URL+"/o/tgc", newVersion, "arm64", target)
+			err = Source{base: server.URL + "/o/tgc", arch: arm64Arch}.Fetch(t.Context(), newVersion, target)
 
 			entries, readErr := os.ReadDir(folder)
 
 			if err == nil || readErr != nil || len(entries) != 0 {
 				t.Fatalf("Fetch = %v, files %v (%v), want an error and no file", err, entries, readErr)
+			}
+		})
+	}
+}
+
+func TestAssetArchPicksArm64OnlyForAnAmd64BuildOnArmHardware(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		goarch string
+		probe  string
+		want   string
+	}{
+		{"amd64 build under Rosetta", amd64Arch, "1\n", arm64Arch},
+		{"amd64 build on Intel", amd64Arch, "0\n", amd64Arch},
+		{"amd64 build without the answer", amd64Arch, "", amd64Arch},
+		{"arm64 build", arm64Arch, "1\n", arm64Arch},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := assetArch(testCase.goarch, testCase.probe)
+			if got != testCase.want {
+				t.Fatalf("assetArch(%q, %q) = %q, want %q",
+					testCase.goarch, testCase.probe, got, testCase.want)
 			}
 		})
 	}

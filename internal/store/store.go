@@ -134,7 +134,7 @@ type Run struct {
 	Problem   string    `json:"problem"`
 }
 
-type Update struct {
+type ReleaseCheck struct {
 	Latest   string `json:"latest"`
 	Notified string `json:"notified"`
 }
@@ -310,30 +310,30 @@ func (d Dir) SaveRun(run Run) error {
 	return d.writeAtomic(runFile, append(data, '\n'))
 }
 
-func (d Dir) LoadUpdate() (Update, error) {
+func (d Dir) LoadReleaseCheck() (ReleaseCheck, error) {
 	data, err := os.ReadFile(filepath.Join(d.path, updateFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return Update{Latest: "", Notified: ""}, nil
+		return ReleaseCheck{Latest: "", Notified: ""}, nil
 	}
 
 	if err != nil {
-		return Update{}, fmt.Errorf("read the update file: %w", err)
+		return ReleaseCheck{}, fmt.Errorf("read the release check file: %w", err)
 	}
 
-	var update Update
+	var update ReleaseCheck
 
 	err = json.Unmarshal(data, &update)
 	if err != nil {
-		return Update{}, fmt.Errorf("parse the update file: %w", err)
+		return ReleaseCheck{}, fmt.Errorf("parse the release check file: %w", err)
 	}
 
 	return update, nil
 }
 
-func (d Dir) SaveUpdate(update Update) error {
+func (d Dir) SaveReleaseCheck(update ReleaseCheck) error {
 	data, err := json.MarshalIndent(update, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode the update file: %w", err)
+		return fmt.Errorf("encode the release check file: %w", err)
 	}
 
 	return d.writeAtomic(updateFile, append(data, '\n'))

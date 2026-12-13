@@ -10,7 +10,9 @@ import (
 	"syscall"
 )
 
-var version = "dev"
+const devVersion = "dev"
+
+var version = devVersion
 
 const usageExit = 2
 

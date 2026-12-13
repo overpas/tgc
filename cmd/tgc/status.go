@@ -57,7 +57,7 @@ func status(ctx context.Context, term terminal) error {
 
 	lines := []string{first}
 
-	text, err := agentProblem(home)
+	_, text, err := agentProblem(home)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func headline(ctx context.Context, dir store.Dir) (string, error) {
 }
 
 func availableUpdate(dir store.Dir) (string, error) {
-	saved, err := dir.LoadUpdate()
+	saved, err := dir.LoadReleaseCheck()
 	if err != nil {
 		return "", fmt.Errorf("read the last version that was found: %w", err)
 	}

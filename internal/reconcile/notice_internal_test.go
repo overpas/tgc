@@ -31,7 +31,7 @@ func TestAVersionNoticeGoesToTheMainChatAsPlainText(t *testing.T) {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: nil, DeskSessions: nil, DeskHandOver: nil,
-		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil, Notices: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil, OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -47,7 +47,7 @@ func TestAVersionNoticeGoesToTheMainChatAsPlainText(t *testing.T) {
 		running.Wait()
 	})
 
-	current.sendPlain("tgc 0.2.0 is available. Run tgc update at the Mac.")
+	current.sendMainPlain("tgc 0.2.0 is available. Run tgc update at the Mac.")
 
 	call := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.text() == "tgc 0.2.0 is available. Run tgc update at the Mac."

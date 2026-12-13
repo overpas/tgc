@@ -2,6 +2,6 @@
 
 package release
 
-func Base() string {
+func base() string {
 	return defaultBase
 }

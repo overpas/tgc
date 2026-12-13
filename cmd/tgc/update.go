@@ -15,7 +15,6 @@ import (
 )
 
 const (
-	devVersion               = "dev"
 	finishUpdateVerb         = "finish-update"
 	newFilePrefix            = ".tgc.new."
 	oldFilePrefix            = ".tgc.old."
@@ -47,14 +46,9 @@ func update(ctx context.Context, term terminal) error {
 		return fmt.Errorf("find the home folder: %w", err)
 	}
 
-	err = checkAgent(home)
+	agent, err := ownAgent(home)
 	if err != nil {
 		return err
-	}
-
-	agent, _, err := background.Read(home)
-	if err != nil {
-		return fmt.Errorf("read the start at login: %w", err)
 	}
 
 	err = refuseTerminal(ctx, dir, errTerminalUpdate)
@@ -62,9 +56,9 @@ func update(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	base := release.Base()
+	source := release.Default(ctx)
 
-	latest, err := release.Latest(ctx, base)
+	latest, err := source.Latest(ctx)
 	if err != nil {
 		return fmt.Errorf("look for the latest version: %w", err)
 	}
@@ -85,14 +79,33 @@ func update(ctx context.Context, term terminal) error {
 
 	plan := newUpdatePlan(agent.Program, latest)
 
-	err = release.Fetch(ctx, base, latest, release.Arch(ctx), plan.fresh)
-	if err != nil {
-		_ = os.Remove(plan.fresh)
+	defer func() { _ = os.Remove(plan.fresh) }()
 
+	err = source.Fetch(ctx, latest, plan.fresh)
+	if err != nil {
 		return fmt.Errorf("download the new tgc: %w", err)
 	}
 
 	return replaceAndFinish(ctx, term, dir, home, plan)
+}
+
+func ownAgent(home string) (background.Agent, error) {
+	agent, err := checkAgent(home)
+	if err != nil {
+		return agent, err
+	}
+
+	self, err := executablePath()
+	if err != nil {
+		return agent, err
+	}
+
+	if self != agent.Program {
+		return agent, notice("This tgc is not the file that starts at login (" + agent.Program +
+			"). Run tgc update with that file.")
+	}
+
+	return agent, nil
 }
 
 func newUpdatePlan(target, latest string) updatePlan {
@@ -112,8 +125,6 @@ func replaceAndFinish(
 ) error {
 	lock, wasLoaded, err := stopAndLock(ctx, term, dir, home, errTerminalUpdate)
 	if err != nil {
-		_ = os.Remove(plan.fresh)
-
 		return err
 	}
 
@@ -138,15 +149,11 @@ func replaceAndFinish(
 func swapFiles(plan updatePlan) error {
 	err := os.Rename(plan.target, plan.backup)
 	if err != nil {
-		_ = os.Remove(plan.fresh)
-
 		return fmt.Errorf("move the old tgc away: %w", err)
 	}
 
 	err = os.Rename(plan.fresh, plan.target)
 	if err != nil {
-		_ = os.Remove(plan.fresh)
-
 		return errors.Join(
 			fmt.Errorf("put the new tgc in place: %w", err), os.Rename(plan.backup, plan.target),
 		)

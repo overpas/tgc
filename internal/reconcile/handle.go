@@ -66,7 +66,7 @@ func (l *loop) sendNoticeReceipt(target topicKey, text string) *bot.Receipt {
 	})
 }
 
-func (l *loop) sendPlain(text string) {
+func (l *loop) sendMainPlain(text string) {
 	l.sendOutgoing(bot.Outgoing{
 		ChatID: l.mainChat(), ThreadID: 0, Text: text,
 		Format: bot.FormatPlain, Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,

@@ -38,25 +38,7 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	lock, wasLoaded, err := stopAndLock(ctx, term, dir, home, errTerminalUpdate)
-	if err != nil {
-		return err
-	}
-
-	err = installHooks(home)
-
-	addOn := false
-	if err == nil {
-		addOn = installAddOn(ctx, term, dir)
-	}
-
-	_ = lock.Release()
-
-	if err != nil {
-		return restoreBackground(ctx, term, home, wasLoaded, err)
-	}
-
-	err = startAtLogin(ctx, home, options)
+	addOn, err := installAndStart(ctx, term, dir, home, errTerminalUpdate, options, nil)
 	if err != nil {
 		return err
 	}

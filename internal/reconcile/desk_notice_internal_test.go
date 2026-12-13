@@ -50,8 +50,8 @@ func TestDeskPromptOfTheAppAsTheFirstEventMakesATopicNamedByTheFolderUntilTheTyp
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -137,8 +137,8 @@ func TestDeskPromptOfTheAppAsTheFirstEventNamesTheTopicByTheNameOfClaudeCode(t *
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -214,8 +214,8 @@ func TestDeskTopicTakesItsNameFromTheCaptionOfAFilePromptAndNotFromTheFileLine(t
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -292,8 +292,8 @@ func TestDeskTopicTakesItsNameFromTheFirstFileNameOfAFilePromptWithoutACaption(t
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -370,8 +370,8 @@ func TestDeskPromptOfContextOnlyKeepsTheTurnSoThatTheTextAnswerShows(t *testing.
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -446,8 +446,8 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()

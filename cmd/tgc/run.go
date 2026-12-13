@@ -220,30 +220,30 @@ func serve(
 	link := openDesk(ctx, term, prepared)
 	defer link.stop()
 
-	notices := make(chan string, 1)
+	ownerTexts := make(chan string)
 	checkCtx, stopChecking := context.WithCancel(ctx)
 
 	var checking sync.WaitGroup
 
-	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, notices) })
+	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, ownerTexts) })
 
 	err := reconcile.Run(ctx, reconcile.Options{
-		Bot:          bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
-		Account:      account,
-		SaveState:    prepared.dir.SaveState,
-		State:        prepared.state,
-		Settings:     prepared.settings,
-		Home:         prepared.home,
-		Out:          term.stdout,
-		DeskEvents:   link.events,
-		DeskAlive:    link.alive,
-		DeskSessions: link.sessions,
-		DeskHandOver: link.handOver,
-		DeskAllow:    link.allow,
-		DeskRefuse:   link.refuse,
-		FileRequests: link.files,
-		DeskRelease:  link.release,
-		Notices:      notices,
+		Bot:           bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
+		Account:       account,
+		SaveState:     prepared.dir.SaveState,
+		State:         prepared.state,
+		Settings:      prepared.settings,
+		Home:          prepared.home,
+		Out:           term.stdout,
+		DeskEvents:    link.events,
+		DeskAlive:     link.alive,
+		DeskSessions:  link.sessions,
+		DeskHandOver:  link.handOver,
+		DeskAllow:     link.allow,
+		DeskRefuse:    link.refuse,
+		FileRequests:  link.files,
+		DeskRelease:   link.release,
+		OwnerMessages: ownerTexts,
 	})
 
 	stopChecking()

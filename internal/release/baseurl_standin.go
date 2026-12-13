@@ -4,7 +4,7 @@ package release
 
 import "os"
 
-func Base() string {
+func base() string {
 	if base := os.Getenv("TGC_STANDIN_RELEASES"); base != "" {
 		return base
 	}

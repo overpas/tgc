@@ -686,16 +686,16 @@ func TestLoadUpdateReturnsWhatSaveUpdateWrote(t *testing.T) {
 	t.Parallel()
 
 	dir := Dir{path: t.TempDir()}
-	want := Update{Latest: "0.2.0", Notified: "0.1.5"}
+	want := ReleaseCheck{Latest: "0.2.0", Notified: "0.1.5"}
 
-	err := dir.SaveUpdate(want)
+	err := dir.SaveReleaseCheck(want)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := dir.LoadUpdate()
+	got, err := dir.LoadReleaseCheck()
 	if err != nil || got != want {
-		t.Fatalf("LoadUpdate() = %+v, %v, want %+v", got, err, want)
+		t.Fatalf("LoadReleaseCheck() = %+v, %v, want %+v", got, err, want)
 	}
 }
 
@@ -704,8 +704,8 @@ func TestLoadUpdateOfANewFolderIsEmpty(t *testing.T) {
 
 	dir := Dir{path: t.TempDir()}
 
-	got, err := dir.LoadUpdate()
-	if err != nil || got != (Update{Latest: "", Notified: ""}) {
-		t.Fatalf("LoadUpdate() = %+v, %v, want an empty update", got, err)
+	got, err := dir.LoadReleaseCheck()
+	if err != nil || got != (ReleaseCheck{Latest: "", Notified: ""}) {
+		t.Fatalf("LoadReleaseCheck() = %+v, %v, want an empty check", got, err)
 	}
 }

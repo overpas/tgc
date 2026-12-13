@@ -36,7 +36,7 @@ const (
 )
 
 var (
-	ErrNoRelease  = errors.New("the release page names no version")
+	errNoRelease  = errors.New("the release page names no version")
 	errBadVersion = errors.New("not a version")
 	errStatus     = errors.New("unexpected answer from the release server")
 	errTooLarge   = errors.New("the download is too large")
@@ -144,11 +144,20 @@ func Newer(candidate, current string) (bool, error) {
 	return comparePre(left.pre, right.pre) > 0, nil
 }
 
-func Latest(ctx context.Context, base string) (string, error) {
+type Source struct {
+	base string
+	arch string
+}
+
+func Default(ctx context.Context) Source {
+	return Source{base: base(), arch: Arch(ctx)}
+}
+
+func (s Source) Latest(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/releases/latest", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"/releases/latest", nil)
 	if err != nil {
 		return "", fmt.Errorf("ask for the latest release: %w", err)
 	}
@@ -167,7 +176,7 @@ func Latest(ctx context.Context, base string) (string, error) {
 
 	location, err := response.Location()
 	if err != nil {
-		return "", fmt.Errorf("%w: status %d", ErrNoRelease, response.StatusCode)
+		return "", fmt.Errorf("%w: status %d", errNoRelease, response.StatusCode)
 	}
 
 	return versionOfTag(location)
@@ -176,7 +185,7 @@ func Latest(ctx context.Context, base string) (string, error) {
 func versionOfTag(location *url.URL) (string, error) {
 	folder, tag := path.Split(location.Path)
 	if path.Base(path.Clean(folder)) != tagFolder || !strings.HasPrefix(tag, tagPrefix) {
-		return "", fmt.Errorf("%w: %s", ErrNoRelease, location.Path)
+		return "", fmt.Errorf("%w: %s", errNoRelease, location.Path)
 	}
 
 	version := strings.TrimPrefix(tag, tagPrefix)
@@ -298,9 +307,9 @@ func writeBinary(destination string, source io.Reader) error {
 	return nil
 }
 
-func Fetch(ctx context.Context, base, version, arch, destination string) error {
-	name := "tgc-darwin-" + arch + ".tar.gz"
-	folder := base + "/releases/download/" + tagPrefix + version + "/"
+func (s Source) Fetch(ctx context.Context, version, destination string) error {
+	name := "tgc-darwin-" + s.arch + ".tar.gz"
+	folder := s.base + "/releases/download/" + tagPrefix + version + "/"
 
 	sums, err := get(ctx, folder+"checksums.txt", maxChecksums)
 	if err != nil {

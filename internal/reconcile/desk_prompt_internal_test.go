@@ -91,8 +91,8 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -211,8 +211,8 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
 				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-				FileRequests: nil,
-				Notices:      nil,
+				FileRequests:  nil,
+				OwnerMessages: nil,
 			})
 
 			current.openQueue()
@@ -289,8 +289,8 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -396,8 +396,8 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer,
 				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-				FileRequests: nil,
-				Notices:      nil,
+				FileRequests:  nil,
+				OwnerMessages: nil,
 			})
 
 			current.openQueue()
@@ -508,8 +508,8 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -606,8 +606,8 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -696,8 +696,8 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -768,8 +768,8 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -860,8 +860,8 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()

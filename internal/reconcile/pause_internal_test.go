@@ -39,8 +39,8 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	}
 	current := newLoop(options)
 	current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {}, func(int64) {})
@@ -87,8 +87,8 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	}
 	current := newLoop(options)
 	current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {}, func(int64) {})
@@ -130,8 +130,8 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	}
 	current := newLoop(options)
 
@@ -163,8 +163,8 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
-		Notices:      nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	}
 	current := newLoop(options)
 

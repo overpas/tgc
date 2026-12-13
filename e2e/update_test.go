@@ -4,6 +4,8 @@ package e2e_test
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"os/exec"
@@ -120,6 +122,8 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 
+	oldBinary, oldErr := binRoot.ReadFile("tgc")
+
 	update := new(exec.Cmd)
 	update.Path = binDir + "/tgc"
 	update.Args = []string{update.Path, verbUpdate}
@@ -152,8 +156,13 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 	hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
 	installed, installedErr := binRoot.ReadFile("tgc")
 
+	bootouts, bootoutsErr := root.ReadFile(".tgc-standin/launchd/" + launchLabel + ".bootout")
+	oldSum := sha256.Sum256(oldBinary)
+
 	got := []any{
-		updateErr, versionErr, globErr, installedErr, len(hidden), bytes.Equal(installed, newBinary),
+		updateErr, versionErr, globErr, installedErr, oldErr, bootoutsErr,
+		string(bootouts) == hex.EncodeToString(oldSum[:])+"\n",
+		len(hidden), bytes.Equal(installed, newBinary),
 		strings.Contains(string(updateOutput), "tgc is updated to 0.2.0."),
 		strings.Contains(string(updateOutput), "Always Allow"),
 		strings.TrimSpace(string(versionOutput)),
@@ -161,7 +170,7 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 		bytes.Equal(before, after),
 	}
 
-	want := []any{nil, nil, nil, nil, 0, true, true, true, "tgc 0.2.0", true, false}
+	want := []any{nil, nil, nil, nil, nil, nil, true, 0, true, true, true, "tgc 0.2.0", true, false}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl before:\n%s\nafter:\n%s",
 			got, want, updateOutput, before, after)
@@ -178,11 +187,13 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 		corrupt bool
 		fails   bool
 		output  string
+		copied  bool
 	}{
-		{"checksum mismatch", oldBuildFlag, newTag, true, true, "checksum"},
-		{"latest equals the running version", oldBuildFlag, "v0.1.0", false, false, latestLine},
-		{"latest is older", oldBuildFlag, "v0.0.5", false, false, latestLine},
-		{"build from the source", "-X main.version=dev", newTag, false, true, "from the source"},
+		{"checksum mismatch", oldBuildFlag, newTag, true, true, "checksum", false},
+		{"latest equals the running version", oldBuildFlag, "v0.1.0", false, false, latestLine, false},
+		{"latest is older", oldBuildFlag, "v0.0.5", false, false, latestLine, false},
+		{"build from the source", "-X main.version=dev", newTag, false, true, "from the source", false},
+		{"other copy", oldBuildFlag, newTag, false, true, "starts at login", true},
 	}
 
 	for _, scenario := range scenarios {
@@ -278,7 +289,7 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 			installedBefore, readErr := binRoot.ReadFile("tgc")
 
 			update := new(exec.Cmd)
-			update.Path = binDir + "/tgc"
+			update.Path = runnerOf(t, binDir, scenario.copied)
 			update.Args = []string{update.Path, verbUpdate}
 			update.Env = env
 
@@ -538,4 +549,25 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl:\n%s", got, want, updateOutput, after)
 	}
+}
+
+func runnerOf(t *testing.T, binDir string, copied bool) string {
+	t.Helper()
+
+	if !copied {
+		return binDir + "/tgc"
+	}
+
+	runner := t.TempDir() + "/tgc"
+
+	copying := new(exec.Cmd)
+	copying.Path = "/bin/cp"
+	copying.Args = []string{copying.Path, binDir + "/tgc", runner}
+
+	output, err := copying.CombinedOutput()
+	if err != nil {
+		t.Fatalf("copy tgc: %v\n%s", err, output)
+	}
+
+	return runner
 }

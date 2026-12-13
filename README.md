@@ -41,10 +41,11 @@ so that the new tgc can read them. Click "Always Allow" each time. If you click 
 prompt, `tgc update` puts the old file back and starts it again. Run `tgc update` again and click
 "Always Allow".
 
-A tgc that is older than the update command has no `tgc update`, and a failed update leaves the old file. In both cases
-run the install line again, then `tgc setup`. The install line stops tgc, replaces the file and
-starts tgc again, with the same keychain prompts. `tgc setup` asks for no new QR scan and adds what
-the new version needs.
+A tgc that is older than the update command has no `tgc update`, and a failed update leaves the
+old file. In both cases run the install line again, then `tgc setup`. The install line stops tgc,
+replaces the file and starts tgc again, with the same keychain prompts. If you click "Deny" or
+close a prompt, run `tgc start` and click "Always Allow". `tgc setup` asks for no new QR scan and
+adds what the new version needs.
 
 ## Build from the source
 
@@ -89,7 +90,7 @@ tgc closes the topic of an ended session and deletes it and its received files 1
 
 | Command | Effect |
 |---|---|
-| `tgc status` | Says if tgc runs, and the last problem if it stopped. |
+| `tgc status` | Says if tgc runs, and the last problem if it stopped. It also names a newer version when tgc found one. |
 | `tgc update` | Installs the latest version, when there is a newer one. It does not run while tgc runs in a terminal. |
 | `tgc stop` | Stops tgc until `tgc start` or the next login. The sessions that tgc runs pause. |
 | `tgc start` | Starts tgc in the background, or starts it again. |
