@@ -473,7 +473,8 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 		t.Fatalf("prepare failed: %v\n%s", err, built)
 	}
 
-	releases := newFakeReleases(t, newTag, []byte("#!/bin/sh\nexit 1\n"), false)
+	failing := "#!/bin/sh\n{ echo \"$#\"; echo \"$1\"; cat; } > \"$HOME/finish.log\"\nexit 1\n"
+	releases := newFakeReleases(t, newTag, []byte(failing), false)
 	bot := newFakeBotAPI()
 
 	t.Cleanup(bot.Close)
@@ -546,15 +547,16 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 	}
 
 	installedAfter, afterErr := binRoot.ReadFile("tgc")
+	finishCall, finishErr := root.ReadFile("finish.log")
 	hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
 
 	got := []any{
 		updateErr != nil, strings.Contains(string(updateOutput), "runs in the background again."),
 		readErr, afterErr, globErr, len(hidden), bytes.Equal(installedBefore, installedAfter),
-		strings.Contains(string(after), runningState),
+		strings.Contains(string(after), runningState), finishErr, string(finishCall),
 	}
 
-	want := []any{true, true, nil, nil, nil, 0, true, true}
+	want := []any{true, true, nil, nil, nil, 0, true, true, nil, "1\nfinish-update\n"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl:\n%s", got, want, updateOutput, after)
 	}

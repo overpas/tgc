@@ -42,7 +42,6 @@ func TestNewerComparesVersionsAsSemver(t *testing.T) {
 		{"numeric prerelease part", "0.1.0-dev10", "0.1.0-dev9", false, false},
 		{"numeric identifiers", "0.1.0-2", "0.1.0-10", false, false},
 		{"longer prerelease", "0.1.0-rc.1.1", "0.1.0-rc.1", true, false},
-		{"tag prefix", "v0.2.0", oldVersion, true, false},
 		{"development build", newVersion, "dev", false, true},
 		{"garbage candidate", "latest", oldVersion, false, true},
 		{"two parts", "0.1", oldVersion, false, true},

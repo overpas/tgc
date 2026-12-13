@@ -11,7 +11,7 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
-func TestAVersionNoticeGoesToTheMainChatAsPlainText(t *testing.T) {
+func TestAnOwnerMessageGoesToTheMainChatAsPlainText(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{

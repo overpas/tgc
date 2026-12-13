@@ -17,8 +17,6 @@ type semver struct {
 }
 
 func parse(text string) (semver, error) {
-	text = strings.TrimPrefix(text, tagPrefix)
-
 	core, pre, hasPre := strings.Cut(text, "-")
 	fields := strings.Split(core, ".")
 
