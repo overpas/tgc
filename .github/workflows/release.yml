@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build the archives
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir dist
+          for arch in arm64 amd64; do
+            work="$(mktemp -d)"
+            CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -trimpath \
+              -ldflags "-X main.version=${version}" -o "$work/tgc" ./cmd/tgc
+            tar -czf "dist/tgc-darwin-${arch}.tar.gz" -C "$work" tgc
+          done
+          (cd dist && shasum -a 256 tgc-darwin-*.tar.gz > checksums.txt)
+      - name: Stamp the installer with the tag
+        run: |
+          set -euo pipefail
+          sed "s#releases/latest/download#releases/download/${GITHUB_REF_NAME}#" install.sh > dist/install.sh
+          grep -q "releases/download/${GITHUB_REF_NAME}" dist/install.sh
+          if grep -q "releases/latest/download" dist/install.sh; then
+            echo "The installer still points at latest." >&2
+            exit 1
+          fi
+          chmod 755 dist/install.sh
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          flags=()
+          case "$GITHUB_REF_NAME" in
+            *-*) flags+=(--prerelease) ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" --title "$GITHUB_REF_NAME" --generate-notes \
+            dist/tgc-darwin-arm64.tar.gz dist/tgc-darwin-amd64.tar.gz dist/checksums.txt dist/install.sh
