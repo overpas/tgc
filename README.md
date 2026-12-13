@@ -18,7 +18,7 @@ You need macOS 13 or later, Claude Code, and a Telegram account with two-step ve
 2. Run the installer:
 
    ```bash
-   curl -fsSL https://github.com/overpas/tgc/releases/download/v0.0.0-dev1/install.sh | bash
+   curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash
    ```
 
    It downloads the build for your Mac, checks it against the checksums of the release, and puts
@@ -34,8 +34,7 @@ open during the setup takes prompts from Telegram only after `/reload-plugins` o
 
 ## Update
 
-Run the install line that the notes of the newer release on the
-[releases page](https://github.com/overpas/tgc/releases) show, then run `tgc setup` again. It asks for
+Run the same install line again, then run `tgc setup` again. It asks for
 no new QR scan, adds what the new version needs and starts tgc again.
 
 ## Build from the source

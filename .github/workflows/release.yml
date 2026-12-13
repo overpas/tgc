@@ -48,11 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          prerelease=""
-          case "$GITHUB_REF_NAME" in
-            *-*) prerelease="--prerelease" ;;
-          esac
-          install_line="curl -fsSL https://github.com/overpas/tgc/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
-          notes="$(printf 'Install:\n\n```bash\n%s\n```\n' "$install_line")"
-          gh release create "$GITHUB_REF_NAME" $prerelease --title "$GITHUB_REF_NAME" \
+          install_line="curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash"
+          pin_line="curl -fsSL https://github.com/overpas/tgc/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
+          notes="$(printf 'Install:\n\n```bash\n%s\n```\n\nInstall exactly this version:\n\n```bash\n%s\n```\n' "$install_line" "$pin_line")"
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
             --notes "$notes" --generate-notes dist/*
