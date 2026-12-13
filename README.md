@@ -34,8 +34,11 @@ open during the setup takes prompts from Telegram only after `/reload-plugins` o
 
 ## Update
 
-Run the same install line again, then run `tgc setup` again. It asks for
-no new QR scan, adds what the new version needs and starts tgc again.
+Run the same install line again. It stops tgc, replaces the file and starts tgc again. macOS then
+asks for your login password, so that the new tgc can read its keychain items. Click "Always
+Allow". If you click "Deny" or close the prompt, run `tgc start` and click "Always Allow".
+
+Then run `tgc setup` again. It asks for no new QR scan and adds what the new version needs.
 
 ## Build from the source
 
