@@ -1,0 +1,541 @@
+//go:build e2e
+
+package e2e_test
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+const (
+	verbUpdate   = "update"
+	oldBuildFlag = "-X main.version=0.1.0"
+	newBuildFlag = "-X main.version=0.2.0"
+	newTag       = "v0.2.0"
+	runningState = "state = running"
+	latestLine   = "tgc 0.1.0 is the latest version."
+)
+
+func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
+	t.Parallel()
+
+	binDir, newDir := t.TempDir(), t.TempDir()
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(
+		build.Args, "-ldflags", oldBuildFlag, "-o", binDir+"/",
+		"../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+	)
+
+	built, buildErr := build.CombinedOutput()
+	buildNew := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	buildNew.Args = append(buildNew.Args, "-ldflags", newBuildFlag, "-o", newDir+"/", "../cmd/tgc")
+
+	builtNew, buildNewErr := buildNew.CombinedOutput()
+	home := t.TempDir()
+	root, rootErr := os.OpenRoot(home)
+	binRoot, binRootErr := os.OpenRoot(binDir)
+	newRoot, newRootErr := os.OpenRoot(newDir)
+	newBinary, readErr := newRoot.ReadFile("tgc")
+
+	err := errors.Join(
+		buildErr, buildNewErr, rootErr, binRootErr, newRootErr, readErr,
+		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		root.MkdirAll(".tgc-standin", 0o750),
+		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+	)
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s\n%s", err, built, builtNew)
+	}
+
+	releases := newFakeReleases(t, newTag, newBinary, false)
+	bot := newFakeBotAPI()
+
+	t.Cleanup(bot.Close)
+
+	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+
+	env := append(
+		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
+		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
+		"TGC_STANDIN_RELEASES="+releases.Base(),
+	)
+
+	t.Cleanup(func() {
+		bootout := new(exec.Cmd)
+		bootout.Path = binDir + "/launchctl"
+		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Env = env
+
+		_ = bootout.Run()
+
+		for range 100 {
+			probe := new(exec.Cmd)
+			probe.Path = binDir + "/launchctl"
+			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Env = env
+
+			if probe.Run() != nil {
+				return
+			}
+
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+	setup.Env = env
+	setup.Stdin = strings.NewReader("hunter2\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+	if setupErr != nil {
+		t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
+	}
+
+	var before []byte
+
+	for range 100 {
+		probe := new(exec.Cmd)
+		probe.Path = binDir + "/launchctl"
+		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Env = env
+
+		before, _ = probe.CombinedOutput()
+		if strings.Contains(string(before), runningState) {
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	update := new(exec.Cmd)
+	update.Path = binDir + "/tgc"
+	update.Args = []string{update.Path, verbUpdate}
+	update.Env = env
+
+	updateOutput, updateErr := update.CombinedOutput()
+
+	var after []byte
+
+	for range 100 {
+		probe := new(exec.Cmd)
+		probe.Path = binDir + "/launchctl"
+		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Env = env
+
+		after, _ = probe.CombinedOutput()
+		if strings.Contains(string(after), runningState) && !bytes.Equal(before, after) {
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	version := new(exec.Cmd)
+	version.Path = binDir + "/tgc"
+	version.Args = []string{version.Path, "version"}
+	version.Env = env
+
+	versionOutput, versionErr := version.CombinedOutput()
+	hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
+	installed, installedErr := binRoot.ReadFile("tgc")
+
+	got := []any{
+		updateErr, versionErr, globErr, installedErr, len(hidden), bytes.Equal(installed, newBinary),
+		strings.Contains(string(updateOutput), "tgc is updated to 0.2.0."),
+		strings.Contains(string(updateOutput), "Always Allow"),
+		strings.TrimSpace(string(versionOutput)),
+		strings.Contains(string(after), runningState),
+		bytes.Equal(before, after),
+	}
+
+	want := []any{nil, nil, nil, nil, 0, true, true, true, "tgc 0.2.0", true, false}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl before:\n%s\nafter:\n%s",
+			got, want, updateOutput, before, after)
+	}
+}
+
+func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
+	t.Parallel()
+
+	scenarios := []struct {
+		name    string
+		flags   string
+		tag     string
+		corrupt bool
+		fails   bool
+		output  string
+	}{
+		{"checksum mismatch", oldBuildFlag, newTag, true, true, "checksum"},
+		{"latest equals the running version", oldBuildFlag, "v0.1.0", false, false, latestLine},
+		{"latest is older", oldBuildFlag, "v0.0.5", false, false, latestLine},
+		{"build from the source", "-X main.version=dev", newTag, false, true, "from the source"},
+	}
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Parallel()
+
+			binDir := t.TempDir()
+			build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+			build.Args = append(
+				build.Args, "-ldflags", scenario.flags, "-o", binDir+"/",
+				"../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+			)
+
+			built, buildErr := build.CombinedOutput()
+			home := t.TempDir()
+			root, rootErr := os.OpenRoot(home)
+			binRoot, binRootErr := os.OpenRoot(binDir)
+
+			err := errors.Join(
+				buildErr, rootErr, binRootErr,
+				os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+				os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+				root.MkdirAll(".tgc-standin", 0o750),
+				root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+			)
+			if err != nil {
+				t.Fatalf("prepare failed: %v\n%s", err, built)
+			}
+
+			releases := newFakeReleases(t, scenario.tag, []byte("new"), scenario.corrupt)
+			bot := newFakeBotAPI()
+
+			t.Cleanup(bot.Close)
+
+			target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+
+			env := append(
+				os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
+				"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+				"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
+				"TGC_STANDIN_RELEASES="+releases.Base(),
+			)
+
+			t.Cleanup(func() {
+				bootout := new(exec.Cmd)
+				bootout.Path = binDir + "/launchctl"
+				bootout.Args = []string{bootout.Path, verbBootout, target}
+				bootout.Env = env
+
+				_ = bootout.Run()
+
+				for range 100 {
+					probe := new(exec.Cmd)
+					probe.Path = binDir + "/launchctl"
+					probe.Args = []string{probe.Path, verbPrint, target}
+					probe.Env = env
+
+					if probe.Run() != nil {
+						return
+					}
+
+					time.Sleep(100 * time.Millisecond)
+				}
+			})
+
+			setup := new(exec.Cmd)
+			setup.Path = binDir + "/tgc"
+			setup.Args = []string{setup.Path, setupVerb}
+			setup.Env = env
+			setup.Stdin = strings.NewReader("hunter2\n")
+
+			setupOutput, setupErr := setup.CombinedOutput()
+			if setupErr != nil {
+				t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
+			}
+
+			var before []byte
+
+			for range 100 {
+				probe := new(exec.Cmd)
+				probe.Path = binDir + "/launchctl"
+				probe.Args = []string{probe.Path, verbPrint, target}
+				probe.Env = env
+
+				before, _ = probe.CombinedOutput()
+				if strings.Contains(string(before), runningState) {
+					break
+				}
+
+				time.Sleep(100 * time.Millisecond)
+			}
+
+			installedBefore, readErr := binRoot.ReadFile("tgc")
+
+			update := new(exec.Cmd)
+			update.Path = binDir + "/tgc"
+			update.Args = []string{update.Path, verbUpdate}
+			update.Env = env
+
+			updateOutput, updateErr := update.CombinedOutput()
+
+			probe := new(exec.Cmd)
+			probe.Path = binDir + "/launchctl"
+			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Env = env
+
+			after, _ := probe.CombinedOutput()
+			installedAfter, afterErr := binRoot.ReadFile("tgc")
+			hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
+
+			got := []any{
+				updateErr != nil, strings.Contains(string(updateOutput), scenario.output),
+				readErr, afterErr, globErr, len(hidden),
+				bytes.Equal(installedBefore, installedAfter), bytes.Equal(before, after),
+			}
+
+			want := []any{scenario.fails, true, nil, nil, nil, 0, true, true}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl before:\n%s\nafter:\n%s",
+					got, want, updateOutput, before, after)
+			}
+		})
+	}
+}
+
+func TestUpdateRefusesWhileTgcRunsInATerminal(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(
+		build.Args, "-ldflags", oldBuildFlag, "-o", binDir+"/",
+		"../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+	)
+
+	built, buildErr := build.CombinedOutput()
+	home := t.TempDir()
+	root, rootErr := os.OpenRoot(home)
+	binRoot, binRootErr := os.OpenRoot(binDir)
+
+	err := errors.Join(
+		buildErr, rootErr, binRootErr,
+		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		root.MkdirAll(".tgc-standin", 0o750),
+		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+	)
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s", err, built)
+	}
+
+	releases := newFakeReleases(t, newTag, []byte("new"), false)
+	bot := newFakeBotAPI()
+
+	t.Cleanup(bot.Close)
+
+	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+
+	env := append(
+		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
+		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
+		"TGC_STANDIN_RELEASES="+releases.Base(),
+	)
+
+	t.Cleanup(func() {
+		bootout := new(exec.Cmd)
+		bootout.Path = binDir + "/launchctl"
+		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Env = env
+
+		_ = bootout.Run()
+	})
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+	setup.Env = env
+	setup.Stdin = strings.NewReader("hunter2\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+
+	stop := new(exec.Cmd)
+	stop.Path = binDir + "/tgc"
+	stop.Args = []string{stop.Path, verbStop}
+	stop.Env = env
+
+	stopOutput, stopErr := stop.CombinedOutput()
+
+	terminal := new(exec.Cmd)
+	terminal.Path = binDir + "/tgc"
+	terminal.Args = []string{terminal.Path}
+	terminal.Env = env
+
+	startErr := terminal.Start()
+	if startErr != nil || setupErr != nil || stopErr != nil {
+		t.Fatalf("prepare failed: %v, %v, %v\n%s\n%s",
+			startErr, setupErr, stopErr, setupOutput, stopOutput)
+	}
+
+	t.Cleanup(func() {
+		_ = terminal.Process.Signal(syscall.SIGINT)
+		_ = terminal.Wait()
+	})
+
+	var statusOutput []byte
+
+	for range 100 {
+		status := new(exec.Cmd)
+		status.Path = binDir + "/tgc"
+		status.Args = []string{status.Path, verbStatus}
+		status.Env = env
+
+		statusOutput, _ = status.CombinedOutput()
+		if strings.Contains(string(statusOutput), "runs in a terminal") {
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	installedBefore, readErr := binRoot.ReadFile("tgc")
+
+	update := new(exec.Cmd)
+	update.Path = binDir + "/tgc"
+	update.Args = []string{update.Path, verbUpdate}
+	update.Env = env
+
+	updateOutput, updateErr := update.CombinedOutput()
+
+	installedAfter, afterErr := binRoot.ReadFile("tgc")
+	hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
+
+	got := []any{
+		updateErr != nil, strings.Contains(string(updateOutput), "tgc runs in a terminal."),
+		readErr, afterErr, globErr, len(hidden), bytes.Equal(installedBefore, installedAfter),
+	}
+
+	want := []any{true, true, nil, nil, nil, 0, true}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("results = %v, want %v\nupdate:\n%s\nstatus:\n%s", got, want, updateOutput, statusOutput)
+	}
+}
+
+func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(
+		build.Args, "-ldflags", oldBuildFlag, "-o", binDir+"/",
+		"../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+	)
+
+	built, buildErr := build.CombinedOutput()
+	home := t.TempDir()
+	root, rootErr := os.OpenRoot(home)
+	binRoot, binRootErr := os.OpenRoot(binDir)
+
+	err := errors.Join(
+		buildErr, rootErr, binRootErr,
+		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		root.MkdirAll(".tgc-standin", 0o750),
+		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+	)
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s", err, built)
+	}
+
+	releases := newFakeReleases(t, newTag, []byte("#!/bin/sh\nexit 1\n"), false)
+	bot := newFakeBotAPI()
+
+	t.Cleanup(bot.Close)
+
+	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+
+	env := append(
+		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
+		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
+		"TGC_STANDIN_RELEASES="+releases.Base(),
+	)
+
+	t.Cleanup(func() {
+		bootout := new(exec.Cmd)
+		bootout.Path = binDir + "/launchctl"
+		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Env = env
+
+		_ = bootout.Run()
+
+		for range 100 {
+			probe := new(exec.Cmd)
+			probe.Path = binDir + "/launchctl"
+			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Env = env
+
+			if probe.Run() != nil {
+				return
+			}
+
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+	setup.Env = env
+	setup.Stdin = strings.NewReader("hunter2\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+	if setupErr != nil {
+		t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
+	}
+
+	installedBefore, readErr := binRoot.ReadFile("tgc")
+
+	update := new(exec.Cmd)
+	update.Path = binDir + "/tgc"
+	update.Args = []string{update.Path, verbUpdate}
+	update.Env = env
+
+	updateOutput, updateErr := update.CombinedOutput()
+
+	var after []byte
+
+	for range 100 {
+		probe := new(exec.Cmd)
+		probe.Path = binDir + "/launchctl"
+		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Env = env
+
+		after, _ = probe.CombinedOutput()
+		if strings.Contains(string(after), runningState) {
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	installedAfter, afterErr := binRoot.ReadFile("tgc")
+	hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
+
+	got := []any{
+		updateErr != nil, strings.Contains(string(updateOutput), "runs in the background again."),
+		readErr, afterErr, globErr, len(hidden), bytes.Equal(installedBefore, installedAfter),
+		strings.Contains(string(after), runningState),
+	}
+
+	want := []any{true, true, nil, nil, nil, 0, true, true}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl:\n%s", got, want, updateOutput, after)
+	}
+}

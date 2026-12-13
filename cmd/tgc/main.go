@@ -70,12 +70,17 @@ func execute(args []string, term terminal) int {
 		err = status(ctx, term)
 	case "uninstall":
 		err = uninstall(ctx, term)
+	case "update":
+		err = update(ctx, term)
+	case finishUpdateVerb:
+		err = finishUpdate(ctx, term)
 	case "":
 		err = run(ctx, term)
 	default:
 		_, _ = fmt.Fprintf(
 			term.stderr,
-			"Unknown verb %q. Use setup, start, stop, status, signout, uninstall, hook or version.\n",
+			"Unknown verb %q. "+
+				"Use setup, start, stop, status, signout, update, uninstall, hook or version.\n",
 			verb,
 		)
 
