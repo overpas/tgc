@@ -10,7 +10,7 @@ permissions:
 jobs:
   release:
     name: Build and publish
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -20,11 +20,16 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
+          export MACOSX_DEPLOYMENT_TARGET=12.0
           mkdir dist
           for arch in arm64 amd64; do
             work="$(mktemp -d)"
             CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -trimpath \
               -ldflags "-X main.version=${version}" -o "$work/tgc" ./cmd/tgc
+            otool -l "$work/tgc" | grep -q "minos ${MACOSX_DEPLOYMENT_TARGET}$" || {
+              echo "The minimum macOS version of the $arch build is not ${MACOSX_DEPLOYMENT_TARGET}." >&2
+              exit 1
+            }
             tar -czf "dist/tgc-darwin-${arch}.tar.gz" -C "$work" tgc
           done
           (cd dist && shasum -a 256 tgc-darwin-*.tar.gz > checksums.txt)
@@ -43,9 +48,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          flags=()
+          prerelease=""
           case "$GITHUB_REF_NAME" in
-            *-*) flags+=(--prerelease) ;;
+            *-*) prerelease="--prerelease" ;;
           esac
-          gh release create "$GITHUB_REF_NAME" "${flags[@]}" --title "$GITHUB_REF_NAME" --generate-notes \
-            dist/tgc-darwin-arm64.tar.gz dist/tgc-darwin-amd64.tar.gz dist/checksums.txt dist/install.sh
+          install_line="curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
+          notes="$(printf 'Install:\n\n```bash\n%s\n```\n' "$install_line")"
+          gh release create "$GITHUB_REF_NAME" $prerelease --title "$GITHUB_REF_NAME" \
+            --notes "$notes" --generate-notes dist/*

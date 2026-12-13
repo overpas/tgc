@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	installArm64  = "arm64"
-	installX86_64 = "x86_64"
+	unameArm64  = "arm64"
+	unameX86_64 = "x86_64"
 )
 
 const fakeCurl = `#!/bin/sh
@@ -58,9 +58,9 @@ func TestInstallScriptInstallsTheMatchingBinary(t *testing.T) {
 		sysctl  string
 		arch    string
 	}{
-		{"arm64 host", installArm64, "1", installArm64},
-		{"intel host", installX86_64, "0", "amd64"},
-		{"intel shell under Rosetta", installX86_64, "1", installArm64},
+		{"arm64 host", unameArm64, "1", "arm64"},
+		{"intel host", unameX86_64, "0", "amd64"},
+		{"intel shell under Rosetta", unameX86_64, "1", "arm64"},
 	}
 
 	for _, scenario := range cases {
@@ -118,8 +118,9 @@ func TestInstallScriptInstallsTheMatchingBinary(t *testing.T) {
 			out, runErr := install.CombinedOutput()
 			logRoot, rootErr := os.OpenRoot(logDir)
 			logged, logErr := logRoot.ReadFile("curl.log")
-			installed := exec.CommandContext(t.Context(), "env")
-			installed.Args = append(installed.Args, filepath.Join(dest, "tgc"))
+			installed := new(exec.Cmd)
+			installed.Path = filepath.Join(dest, "tgc")
+			installed.Args = []string{installed.Path}
 			ran, ranErr := installed.Output()
 
 			failure := errors.Join(runErr, rootErr, logErr, ranErr)
@@ -185,7 +186,7 @@ func TestInstallScriptRefusesABadChecksum(t *testing.T) {
 		"FAKE_RELEASE=" + release,
 		"FAKE_CURL_LOG=" + filepath.Join(t.TempDir(), "curl.log"),
 		"FAKE_UNAME_S=Darwin",
-		"FAKE_UNAME_M=" + installArm64,
+		"FAKE_UNAME_M=" + unameArm64,
 		"FAKE_SYSCTL=1",
 	}
 
@@ -214,7 +215,7 @@ func TestInstallScriptRefusesAnUnsupportedHost(t *testing.T) {
 		machine string
 		want    string
 	}{
-		{"Linux", "Linux", installX86_64, "only on macOS"},
+		{"Linux", "Linux", unameX86_64, "only on macOS"},
 		{"unknown architecture", "Darwin", "riscv64", "unknown CPU architecture"},
 	}
 

@@ -34,8 +34,8 @@ open during the setup takes prompts from Telegram only after `/reload-plugins` o
 
 ## Update
 
-Run the install line of the newer release from the
-[releases page](https://github.com/overpas/tgc/releases), then run `tgc setup` again. It asks for
+Run the install line that the notes of the newer release on the
+[releases page](https://github.com/overpas/tgc/releases) show, then run `tgc setup` again. It asks for
 no new QR scan, adds what the new version needs and starts tgc again.
 
 ## Build from the source
