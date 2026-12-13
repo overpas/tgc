@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 main() {
-
   base="https://github.com/overpas/tgc/releases/latest/download"
   dir="${TGC_INSTALL_DIR:-$HOME/.local/bin}"
 
