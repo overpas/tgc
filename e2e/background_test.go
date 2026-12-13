@@ -111,13 +111,6 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 	agentInfo, infoErr := root.Stat(agentPath)
 	resolved, resolveErr := filepath.EvalSymlinks(binDir + "/tgc")
 
-	status := new(exec.Cmd)
-	status.Path = binDir + "/tgc"
-	status.Args = []string{status.Path, verbStatus}
-	status.Env = env
-
-	statusOutput, statusErr := status.CombinedOutput()
-
 	bot.Say(mainChat, 0, ownerID, "/new")
 
 	picker := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
@@ -136,6 +129,13 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Thread() == 501 && call.Text() == textHello
 	})
+
+	status := new(exec.Cmd)
+	status.Path = binDir + "/tgc"
+	status.Args = []string{status.Path, verbStatus}
+	status.Env = env
+
+	statusOutput, statusErr := status.CombinedOutput()
 
 	marker, markerErr := root.ReadFile("claude.log.marker")
 

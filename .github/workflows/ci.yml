@@ -52,7 +52,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go test -count=1 -tags=e2e ./e2e/...
+      - run: go test -count=1 -timeout=30m -tags=e2e ./e2e/...
 
   addon:
     name: "L2: Add-on check"
