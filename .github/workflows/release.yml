@@ -48,8 +48,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          install_line="curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash"
-          pin_line="curl -fsSL https://github.com/overpas/tgc/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
+          repo_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          install_line="curl -fsSL ${repo_url}/releases/latest/download/install.sh | bash"
+          pin_line="curl -fsSL ${repo_url}/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
           notes="$(printf 'Install:\n\n```bash\n%s\n```\n\nInstall exactly this version:\n\n```bash\n%s\n```\n' "$install_line" "$pin_line")"
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --latest \
             --notes "$notes" --generate-notes dist/*

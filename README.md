@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/overpas/tgc/actions/workflows/ci.yml/badge.svg)](https://github.com/overpas/tgc/actions/workflows/ci.yml)
 
-> **Test pre-release 0.0.0-dev1.** This build is unsigned, and the behavior can change between
+> **Test builds.** The releases are unsigned, and the behavior can change between
 > releases. Open work is in the [issues](https://github.com/overpas/tgc/issues).
 
 tgc mirrors Claude Code on a Mac to Telegram. Each project with a live session is a group in one
