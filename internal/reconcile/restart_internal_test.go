@@ -109,6 +109,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil,
+				Notices:      nil,
 				DeskRelease:  nil,
 			})
 
@@ -249,6 +250,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil,
+				Notices:      nil,
 				DeskRelease:  nil,
 			})
 
@@ -338,6 +340,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil,
+		Notices:      nil,
 	})
 
 	current.startContinued = continuer.start
@@ -440,6 +443,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil,
+		Notices:      nil,
 	})
 
 	current.startContinued = continuer.start
@@ -596,6 +600,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil,
+				Notices:      nil,
 				DeskRelease:  nil,
 			})
 

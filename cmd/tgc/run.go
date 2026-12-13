@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/overpas/tgc/internal/background"
@@ -219,6 +220,13 @@ func serve(
 	link := openDesk(ctx, term, prepared)
 	defer link.stop()
 
+	notices := make(chan string, 1)
+	checkCtx, stopChecking := context.WithCancel(ctx)
+
+	var checking sync.WaitGroup
+
+	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, notices) })
+
 	err := reconcile.Run(ctx, reconcile.Options{
 		Bot:          bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
 		Account:      account,
@@ -235,7 +243,12 @@ func serve(
 		DeskRefuse:   link.refuse,
 		FileRequests: link.files,
 		DeskRelease:  link.release,
+		Notices:      notices,
 	})
+
+	stopChecking()
+	checking.Wait()
+
 	if err != nil {
 		return fmt.Errorf("run the loop: %w", err)
 	}

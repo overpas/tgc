@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/overpas/tgc/internal/background"
+	"github.com/overpas/tgc/internal/release"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -65,6 +66,15 @@ func status(ctx context.Context, term terminal) error {
 		lines = append(lines, text)
 	}
 
+	text, err = availableUpdate(dir)
+	if err != nil {
+		return err
+	}
+
+	if text != "" {
+		lines = append(lines, text)
+	}
+
 	if !deskOn(home) {
 		lines = append(lines, deskOffText)
 	} else if !approvalsOn(home) {
@@ -104,4 +114,18 @@ func headline(ctx context.Context, dir store.Dir) (string, error) {
 	}
 
 	return "tgc is stopped.", nil
+}
+
+func availableUpdate(dir store.Dir) (string, error) {
+	saved, err := dir.LoadUpdate()
+	if err != nil {
+		return "", fmt.Errorf("read the last version that was found: %w", err)
+	}
+
+	newer, _ := release.Newer(saved.Latest, version)
+	if !newer {
+		return "", nil
+	}
+
+	return availableText(saved.Latest) + " Run tgc update.", nil
 }

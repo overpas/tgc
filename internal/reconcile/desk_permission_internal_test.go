@@ -92,6 +92,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 					return nil
 				},
 				FileRequests: nil,
+				Notices:      nil,
 				DeskRelease: func(id string) error {
 					released = append(released, id)
 
@@ -256,6 +257,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 			return nil
 		},
 		FileRequests: nil,
+		Notices:      nil,
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
@@ -410,6 +412,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 			return nil
 		},
 		FileRequests: nil,
+		Notices:      nil,
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
@@ -561,6 +564,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 					return nil
 				},
 				FileRequests: nil,
+				Notices:      nil,
 				DeskRelease: func(id string) error {
 					released = append(released, id)
 
@@ -708,6 +712,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 			return nil
 		},
 		FileRequests: nil,
+		Notices:      nil,
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
@@ -855,6 +860,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 					return nil
 				},
 				FileRequests: nil,
+				Notices:      nil,
 				DeskRelease: func(id string) error {
 					released = append(released, id)
 
@@ -993,6 +999,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 			return nil
 		},
 		FileRequests: nil,
+		Notices:      nil,
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
@@ -1121,6 +1128,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 			return nil
 		},
 		FileRequests: nil,
+		Notices:      nil,
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 

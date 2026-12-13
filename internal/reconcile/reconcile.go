@@ -48,6 +48,7 @@ type Options struct {
 	DeskRefuse   func(id, reason string) error
 	DeskRelease  func(id string) error
 	FileRequests <-chan attached.FileRequest
+	Notices      <-chan string
 }
 
 type topicKey struct {
@@ -184,6 +185,8 @@ func Run(ctx context.Context, options Options) error {
 			call()
 		case request := <-options.FileRequests:
 			current.handleFileRequest(request)
+		case text := <-options.Notices:
+			current.sendPlain(text)
 		case <-lister.C:
 			current.listDesks(ctx)
 		case <-ticker.C:
