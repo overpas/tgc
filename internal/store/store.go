@@ -20,6 +20,7 @@ const (
 	settingsFile     = "settings"
 	lockFile         = "lock"
 	runFile          = "run.json"
+	updateFile       = "update.json"
 	socketFile       = "hook.sock"
 	promptSocketFile = "prompt.sock"
 	addOnFolder      = "addon"
@@ -131,6 +132,11 @@ func (s *Settings) DeletionDay(ended time.Time) (time.Time, bool) {
 type Run struct {
 	StartedAt time.Time `json:"startedAt"`
 	Problem   string    `json:"problem"`
+}
+
+type Update struct {
+	Latest   string `json:"latest"`
+	Notified string `json:"notified"`
 }
 
 type Picture struct {
@@ -302,6 +308,35 @@ func (d Dir) SaveRun(run Run) error {
 	}
 
 	return d.writeAtomic(runFile, append(data, '\n'))
+}
+
+func (d Dir) LoadUpdate() (Update, error) {
+	data, err := os.ReadFile(filepath.Join(d.path, updateFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return Update{Latest: "", Notified: ""}, nil
+	}
+
+	if err != nil {
+		return Update{}, fmt.Errorf("read the update file: %w", err)
+	}
+
+	var update Update
+
+	err = json.Unmarshal(data, &update)
+	if err != nil {
+		return Update{}, fmt.Errorf("parse the update file: %w", err)
+	}
+
+	return update, nil
+}
+
+func (d Dir) SaveUpdate(update Update) error {
+	data, err := json.MarshalIndent(update, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode the update file: %w", err)
+	}
+
+	return d.writeAtomic(updateFile, append(data, '\n'))
 }
 
 func (d Dir) Remove() error {
