@@ -2,9 +2,8 @@
 
 [![CI](https://github.com/overpas/tgc/actions/workflows/ci.yml/badge.svg)](https://github.com/overpas/tgc/actions/workflows/ci.yml)
 
-> **Work in progress.** tgc is not released yet: there is no signed build, you build it from
-> the source, and the behavior can change between commits. Open work is in the
-> [issues](https://github.com/overpas/tgc/issues).
+> **Test builds.** The releases are unsigned, and the behavior can change between
+> releases. Open work is in the [issues](https://github.com/overpas/tgc/issues).
 
 tgc mirrors Claude Code on a Mac to Telegram. Each project with a live session is a group in one
 Community, and each session is a topic in that group. From the phone you read the sessions, send
@@ -12,17 +11,20 @@ prompts and files, answer permission requests, get files from Claude and start n
 
 ## Install
 
-You need macOS, Go at the version in `go.mod`, Claude Code, and a Telegram account with two-step
-verification turned on.
+You need macOS 13 or later, Claude Code, and a Telegram account with two-step verification turned on.
 
 1. Get an app id and an app hash from <https://my.telegram.org>. Set them in the terminal as
    `TGC_API_ID` and `TGC_API_HASH`.
-2. Build tgc and put the file where it will stay, because the start at login uses that file:
+2. Run the installer:
 
    ```bash
-   go build -o tgc ./cmd/tgc
+   curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash
    ```
 
+   It downloads the build for your Mac, checks it against the checksums of the release, and puts
+   `tgc` in `~/.local/bin`. It needs no `sudo`. Set `TGC_INSTALL_DIR` to use another folder. Keep
+   the file where it is, because the start at login uses that file. If the folder is not on your
+   `PATH`, the installer prints the line to add to `~/.zprofile`.
 3. Run `tgc setup`. Scan the QR code in Telegram (Settings → Devices → Link Desktop Device), then
    type your two-step password.
 
@@ -30,8 +32,21 @@ Setup makes a bot and the Community "Claude Code" in your account, puts a pictur
 hooks and an add-on to your Claude Code settings, and starts tgc now and at each login. A Claude Code session that was
 open during the setup takes prompts from Telegram only after `/reload-plugins` or a new start.
 
-After you build a new version to the same place, run `tgc setup` again. It asks for no new QR
-scan, adds what the new version needs and starts tgc again.
+## Update
+
+Run the same install line again, then run `tgc setup` again. It asks for
+no new QR scan, adds what the new version needs and starts tgc again.
+
+## Build from the source
+
+With Go at the version in `go.mod`, build tgc and put the file where it will stay:
+
+```bash
+go build -o tgc ./cmd/tgc
+```
+
+Then run `tgc setup` as above. After you build a newer version to the same place, run
+`tgc setup` again.
 
 ## Use it in Telegram
 

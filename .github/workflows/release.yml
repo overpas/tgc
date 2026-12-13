@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the archives
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          export MACOSX_DEPLOYMENT_TARGET=13.0
+          mkdir dist
+          for arch in arm64 amd64; do
+            work="$(mktemp -d)"
+            CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -trimpath \
+              -ldflags "-X main.version=${version}" -o "$work/tgc" ./cmd/tgc
+            otool -l "$work/tgc" | grep -q "minos ${MACOSX_DEPLOYMENT_TARGET}$" || {
+              echo "The minimum macOS version of the $arch build is not ${MACOSX_DEPLOYMENT_TARGET}." >&2
+              exit 1
+            }
+            tar -czf "dist/tgc-darwin-${arch}.tar.gz" -C "$work" tgc
+          done
+          (cd dist && shasum -a 256 tgc-darwin-*.tar.gz > checksums.txt)
+      - name: Stamp the installer with the tag
+        run: |
+          set -euo pipefail
+          sed "s#releases/latest/download#releases/download/${GITHUB_REF_NAME}#" install.sh > dist/install.sh
+          grep -q "releases/download/${GITHUB_REF_NAME}" dist/install.sh
+          if grep -q "releases/latest/download" dist/install.sh; then
+            echo "The installer still points at latest." >&2
+            exit 1
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          install_line="curl -fsSL ${repo_url}/releases/latest/download/install.sh | bash"
+          pin_line="curl -fsSL ${repo_url}/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
+          notes="$(printf 'Install:\n\n```bash\n%s\n```\n\nInstall exactly this version:\n\n```bash\n%s\n```\n' "$install_line" "$pin_line")"
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --latest \
+            --notes "$notes" --generate-notes dist/*
