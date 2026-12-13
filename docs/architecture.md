@@ -64,7 +64,7 @@ flowchart TB
 | `tgc setup` | The install step of the same executable. It signs in with a QR code and the two-step password, creates the bot and the Community, adds the hooks and the add-on to Claude Code and starts tgc at login. | Once, and after each new build. |
 | `tgc hook` | A short mode of the same executable that Claude Code calls for an event of a desk session. One form waits for the answer to a permission request. | For each hook event. |
 | tgc add-on | A Claude Code plugin, embedded in the executable. It types the prompts from Telegram into a desk session as your words, and gives each session a tool that sends a file to its topic. | Inside each Claude Code session. |
-| `tgc status`, `start`, `stop`, `signout`, `uninstall` | Terminal commands of the same executable. `signout` and `uninstall` also end the sign-in of the account. | When you run them. |
+| `tgc status`, `start`, `stop`, `signout`, `update`, `uninstall` | Terminal commands of the same executable. `signout` and `uninstall` also end the sign-in of the account. | When you run them. |
 
 ## The flows
 
