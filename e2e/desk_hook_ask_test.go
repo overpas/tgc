@@ -17,7 +17,8 @@ import (
 const (
 	askHookPayload = `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"%s",` +
 		`"tool_name":"Bash","tool_input":{"command":"ls"}}`
-	askWord = "ask"
+	askWord           = "ask"
+	askAnswerDeadline = 5 * time.Second
 )
 
 func TestDeskHookAskEndsAtOnceWithNoOutputWithNoDaemon(t *testing.T) {
@@ -164,7 +165,7 @@ func TestDeskHookAskEndsAtOnceWithNoOutputForASessionThatIsNotADeskSession(t *te
 	hookErr := hook.Run()
 	elapsed := time.Since(started)
 
-	if hookErr != nil || stdout.Len() != 0 || stderr.Len() != 0 || elapsed > hookDeadline {
+	if hookErr != nil || stdout.Len() != 0 || stderr.Len() != 0 || elapsed > askAnswerDeadline {
 		t.Fatalf(
 			"hook = %v after %v, stdout %q, stderr %q",
 			hookErr, elapsed, stdout.String(), stderr.String(),
