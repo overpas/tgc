@@ -21,6 +21,9 @@ const (
 	envUnameDarwin = "FAKE_UNAME_S=Darwin"
 	envUnameArm64  = "FAKE_UNAME_M=arm64"
 	envSysctlArm   = "FAKE_SYSCTL=1"
+
+	logStopStart    = "old stop\nnew start\n"
+	wordAlwaysAllow = "Always Allow"
 )
 
 const fakeCurl = `#!/bin/sh
@@ -54,7 +57,16 @@ const fakeTgc = `#!/bin/sh
 echo "fake tgc"
 `
 
-const agentFile = "<plist>\n<string>%s</string>\n</plist>\n"
+const agentFile = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+<key>ProgramArguments</key>
+<array>
+<string>%s</string>
+</array>
+</dict>
+</plist>
+`
 
 const fakeOldTgc = `#!/bin/sh
 echo "old $*" >> "$FAKE_TGC_LOG"
@@ -208,7 +220,7 @@ func TestInstallScriptRefusesABadChecksum(t *testing.T) {
 		"FAKE_RELEASE=" + release,
 		"FAKE_CURL_LOG=" + filepath.Join(t.TempDir(), "curl.log"),
 		envUnameDarwin,
-		"FAKE_UNAME_M=" + unameArm64,
+		envUnameArm64,
 		envSysctlArm,
 	}
 
@@ -295,294 +307,143 @@ func TestInstallScriptRefusesAnUnsupportedHost(t *testing.T) {
 	}
 }
 
-func TestInstallScriptStopsTgcBeforeTheUpdateAndStartsTheNewFile(t *testing.T) {
+func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 	t.Parallel()
 
-	fakes := t.TempDir()
-	release := t.TempDir()
-	stage := t.TempDir()
-	home := t.TempDir()
-	dest := filepath.Join(t.TempDir(), "bin")
-	logDir := t.TempDir()
-	logPath := filepath.Join(logDir, "tgc.log")
-	agentDir := filepath.Join(home, "Library", "LaunchAgents")
-	script, readErr := os.ReadFile("../install.sh")
-
-	chmod := exec.CommandContext(t.Context(), "chmod")
-	chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"), filepath.Join(dest, "tgc"),
-		filepath.Join(fakes, "curl"), filepath.Join(fakes, "uname"), filepath.Join(fakes, "sysctl"))
-	tar := exec.CommandContext(t.Context(), "tar")
-	tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
-		"-C", stage, "tgc")
-	sum := exec.CommandContext(t.Context(), "shasum")
-	sum.Args = append(sum.Args, "-a", "256", "tgc-darwin-arm64.tar.gz")
-	sum.Dir = release
-
-	err := errors.Join(
-		readErr,
-		os.MkdirAll(dest, 0o700),
-		os.MkdirAll(agentDir, 0o700),
-		os.WriteFile(filepath.Join(fakes, "curl"), []byte(fakeCurl), 0o600),
-		os.WriteFile(filepath.Join(fakes, "uname"), []byte(fakeUname), 0o600),
-		os.WriteFile(filepath.Join(fakes, "sysctl"), []byte(fakeSysctl), 0o600),
-		os.WriteFile(filepath.Join(stage, "tgc"), []byte(fakeNewTgc), 0o600),
-		os.WriteFile(filepath.Join(dest, "tgc"), []byte(fakeOldTgc), 0o600),
-		os.WriteFile(filepath.Join(agentDir, "com.github.overpas.tgc.plist"),
-			[]byte(fmt.Sprintf(agentFile, dest+"/tgc")), 0o600),
-		chmod.Run(),
-		tar.Run(),
-	)
-	sums, sumErr := sum.Output()
-
-	err = errors.Join(err, sumErr, os.WriteFile(filepath.Join(release, "checksums.txt"), sums, 0o600))
-	if err != nil {
-		t.Fatalf("cannot prepare the test: %v", err)
+	cases := []struct {
+		name       string
+		fail       string
+		linked     bool
+		wantErr    bool
+		wantLog    string
+		wantFile   string
+		wantOutput []string
+	}{
+		{
+			"stops the old file and starts the new one", "", false, false,
+			logStopStart, fakeNewTgc,
+			[]string{wordAlwaysAllow, "to add what the new version needs"},
+		},
+		{
+			"stops the old file when the install folder is a symlink", "", true, false,
+			logStopStart, fakeNewTgc,
+			[]string{wordAlwaysAllow, "to add what the new version needs"},
+		},
+		{
+			"explains a refused keychain", "new-start", false, true,
+			logStopStart, fakeNewTgc,
+			[]string{"keychain access denied", "tgc start", wordAlwaysAllow},
+		},
+		{
+			"keeps the old file when tgc does not stop", "old-stop", false, true,
+			"old stop\n", fakeOldTgc,
+			[]string{"cannot stop tgc in the background", "Nothing is installed"},
+		},
 	}
 
-	install := exec.CommandContext(t.Context(), "bash", "-s")
-	install.Stdin = bytes.NewReader(script)
-	install.Env = []string{
-		"PATH=" + fakes + ":/usr/bin:/bin",
-		"HOME=" + home,
-		"TGC_INSTALL_DIR=" + dest,
-		"FAKE_RELEASE=" + release,
-		"FAKE_CURL_LOG=" + filepath.Join(t.TempDir(), "curl.log"),
-		"FAKE_TGC_LOG=" + logPath,
-		"FAKE_FAIL=",
-		envUnameDarwin,
-		envUnameArm64,
-		envSysctlArm,
-	}
+	for _, scenario := range cases {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Parallel()
 
-	out, runErr := install.CombinedOutput()
-	logRoot, logRootErr := os.OpenRoot(logDir)
-	destRoot, destRootErr := os.OpenRoot(dest)
-	logged, logErr := logRoot.ReadFile("tgc.log")
-	file, fileErr := destRoot.ReadFile("tgc")
+			fakes := t.TempDir()
+			release := t.TempDir()
+			stage := t.TempDir()
+			home := t.TempDir()
+			dest := filepath.Join(t.TempDir(), "bin")
+			installDir := dest
+			agentTarget := dest
+			logDir := t.TempDir()
+			logPath := filepath.Join(logDir, "tgc.log")
+			agentDir := filepath.Join(home, "Library", "LaunchAgents")
+			script, readErr := os.ReadFile("../install.sh")
 
-	rootsErr := errors.Join(logRootErr, destRootErr)
-	if rootsErr != nil {
-		t.Fatalf("cannot open the folders: %v", rootsErr)
-	}
+			chmod := exec.CommandContext(t.Context(), "chmod")
+			chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"),
+				filepath.Join(dest, "tgc"), filepath.Join(fakes, "curl"),
+				filepath.Join(fakes, "uname"), filepath.Join(fakes, "sysctl"))
+			tar := exec.CommandContext(t.Context(), "tar")
+			tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
+				"-C", stage, "tgc")
+			sum := exec.CommandContext(t.Context(), "shasum")
+			sum.Args = append(sum.Args, "-a", "256", "tgc-darwin-arm64.tar.gz")
+			sum.Dir = release
 
-	if logErr != nil && !errors.Is(logErr, fs.ErrNotExist) {
-		t.Fatalf("cannot read the log: %v", logErr)
-	}
+			err := errors.Join(
+				readErr,
+				os.MkdirAll(dest, 0o700),
+				os.MkdirAll(agentDir, 0o700),
+			)
+			if scenario.linked {
+				installDir = filepath.Join(t.TempDir(), "link")
+				resolved, resolveErr := filepath.EvalSymlinks(dest)
+				agentTarget = resolved
+				err = errors.Join(err, resolveErr, os.Symlink(dest, installDir))
+			}
 
-	if fileErr != nil {
-		t.Fatalf("cannot read the installed file: %v", fileErr)
-	}
+			err = errors.Join(
+				err,
+				os.WriteFile(filepath.Join(fakes, "curl"), []byte(fakeCurl), 0o600),
+				os.WriteFile(filepath.Join(fakes, "uname"), []byte(fakeUname), 0o600),
+				os.WriteFile(filepath.Join(fakes, "sysctl"), []byte(fakeSysctl), 0o600),
+				os.WriteFile(filepath.Join(stage, "tgc"), []byte(fakeNewTgc), 0o600),
+				os.WriteFile(filepath.Join(dest, "tgc"), []byte(fakeOldTgc), 0o600),
+				os.WriteFile(filepath.Join(agentDir, "com.github.overpas.tgc.plist"),
+					[]byte(fmt.Sprintf(agentFile, agentTarget+"/tgc")), 0o600),
+				chmod.Run(),
+				tar.Run(),
+			)
+			sums, sumErr := sum.Output()
 
-	if (runErr != nil) != false {
-		t.Errorf("install error = %v, want failure %t\n%s", runErr, false, out)
-	}
+			err = errors.Join(err, sumErr,
+				os.WriteFile(filepath.Join(release, "checksums.txt"), sums, 0o600))
+			if err != nil {
+				t.Fatalf("cannot prepare the test: %v", err)
+			}
 
-	if string(logged) != "old stop\nnew start\n" {
-		t.Errorf("tgc log = %q, want %q", logged, "old stop\nnew start\n")
-	}
+			install := exec.CommandContext(t.Context(), "bash", "-s")
+			install.Stdin = bytes.NewReader(script)
+			install.Env = []string{
+				"PATH=" + fakes + ":/usr/bin:/bin",
+				"HOME=" + home,
+				"TGC_INSTALL_DIR=" + installDir,
+				"FAKE_RELEASE=" + release,
+				"FAKE_CURL_LOG=" + filepath.Join(t.TempDir(), "curl.log"),
+				"FAKE_TGC_LOG=" + logPath,
+				"FAKE_FAIL=" + scenario.fail,
+				envUnameDarwin,
+				envUnameArm64,
+				envSysctlArm,
+			}
 
-	if string(file) != fakeNewTgc {
-		t.Errorf("installed file is not the expected one: %q", file)
-	}
+			out, runErr := install.CombinedOutput()
+			logRoot, logRootErr := os.OpenRoot(logDir)
+			destRoot, destRootErr := os.OpenRoot(dest)
+			logged, logErr := logRoot.ReadFile("tgc.log")
+			file, fileErr := destRoot.ReadFile("tgc")
 
-	for _, want := range []string{"Always Allow", "tgc setup"} {
-		if !strings.Contains(string(out), want) {
-			t.Errorf("output lacks %q:\n%s", want, out)
-		}
-	}
-}
+			readFail := errors.Join(logRootErr, destRootErr, logErr, fileErr)
+			if readFail != nil {
+				t.Fatalf("cannot read the results: %v", readFail)
+			}
 
-func TestInstallScriptExplainsARefusedKeychainAfterTheUpdate(t *testing.T) {
-	t.Parallel()
+			if (runErr != nil) != scenario.wantErr {
+				t.Errorf("install error = %v, want failure %t\n%s", runErr, scenario.wantErr, out)
+			}
 
-	fakes := t.TempDir()
-	release := t.TempDir()
-	stage := t.TempDir()
-	home := t.TempDir()
-	dest := filepath.Join(t.TempDir(), "bin")
-	logDir := t.TempDir()
-	logPath := filepath.Join(logDir, "tgc.log")
-	agentDir := filepath.Join(home, "Library", "LaunchAgents")
-	script, readErr := os.ReadFile("../install.sh")
+			if string(logged) != scenario.wantLog {
+				t.Errorf("tgc log = %q, want %q", logged, scenario.wantLog)
+			}
 
-	chmod := exec.CommandContext(t.Context(), "chmod")
-	chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"), filepath.Join(dest, "tgc"),
-		filepath.Join(fakes, "curl"), filepath.Join(fakes, "uname"), filepath.Join(fakes, "sysctl"))
-	tar := exec.CommandContext(t.Context(), "tar")
-	tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
-		"-C", stage, "tgc")
-	sum := exec.CommandContext(t.Context(), "shasum")
-	sum.Args = append(sum.Args, "-a", "256", "tgc-darwin-arm64.tar.gz")
-	sum.Dir = release
+			if string(file) != scenario.wantFile {
+				t.Errorf("installed file is not the expected one: %q", file)
+			}
 
-	err := errors.Join(
-		readErr,
-		os.MkdirAll(dest, 0o700),
-		os.MkdirAll(agentDir, 0o700),
-		os.WriteFile(filepath.Join(fakes, "curl"), []byte(fakeCurl), 0o600),
-		os.WriteFile(filepath.Join(fakes, "uname"), []byte(fakeUname), 0o600),
-		os.WriteFile(filepath.Join(fakes, "sysctl"), []byte(fakeSysctl), 0o600),
-		os.WriteFile(filepath.Join(stage, "tgc"), []byte(fakeNewTgc), 0o600),
-		os.WriteFile(filepath.Join(dest, "tgc"), []byte(fakeOldTgc), 0o600),
-		os.WriteFile(filepath.Join(agentDir, "com.github.overpas.tgc.plist"),
-			[]byte(fmt.Sprintf(agentFile, dest+"/tgc")), 0o600),
-		chmod.Run(),
-		tar.Run(),
-	)
-	sums, sumErr := sum.Output()
-
-	err = errors.Join(err, sumErr, os.WriteFile(filepath.Join(release, "checksums.txt"), sums, 0o600))
-	if err != nil {
-		t.Fatalf("cannot prepare the test: %v", err)
-	}
-
-	install := exec.CommandContext(t.Context(), "bash", "-s")
-	install.Stdin = bytes.NewReader(script)
-	install.Env = []string{
-		"PATH=" + fakes + ":/usr/bin:/bin",
-		"HOME=" + home,
-		"TGC_INSTALL_DIR=" + dest,
-		"FAKE_RELEASE=" + release,
-		"FAKE_CURL_LOG=" + filepath.Join(t.TempDir(), "curl.log"),
-		"FAKE_TGC_LOG=" + logPath,
-		"FAKE_FAIL=new-start",
-		envUnameDarwin,
-		envUnameArm64,
-		envSysctlArm,
-	}
-
-	out, runErr := install.CombinedOutput()
-	logRoot, logRootErr := os.OpenRoot(logDir)
-	destRoot, destRootErr := os.OpenRoot(dest)
-	logged, logErr := logRoot.ReadFile("tgc.log")
-	file, fileErr := destRoot.ReadFile("tgc")
-
-	rootsErr := errors.Join(logRootErr, destRootErr)
-	if rootsErr != nil {
-		t.Fatalf("cannot open the folders: %v", rootsErr)
-	}
-
-	if logErr != nil && !errors.Is(logErr, fs.ErrNotExist) {
-		t.Fatalf("cannot read the log: %v", logErr)
-	}
-
-	if fileErr != nil {
-		t.Fatalf("cannot read the installed file: %v", fileErr)
-	}
-
-	if (runErr != nil) != true {
-		t.Errorf("install error = %v, want failure %t\n%s", runErr, true, out)
-	}
-
-	if string(logged) != "old stop\nnew start\n" {
-		t.Errorf("tgc log = %q, want %q", logged, "old stop\nnew start\n")
-	}
-
-	if string(file) != fakeNewTgc {
-		t.Errorf("installed file is not the expected one: %q", file)
-	}
-
-	for _, want := range []string{"keychain access denied", "tgc start", "Always Allow"} {
-		if !strings.Contains(string(out), want) {
-			t.Errorf("output lacks %q:\n%s", want, out)
-		}
-	}
-}
-
-func TestInstallScriptKeepsTheOldFileWhenTgcDoesNotStop(t *testing.T) {
-	t.Parallel()
-
-	fakes := t.TempDir()
-	release := t.TempDir()
-	stage := t.TempDir()
-	home := t.TempDir()
-	dest := filepath.Join(t.TempDir(), "bin")
-	logDir := t.TempDir()
-	logPath := filepath.Join(logDir, "tgc.log")
-	agentDir := filepath.Join(home, "Library", "LaunchAgents")
-	script, readErr := os.ReadFile("../install.sh")
-
-	chmod := exec.CommandContext(t.Context(), "chmod")
-	chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"), filepath.Join(dest, "tgc"),
-		filepath.Join(fakes, "curl"), filepath.Join(fakes, "uname"), filepath.Join(fakes, "sysctl"))
-	tar := exec.CommandContext(t.Context(), "tar")
-	tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
-		"-C", stage, "tgc")
-	sum := exec.CommandContext(t.Context(), "shasum")
-	sum.Args = append(sum.Args, "-a", "256", "tgc-darwin-arm64.tar.gz")
-	sum.Dir = release
-
-	err := errors.Join(
-		readErr,
-		os.MkdirAll(dest, 0o700),
-		os.MkdirAll(agentDir, 0o700),
-		os.WriteFile(filepath.Join(fakes, "curl"), []byte(fakeCurl), 0o600),
-		os.WriteFile(filepath.Join(fakes, "uname"), []byte(fakeUname), 0o600),
-		os.WriteFile(filepath.Join(fakes, "sysctl"), []byte(fakeSysctl), 0o600),
-		os.WriteFile(filepath.Join(stage, "tgc"), []byte(fakeNewTgc), 0o600),
-		os.WriteFile(filepath.Join(dest, "tgc"), []byte(fakeOldTgc), 0o600),
-		os.WriteFile(filepath.Join(agentDir, "com.github.overpas.tgc.plist"),
-			[]byte(fmt.Sprintf(agentFile, dest+"/tgc")), 0o600),
-		chmod.Run(),
-		tar.Run(),
-	)
-	sums, sumErr := sum.Output()
-
-	err = errors.Join(err, sumErr, os.WriteFile(filepath.Join(release, "checksums.txt"), sums, 0o600))
-	if err != nil {
-		t.Fatalf("cannot prepare the test: %v", err)
-	}
-
-	install := exec.CommandContext(t.Context(), "bash", "-s")
-	install.Stdin = bytes.NewReader(script)
-	install.Env = []string{
-		"PATH=" + fakes + ":/usr/bin:/bin",
-		"HOME=" + home,
-		"TGC_INSTALL_DIR=" + dest,
-		"FAKE_RELEASE=" + release,
-		"FAKE_CURL_LOG=" + filepath.Join(t.TempDir(), "curl.log"),
-		"FAKE_TGC_LOG=" + logPath,
-		"FAKE_FAIL=old-stop",
-		envUnameDarwin,
-		envUnameArm64,
-		envSysctlArm,
-	}
-
-	out, runErr := install.CombinedOutput()
-	logRoot, logRootErr := os.OpenRoot(logDir)
-	destRoot, destRootErr := os.OpenRoot(dest)
-	logged, logErr := logRoot.ReadFile("tgc.log")
-	file, fileErr := destRoot.ReadFile("tgc")
-
-	rootsErr := errors.Join(logRootErr, destRootErr)
-	if rootsErr != nil {
-		t.Fatalf("cannot open the folders: %v", rootsErr)
-	}
-
-	if logErr != nil && !errors.Is(logErr, fs.ErrNotExist) {
-		t.Fatalf("cannot read the log: %v", logErr)
-	}
-
-	if fileErr != nil {
-		t.Fatalf("cannot read the installed file: %v", fileErr)
-	}
-
-	if (runErr != nil) != true {
-		t.Errorf("install error = %v, want failure %t\n%s", runErr, true, out)
-	}
-
-	if string(logged) != "old stop\n" {
-		t.Errorf("tgc log = %q, want %q", logged, "old stop\n")
-	}
-
-	if string(file) != fakeOldTgc {
-		t.Errorf("installed file is not the expected one: %q", file)
-	}
-
-	for _, want := range []string{"cannot stop tgc in the background", "Nothing is installed"} {
-		if !strings.Contains(string(out), want) {
-			t.Errorf("output lacks %q:\n%s", want, out)
-		}
+			for _, want := range scenario.wantOutput {
+				if !strings.Contains(string(out), want) {
+					t.Errorf("output lacks %q:\n%s", want, out)
+				}
+			}
+		})
 	}
 }
 
@@ -676,7 +537,7 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 				t.Errorf("output lacks the setup step:\n%s", out)
 			}
 
-			if strings.Contains(string(out), "Always Allow") {
+			if strings.Contains(string(out), wordAlwaysAllow) {
 				t.Errorf("output names the keychain prompt on a first install:\n%s", out)
 			}
 		})
