@@ -1,6 +1,7 @@
 package release
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strconv"
@@ -58,7 +59,7 @@ func comparePre(left, right []string) int {
 		}
 	}
 
-	return compareInts(len(left), len(right))
+	return cmp.Compare(len(left), len(right))
 }
 
 func compareIdentifier(left, right string) int {
@@ -67,7 +68,7 @@ func compareIdentifier(left, right string) int {
 
 	switch {
 	case leftErr == nil && rightErr == nil:
-		return compareInts(leftNumber, rightNumber)
+		return cmp.Compare(leftNumber, rightNumber)
 	case leftErr == nil:
 		return -1
 	case rightErr == nil:
@@ -75,17 +76,6 @@ func compareIdentifier(left, right string) int {
 	}
 
 	return strings.Compare(left, right)
-}
-
-func compareInts(left, right int) int {
-	switch {
-	case left < right:
-		return -1
-	case left > right:
-		return 1
-	}
-
-	return 0
 }
 
 func Newer(candidate, current string) (bool, error) {
@@ -100,7 +90,7 @@ func Newer(candidate, current string) (bool, error) {
 	}
 
 	for index := range versionParts {
-		if order := compareInts(left.numbers[index], right.numbers[index]); order != 0 {
+		if order := cmp.Compare(left.numbers[index], right.numbers[index]); order != 0 {
 			return order > 0, nil
 		}
 	}

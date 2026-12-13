@@ -26,7 +26,7 @@ const (
 	maxDownloadMiB  = 100
 	bytesInMiB      = 1 << 20
 	maxDownload     = maxDownloadMiB * bytesInMiB
-	maxChecksums    = 1 << 20
+	maxChecksums    = bytesInMiB
 	binaryName      = "tgc"
 	binaryMode      = 0o755
 	tagPrefix       = "v"

@@ -527,6 +527,7 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 	update.Path = binDir + "/tgc"
 	update.Args = []string{update.Path, verbUpdate}
 	update.Env = env
+	update.Stdin = strings.NewReader("typed\n")
 
 	updateOutput, updateErr := update.CombinedOutput()
 
