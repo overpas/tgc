@@ -68,7 +68,7 @@ main() {
   echo "  1. Get an app id and an app hash from https://my.telegram.org."
   echo "  2. Set them in the terminal as TGC_API_ID and TGC_API_HASH."
   echo "  3. Run: $setup_cmd setup"
-  echo "After an update, run tgc setup again."
+  echo "After an update, run $setup_cmd setup again."
 }
 
 main "$@"

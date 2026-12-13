@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          export MACOSX_DEPLOYMENT_TARGET=12.0
+          export MACOSX_DEPLOYMENT_TARGET=13.0
           mkdir dist
           for arch in arm64 amd64; do
             work="$(mktemp -d)"
@@ -42,7 +42,6 @@ jobs:
             echo "The installer still points at latest." >&2
             exit 1
           fi
-          chmod 755 dist/install.sh
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,7 +51,7 @@ jobs:
           case "$GITHUB_REF_NAME" in
             *-*) prerelease="--prerelease" ;;
           esac
-          install_line="curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
+          install_line="curl -fsSL https://github.com/overpas/tgc/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
           notes="$(printf 'Install:\n\n```bash\n%s\n```\n' "$install_line")"
           gh release create "$GITHUB_REF_NAME" $prerelease --title "$GITHUB_REF_NAME" \
             --notes "$notes" --generate-notes dist/*

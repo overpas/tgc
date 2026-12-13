@@ -11,7 +11,7 @@ prompts and files, answer permission requests, get files from Claude and start n
 
 ## Install
 
-You need macOS, Claude Code, and a Telegram account with two-step verification turned on.
+You need macOS 13 or later, Claude Code, and a Telegram account with two-step verification turned on.
 
 1. Get an app id and an app hash from <https://my.telegram.org>. Set them in the terminal as
    `TGC_API_ID` and `TGC_API_HASH`.
@@ -46,7 +46,8 @@ With Go at the version in `go.mod`, build tgc and put the file where it will sta
 go build -o tgc ./cmd/tgc
 ```
 
-Then run `tgc setup` as above.
+Then run `tgc setup` as above. After you build a newer version to the same place, run
+`tgc setup` again.
 
 ## Use it in Telegram
 
