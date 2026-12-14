@@ -8,14 +8,13 @@
 tgc mirrors Claude Code on a Mac to Telegram. Each project with a live session is a group in one
 Community, and each session is a topic in that group. From the phone you read the sessions, send
 prompts and files, answer permission requests, get files from Claude and start new sessions.
+tgc uses the Telegram API and is not an official Telegram app.
 
 ## Install
 
 You need macOS 13 or later, Claude Code, and a Telegram account with two-step verification turned on.
 
-1. Get an app id and an app hash from <https://my.telegram.org>. Set them in the terminal as
-   `TGC_API_ID` and `TGC_API_HASH`.
-2. Run the installer:
+1. Run the installer:
 
    ```bash
    curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash
@@ -25,7 +24,7 @@ You need macOS 13 or later, Claude Code, and a Telegram account with two-step ve
    `tgc` in `~/.local/bin`. It needs no `sudo`. Set `TGC_INSTALL_DIR` to use another folder. Keep
    the file where it is, because the start at login uses that file. If the folder is not on your
    `PATH`, the installer prints the line to add to `~/.zprofile`.
-3. Run `tgc setup`. Scan the QR code in Telegram (Settings → Devices → Link Desktop Device), then
+2. Run `tgc setup`. Scan the QR code in Telegram (Settings → Devices → Link Desktop Device), then
    type your two-step password.
 
 Setup makes a bot and the Community "Claude Code" in your account, puts a picture on both, adds
@@ -48,6 +47,10 @@ close a prompt, run `tgc start` and click "Always Allow". `tgc setup` asks for n
 adds what the new version needs.
 
 ## Build from the source
+
+A source build has no app id. Get an app id and an app hash from <https://my.telegram.org> and set
+them in the terminal as `TGC_API_ID` and `TGC_API_HASH`. The same two variables override the app id
+of a release build.
 
 With Go at the version in `go.mod`, build tgc and put the file where it will stay:
 

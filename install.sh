@@ -95,10 +95,7 @@ main() {
   if [ "$update" = 1 ]; then
     echo "Run: $tgc_cmd setup, to add what the new version needs."
   else
-    echo "Next steps:"
-    echo "  1. Get an app id and an app hash from https://my.telegram.org."
-    echo "  2. Set them in the terminal as TGC_API_ID and TGC_API_HASH."
-    echo "  3. Run: $tgc_cmd setup"
+    echo "Next step: run $tgc_cmd setup"
   fi
 }
 

@@ -15,27 +15,38 @@ const (
 	answerWait  = 30 * time.Second
 )
 
-const errNoAPIID notice = "TGC_API_ID and TGC_API_HASH are not set. " +
+const errNoAPIID notice = "TGC_API_ID and TGC_API_HASH must both be set. " +
 	"Source builds need the app id and hash from https://my.telegram.org. " +
 	"Set both in the environment and run tgc again"
 
 func appCredentials() (string, string) {
 	appID, hash := os.Getenv(appIDName), os.Getenv(appHashName)
-	if appID != "" && hash != "" {
+	if appID != "" || hash != "" {
 		return appID, hash
 	}
 
+	appID, hash, found := agentCredentials()
+	if found {
+		return appID, hash
+	}
+
+	return embeddedCredentials()
+}
+
+func agentCredentials() (string, string, bool) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return appID, hash
+		return "", "", false
 	}
 
-	agent, found, err := background.Read(home)
-	if err != nil || !found {
-		return appID, hash
+	agent, found, readErr := background.Read(home)
+	if readErr != nil || !found {
+		return "", "", false
 	}
 
-	return agent.Environment[appIDName], agent.Environment[appHashName]
+	appID, hash := agent.Environment[appIDName], agent.Environment[appHashName]
+
+	return appID, hash, appID != "" && hash != ""
 }
 
 func accountOptions(term terminal) (provision.Options, error) {
@@ -57,6 +68,11 @@ func agentEnvironment(options provision.Options) map[string]string {
 	lang := os.Getenv("LANG")
 	if lang != "" {
 		environment["LANG"] = lang
+	}
+
+	embeddedID, embeddedHash := embeddedCredentials()
+	if strconv.Itoa(options.APIID) == embeddedID && options.APIHash == embeddedHash {
+		return environment
 	}
 
 	if options.APIID != 0 {

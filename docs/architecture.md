@@ -89,5 +89,9 @@ flowchart TB
 
 - The sign-in of the account and the bot token stay in the keychain of the Mac
   ([decision 0002](decisions/0002-secrets-in-keychain.md)).
-- A build from the source needs your own app id and app hash from my.telegram.org, as the README
-  says. A release build that carries the app id of tgc is an open roadmap feature.
+- A release build carries the app id and the app hash of tgc scrambled in the executable, so a
+  user needs no app id of their own. `TGC_API_ID` and `TGC_API_HASH` override it. A build from the
+  source has none and needs both variables, as the README says.
+- The plain app id and app hash must never be in the repo, a CI log or the executable. Why: Telegram
+  blocks a published app id with `API_ID_PUBLISHED_FLOOD`. Enforced by: the plain-hash check in
+  the build step of the release job and the e2e test `e2e/embedded_app_test.go`.
