@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import secrets
+import sys
+from pathlib import Path
+
+
+VALUES_FILE = "cmd/tgc/embedded_values.go"
+TEMPLATE = (
+    "package main\n\nconst (\n\tscrambleKey = {key}\n\tappIDScrambled = {app_id}\n"
+    "\tappHashScrambled = {app_hash}\n)\n"
+)
+
+
+def scramble(value: str, key: bytes) -> str:
+    data = value.encode()
+    return bytes(byte ^ key[index % len(key)] for index, byte in enumerate(data)).hex()
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--key")
+    args = parser.parse_args(argv)
+
+    app_id = os.environ.get("TGC_API_ID", "")
+    app_hash = os.environ.get("TGC_API_HASH", "")
+    if not app_id or not app_hash:
+        print("::error::The secrets TGC_API_ID and TGC_API_HASH must both be set.")
+        return 1
+    if not app_id.isascii() or not app_id.isdigit():
+        print("::error::The secret TGC_API_ID must be digits only.")
+        return 1
+
+    key = bytes.fromhex(args.key) if args.key else secrets.token_bytes(32)
+    out = Path(args.out)
+    values = out / "embedded_values.go"
+    values.write_text(
+        TEMPLATE.format(
+            key=json.dumps(key.hex()),
+            app_id=json.dumps(scramble(app_id, key)),
+            app_hash=json.dumps(scramble(app_hash, key)),
+        ),
+        encoding="utf-8",
+    )
+    target = str(Path(args.repo).resolve() / VALUES_FILE)
+    (out / "overlay.json").write_text(json.dumps({"Replace": {target: str(values)}}), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -23,34 +23,7 @@ jobs:
           TGC_API_HASH: ${{ secrets.TGC_API_HASH }}
         run: |
           set -euo pipefail
-          if [ -z "${TGC_API_ID}" ] || [ -z "${TGC_API_HASH}" ]; then
-            echo "::error::The secrets TGC_API_ID and TGC_API_HASH must both be set."
-            exit 1
-          fi
-          case "${TGC_API_ID}" in
-            *[!0-9]*)
-              echo "::error::The secret TGC_API_ID must be digits only."
-              exit 1
-              ;;
-          esac
-          python3 -c '
-          import json, os, secrets
-          key = secrets.token_bytes(32)
-          def scramble(value):
-              data = value.encode()
-              return bytes(byte ^ key[index % len(key)] for index, byte in enumerate(data)).hex()
-          values = os.path.join(os.environ["RUNNER_TEMP"], "embedded_values.go")
-          source = "package main\n\nconst (\n\tappKey = %s\n\tappIDScrambled = %s\n\tappHashScrambled = %s\n)\n" % (
-              json.dumps(key.hex()),
-              json.dumps(scramble(os.environ["TGC_API_ID"])),
-              json.dumps(scramble(os.environ["TGC_API_HASH"])),
-          )
-          with open(values, "w") as handle:
-              handle.write(source)
-          target = os.path.join(os.environ["GITHUB_WORKSPACE"], "cmd/tgc/embedded_values.go")
-          with open(os.path.join(os.environ["RUNNER_TEMP"], "overlay.json"), "w") as handle:
-              json.dump({"Replace": {target: values}}, handle)
-          '
+          python3 scripts/release/embed_app_id.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP"
           version="${GITHUB_REF_NAME#v}"
           export MACOSX_DEPLOYMENT_TARGET=13.0
           mkdir dist

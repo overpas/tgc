@@ -95,8 +95,7 @@ main() {
   if [ "$update" = 1 ]; then
     echo "Run: $tgc_cmd setup, to add what the new version needs."
   else
-    echo "Next steps:"
-    echo "  1. Run: $tgc_cmd setup"
+    echo "Next step: run $tgc_cmd setup"
   fi
 }
 

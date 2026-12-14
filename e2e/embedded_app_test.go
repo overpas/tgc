@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,10 +17,11 @@ import (
 )
 
 const (
+	overlayReplace  = "Replace"
 	embeddedKey     = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 	embeddedIDHex   = "9385f2ecd7ce36201b"
 	embeddedHashHex = "c282a5b280933279185e29390818ecf1c7d7f3b081946629185c2a3f0c1aeaa5"
-	embeddedValues  = "package main\n\nconst (\n\tappKey = \"" + embeddedKey + "\"\n" +
+	embeddedValues  = "package main\n\nconst (\n\tscrambleKey = \"" + embeddedKey + "\"\n" +
 		"\tappIDScrambled = \"" + embeddedIDHex + "\"\n" +
 		"\tappHashScrambled = \"" + embeddedHashHex + "\"\n)\n"
 	embeddedID      = "271828182"
@@ -37,7 +39,7 @@ func TestReleaseBuildRunsWithEmbeddedAppIdentity(t *testing.T) {
 	overlayDir := t.TempDir()
 	valuesPath, valuesErr := filepath.Abs("../cmd/tgc/embedded_values.go")
 	overlay, overlayErr := json.Marshal(map[string]map[string]string{
-		"Replace": {valuesPath: overlayDir + "/values.go"},
+		overlayReplace: {valuesPath: overlayDir + "/values.go"},
 	})
 
 	valuesWriteErr := errors.Join(
@@ -134,11 +136,16 @@ func TestReleaseBuildRunsWithEmbeddedAppIdentity(t *testing.T) {
 		return len(call.Buttons()) > 0
 	})
 
-	if agentErr != nil || strings.Contains(string(agent), "TGC_API_") ||
-		bytes.Contains(file, []byte(embeddedID)) || bytes.Contains(file, []byte(embeddedHash)) ||
-		len(picker.Buttons()) == 0 {
-		t.Fatalf("agent file error %v, want no TGC_API_ entry and no plain app id in the file:\n%s",
-			agentErr, agent)
+	if agentErr != nil || strings.Contains(string(agent), "TGC_API_") {
+		t.Fatalf("agent file error %v, want a file with no TGC_API_ entry:\n%s", agentErr, agent)
+	}
+
+	if bytes.Contains(file, []byte(embeddedID)) || bytes.Contains(file, []byte(embeddedHash)) {
+		t.Fatal("the executable holds the app id or the app hash in plain text")
+	}
+
+	if len(picker.Buttons()) == 0 {
+		t.Fatalf("the /new answer has no buttons: %v", picker)
 	}
 }
 
@@ -149,7 +156,7 @@ func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
 	overlayDir := t.TempDir()
 	valuesPath, valuesErr := filepath.Abs("../cmd/tgc/embedded_values.go")
 	overlay, overlayErr := json.Marshal(map[string]map[string]string{
-		"Replace": {valuesPath: overlayDir + "/values.go"},
+		overlayReplace: {valuesPath: overlayDir + "/values.go"},
 	})
 
 	valuesWriteErr := errors.Join(
@@ -238,5 +245,65 @@ func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
 		!strings.Contains(string(agent), "<key>TGC_API_HASH</key>\n<string>abcdef</string>") {
 		t.Fatalf("setup = %v, %v, want an agent file with both variables:\n%s\n%s",
 			setupErr, agentErr, agent, setupOutput)
+	}
+
+	rerun := new(exec.Cmd)
+	rerun.Path = binDir + "/tgc"
+	rerun.Args = []string{rerun.Path, setupVerb}
+
+	rerun.Env = append(slices.Clone(env), "TGC_API_ID=", "TGC_API_HASH=")
+	rerun.Stdin = strings.NewReader("hunter2\n")
+
+	rerunOutput, rerunErr := rerun.CombinedOutput()
+	rerunAgent, rerunAgentErr := root.ReadFile(agentPath)
+
+	if rerunErr != nil || rerunAgentErr != nil ||
+		!strings.Contains(string(rerunAgent), "<key>TGC_API_ID</key>\n<string>12345</string>") ||
+		!strings.Contains(string(rerunAgent), "<key>TGC_API_HASH</key>\n<string>abcdef</string>") {
+		t.Fatalf("rerun = %v, %v, want the override kept in the agent file:\n%s\n%s",
+			rerunErr, rerunAgentErr, rerunAgent, rerunOutput)
+	}
+}
+
+func TestOneAppIdentityVariableDoesNotFallBackToEmbeddedOnes(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	overlayDir := t.TempDir()
+	valuesPath, valuesErr := filepath.Abs("../cmd/tgc/embedded_values.go")
+	overlay, overlayErr := json.Marshal(map[string]map[string]string{
+		overlayReplace: {valuesPath: overlayDir + "/values.go"},
+	})
+
+	valuesWriteErr := errors.Join(
+		valuesErr, overlayErr,
+		os.WriteFile(overlayDir+"/values.go", []byte(embeddedValues), 0o600),
+		os.WriteFile(overlayDir+"/overlay.json", overlay, 0o600),
+	)
+	if valuesWriteErr != nil {
+		t.Fatalf("overlay failed: %v", valuesWriteErr)
+	}
+
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(
+		build.Args, "-overlay", overlayDir+"/overlay.json", "-o", binDir+"/tgc", "../cmd/tgc",
+	)
+
+	built, buildErr := build.CombinedOutput()
+	if buildErr != nil {
+		t.Fatalf("build failed: %v\n%s", buildErr, built)
+	}
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+
+	setup.Env = append(os.Environ(), "HOME="+t.TempDir(), appEnvID, "TGC_API_HASH=")
+	setup.Stdin = strings.NewReader("")
+
+	output, setupErr := setup.CombinedOutput()
+
+	if setupErr == nil || !strings.Contains(string(output), "must both be set") {
+		t.Fatalf("setup = %v, want the notice that both variables must be set:\n%s", setupErr, output)
 	}
 }

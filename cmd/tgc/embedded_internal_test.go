@@ -2,7 +2,7 @@ package main
 
 import "testing"
 
-func TestUnscrambleTurnsTheScrambledValueIntoThePlainValue(t *testing.T) {
+func TestUnscrambleDecodesTheValueAndRejectsBadInput(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
@@ -12,7 +12,7 @@ func TestUnscrambleTurnsTheScrambledValueIntoThePlainValue(t *testing.T) {
 		want      string
 		wantOK    bool
 	}{
-		{"key as long as the value", "0f", "6e6d6c", "abc", true},
+		{"key as long as the value", "0f0f0f", "6e6d6c", "abc", true},
 		{"key shorter than the value", "a1b2c3", "9385f29980fb908af1", "271828182", true},
 		{"key longer than the value", "010203040100", "69676f686e", "hello", true},
 		{"bad hex in the value", "0f", "6e6d6z", "", false},

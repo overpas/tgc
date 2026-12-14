@@ -7,7 +7,8 @@
 
 tgc mirrors Claude Code on a Mac to Telegram. Each project with a live session is a group in one
 Community, and each session is a topic in that group. From the phone you read the sessions, send
-prompts and files, answer permission requests, get files from Claude and start new sessions. tgc uses the Telegram API and is not an official Telegram app.
+prompts and files, answer permission requests, get files from Claude and start new sessions.
+tgc uses the Telegram API and is not an official Telegram app.
 
 ## Install
 

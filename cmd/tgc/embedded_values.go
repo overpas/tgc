@@ -1,7 +1,7 @@
 package main
 
 const (
-	appKey           = ""
+	scrambleKey      = ""
 	appIDScrambled   = ""
 	appHashScrambled = ""
 )

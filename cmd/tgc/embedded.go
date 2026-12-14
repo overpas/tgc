@@ -1,8 +1,6 @@
 package main
 
-import (
-	"encoding/hex"
-)
+import "encoding/hex"
 
 func unscramble(key, scrambled string) (string, bool) {
 	keyBytes, keyErr := hex.DecodeString(key)
@@ -21,8 +19,8 @@ func unscramble(key, scrambled string) (string, bool) {
 }
 
 func embeddedCredentials() (string, string) {
-	appID, idOK := unscramble(appKey, appIDScrambled)
-	hash, hashOK := unscramble(appKey, appHashScrambled)
+	appID, idOK := unscramble(scrambleKey, appIDScrambled)
+	hash, hashOK := unscramble(scrambleKey, appHashScrambled)
 
 	if !idOK || !hashOK {
 		return "", ""

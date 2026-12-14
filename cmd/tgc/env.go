@@ -15,7 +15,7 @@ const (
 	answerWait  = 30 * time.Second
 )
 
-const errNoAPIID notice = "TGC_API_ID and TGC_API_HASH are not set. " +
+const errNoAPIID notice = "TGC_API_ID and TGC_API_HASH must both be set. " +
 	"Source builds need the app id and hash from https://my.telegram.org. " +
 	"Set both in the environment and run tgc again"
 
@@ -25,18 +25,28 @@ func appCredentials() (string, string) {
 		return appID, hash
 	}
 
-	home, err := os.UserHomeDir()
-	if err == nil {
-		agent, found, readErr := background.Read(home)
-		if readErr == nil && found {
-			appID, hash = agent.Environment[appIDName], agent.Environment[appHashName]
-			if appID != "" && hash != "" {
-				return appID, hash
-			}
-		}
+	appID, hash, found := agentCredentials()
+	if found {
+		return appID, hash
 	}
 
 	return embeddedCredentials()
+}
+
+func agentCredentials() (string, string, bool) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", "", false
+	}
+
+	agent, found, readErr := background.Read(home)
+	if readErr != nil || !found {
+		return "", "", false
+	}
+
+	appID, hash := agent.Environment[appIDName], agent.Environment[appHashName]
+
+	return appID, hash, appID != "" && hash != ""
 }
 
 func accountOptions(term terminal) (provision.Options, error) {
