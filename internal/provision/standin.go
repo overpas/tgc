@@ -27,7 +27,10 @@ const (
 	firstPostID          = 900000
 )
 
-var errStandinRefused = errors.New("CHAT_SAVE_PMC_FAILED")
+var (
+	errStandinRefused = errors.New("CHAT_SAVE_PMC_FAILED")
+	errStandinAppID   = errors.New("API_ID_INVALID")
+)
 
 type standinBot struct {
 	UserName string `json:"userName"`
@@ -68,6 +71,8 @@ type standinPost struct {
 
 type standinDoc struct {
 	Silent      bool               `json:"silent"`
+	AppID       int                `json:"appId,omitempty"`
+	AppHash     string             `json:"appHash,omitempty"`
 	TwoStep     bool               `json:"twoStep"`
 	Phrase      string             `json:"twoStepPhrase"`
 	OwnerID     int64              `json:"ownerId"`
@@ -115,6 +120,11 @@ func Run(
 	err = json.Unmarshal(data, &account.doc)
 	if err != nil {
 		return fmt.Errorf("parse the stand-in account: %w", err)
+	}
+
+	if (account.doc.AppID != 0 && account.doc.AppID != options.APIID) ||
+		(account.doc.AppHash != "" && account.doc.AppHash != options.APIHash) {
+		return fmt.Errorf("run the account connection: %w", errStandinAppID)
 	}
 
 	if account.doc.Silent {

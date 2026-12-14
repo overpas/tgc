@@ -1,0 +1,242 @@
+//go:build e2e
+
+package e2e_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	embeddedKey     = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+	embeddedIDHex   = "9385f2ecd7ce36201b"
+	embeddedHashHex = "c282a5b280933279185e29390818ecf1c7d7f3b081946629185c2a3f0c1aeaa5"
+	embeddedValues  = "package main\n\nconst (\n\tappKey = \"" + embeddedKey + "\"\n" +
+		"\tappIDScrambled = \"" + embeddedIDHex + "\"\n" +
+		"\tappHashScrambled = \"" + embeddedHashHex + "\"\n)\n"
+	embeddedID      = "271828182"
+	embeddedHash    = "c0ffee5a1dbeefcafe0ddba11facade5"
+	embeddedAccount = `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"appId":271828182,` +
+		`"appHash":"c0ffee5a1dbeefcafe0ddba11facade5","botToken":"` + botLogin + `"}`
+	overrideAccount = `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"appId":12345,` +
+		`"appHash":"abcdef","botToken":"` + botLogin + `"}`
+)
+
+func TestReleaseBuildRunsWithEmbeddedAppIdentity(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	overlayDir := t.TempDir()
+	valuesPath, valuesErr := filepath.Abs("../cmd/tgc/embedded_values.go")
+	overlay, overlayErr := json.Marshal(map[string]map[string]string{
+		"Replace": {valuesPath: overlayDir + "/values.go"},
+	})
+
+	valuesWriteErr := errors.Join(
+		valuesErr, overlayErr,
+		os.WriteFile(overlayDir+"/values.go", []byte(embeddedValues), 0o600),
+		os.WriteFile(overlayDir+"/overlay.json", overlay, 0o600),
+	)
+	if valuesWriteErr != nil {
+		t.Fatalf("overlay failed: %v", valuesWriteErr)
+	}
+
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(
+		build.Args, "-overlay", overlayDir+"/overlay.json", "-o", binDir+"/", "../cmd/tgc",
+		"./fakeclaude", "./fakelaunchctl",
+	)
+
+	built, buildErr := build.CombinedOutput()
+	home := t.TempDir()
+	root, rootErr := os.OpenRoot(home)
+	project, absErr := filepath.Abs("tmp-project-" + strings.ToLower(t.Name()))
+
+	err := errors.Join(
+		buildErr, rootErr, absErr,
+		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Mkdir(project, 0o750),
+		root.MkdirAll(".tgc-standin", 0o750),
+		root.WriteFile(accountPath, []byte(embeddedAccount), 0o600),
+		root.MkdirAll(".claude/projects/p", 0o750),
+		root.WriteFile(
+			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
+		),
+	)
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s", err, built)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(project) })
+
+	bot := newFakeBotAPI()
+
+	t.Cleanup(bot.Close)
+
+	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+
+	env := append(
+		os.Environ(), "HOME="+home, "TGC_API_ID=", "TGC_API_HASH=", "TGC_STANDIN_BOT_API="+bot.URL(),
+		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
+	)
+
+	t.Cleanup(func() {
+		bootout := new(exec.Cmd)
+		bootout.Path = binDir + "/launchctl"
+		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Env = env
+
+		_ = bootout.Run()
+
+		for range 100 {
+			probe := new(exec.Cmd)
+			probe.Path = binDir + "/launchctl"
+			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Env = env
+
+			if probe.Run() != nil {
+				return
+			}
+
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+
+	binRoot, binRootErr := os.OpenRoot(binDir)
+	file, fileErr := binRoot.ReadFile("tgc")
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+	setup.Env = env
+	setup.Stdin = strings.NewReader("hunter2\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+	if setupErr != nil || fileErr != nil || binRootErr != nil {
+		t.Fatalf("setup failed: %v, %v, %v\n%s", setupErr, fileErr, binRootErr, setupOutput)
+	}
+
+	agent, agentErr := root.ReadFile(agentPath)
+
+	bot.Say(mainChat, 0, ownerID, "/new")
+
+	picker := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return len(call.Buttons()) > 0
+	})
+
+	if agentErr != nil || strings.Contains(string(agent), "TGC_API_") ||
+		bytes.Contains(file, []byte(embeddedID)) || bytes.Contains(file, []byte(embeddedHash)) ||
+		len(picker.Buttons()) == 0 {
+		t.Fatalf("agent file error %v, want no TGC_API_ entry and no plain app id in the file:\n%s",
+			agentErr, agent)
+	}
+}
+
+func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	overlayDir := t.TempDir()
+	valuesPath, valuesErr := filepath.Abs("../cmd/tgc/embedded_values.go")
+	overlay, overlayErr := json.Marshal(map[string]map[string]string{
+		"Replace": {valuesPath: overlayDir + "/values.go"},
+	})
+
+	valuesWriteErr := errors.Join(
+		valuesErr, overlayErr,
+		os.WriteFile(overlayDir+"/values.go", []byte(embeddedValues), 0o600),
+		os.WriteFile(overlayDir+"/overlay.json", overlay, 0o600),
+	)
+	if valuesWriteErr != nil {
+		t.Fatalf("overlay failed: %v", valuesWriteErr)
+	}
+
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(
+		build.Args, "-overlay", overlayDir+"/overlay.json", "-o", binDir+"/", "../cmd/tgc",
+		"./fakeclaude", "./fakelaunchctl",
+	)
+
+	built, buildErr := build.CombinedOutput()
+	home := t.TempDir()
+	root, rootErr := os.OpenRoot(home)
+	project, absErr := filepath.Abs("tmp-project-" + strings.ToLower(t.Name()))
+
+	err := errors.Join(
+		buildErr, rootErr, absErr,
+		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Mkdir(project, 0o750),
+		root.MkdirAll(".tgc-standin", 0o750),
+		root.WriteFile(accountPath, []byte(overrideAccount), 0o600),
+		root.MkdirAll(".claude/projects/p", 0o750),
+		root.WriteFile(
+			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
+		),
+	)
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s", err, built)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(project) })
+
+	bot := newFakeBotAPI()
+
+	t.Cleanup(bot.Close)
+
+	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+
+	env := append(
+		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
+		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
+	)
+
+	t.Cleanup(func() {
+		bootout := new(exec.Cmd)
+		bootout.Path = binDir + "/launchctl"
+		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Env = env
+
+		_ = bootout.Run()
+
+		for range 100 {
+			probe := new(exec.Cmd)
+			probe.Path = binDir + "/launchctl"
+			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Env = env
+
+			if probe.Run() != nil {
+				return
+			}
+
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+	setup.Env = env
+	setup.Stdin = strings.NewReader("hunter2\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+	agent, agentErr := root.ReadFile(agentPath)
+
+	if setupErr != nil || agentErr != nil ||
+		!strings.Contains(string(agent), "<key>TGC_API_ID</key>\n<string>12345</string>") ||
+		!strings.Contains(string(agent), "<key>TGC_API_HASH</key>\n<string>abcdef</string>") {
+		t.Fatalf("setup = %v, %v, want an agent file with both variables:\n%s\n%s",
+			setupErr, agentErr, agent, setupOutput)
+	}
+}

@@ -21,21 +21,22 @@ const errNoAPIID notice = "TGC_API_ID and TGC_API_HASH are not set. " +
 
 func appCredentials() (string, string) {
 	appID, hash := os.Getenv(appIDName), os.Getenv(appHashName)
-	if appID != "" && hash != "" {
+	if appID != "" || hash != "" {
 		return appID, hash
 	}
 
 	home, err := os.UserHomeDir()
-	if err != nil {
-		return appID, hash
+	if err == nil {
+		agent, found, readErr := background.Read(home)
+		if readErr == nil && found {
+			appID, hash = agent.Environment[appIDName], agent.Environment[appHashName]
+			if appID != "" && hash != "" {
+				return appID, hash
+			}
+		}
 	}
 
-	agent, found, err := background.Read(home)
-	if err != nil || !found {
-		return appID, hash
-	}
-
-	return agent.Environment[appIDName], agent.Environment[appHashName]
+	return embeddedCredentials()
 }
 
 func accountOptions(term terminal) (provision.Options, error) {
@@ -57,6 +58,11 @@ func agentEnvironment(options provision.Options) map[string]string {
 	lang := os.Getenv("LANG")
 	if lang != "" {
 		environment["LANG"] = lang
+	}
+
+	embeddedID, embeddedHash := embeddedCredentials()
+	if strconv.Itoa(options.APIID) == embeddedID && options.APIHash == embeddedHash {
+		return environment
 	}
 
 	if options.APIID != 0 {
