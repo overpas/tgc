@@ -92,3 +92,6 @@ flowchart TB
 - A release build carries the app id and the app hash of tgc scrambled in the executable, so a
   user needs no app id of their own. `TGC_API_ID` and `TGC_API_HASH` override it. A build from the
   source has none and needs both variables, as the README says.
+- The plain app id and app hash must never be in the repo, a CI log or the executable: Telegram
+  blocks a published app id with `API_ID_PUBLISHED_FLOOD`. Enforced by: the plain-hash check in
+  the build step of the release job and `TestReleaseBuildRunsWithEmbeddedAppIdentity`.

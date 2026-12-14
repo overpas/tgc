@@ -72,6 +72,18 @@ class EmbedAppIdTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("digits only", result.stdout)
 
+    def test_fails_when_the_id_has_a_leading_zero(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = {**os.environ, "TGC_API_ID": "0123", "TGC_API_HASH": "c0ffee5a1dbeefcafe0ddba11facade5"}
+        command = [sys.executable, str(_SCRIPT), "--repo", "/repo", "--out", directory.name]
+
+        result = subprocess.run(command, env=env, capture_output=True, text=True)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("::error::", result.stdout)
+        self.assertNotIn("0123", result.stdout + result.stderr)
+
     def test_fails_when_the_hash_is_not_32_lowercase_hex_characters(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

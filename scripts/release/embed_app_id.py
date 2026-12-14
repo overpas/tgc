@@ -34,8 +34,8 @@ def main(argv: list[str]) -> int:
     if not app_id or not app_hash:
         print("::error::The secrets TGC_API_ID and TGC_API_HASH must both be set.")
         return 1
-    if not app_id.isascii() or not app_id.isdigit():
-        print("::error::The secret TGC_API_ID must be digits only.")
+    if not re.fullmatch(r"[1-9][0-9]*", app_id):
+        print("::error::The secret TGC_API_ID must be digits only, without a leading zero.")
         return 1
 
     if not re.fullmatch(r"[0-9a-f]{32}", app_hash):
@@ -44,17 +44,17 @@ def main(argv: list[str]) -> int:
 
     key = bytes.fromhex(args.key) if args.key else secrets.token_bytes(32)
     out = Path(args.out)
-    scramble_hash = scramble(app_hash, key)
+    scrambled_hash = scramble(app_hash, key)
     values = out / "embedded_values.go"
     values.write_text(
         TEMPLATE.format(
             key=json.dumps(key.hex()),
             app_id=json.dumps(scramble(app_id, key)),
-            app_hash=json.dumps(scramble_hash),
+            app_hash=json.dumps(scrambled_hash),
         ),
         encoding="utf-8",
     )
-    (out / "app_hash_scrambled.txt").write_text(scramble_hash, encoding="utf-8")
+    (out / "app_hash_scrambled.txt").write_text(scrambled_hash, encoding="utf-8")
     target = str(Path(args.repo).resolve() / VALUES_FILE)
     (out / "overlay.json").write_text(json.dumps({"Replace": {target: str(values)}}), encoding="utf-8")
     return 0
