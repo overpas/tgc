@@ -128,7 +128,8 @@ picture in Telegram first, then run `tgc setup` again.
 - A file from Telegram can be 20 MB at most, and a file from Claude 50 MB at most: the limits of
   the Bot API.
 - Voice messages do not reach the session yet: they are an open roadmap feature.
-- No signed build. The [roadmap](docs/roadmap.md) lists what comes later.
+- The build is not signed with an Apple Developer ID. Each keychain item trusts only the build that
+  stored it, so after each update macOS asks once for each item.
 
 The specs of each feature are in [docs/features](docs/features), and the reasons for the design
 are in the [architecture plan](docs/architecture-plan.md), the

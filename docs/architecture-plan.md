@@ -227,7 +227,7 @@ bot; the official Telegram plugin should be disabled to avoid two consumers on o
 - **The user-account session is an unscoped login.** Telegram has no limited-permission tokens
   for user accounts: the stored key can read every non-secret chat, send as the user, and receive
   login codes for new devices (codes go to logged-in sessions). Mitigations, all in scope:
-  - Keychain item restricted to the signed tgc binary, never a plain file — this Mac runs coding
+  - Keychain item restricted to the tgc build that stored it, never a plain file — this Mac runs coding
     agents with shell access, and a readable file would be exposed to any (prompt-injected) session.
   - `tgc setup` requires two-step verification to be on (a stolen session then can't complete a
     new login on its own).
