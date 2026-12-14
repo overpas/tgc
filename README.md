@@ -9,8 +9,9 @@ prompts and files, answer permission requests, get files from Claude and start n
 tgc uses the Telegram API and is not an official Telegram app.
 
 > [!NOTE]
-> tgc is at version 0.x: it is early, and the behavior can change between releases. Open work is
-> in the [issues](https://github.com/overpas/tgc/issues).
+> tgc is at version 0.x: it is early, and the behavior can change between releases. The build is
+> not signed with an Apple Developer ID. Open work is in the
+> [issues](https://github.com/overpas/tgc/issues).
 
 ## Install
 
@@ -156,8 +157,8 @@ Community already has: remove that picture in Telegram first, then run `tgc setu
 - A file from Telegram can be 20 MB at most, and a file from Claude 50 MB at most: the limits of
   the Bot API.
 - Voice messages do not reach the session yet: they are an open [roadmap](docs/roadmap.md) feature.
-- The build is not signed with an Apple Developer ID, so each update needs the keychain prompts of
-  [Update](#update).
+- The build is not signed with an Apple Developer ID. Each keychain item trusts only the build that
+  stored it, so after each update macOS asks once for each item: see [Update](#update).
 
 ## Build from the source
 
