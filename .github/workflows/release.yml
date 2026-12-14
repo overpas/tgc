@@ -24,6 +24,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/release/embed_app_id.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP"
+          scrambled_hash="$(sed -n 's/^[[:space:]]*appHashScrambled = "\([0-9a-f]*\)"$/\1/p' "${RUNNER_TEMP}/embedded_values.go")"
+          if [ -z "$scrambled_hash" ]; then
+            echo "::error::The generated values file has no scrambled app hash."
+            exit 1
+          fi
           version="${GITHUB_REF_NAME#v}"
           export MACOSX_DEPLOYMENT_TARGET=13.0
           mkdir dist
@@ -32,8 +37,12 @@ jobs:
             CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -trimpath \
               -overlay "${RUNNER_TEMP}/overlay.json" -ldflags "-X main.version=${version}" \
               -o "$work/tgc" ./cmd/tgc
-            if grep -qF -- "${TGC_API_HASH}" "$work/tgc"; then
+            if grep -qaF -- "${TGC_API_HASH}" "$work/tgc"; then
               echo "::error::The app hash is in the $arch executable in plain text."
+              exit 1
+            fi
+            if ! grep -qaF -- "$scrambled_hash" "$work/tgc"; then
+              echo "::error::The scrambled app hash is not in the $arch executable. The overlay did not take effect."
               exit 1
             fi
             otool -l "$work/tgc" | grep -q "minos ${MACOSX_DEPLOYMENT_TARGET}$" || {
