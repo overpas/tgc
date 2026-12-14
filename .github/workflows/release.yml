@@ -66,5 +66,10 @@ jobs:
           install_line="curl -fsSL ${repo_url}/releases/latest/download/install.sh | bash"
           pin_line="curl -fsSL ${repo_url}/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
           notes="$(printf 'Install:\n\n```bash\n%s\n```\n\nInstall exactly this version:\n\n```bash\n%s\n```\n' "$install_line" "$pin_line")"
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --latest \
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            channel=(--prerelease --latest=false)
+          else
+            channel=(--latest)
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" "${channel[@]}" \
             --notes "$notes" --generate-notes dist/*

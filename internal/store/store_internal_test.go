@@ -681,3 +681,31 @@ func TestLoadPictureReadsTheFileOfTheOwner(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadReleaseCheckReturnsWhatSaveReleaseCheckWrote(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+	want := ReleaseCheck{Latest: "0.2.0", Notified: "0.1.5"}
+
+	err := dir.SaveReleaseCheck(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := dir.LoadReleaseCheck()
+	if err != nil || got != want {
+		t.Fatalf("LoadReleaseCheck() = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestLoadReleaseCheckOfANewFolderIsEmpty(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	got, err := dir.LoadReleaseCheck()
+	if err != nil || got != (ReleaseCheck{Latest: "", Notified: ""}) {
+		t.Fatalf("LoadReleaseCheck() = %+v, %v, want an empty check", got, err)
+	}
+}

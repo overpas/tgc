@@ -78,7 +78,8 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -222,8 +223,9 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				FileRequests: nil,
-				DeskRelease:  nil,
+				FileRequests:  nil,
+				OwnerMessages: nil,
+				DeskRelease:   nil,
 			})
 
 			current.openQueue()
@@ -295,7 +297,8 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.albumWait = 30 * time.Millisecond
@@ -381,7 +384,8 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -477,8 +481,9 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				FileRequests: nil,
-				DeskRelease:  nil,
+				FileRequests:  nil,
+				OwnerMessages: nil,
+				DeskRelease:   nil,
 			})
 
 			current.openQueue()
@@ -562,8 +567,9 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				FileRequests: nil,
-				DeskRelease:  nil,
+				FileRequests:  nil,
+				OwnerMessages: nil,
+				DeskRelease:   nil,
 			})
 
 			current.startContinued = continuer.start
@@ -638,7 +644,8 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -731,7 +738,8 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()

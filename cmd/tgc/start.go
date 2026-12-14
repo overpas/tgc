@@ -40,7 +40,7 @@ func start(ctx context.Context, term terminal) error {
 		return errTerminalStart
 	}
 
-	err = checkAgent(home)
+	_, err = checkAgent(home)
 	if err != nil {
 		return err
 	}
@@ -62,15 +62,15 @@ func start(ctx context.Context, term terminal) error {
 	return say(term, "tgc runs in the background. Log: "+background.LogPath(home))
 }
 
-func checkAgent(home string) error {
-	text, err := agentProblem(home)
+func checkAgent(home string) (background.Agent, error) {
+	agent, text, err := agentProblem(home)
 	if err != nil {
-		return err
+		return agent, err
 	}
 
 	if text != "" {
-		return notice(text)
+		return agent, notice(text)
 	}
 
-	return nil
+	return agent, nil
 }

@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,6 +37,7 @@ const (
 	programFile    = "program.pid"
 	planFile       = "agent.plist"
 	plutilPath     = "/usr/bin/plutil"
+	bootoutSuffix  = ".bootout"
 )
 
 var (
@@ -236,6 +239,8 @@ func bootout(target string) int {
 		return bootoutExit
 	}
 
+	recordBootout(dir, labelOf(target))
+
 	pid := readPid(dir, supervisorFile)
 
 	err = syscall.Kill(pid, syscall.SIGTERM)
@@ -246,6 +251,47 @@ func bootout(target string) int {
 	}
 
 	return 0
+}
+
+func recordBootout(dir, label string) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return
+	}
+
+	plan, err := root.ReadFile(planFile)
+	_ = root.Close()
+
+	if err != nil {
+		return
+	}
+
+	agent, err := parseService(plan)
+	if err != nil {
+		return
+	}
+
+	program, err := os.ReadFile(agent.Program)
+	if err != nil {
+		return
+	}
+
+	sum := sha256.Sum256(program)
+
+	parent, err := os.OpenRoot(filepath.Dir(dir))
+	if err != nil {
+		return
+	}
+
+	defer func() { _ = parent.Close() }()
+
+	log, err := parent.OpenFile(label+bootoutSuffix, os.O_CREATE|os.O_APPEND|os.O_WRONLY, fileMode)
+	if err != nil {
+		return
+	}
+
+	_, _ = fmt.Fprintln(log, hex.EncodeToString(sum[:]))
+	_ = log.Close()
 }
 
 func printService(target string) int {

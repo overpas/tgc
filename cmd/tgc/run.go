@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/overpas/tgc/internal/background"
@@ -219,23 +220,35 @@ func serve(
 	link := openDesk(ctx, term, prepared)
 	defer link.stop()
 
+	ownerMessages := make(chan string)
+	checkCtx, stopChecking := context.WithCancel(ctx)
+
+	var checking sync.WaitGroup
+
+	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, ownerMessages) })
+
 	err := reconcile.Run(ctx, reconcile.Options{
-		Bot:          bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
-		Account:      account,
-		SaveState:    prepared.dir.SaveState,
-		State:        prepared.state,
-		Settings:     prepared.settings,
-		Home:         prepared.home,
-		Out:          term.stdout,
-		DeskEvents:   link.events,
-		DeskAlive:    link.alive,
-		DeskSessions: link.sessions,
-		DeskHandOver: link.handOver,
-		DeskAllow:    link.allow,
-		DeskRefuse:   link.refuse,
-		FileRequests: link.files,
-		DeskRelease:  link.release,
+		Bot:           bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
+		Account:       account,
+		SaveState:     prepared.dir.SaveState,
+		State:         prepared.state,
+		Settings:      prepared.settings,
+		Home:          prepared.home,
+		Out:           term.stdout,
+		DeskEvents:    link.events,
+		DeskAlive:     link.alive,
+		DeskSessions:  link.sessions,
+		DeskHandOver:  link.handOver,
+		DeskAllow:     link.allow,
+		DeskRefuse:    link.refuse,
+		FileRequests:  link.files,
+		DeskRelease:   link.release,
+		OwnerMessages: ownerMessages,
 	})
+
+	stopChecking()
+	checking.Wait()
+
 	if err != nil {
 		return fmt.Errorf("run the loop: %w", err)
 	}
