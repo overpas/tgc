@@ -159,21 +159,21 @@ func removeStartAtLogin(home string) error {
 	return nil
 }
 
-func agentProblem(home string) (string, error) {
+func agentProblem(home string) (background.Agent, string, error) {
 	agent, found, err := background.Read(home)
 	if err != nil {
-		return "", fmt.Errorf("read the start at login: %w", err)
+		return agent, "", fmt.Errorf("read the start at login: %w", err)
 	}
 
 	if !found {
-		return noAgentText, nil
+		return agent, noAgentText, nil
 	}
 
 	if !fileExists(agent.Program) {
-		return "The tgc file " + agent.Program + " is gone. Run tgc setup again.", nil
+		return agent, "The tgc file " + agent.Program + " is gone. Run tgc setup again.", nil
 	}
 
-	return "", nil
+	return agent, "", nil
 }
 
 func fileExists(path string) bool {

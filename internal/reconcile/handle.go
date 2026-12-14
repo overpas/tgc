@@ -66,6 +66,13 @@ func (l *loop) sendNoticeReceipt(target topicKey, text string) *bot.Receipt {
 	})
 }
 
+func (l *loop) sendMainPlain(text string) {
+	l.sendOutgoing(bot.Outgoing{
+		ChatID: l.mainChat(), ThreadID: 0, Text: text,
+		Format: bot.FormatPlain, Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
+	})
+}
+
 func (l *loop) sendOutgoing(outgoing bot.Outgoing) *bot.Receipt {
 	receipt, err := l.sends.Send(outgoing)
 	if err != nil {

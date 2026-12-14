@@ -124,7 +124,8 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				DeskRelease: nil, FileRequests: nil,
+				DeskRelease:  nil,
+				FileRequests: nil, OwnerMessages: nil,
 			})
 
 			current.openQueue()
@@ -204,7 +205,8 @@ func TestAFileInADeskTopicThatCannotTakeMessagesGetsTheNoticeAndSavesNothing(t *
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -286,7 +288,8 @@ func TestAFileInAnEndedDeskTopicWithoutAConversationSavesNothing(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		DeskRelease: nil, FileRequests: nil,
+		DeskRelease:  nil,
+		FileRequests: nil, OwnerMessages: nil,
 	})
 
 	current.openQueue()

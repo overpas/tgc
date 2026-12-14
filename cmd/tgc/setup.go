@@ -48,12 +48,30 @@ func setup(ctx context.Context, term terminal) error {
 		return fmt.Errorf("find the home folder: %w", err)
 	}
 
-	lock, wasLoaded, err := stopAndLock(ctx, term, dir, home, errTerminalSetup)
+	addOn, err := installAndStart(
+		ctx, term, dir, home, errTerminalSetup, options,
+		func() error { return signInAndProvision(ctx, term, dir, options) },
+	)
 	if err != nil {
 		return err
 	}
 
-	err = signInAndProvision(ctx, term, dir, options)
+	return finishSetup(term, dir, addOn)
+}
+
+func installAndStart(
+	ctx context.Context, term terminal, dir store.Dir, home string, refusal notice,
+	options provision.Options, before func() error,
+) (bool, error) {
+	lock, wasLoaded, err := stopAndLock(ctx, term, dir, home, refusal)
+	if err != nil {
+		return false, err
+	}
+
+	if before != nil {
+		err = before()
+	}
+
 	if err == nil {
 		err = installHooks(home)
 	}
@@ -66,15 +84,15 @@ func setup(ctx context.Context, term terminal) error {
 	_ = lock.Release()
 
 	if err != nil {
-		return restoreBackground(ctx, term, home, wasLoaded, err)
+		return false, restoreBackground(ctx, term, home, wasLoaded, err)
 	}
 
 	err = startAtLogin(ctx, home, options)
 	if err != nil {
-		return err
+		return false, err
 	}
 
-	return finishSetup(term, dir, addOn)
+	return addOn, nil
 }
 
 func installHooks(home string) error {

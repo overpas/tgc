@@ -42,7 +42,8 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	}
 	current := newLoop(options)
 
@@ -85,7 +86,8 @@ func TestGroupForTheRootFolderMakesAGroupWithATitle(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	_, err := current.groupFor(t.Context(), "/")
@@ -132,7 +134,8 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -207,7 +210,8 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()

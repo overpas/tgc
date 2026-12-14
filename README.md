@@ -34,12 +34,18 @@ open during the setup takes prompts from Telegram only after `/reload-plugins` o
 
 ## Update
 
-Run the same install line again. It stops tgc, replaces the file and starts tgc again. macOS can then
-ask for your login password up to two times, once for each keychain item, so that the new tgc can
-read them. Click "Always Allow" each time. If you click "Deny" or close a prompt, run `tgc start`
-and click "Always Allow".
+tgc tells you in the Main chat and in `tgc status` when a new version is out. Run `tgc update` at
+the Mac. It downloads the new file, checks its checksum, stops tgc, replaces the file and starts
+tgc again. macOS can then ask for your login password up to two times, once for each keychain item,
+so that the new tgc can read them. Click "Always Allow" each time. If you click "Deny" or close a
+prompt, `tgc update` puts the old file back and starts it again. Run `tgc update` again and click
+"Always Allow".
 
-Then run `tgc setup` again. It asks for no new QR scan and adds what the new version needs.
+A tgc that is older than the update command has no `tgc update`, and a failed update leaves the
+old file. In both cases run the install line again, then `tgc setup`. The install line stops tgc,
+replaces the file and starts tgc again, with the same keychain prompts. If you click "Deny" or
+close a prompt, run `tgc start` and click "Always Allow". `tgc setup` asks for no new QR scan and
+adds what the new version needs.
 
 ## Build from the source
 
@@ -84,7 +90,8 @@ tgc closes the topic of an ended session and deletes it and its received files 1
 
 | Command | Effect |
 |---|---|
-| `tgc status` | Says if tgc runs, and the last problem if it stopped. |
+| `tgc status` | Says if tgc runs, and the last problem if it stopped. It also names a newer version when tgc found one. |
+| `tgc update` | Installs the latest version, when there is a newer one. It does not run while tgc runs in a terminal. |
 | `tgc stop` | Stops tgc until `tgc start` or the next login. The sessions that tgc runs pause. |
 | `tgc start` | Starts tgc in the background, or starts it again. |
 | `tgc signout` | Stops tgc, removes the start at login and ends the sign-in. The chats stay. |

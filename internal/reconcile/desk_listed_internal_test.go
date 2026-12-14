@@ -52,7 +52,8 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -165,7 +166,8 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -269,7 +271,8 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -380,7 +383,8 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -493,7 +497,8 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -580,7 +585,8 @@ func TestListedDeskSessionIsSkippedForAForgottenTopic(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -694,7 +700,8 @@ func TestListedDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgc
 		DeskSessions: func(context.Context) []attached.Event { return listed },
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -797,7 +804,8 @@ func TestListedDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testi
 		DeskSessions: func(context.Context) []attached.Event { return listed },
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -869,7 +877,8 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskHandOver: nil,
 		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 		DeskSessions: func(context.Context) []attached.Event {
 			return []attached.Event{{
 				Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -939,7 +948,8 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -1022,7 +1032,8 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()
@@ -1130,7 +1141,8 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
 	})
 
 	current.openQueue()

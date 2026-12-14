@@ -33,21 +33,22 @@ type projectAccount interface {
 }
 
 type Options struct {
-	Bot          *bot.Client
-	Account      projectAccount
-	SaveState    func(store.State) error
-	State        store.State
-	Settings     store.Settings
-	Home         string
-	Out          io.Writer
-	DeskEvents   <-chan attached.Event
-	DeskAlive    func(ctx context.Context, pid int, key string) bool
-	DeskSessions func(ctx context.Context) []attached.Event
-	DeskHandOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
-	DeskAllow    func(id string) error
-	DeskRefuse   func(id, reason string) error
-	DeskRelease  func(id string) error
-	FileRequests <-chan attached.FileRequest
+	Bot           *bot.Client
+	Account       projectAccount
+	SaveState     func(store.State) error
+	State         store.State
+	Settings      store.Settings
+	Home          string
+	Out           io.Writer
+	DeskEvents    <-chan attached.Event
+	DeskAlive     func(ctx context.Context, pid int, key string) bool
+	DeskSessions  func(ctx context.Context) []attached.Event
+	DeskHandOver  func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	DeskAllow     func(id string) error
+	DeskRefuse    func(id, reason string) error
+	DeskRelease   func(id string) error
+	FileRequests  <-chan attached.FileRequest
+	OwnerMessages <-chan string
 }
 
 type topicKey struct {
@@ -184,6 +185,8 @@ func Run(ctx context.Context, options Options) error {
 			call()
 		case request := <-options.FileRequests:
 			current.handleFileRequest(request)
+		case text := <-options.OwnerMessages:
+			current.sendMainPlain(text)
 		case <-lister.C:
 			current.listDesks(ctx)
 		case <-ticker.C:

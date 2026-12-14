@@ -20,6 +20,7 @@ const (
 	settingsFile     = "settings"
 	lockFile         = "lock"
 	runFile          = "run.json"
+	releaseCheckFile = "update.json"
 	socketFile       = "hook.sock"
 	promptSocketFile = "prompt.sock"
 	addOnFolder      = "addon"
@@ -131,6 +132,11 @@ func (s *Settings) DeletionDay(ended time.Time) (time.Time, bool) {
 type Run struct {
 	StartedAt time.Time `json:"startedAt"`
 	Problem   string    `json:"problem"`
+}
+
+type ReleaseCheck struct {
+	Latest   string `json:"latest"`
+	Notified string `json:"notified"`
 }
 
 type Picture struct {
@@ -302,6 +308,35 @@ func (d Dir) SaveRun(run Run) error {
 	}
 
 	return d.writeAtomic(runFile, append(data, '\n'))
+}
+
+func (d Dir) LoadReleaseCheck() (ReleaseCheck, error) {
+	data, err := os.ReadFile(filepath.Join(d.path, releaseCheckFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return ReleaseCheck{Latest: "", Notified: ""}, nil
+	}
+
+	if err != nil {
+		return ReleaseCheck{}, fmt.Errorf("read the release check file: %w", err)
+	}
+
+	var check ReleaseCheck
+
+	err = json.Unmarshal(data, &check)
+	if err != nil {
+		return ReleaseCheck{}, fmt.Errorf("parse the release check file: %w", err)
+	}
+
+	return check, nil
+}
+
+func (d Dir) SaveReleaseCheck(check ReleaseCheck) error {
+	data, err := json.MarshalIndent(check, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode the release check file: %w", err)
+	}
+
+	return d.writeAtomic(releaseCheckFile, append(data, '\n'))
 }
 
 func (d Dir) Remove() error {
