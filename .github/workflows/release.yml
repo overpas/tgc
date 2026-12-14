@@ -24,11 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/release/embed_app_id.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP"
-          scrambled_hash="$(sed -n 's/^[[:space:]]*appHashScrambled = "\([0-9a-f]*\)"$/\1/p' "${RUNNER_TEMP}/embedded_values.go")"
-          if [ -z "$scrambled_hash" ]; then
-            echo "::error::The generated values file has no scrambled app hash."
-            exit 1
-          fi
+          scrambled_hash="$(cat "${RUNNER_TEMP}/app_hash_scrambled.txt")"
           version="${GITHUB_REF_NAME#v}"
           export MACOSX_DEPLOYMENT_TARGET=13.0
           mkdir dist
