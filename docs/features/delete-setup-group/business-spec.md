@@ -20,8 +20,8 @@ The owner is the only user.
   5. The terminal says that setup is complete. The Community holds the Main chat only.
 - Setup when the deletion fails:
   1. Steps 1 to 3 of the first setup.
-  2. Telegram does not delete the group. The terminal says that the group "tgc · setup" stays and
-     that the next `tgc setup` deletes it. Setup completes and tgc starts.
+  2. Telegram does not delete the group. The terminal says that the setup group of tgc stays and
+     that the next `tgc setup` deletes it. The text fits the group "tgc" of an earlier version too. Setup completes and tgc starts.
   3. The owner runs `tgc setup` again. It deletes the group and makes no new one.
 - Owner of an earlier version: the Community holds the group "tgc" from an earlier setup. The
   owner runs `tgc setup` again. It deletes that group and makes no new one.
