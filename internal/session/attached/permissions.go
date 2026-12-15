@@ -225,7 +225,7 @@ func (v verdict) body() []byte {
 	return data
 }
 
-func (d *Driver) requestEvent(ctx context.Context, data []byte) (*waitingRequest, bool) {
+func (d *Driver) waitingRequestOf(ctx context.Context, data []byte) (*waitingRequest, bool) {
 	wrapped, payload, valid := unwrap(data)
 	if !valid || payload.Key("hook_event_name").Text() != hookPermission {
 		return nil, false
@@ -298,7 +298,7 @@ func (d *Driver) askHandler(emit func(Event)) http.Handler {
 			return
 		}
 
-		waiting, ok := d.requestEvent(request.Context(), data)
+		waiting, ok := d.waitingRequestOf(request.Context(), data)
 		if !ok {
 			writer.WriteHeader(http.StatusNoContent)
 

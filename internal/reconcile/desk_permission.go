@@ -95,19 +95,15 @@ func (l *loop) closeDeskPermission(request *deskPermission, outcome string, rele
 	}
 }
 
-func (l *loop) deskFinished(desk *deskSession, event attached.Event) {
-	if event.Dialog != nil && l.deskDialogFinished(desk, event.Dialog) {
-		return
-	}
-
-	inputKey := event.InputKey
-
+func (l *loop) permissionFinished(desk *deskSession, inputKey string) bool {
 	for _, request := range l.permissionsOf(desk.key) {
 		if inputKey != "" && request.inputKey == inputKey {
 			l.closeDeskPermission(request, answeredAtDeskText, true)
 			l.settleDeskWait(desk.key, false)
 
-			return
+			return true
 		}
 	}
+
+	return false
 }

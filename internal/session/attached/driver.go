@@ -237,11 +237,11 @@ func dialogResult(payload wire.Node) *DialogResult {
 			answers[question] = text
 		}
 
-		return &DialogResult{Kind: DialogQuestion, Answers: answers, Mode: ""}
+		return &DialogResult{Kind: DialogQuestion, Answers: answers, ModeLabel: ""}
 	case toolPlan:
 		mode := owned.ModeLabel(payload.Key("permission_mode").Text())
 
-		return &DialogResult{Kind: DialogPlan, Answers: nil, Mode: mode}
+		return &DialogResult{Kind: DialogPlan, Answers: nil, ModeLabel: mode}
 	}
 
 	return nil

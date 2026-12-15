@@ -39,9 +39,9 @@ const (
 )
 
 type DialogResult struct {
-	Kind    DialogKind
-	Answers map[string]string
-	Mode    string
+	Kind      DialogKind
+	Answers   map[string]string
+	ModeLabel string
 }
 
 type Event struct {

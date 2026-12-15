@@ -344,7 +344,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil,
-		Dialog:    &attached.DialogResult{Kind: attached.DialogPlan, Answers: nil, Mode: autoMode},
+		Dialog:    &attached.DialogResult{Kind: attached.DialogPlan, Answers: nil, ModeLabel: autoMode},
 		Busy:      false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
 		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -1515,7 +1515,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 				Questions: nil, Dialog: &attached.DialogResult{
 					Kind: attached.DialogQuestion, Answers: map[string]string{
 						flavorText: sourOption, toppingText: seedsOption,
-					}, Mode: "",
+					}, ModeLabel: "",
 				},
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "Q:a",
 				Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
@@ -1923,7 +1923,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			name: "plan approved at the desk",
 			end: attached.Event{
 				Questions: nil,
-				Dialog:    &attached.DialogResult{Kind: attached.DialogPlan, Answers: nil, Mode: autoMode},
+				Dialog:    &attached.DialogResult{Kind: attached.DialogPlan, Answers: nil, ModeLabel: autoMode},
 				Busy:      false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
 				Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",

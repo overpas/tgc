@@ -136,7 +136,7 @@ func (l *loop) closeDialogs(desk *deskSession, end deskEnd) {
 
 func (l *loop) deskDialogFinished(desk *deskSession, result *attached.DialogResult) bool {
 	if result.Kind == attached.DialogPlan {
-		return l.planFinished(desk, result.Mode)
+		return l.planFinished(desk, result.ModeLabel)
 	}
 
 	return l.questionAnsweredAtDesk(desk, result.Answers)

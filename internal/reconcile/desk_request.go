@@ -156,3 +156,11 @@ func (e deskEnd) text(kind requestKind) string {
 
 	return answeredAtDeskText
 }
+
+func (l *loop) deskFinished(desk *deskSession, event attached.Event) {
+	if event.Dialog != nil && l.deskDialogFinished(desk, event.Dialog) {
+		return
+	}
+
+	l.permissionFinished(desk, event.InputKey)
+}

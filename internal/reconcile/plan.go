@@ -79,15 +79,12 @@ func (l *loop) sendPlan(
 }
 
 func oldestPlan(plans map[string]*pendingPlan, owner requestOwner) *pendingPlan {
-	var oldest *pendingPlan
-
-	for _, asked := range plans {
-		if asked.owner == owner && (oldest == nil || asked.number < oldest.number) {
-			oldest = asked
-		}
+	found := plansOf(plans, owner)
+	if len(found) == 0 {
+		return nil
 	}
 
-	return oldest
+	return found[0]
 }
 
 func plansOf(plans map[string]*pendingPlan, owner requestOwner) []*pendingPlan {

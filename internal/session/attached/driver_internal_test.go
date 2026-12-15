@@ -1272,7 +1272,7 @@ func TestHandleGivesTheWorkFolderOnlyWhenItHoldsTheConversation(t *testing.T) {
 	}
 }
 
-func TestHandleGivesTheDeskAnswerOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
+func TestHandleGivesTheDialogResultOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -1287,7 +1287,7 @@ func TestHandleGivesTheDeskAnswerOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
 				`"answers":{"Which?":"A","Also?":"X, Y"}},"tool_response":{}}`,
 			wantDialog: &DialogResult{
 				Kind: DialogQuestion, Answers: map[string]string{"Which?": "A", "Also?": "X, Y"},
-				Mode: "",
+				ModeLabel: "",
 			},
 		},
 		{
@@ -1301,7 +1301,7 @@ func TestHandleGivesTheDeskAnswerOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
 			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
 				`"permission_mode":"acceptEdits","tool_name":"ExitPlanMode","tool_input":{},` +
 				`"tool_response":{"plan":"Do it","isAgent":false,"filePath":"/p.md"}}`,
-			wantDialog: &DialogResult{Kind: DialogPlan, Answers: nil, Mode: "Accept edits"},
+			wantDialog: &DialogResult{Kind: DialogPlan, Answers: nil, ModeLabel: "Accept edits"},
 		},
 		{
 			name: "other tool",

@@ -213,15 +213,12 @@ func (l *loop) sendQuestion(
 }
 
 func oldestQuestion(questions map[string]*pendingQuestion, owner requestOwner) *pendingQuestion {
-	var oldest *pendingQuestion
-
-	for _, asked := range questions {
-		if asked.owner == owner && (oldest == nil || asked.number < oldest.number) {
-			oldest = asked
-		}
+	found := questionsOf(questions, owner)
+	if len(found) == 0 {
+		return nil
 	}
 
-	return oldest
+	return found[0]
 }
 
 func questionsOf(questions map[string]*pendingQuestion, owner requestOwner) []*pendingQuestion {
