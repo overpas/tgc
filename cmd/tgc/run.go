@@ -43,18 +43,18 @@ type runConfig struct {
 	home     string
 }
 
-func loadSetUp(dir store.Dir) (store.State, string, error) {
+func loadSetUp(secrets *secret.Store, dir store.Dir) (store.State, string, error) {
 	state, stateFound, err := dir.LoadState()
 	if err != nil {
 		return store.State{}, "", fmt.Errorf("read the state: %w", err)
 	}
 
-	token, tokenFound, err := readSecret(secret.BotToken)
+	token, tokenFound, err := readSecret(secrets, secret.BotToken)
 	if err != nil {
 		return store.State{}, "", err
 	}
 
-	_, sessionFound, err := readSecret(secret.AccountSession)
+	_, sessionFound, err := readSecret(secrets, secret.AccountSession)
 	if err != nil {
 		return store.State{}, "", err
 	}
@@ -66,8 +66,8 @@ func loadSetUp(dir store.Dir) (store.State, string, error) {
 	return state, string(token), nil
 }
 
-func prepare(dir store.Dir) (runConfig, error) {
-	state, token, err := loadSetUp(dir)
+func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
+	state, token, err := loadSetUp(secrets, dir)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -118,7 +118,7 @@ func run(ctx context.Context, term terminal) error {
 }
 
 func runTgc(ctx context.Context, term terminal, dir store.Dir, inBackground bool) error {
-	prepared, err := prepare(dir)
+	prepared, err := prepare(term.secrets, dir)
 	if err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func runTgc(ctx context.Context, term terminal, dir store.Dir, inBackground bool
 
 	defer func() { _ = lock.Release() }()
 
-	options, err := accountOptions(term)
+	options, err := accountOptions(ctx, term)
 	if err != nil {
 		return err
 	}
@@ -146,9 +146,12 @@ func runTgc(ctx context.Context, term terminal, dir store.Dir, inBackground bool
 		_ = background.TrimLog(prepared.home)
 	}
 
-	err = provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
-		return serve(ctx, term, prepared, account)
-	})
+	err = provision.Run(
+		ctx, term.secrets, options,
+		func(ctx context.Context, account provision.Account) error {
+			return serve(ctx, term, prepared, account)
+		},
+	)
 	if err != nil {
 		return fmt.Errorf("tgc failed: %w", err)
 	}

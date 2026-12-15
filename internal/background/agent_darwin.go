@@ -96,7 +96,7 @@ func Install(_ context.Context, home string, agent Agent) error {
 	return nil
 }
 
-func Read(home string) (Agent, bool, error) {
+func Read(_ context.Context, home string) (Agent, bool, error) {
 	file, err := openIn(plistPath(home), os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
 		return emptyAgent(), false, nil

@@ -36,7 +36,7 @@ const errNoSecretStore notice = "tgc needs the secret store of a desktop, such a
 	"or KWallet, to keep the sign-in and the bot token. Start one, then run tgc setup again."
 
 func setup(ctx context.Context, term terminal) error {
-	err := secret.Check()
+	err := term.secrets.Check()
 	if errors.Is(err, secret.ErrNoStore) {
 		return errNoSecretStore
 	}
@@ -45,7 +45,7 @@ func setup(ctx context.Context, term terminal) error {
 		return fmt.Errorf("check the secret store: %w", err)
 	}
 
-	options, err := accountOptions(term)
+	options, err := accountOptions(ctx, term)
 	if err != nil {
 		return err
 	}
@@ -140,11 +140,14 @@ func signInAndProvision(
 		return fmt.Errorf("read the state: %w", err)
 	}
 
-	err = provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
-		return setupSteps(ctx, term, dir, state, account)
-	})
+	err = provision.Run(
+		ctx, term.secrets, options,
+		func(ctx context.Context, account provision.Account) error {
+			return setupSteps(ctx, term, dir, state, account)
+		},
+	)
 	if errors.Is(err, provision.ErrNoTwoStep) {
-		_ = secret.Delete(secret.AccountSession)
+		_ = term.secrets.Delete(secret.AccountSession)
 
 		return errNoTwoStep
 	}
@@ -204,7 +207,7 @@ func setupSteps(
 
 	state.OwnerID = ownerID
 
-	err = ensureBot(ctx, dir, &state, account)
+	err = ensureBot(ctx, term.secrets, dir, &state, account)
 	if err != nil {
 		return err
 	}
@@ -266,9 +269,13 @@ func reportPicture(term terminal, target string, err error) {
 }
 
 func ensureBot(
-	ctx context.Context, dir store.Dir, state *store.State, account provision.Account,
+	ctx context.Context,
+	secrets *secret.Store,
+	dir store.Dir,
+	state *store.State,
+	account provision.Account,
 ) error {
-	_, found, err := readSecret(secret.BotToken)
+	_, found, err := readSecret(secrets, secret.BotToken)
 	if err != nil {
 		return err
 	}
@@ -282,7 +289,7 @@ func ensureBot(
 		return fmt.Errorf("get the bot: %w", err)
 	}
 
-	err = secret.Set(secret.BotToken, []byte(bot.Token))
+	err = secrets.Set(secret.BotToken, []byte(bot.Token))
 	if err != nil {
 		return fmt.Errorf("store the bot token: %w", err)
 	}

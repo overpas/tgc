@@ -130,11 +130,14 @@ func (storage secretStorage) StoreSession(_ context.Context, data []byte) error 
 }
 
 func Run(
-	ctx context.Context, options Options, work func(ctx context.Context, account Account) error,
+	ctx context.Context,
+	secrets *secret.Store,
+	options Options,
+	work func(ctx context.Context, account Account) error,
 ) error {
 	var clientOptions telegram.Options
 
-	clientOptions.SessionStorage = secretStorage{store: new(secret.Store)}
+	clientOptions.SessionStorage = secretStorage{store: secrets}
 
 	return connect(ctx, options, clientOptions, work)
 }

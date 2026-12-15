@@ -8,22 +8,6 @@ const (
 )
 
 var (
-	ErrNoStore = errors.New("no secret store answers")
-	ErrLocked  = errors.New("the secret store stays locked")
+	ErrNoStore     = errors.New("no secret store answers")
+	ErrStillLocked = errors.New("the secret store stays locked")
 )
-
-func Get(name string) ([]byte, bool, error) {
-	return new(Store).Get(name)
-}
-
-func Set(name string, value []byte) error {
-	return new(Store).Set(name, value)
-}
-
-func Delete(name string) error {
-	return new(Store).Delete(name)
-}
-
-func Check() error {
-	return new(Store).Check()
-}

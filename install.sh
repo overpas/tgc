@@ -74,11 +74,22 @@ main() {
     agent="$HOME/Library/LaunchAgents/com.github.overpas.tgc.plist"
     profile="~/.zprofile"
   else
+    agent="$HOME/.config/systemd/user/tgc.service"
     case "${XDG_CONFIG_HOME:-}" in
-      /*) config="$XDG_CONFIG_HOME" ;;
-      *) config="$HOME/.config" ;;
+      /*) agent="$XDG_CONFIG_HOME/systemd/user/tgc.service" ;;
     esac
-    agent="$config/systemd/user/tgc.service"
+    if [ ! -f "$agent" ] && command -v systemctl >/dev/null 2>&1; then
+      for folder in $(systemctl --user show -p UnitPath 2>/dev/null | sed -n 's/^UnitPath=//p'); do
+        case "$folder" in
+          "$HOME"/*/systemd/user)
+            if [ -f "$folder/tgc.service" ]; then
+              agent="$folder/tgc.service"
+              break
+            fi
+            ;;
+        esac
+      done
+    fi
     profile="~/.profile"
   fi
   if [ -f "$agent" ]; then

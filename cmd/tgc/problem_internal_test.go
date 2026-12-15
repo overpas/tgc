@@ -48,7 +48,7 @@ func TestOwnerProblemNamesTheReasonAndTheFixOfEachOwnerProblem(t *testing.T) {
 		},
 		{
 			name: "locked secret store",
-			err:  fmt.Errorf("read the stored secrets: %w", secret.ErrLocked),
+			err:  fmt.Errorf("read the stored secrets: %w", secret.ErrStillLocked),
 			want: "tgc stopped: the secret store is locked. Unlock it, then run tgc start.",
 		},
 		{

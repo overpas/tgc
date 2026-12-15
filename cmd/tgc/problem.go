@@ -65,7 +65,7 @@ func ownerProblem(err error) (problem, bool) {
 			fix:            "Fix the settings file, then run tgc start",
 			terminalNotice: nil,
 		}, true
-	case errors.Is(err, secret.ErrLocked):
+	case errors.Is(err, secret.ErrStillLocked):
 		return problem{
 			reason:         "the secret store is locked",
 			fix:            "Unlock it, then run tgc start",

@@ -159,8 +159,8 @@ func removeStartAtLogin(ctx context.Context, home string) error {
 	return nil
 }
 
-func agentProblem(home string) (background.Agent, string, error) {
-	agent, found, err := background.Read(home)
+func agentProblem(ctx context.Context, home string) (background.Agent, string, error) {
+	agent, found, err := background.Read(ctx, home)
 	if err != nil {
 		return agent, "", fmt.Errorf("read the start at login: %w", err)
 	}

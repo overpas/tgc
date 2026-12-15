@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"strconv"
 	"time"
@@ -19,13 +20,13 @@ const errNoAPIID notice = "TGC_API_ID and TGC_API_HASH must both be set. " +
 	"Source builds need the app id and hash from https://my.telegram.org. " +
 	"Set both in the environment and run tgc again"
 
-func appCredentials() (string, string) {
+func appCredentials(ctx context.Context) (string, string) {
 	appID, hash := os.Getenv(appIDName), os.Getenv(appHashName)
 	if appID != "" || hash != "" {
 		return appID, hash
 	}
 
-	appID, hash, found := agentCredentials()
+	appID, hash, found := agentCredentials(ctx)
 	if found {
 		return appID, hash
 	}
@@ -33,13 +34,13 @@ func appCredentials() (string, string) {
 	return embeddedCredentials()
 }
 
-func agentCredentials() (string, string, bool) {
+func agentCredentials(ctx context.Context) (string, string, bool) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", "", false
 	}
 
-	agent, found, readErr := background.Read(home)
+	agent, found, readErr := background.Read(ctx, home)
 	if readErr != nil || !found {
 		return "", "", false
 	}
@@ -49,8 +50,8 @@ func agentCredentials() (string, string, bool) {
 	return appID, hash, appID != "" && hash != ""
 }
 
-func accountOptions(term terminal) (provision.Options, error) {
-	rawID, hash := appCredentials()
+func accountOptions(ctx context.Context, term terminal) (provision.Options, error) {
+	rawID, hash := appCredentials(ctx)
 
 	appID, err := strconv.Atoi(rawID)
 	if err != nil || appID == 0 || hash == "" {

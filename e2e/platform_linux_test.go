@@ -14,10 +14,8 @@ const (
 	serviceSwitch       = "TGC_STANDIN_SYSTEMCTL"
 	slowExitEnv         = "FAKESYSTEMCTL_SLOW_EXIT"
 	refuseEnv           = "FAKESYSTEMCTL_REFUSE"
-	refuseInspect       = "show"
-	refuseStop          = "stop"
-	inspectVerb         = refuseInspect
-	stopVerb            = refuseStop
+	inspectVerb         = "show"
+	stopVerb            = "stop"
 	runningText         = "SubState=running"
 	notRunningText      = "SubState=dead"
 	pidPattern          = `MainPID=(\d+)`

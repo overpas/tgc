@@ -95,37 +95,37 @@ func TestParseShowReadsTheOutputOfSystemctlShow(t *testing.T) {
 	cases := []struct {
 		name   string
 		output string
-		want   systemd.Status
+		want   systemd.State
 	}{
 		{
 			"a running unit",
 			"LoadState=loaded\nActiveState=active\nSubState=running\nMainPID=4242\n",
-			systemd.Status{Loaded: true, Running: true},
+			systemd.State{Loaded: true, Running: true},
 		},
 		{
 			"a unit that starts",
 			"LoadState=loaded\nActiveState=activating\nSubState=start\nMainPID=4243\n",
-			systemd.Status{Loaded: true, Running: true},
+			systemd.State{Loaded: true, Running: true},
 		},
 		{
 			"a unit that waits to start again",
 			"LoadState=loaded\nActiveState=activating\nSubState=auto-restart\nMainPID=0\n",
-			systemd.Status{Loaded: true, Running: false},
+			systemd.State{Loaded: true, Running: false},
 		},
 		{
 			"a failed unit",
 			"LoadState=loaded\nActiveState=failed\nSubState=failed\nMainPID=0\n",
-			systemd.Status{Loaded: true, Running: false},
+			systemd.State{Loaded: true, Running: false},
 		},
 		{
 			"a stopped unit",
 			"LoadState=loaded\nActiveState=inactive\nSubState=dead\nMainPID=0\n",
-			systemd.Status{Loaded: false, Running: false},
+			systemd.State{Loaded: false, Running: false},
 		},
 		{
 			"a unit with no file",
 			"LoadState=not-found\nActiveState=inactive\nSubState=dead\nMainPID=0\n",
-			systemd.Status{Loaded: false, Running: false},
+			systemd.State{Loaded: false, Running: false},
 		},
 	}
 
@@ -135,6 +135,63 @@ func TestParseShowReadsTheOutputOfSystemctlShow(t *testing.T) {
 
 			if got := systemd.ParseShow(tc.output); got != tc.want {
 				t.Fatalf("ParseShow() = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+const (
+	annHome  = "/home/ann"
+	annUnits = "/home/ann/.config/systemd/user"
+)
+
+func TestUserFolderChoosesTheFolderThatTheManagerReads(t *testing.T) {
+	t.Parallel()
+
+	const manager = "UnitPath=/home/ann/.config/systemd/user.control " +
+		"/run/user/1000/systemd/user.control /home/ann/.config/systemd/user /etc/systemd/user " +
+		"/home/ann/.local/share/systemd/user /usr/lib/systemd/user\n"
+
+	cases := []struct {
+		name      string
+		output    string
+		home      string
+		preferred string
+		want      string
+		wantFound bool
+	}{
+		{
+			"the folder of the terminal is on the path", manager, annHome,
+			annUnits, annUnits, true,
+		},
+		{
+			"the terminal sets another config folder", manager, annHome,
+			"/home/ann/dotfiles/config/systemd/user", annUnits, true,
+		},
+		{
+			"the manager reads the config folder of the terminal",
+			"UnitPath=/home/ann/dotfiles/systemd/user /etc/systemd/user\n", annHome,
+			"/home/ann/dotfiles/systemd/user", "/home/ann/dotfiles/systemd/user", true,
+		},
+		{
+			"a home folder with a space",
+			"UnitPath=/home/ann lee/.config/systemd/user /etc/systemd/user\n", "/home/ann lee",
+			"/elsewhere/systemd/user", "/home/ann lee/.config/systemd/user", true,
+		},
+		{
+			"no folder under the home folder", "UnitPath=/etc/systemd/user /usr/lib/systemd/user\n",
+			annHome, annUnits, "", false,
+		},
+		{"no answer", "", annHome, annUnits, "", false},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, found := systemd.UserFolder(testCase.output, testCase.home, testCase.preferred)
+			if got != testCase.want || found != testCase.wantFound {
+				t.Fatalf("UserFolder() = %q, %v, want %q, %v", got, found, testCase.want, testCase.wantFound)
 			}
 		})
 	}

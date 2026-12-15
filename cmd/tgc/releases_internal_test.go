@@ -27,7 +27,7 @@ func (m *memoryChecks) SaveReleaseCheck(check store.ReleaseCheck) error {
 func TestAnnounceKeepsAVersionUnsentWhenTheLoopNeverReads(t *testing.T) {
 	t.Parallel()
 
-	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: io.Discard}
+	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: io.Discard, secrets: nil}
 	checks := new(memoryChecks)
 
 	gone, cancel := context.WithCancel(t.Context())
@@ -44,7 +44,7 @@ func TestAnnounceKeepsAVersionUnsentWhenTheLoopNeverReads(t *testing.T) {
 func TestAnnounceSendsTheTextAndMarksTheVersionNotified(t *testing.T) {
 	t.Parallel()
 
-	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: io.Discard}
+	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: io.Discard, secrets: nil}
 	checks := new(memoryChecks)
 	texts := make(chan string)
 	received := make(chan string, 1)

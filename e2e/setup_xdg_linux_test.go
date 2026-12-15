@@ -100,24 +100,24 @@ func TestSetupKeepsTheFoldersOfTheOwnerWhenTheTerminalSetsThem(t *testing.T) {
 		time.Sleep(40 * time.Millisecond)
 	}
 
-	unit, unitErr := root.ReadFile("owner-config/systemd/user/" + unitName)
+	unit, unitErr := root.ReadFile(agentPath)
 	_, logErr := root.Stat("owner-state/tgc/tgc.log")
-	_, defaultUnitErr := root.Stat(agentPath)
+	_, ownerUnitErr := root.Stat("owner-config/systemd/user/" + unitName)
 	_, defaultLogErr := root.Stat(logFilePath)
 
 	got := []any{
 		unitErr, logErr,
 		strings.Contains(string(unit), `Environment="XDG_CONFIG_HOME=`+configHome+`"`),
 		strings.Contains(string(unit), `Environment="XDG_STATE_HOME=`+stateHome+`"`),
-		errors.Is(defaultUnitErr, os.ErrNotExist), errors.Is(defaultLogErr, os.ErrNotExist),
+		errors.Is(ownerUnitErr, os.ErrNotExist), errors.Is(defaultLogErr, os.ErrNotExist),
 		strings.Contains(string(statusOutput), "runs in the background since"),
 		strings.Contains(string(statusOutput), filepath.Join(stateHome, "tgc", "tgc.log")),
 	}
 
 	want := []any{nil, nil, true, true, true, true, true, true}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("results = %v, want %v: the unit and the log in the folders of the terminal, "+
-			"and a tgc in the background that uses the same folders\n%s\n%s\n%s",
+		t.Fatalf("results = %v, want %v: the unit in the folder that the manager reads, "+
+			"and a tgc in the background that uses the log folder of the terminal\n%s\n%s\n%s",
 			got, want, unit, setupOutput, statusOutput)
 	}
 }

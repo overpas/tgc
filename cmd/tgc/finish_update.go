@@ -24,12 +24,12 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	_, _, err = loadSetUp(dir)
+	_, _, err = loadSetUp(term.secrets, dir)
 	if err != nil {
 		return err
 	}
 
-	options, err := accountOptions(term)
+	options, err := accountOptions(ctx, term)
 	if err != nil {
 		return err
 	}

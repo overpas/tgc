@@ -86,7 +86,7 @@ func TestInstallWritesAnAgentFileOnlyTheOwnerReads(t *testing.T) {
 
 	info, statErr := os.Stat(plistPath(home))
 	logInfo, logErr := os.Stat(LogPath(home))
-	got, found, readErr := Read(home)
+	got, found, readErr := Read(t.Context(), home)
 
 	if installErr != nil || statErr != nil || logErr != nil || readErr != nil {
 		t.Fatalf("Install() = %v, %v, %v, %v", installErr, statErr, logErr, readErr)
@@ -110,7 +110,7 @@ func TestRemoveDeletesTheAgentFileAndNeedsNoFile(t *testing.T) {
 	firstErr := Remove(t.Context(), home)
 	secondErr := Remove(t.Context(), home)
 
-	_, found, readErr := Read(home)
+	_, found, readErr := Read(t.Context(), home)
 
 	if installErr != nil || firstErr != nil || secondErr != nil || readErr != nil || found {
 		t.Fatalf("Remove() = %v, %v, found %v, want no file and no error", firstErr, secondErr, found)

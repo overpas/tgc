@@ -23,17 +23,59 @@ const (
 	stopWaitSecs = int(exitWait / time.Second)
 )
 
-func unitPath() (string, error) {
+var errUnitFolder = errors.New("the user manager of systemd does not read the unit folder")
+
+func preferredFolder() (string, error) {
 	config, err := os.UserConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("find the config folder: %w", err)
 	}
 
-	return filepath.Join(config, userFolder, unitName), nil
+	return filepath.Join(config, userFolder), nil
+}
+
+func managerFolder(ctx context.Context, home, preferred string) (string, bool) {
+	answer, err := systemctl(ctx, showVerb, "-p", unitPathProp)
+	if err != nil || answer.code != 0 {
+		return "", false
+	}
+
+	return systemd.UserFolder(answer.output, home, preferred)
+}
+
+func unitPath(ctx context.Context, home string) (string, error) {
+	preferred, err := preferredFolder()
+	if err != nil {
+		return "", err
+	}
+
+	folder, found := managerFolder(ctx, home, preferred)
+	if !found {
+		folder = preferred
+	}
+
+	return filepath.Join(folder, unitName), nil
+}
+
+func installPath(ctx context.Context, home string) (string, error) {
+	preferred, err := preferredFolder()
+	if err != nil {
+		return "", err
+	}
+
+	folder, found := managerFolder(ctx, home, preferred)
+	if !found {
+		return "", fmt.Errorf(
+			"%w: it does not look for units in %s. Run tgc setup again in a session "+
+				"that has the XDG_CONFIG_HOME of the manager", errUnitFolder, preferred,
+		)
+	}
+
+	return filepath.Join(folder, unitName), nil
 }
 
 func Install(ctx context.Context, home string, agent Agent) error {
-	path, err := unitPath()
+	path, err := installPath(ctx, home)
 	if err != nil {
 		return err
 	}
@@ -68,16 +110,16 @@ func Install(ctx context.Context, home string, agent Agent) error {
 		return fmt.Errorf("protect the unit file: %w", err)
 	}
 
-	err = userctl(ctx, reloadVerb)
+	err = systemctlOK(ctx, reloadVerb)
 	if err != nil {
 		return err
 	}
 
-	return userctl(ctx, enableVerb, unitName)
+	return systemctlOK(ctx, enableVerb, unitName)
 }
 
-func Read(_ string) (Agent, bool, error) {
-	path, err := unitPath()
+func Read(ctx context.Context, home string) (Agent, bool, error) {
+	path, err := unitPath(ctx, home)
 	if err != nil {
 		return Agent{}, false, err
 	}
@@ -108,8 +150,8 @@ func Read(_ string) (Agent, bool, error) {
 	return Agent{Program: command.Program, Environment: command.Environment}, true, nil
 }
 
-func Remove(ctx context.Context, _ string) error {
-	path, err := unitPath()
+func Remove(ctx context.Context, home string) error {
+	path, err := unitPath(ctx, home)
 	if err != nil {
 		return err
 	}
@@ -119,7 +161,7 @@ func Remove(ctx context.Context, _ string) error {
 		return nil
 	}
 
-	err = userctl(ctx, disableVerb, unitName)
+	err = systemctlOK(ctx, disableVerb, unitName)
 	if err != nil {
 		return err
 	}
@@ -129,5 +171,5 @@ func Remove(ctx context.Context, _ string) error {
 		return fmt.Errorf("delete the unit file: %w", err)
 	}
 
-	return userctl(ctx, reloadVerb)
+	return systemctlOK(ctx, reloadVerb)
 }

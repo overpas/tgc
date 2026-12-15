@@ -88,12 +88,16 @@ type standinDoc struct {
 }
 
 type standinAccount struct {
-	path string
-	doc  standinDoc
+	path    string
+	secrets *secret.Store
+	doc     standinDoc
 }
 
 func Run(
-	ctx context.Context, options Options, work func(ctx context.Context, account Account) error,
+	ctx context.Context,
+	secrets *secret.Store,
+	options Options,
+	work func(ctx context.Context, account Account) error,
 ) error {
 	dir, err := standin.Dir()
 	if err != nil {
@@ -116,6 +120,7 @@ func Run(
 
 	account := new(standinAccount)
 	account.path = path
+	account.secrets = secrets
 
 	err = json.Unmarshal(data, &account.doc)
 	if err != nil {
@@ -169,7 +174,7 @@ func (a *standinAccount) SignIn(_ context.Context, prompts UI) (int64, error) {
 
 	a.doc.SignedIn = true
 
-	err = secret.Set(secret.AccountSession, []byte("standin-session"))
+	err = a.secrets.Set(secret.AccountSession, []byte("standin-session"))
 	if err != nil {
 		return 0, fmt.Errorf("store the sign-in: %w", err)
 	}

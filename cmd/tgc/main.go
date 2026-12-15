@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/overpas/tgc/internal/secret"
 )
 
 const devVersion = "dev"
@@ -17,10 +19,11 @@ var version = devVersion
 const usageExit = 2
 
 type terminal struct {
-	stdin  *os.File
-	reader *bufio.Reader
-	stdout io.Writer
-	stderr io.Writer
+	stdin   *os.File
+	reader  *bufio.Reader
+	stdout  io.Writer
+	stderr  io.Writer
+	secrets *secret.Store
 }
 
 func versionLine() string {
@@ -29,10 +32,11 @@ func versionLine() string {
 
 func main() {
 	term := terminal{
-		stdin:  os.Stdin,
-		reader: bufio.NewReader(os.Stdin),
-		stdout: os.Stdout,
-		stderr: os.Stderr,
+		stdin:   os.Stdin,
+		reader:  bufio.NewReader(os.Stdin),
+		stdout:  os.Stdout,
+		stderr:  os.Stderr,
+		secrets: new(secret.Store),
 	}
 
 	os.Exit(execute(os.Args[1:], term))

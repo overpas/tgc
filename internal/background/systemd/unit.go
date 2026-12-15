@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,8 @@ const (
 	execKey        = "ExecStart="
 	environmentKey = "Environment="
 	appendPrefix   = "append:"
+	unitPathKey    = "UnitPath="
+	userSuffix     = "/systemd/user"
 )
 
 var errUnit = errors.New("the unit file is not a unit file that tgc wrote")
@@ -29,7 +32,7 @@ type Service struct {
 	StopWait    int
 }
 
-type Status struct {
+type State struct {
 	Loaded  bool
 	Running bool
 }
@@ -175,7 +178,7 @@ func Parse(data []byte) (Command, error) {
 	return command, nil
 }
 
-func ParseShow(output string) Status {
+func ParseShow(output string) State {
 	values := map[string]string{}
 
 	for line := range strings.SplitSeq(output, "\n") {
@@ -191,5 +194,42 @@ func ParseShow(output string) Status {
 		values["ActiveState"] != ""
 	running := loaded && (values["SubState"] == "running" || pid > 0)
 
-	return Status{Loaded: loaded, Running: running}
+	return State{Loaded: loaded, Running: running}
+}
+
+func UserFolder(output, home, preferred string) (string, bool) {
+	var value string
+
+	for line := range strings.SplitSeq(output, "\n") {
+		after, found := strings.CutPrefix(strings.TrimSpace(line), unitPathKey)
+		if found {
+			value = after
+		}
+	}
+
+	if value == "" {
+		return "", false
+	}
+
+	var entries []string
+
+	for index, part := range strings.Split(value, " /") {
+		if index > 0 {
+			part = "/" + part
+		}
+
+		entries = append(entries, part)
+	}
+
+	if slices.Contains(entries, filepath.Clean(preferred)) {
+		return filepath.Clean(preferred), true
+	}
+
+	for _, entry := range entries {
+		if strings.HasPrefix(entry, filepath.Clean(home)+"/") && strings.HasSuffix(entry, userSuffix) {
+			return entry, true
+		}
+	}
+
+	return "", false
 }

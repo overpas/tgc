@@ -59,12 +59,12 @@ func TestUninstallEndsWithAClearMessageWhenTelegramDoesNotAnswer(t *testing.T) {
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, stopVerb, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)

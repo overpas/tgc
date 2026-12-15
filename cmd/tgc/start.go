@@ -21,7 +21,7 @@ func start(ctx context.Context, term terminal) error {
 		return fmt.Errorf("open the folder of tgc: %w", err)
 	}
 
-	_, _, err = loadSetUp(dir)
+	_, _, err = loadSetUp(term.secrets, dir)
 	if err != nil {
 		return err
 	}
@@ -40,7 +40,7 @@ func start(ctx context.Context, term terminal) error {
 		return errTerminalStart
 	}
 
-	_, err = checkAgent(home)
+	_, err = checkAgent(ctx, home)
 	if err != nil {
 		return err
 	}
@@ -62,8 +62,8 @@ func start(ctx context.Context, term terminal) error {
 	return say(term, "tgc runs in the background. Log: "+background.LogPath(home))
 }
 
-func checkAgent(home string) (background.Agent, error) {
-	agent, text, err := agentProblem(home)
+func checkAgent(ctx context.Context, home string) (background.Agent, error) {
+	agent, text, err := agentProblem(ctx, home)
 	if err != nil {
 		return agent, err
 	}

@@ -36,7 +36,7 @@ func status(ctx context.Context, term terminal) error {
 		return fmt.Errorf("open the folder of tgc: %w", err)
 	}
 
-	_, _, err = loadSetUp(dir)
+	_, _, err = loadSetUp(term.secrets, dir)
 	if errors.Is(err, errNotSetUp) {
 		return say(term, string(errNotSetUp))
 	}
@@ -57,7 +57,7 @@ func status(ctx context.Context, term terminal) error {
 
 	lines := []string{first}
 
-	_, text, err := agentProblem(home)
+	_, text, err := agentProblem(ctx, home)
 	if err != nil {
 		return err
 	}

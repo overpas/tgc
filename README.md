@@ -186,8 +186,9 @@ that the bot or the Community already has: remove that picture in Telegram first
   and any program of your user can read them while the store is open. A locked store stops TGC
   until it opens.
 - On Linux, sessions at the desk come only from the terminal.
-- On Linux, TGC stops when you log out. `loginctl enable-linger` keeps it running, but it still
-  needs the secret store open.
+- On Linux, TGC stops when you log out. `loginctl enable-linger` keeps it running after logout,
+  but after a boot the secret store is locked until you log in, so TGC stops. Run `tgc start`
+  after you log in.
 
 ## Build from the source
 

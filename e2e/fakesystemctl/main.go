@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,6 +26,7 @@ const (
 	exitedFile    = "exited"
 	stopSuffix    = ".stop"
 	userFlag      = "--user"
+	unitPathProp  = "UnitPath"
 )
 
 var errNoUnit = errors.New("the unit file names no program")
@@ -52,6 +54,10 @@ func execute(args []string) int {
 
 	if args[0] == "daemon-reload" {
 		return 0
+	}
+
+	if args[0] == "show" && slices.Contains(args, unitPathProp) {
+		return showUnitPath()
 	}
 
 	return unitVerb(args)
@@ -105,13 +111,33 @@ func stateDir(unit string) (string, error) {
 	return filepath.Join(path, ".tgc-standin", "systemd", unit), nil
 }
 
-func unitFile(unit string) (string, error) {
-	config, err := os.UserConfigDir()
+func unitFolder() (string, error) {
+	path, err := home()
 	if err != nil {
-		return "", fmt.Errorf("find the config folder: %w", err)
+		return "", err
 	}
 
-	return filepath.Join(config, "systemd", "user", unit), nil
+	return filepath.Join(path, ".config", "systemd", "user"), nil
+}
+
+func unitFile(unit string) (string, error) {
+	folder, err := unitFolder()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(folder, unit), nil
+}
+
+func showUnitPath() int {
+	folder, err := unitFolder()
+	if err != nil {
+		return refusedExit
+	}
+
+	_, _ = fmt.Fprintf(os.Stdout, "UnitPath=%s /etc/systemd/user\n", folder)
+
+	return 0
 }
 
 func enable(unit string, enabled bool) int {

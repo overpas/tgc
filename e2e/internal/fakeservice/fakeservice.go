@@ -26,7 +26,7 @@ const (
 	failedExit     = 1
 )
 
-var ErrStalled = errors.New("the supervisor did not start")
+var errStalled = errors.New("the supervisor did not start")
 
 type Settings struct {
 	Program     string
@@ -104,7 +104,7 @@ func ReadPid(dir, name string) int {
 	return pid
 }
 
-func WritePid(dir, name string, pid int) error {
+func writePid(dir, name string, pid int) error {
 	return WriteFile(dir, name, []byte(strconv.Itoa(pid)))
 }
 
@@ -143,7 +143,7 @@ func Spawn(dir string, ready func() bool) error {
 		time.Sleep(pollWait)
 	}
 
-	return ErrStalled
+	return errStalled
 }
 
 func RecordStop(dir, name, program string) {
@@ -174,7 +174,7 @@ func Supervise(dir string, settings Settings, policy Policy) int {
 	stopped := make(chan os.Signal, 1)
 	signal.Notify(stopped, syscall.SIGTERM)
 
-	err := WritePid(dir, SupervisorFile, os.Getpid())
+	err := writePid(dir, SupervisorFile, os.Getpid())
 	if err != nil {
 		return failedExit
 	}
@@ -264,7 +264,7 @@ func startProgram(settings Settings, dir string) (launch, error) {
 		return launch{}, fmt.Errorf("start the program: %w", err)
 	}
 
-	err = WritePid(dir, ProgramFile, command.Process.Pid)
+	err = writePid(dir, ProgramFile, command.Process.Pid)
 	if err != nil {
 		return launch{}, err
 	}

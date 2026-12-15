@@ -4,7 +4,10 @@ package background
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -18,6 +21,15 @@ func systemctl(ctx context.Context, args ...string) (result, error) {
 		answer := result{output: "", code: 0}
 		if len(args) > 0 && args[0] == showVerb {
 			answer.output = showNotLoaded
+
+			if slices.Contains(args, unitPathProp) {
+				home, err := os.UserHomeDir()
+				if err != nil {
+					return result{}, fmt.Errorf("find the home folder: %w", err)
+				}
+
+				answer.output = "UnitPath=" + filepath.Join(home, ".config", userFolder) + "\n"
+			}
 		}
 
 		return answer, record("systemctl-calls", strings.Join(scoped(args), " "))

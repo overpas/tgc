@@ -73,12 +73,12 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, stopVerb, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
@@ -156,12 +156,12 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 	hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
 	installed, installedErr := binRoot.ReadFile("tgc")
 
-	bootouts, bootoutsErr := root.ReadFile(stopRecordPath)
+	stops, stopsErr := root.ReadFile(stopRecordPath)
 	oldSum := sha256.Sum256(oldBinary)
 
 	got := []any{
-		updateErr, versionErr, globErr, installedErr, oldErr, bootoutsErr,
-		string(bootouts) == hex.EncodeToString(oldSum[:])+"\n",
+		updateErr, versionErr, globErr, installedErr, oldErr, stopsErr,
+		string(stops) == hex.EncodeToString(oldSum[:])+"\n",
 		len(hidden), bytes.Equal(installed, newBinary),
 		strings.Contains(string(updateOutput), "tgc is updated to 0.2.0."),
 		strings.Contains(string(updateOutput), "Always Allow"),
@@ -174,8 +174,8 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 		nil, nil, nil, nil, nil, nil, true, 0, true, true, passwordPromptNamed, "tgc 0.2.0", true, false,
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl before:\n%s\nafter:\n%s",
-			got, want, updateOutput, before, after)
+		t.Fatalf("results = %v, want %v\nupdate:\n%s\n%s before:\n%s\nafter:\n%s",
+			got, want, updateOutput, serviceName, before, after)
 	}
 }
 
@@ -244,12 +244,12 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 			)
 
 			t.Cleanup(func() {
-				bootout := new(exec.Cmd)
-				bootout.Path = binDir + "/" + serviceName
-				bootout.Args = []string{bootout.Path, stopVerb, target}
-				bootout.Env = env
+				stopService := new(exec.Cmd)
+				stopService.Path = binDir + "/" + serviceName
+				stopService.Args = []string{stopService.Path, stopVerb, target}
+				stopService.Env = env
 
-				_ = bootout.Run()
+				_ = stopService.Run()
 
 				for range 100 {
 					probe := new(exec.Cmd)
@@ -324,8 +324,8 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 
 			want := []any{scenario.fails, true, nil, nil, nil, 0, true, true}
 			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl before:\n%s\nafter:\n%s",
-					got, want, updateOutput, before, after)
+				t.Fatalf("results = %v, want %v\nupdate:\n%s\n%s before:\n%s\nafter:\n%s",
+					got, want, updateOutput, serviceName, before, after)
 			}
 		})
 	}
@@ -372,12 +372,12 @@ func TestUpdateRefusesWhileTgcRunsInATerminal(t *testing.T) {
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, stopVerb, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 	})
 
 	setup := new(exec.Cmd)
@@ -492,12 +492,12 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, stopVerb, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
@@ -563,6 +563,8 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 
 	want := []any{true, true, nil, nil, nil, 0, true, true, nil, "1\nfinish-update\n"}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl:\n%s", got, want, updateOutput, after)
+		t.Fatalf(
+			"results = %v, want %v\nupdate:\n%s\n%s:\n%s", got, want, updateOutput, serviceName, after,
+		)
 	}
 }

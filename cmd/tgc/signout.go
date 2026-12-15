@@ -41,7 +41,7 @@ func signout(ctx context.Context, term terminal) error {
 }
 
 func signoutSteps(ctx context.Context, term terminal, home string) (bool, error) {
-	signedIn, token, err := storedSecrets()
+	signedIn, token, err := storedSecrets(term.secrets)
 	if err != nil {
 		return false, err
 	}
@@ -49,7 +49,7 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	var options provision.Options
 
 	if signedIn {
-		options, err = accountOptions(term)
+		options, err = accountOptions(ctx, term)
 		if err != nil {
 			return false, err
 		}
@@ -65,13 +65,13 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	}
 
 	if signedIn {
-		keepStopped, endErr := endSignIn(ctx, options)
+		keepStopped, endErr := endSignIn(ctx, term, options)
 		if endErr != nil {
 			return keepStopped, endErr
 		}
 	}
 
-	err = deleteSecrets()
+	err = deleteSecrets(term.secrets)
 	if err != nil {
 		return true, err
 	}
@@ -84,18 +84,21 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	return true, say(term, signedOutText)
 }
 
-func endSignIn(ctx context.Context, options provision.Options) (bool, error) {
+func endSignIn(ctx context.Context, term terminal, options provision.Options) (bool, error) {
 	options.NoUpdates = true
 
 	signedOut := false
 
-	err := provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
-		var signOutErr error
+	err := provision.Run(
+		ctx, term.secrets, options,
+		func(ctx context.Context, account provision.Account) error {
+			var signOutErr error
 
-		signedOut, signOutErr = signOutAccount(ctx, account)
+			signedOut, signOutErr = signOutAccount(ctx, account)
 
-		return signOutErr
-	})
+			return signOutErr
+		},
+	)
 	if err != nil {
 		return signedOut, fmt.Errorf("sign out of Telegram: %w", err)
 	}

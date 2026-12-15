@@ -14,10 +14,8 @@ const (
 	serviceSwitch       = "TGC_STANDIN_LAUNCHCTL"
 	slowExitEnv         = "FAKELAUNCHCTL_SLOW_EXIT"
 	refuseEnv           = "FAKELAUNCHCTL_REFUSE"
-	refuseInspect       = "print"
-	refuseStop          = "bootout"
-	inspectVerb         = refuseInspect
-	stopVerb            = refuseStop
+	inspectVerb         = "print"
+	stopVerb            = "bootout"
 	runningText         = "state = running"
 	notRunningText      = "state = not running"
 	pidPattern          = `pid = (\d+)`

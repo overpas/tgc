@@ -29,7 +29,7 @@ func TestReadGivesTheAgentOfTheUnitFileWithoutTheMarker(t *testing.T) {
 	mkdirErr := os.MkdirAll(filepath.Join(config, "systemd", "user"), 0o700)
 	writeErr := os.WriteFile(filepath.Join(config, "systemd", "user", unitName), text, 0o600)
 
-	got, found, readErr := Read(home)
+	got, found, readErr := Read(t.Context(), home)
 
 	if mkdirErr != nil || writeErr != nil || readErr != nil || !found {
 		t.Fatalf("Read() = %+v, %v, %v, %v, %v", got, found, mkdirErr, writeErr, readErr)
@@ -44,7 +44,7 @@ func TestReadGivesTheAgentOfTheUnitFileWithoutTheMarker(t *testing.T) {
 func TestReadNeedsNoUnitFile(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 
-	_, found, err := Read(t.TempDir())
+	_, found, err := Read(t.Context(), t.TempDir())
 
 	if err != nil || found {
 		t.Fatalf("Read() = %v, %v, want no file and no error", found, err)

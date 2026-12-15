@@ -22,6 +22,7 @@ const (
 	showVerb       = "show"
 	isEnabledVerb  = "is-enabled"
 	showProps      = "LoadState,ActiveState,SubState,MainPID"
+	unitPathProp   = "UnitPath"
 	disabledAnswer = "disabled"
 	maskedAnswer   = "masked"
 	enableGuide    = "systemctl --user enable " + unitName
@@ -38,7 +39,7 @@ func scoped(args []string) []string {
 	return append([]string{userFlag}, args...)
 }
 
-func userctl(ctx context.Context, args ...string) error {
+func systemctlOK(ctx context.Context, args ...string) error {
 	answer, err := systemctl(ctx, args...)
 	if err != nil {
 		return err
@@ -63,9 +64,9 @@ func Inspect(ctx context.Context) (State, error) {
 		)
 	}
 
-	status := systemd.ParseShow(answer.output)
+	state := systemd.ParseShow(answer.output)
 
-	return State{Loaded: status.Loaded, Running: status.Running}, nil
+	return State{Loaded: state.Loaded, Running: state.Running}, nil
 }
 
 func loginProblem(output string) error {

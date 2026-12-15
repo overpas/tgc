@@ -21,7 +21,7 @@ const (
 var errNotBytes = errors.New("the secret store sent a secret that tgc cannot read")
 
 type connection struct {
-	store   *secretservice.SecretService
+	client  *secretservice.SecretService
 	session *secretservice.Session
 }
 
@@ -34,7 +34,99 @@ func listOf[T any](item T) []T {
 	return []T{item}
 }
 
-func sharedClient(store *Store) (*secretservice.SecretService, error) {
+func attributes(name string) secretservice.Attributes {
+	return secretservice.Attributes{serviceKey: service, nameKey: name}
+}
+
+func (store *Store) Check() error {
+	return store.use(func(*connection) error { return nil })
+}
+
+func (store *Store) Set(name string, value []byte) error {
+	err := store.use(func(link *connection) error {
+		wrapped, err := link.session.NewSecret(value)
+		if err != nil {
+			return fmt.Errorf("protect the secret: %w", err)
+		}
+
+		properties := secretservice.NewSecretProperties(labelPrefix+name, attributes(name))
+
+		_, err = link.client.CreateItem(
+			secretservice.DefaultCollection, properties, wrapped,
+			secretservice.ReplaceBehaviorReplace,
+		)
+		if err != nil {
+			return fmt.Errorf("create the item: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("store %s in the secret store: %w", name, err)
+	}
+
+	return nil
+}
+
+func (store *Store) Get(name string) ([]byte, bool, error) {
+	var data []byte
+
+	found := false
+
+	err := store.use(func(link *connection) error {
+		items, err := link.client.SearchCollection(secretservice.DefaultCollection, attributes(name))
+		if err != nil {
+			return fmt.Errorf("search the items: %w", err)
+		}
+
+		if len(items) == 0 {
+			return nil
+		}
+
+		data, err = link.client.GetSecret(items[0], *link.session)
+		if err != nil {
+			return fmt.Errorf("read the item: %w", err)
+		}
+
+		if data == nil {
+			return errNotBytes
+		}
+
+		found = true
+
+		return nil
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("read %s from the secret store: %w", name, err)
+	}
+
+	return data, found, nil
+}
+
+func (store *Store) Delete(name string) error {
+	err := store.use(func(link *connection) error {
+		items, err := link.client.SearchCollection(secretservice.DefaultCollection, attributes(name))
+		if err != nil {
+			return fmt.Errorf("search the items: %w", err)
+		}
+
+		for _, item := range items {
+			err = link.client.DeleteItem(item)
+			if err != nil {
+				return fmt.Errorf("delete the item: %w", err)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("delete %s from the secret store: %w", name, err)
+	}
+
+	return nil
+}
+
+func (store *Store) shared() (*secretservice.SecretService, error) {
 	if store.client != nil {
 		return store.client, nil
 	}
@@ -49,8 +141,8 @@ func sharedClient(store *Store) (*secretservice.SecretService, error) {
 	return client, nil
 }
 
-func connect(store *Store) (*connection, error) {
-	client, err := sharedClient(store)
+func (store *Store) connect() (*connection, error) {
+	client, err := store.shared()
 	if err != nil {
 		return nil, err
 	}
@@ -73,115 +165,23 @@ func connect(store *Store) (*connection, error) {
 		if err != nil {
 			client.CloseSession(session)
 
-			return nil, fmt.Errorf("%w: %w", ErrLocked, err)
+			return nil, fmt.Errorf("%w: %w", ErrStillLocked, err)
 		}
 	}
 
-	return &connection{store: client, session: session}, nil
+	return &connection{client: client, session: session}, nil
 }
 
-func use(store *Store, action func(*connection) error) error {
+func (store *Store) use(action func(*connection) error) error {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 
-	link, err := connect(store)
+	link, err := store.connect()
 	if err != nil {
 		return err
 	}
 
-	defer link.store.CloseSession(link.session)
+	defer link.client.CloseSession(link.session)
 
 	return action(link)
-}
-
-func attributes(name string) secretservice.Attributes {
-	return secretservice.Attributes{serviceKey: service, nameKey: name}
-}
-
-func (store *Store) Check() error {
-	return use(store, func(*connection) error { return nil })
-}
-
-func (store *Store) Set(name string, value []byte) error {
-	err := use(store, func(link *connection) error {
-		wrapped, err := link.session.NewSecret(value)
-		if err != nil {
-			return fmt.Errorf("protect the secret: %w", err)
-		}
-
-		properties := secretservice.NewSecretProperties(labelPrefix+name, attributes(name))
-
-		_, err = link.store.CreateItem(
-			secretservice.DefaultCollection, properties, wrapped,
-			secretservice.ReplaceBehaviorReplace,
-		)
-		if err != nil {
-			return fmt.Errorf("create the item: %w", err)
-		}
-
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("store %s in the secret store: %w", name, err)
-	}
-
-	return nil
-}
-
-func (store *Store) Get(name string) ([]byte, bool, error) {
-	var data []byte
-
-	found := false
-
-	err := use(store, func(link *connection) error {
-		items, err := link.store.SearchCollection(secretservice.DefaultCollection, attributes(name))
-		if err != nil {
-			return fmt.Errorf("search the items: %w", err)
-		}
-
-		if len(items) == 0 {
-			return nil
-		}
-
-		data, err = link.store.GetSecret(items[0], *link.session)
-		if err != nil {
-			return fmt.Errorf("read the item: %w", err)
-		}
-
-		if data == nil {
-			return errNotBytes
-		}
-
-		found = true
-
-		return nil
-	})
-	if err != nil {
-		return nil, false, fmt.Errorf("read %s from the secret store: %w", name, err)
-	}
-
-	return data, found, nil
-}
-
-func (store *Store) Delete(name string) error {
-	err := use(store, func(link *connection) error {
-		items, err := link.store.SearchCollection(secretservice.DefaultCollection, attributes(name))
-		if err != nil {
-			return fmt.Errorf("search the items: %w", err)
-		}
-
-		for _, item := range items {
-			err = link.store.DeleteItem(item)
-			if err != nil {
-				return fmt.Errorf("delete the item: %w", err)
-			}
-		}
-
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("delete %s from the secret store: %w", name, err)
-	}
-
-	return nil
 }
