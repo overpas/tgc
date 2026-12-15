@@ -47,9 +47,9 @@ class WorkflowTest(unittest.TestCase):
         self.assertFalse(_ENV_ENTRY.fullmatch(lines[2]) and _in_env_map(lines, 2))
 
     def test_the_scan_accepts_an_env_entry(self):
-        lines = ["      - env:", "          V: ${{ inputs.version }}", "        run: x"]
+        lines = ["      - name: x", "        env:", "          V: ${{ inputs.version }}", "        run: x"]
 
-        self.assertTrue(_ENV_ENTRY.fullmatch(lines[1]) and _in_env_map(lines, 1))
+        self.assertTrue(_ENV_ENTRY.fullmatch(lines[2]) and _in_env_map(lines, 2))
 
     def test_the_release_runs_by_hand_only(self):
         text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")
