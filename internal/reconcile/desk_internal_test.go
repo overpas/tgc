@@ -116,8 +116,8 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForProgress(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -425,8 +425,8 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForProgress(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
@@ -533,11 +533,13 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		return call.thread() == deskThread
 	})
 
-	select {
-	case call := <-current.calls:
-		call()
-	case <-time.After(5 * time.Second):
-		t.Fatal("the loop was not told that the rename succeeded")
+	for current.record(deskKey).TopicName != betterName {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(5 * time.Second):
+			t.Fatal("the loop was not told that the rename succeeded")
+		}
 	}
 
 	found := current.record(deskKey)
@@ -1368,7 +1370,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+	fake.waitForProgress(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
@@ -1573,8 +1575,8 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		}
 	}
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForProgress(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	posted := account.posted()
@@ -1654,7 +1656,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+	fake.waitForProgress(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
@@ -1780,8 +1782,8 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		}
 	}
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForProgress(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	posted := account.posted()

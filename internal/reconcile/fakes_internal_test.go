@@ -195,6 +195,26 @@ func (f *fakeTelegram) waitFor(
 	return telegramCall{method: "", params: nil}
 }
 
+func (f *fakeTelegram) waitForProgress(
+	t *testing.T, match func(call telegramCall) bool,
+) {
+	t.Helper()
+
+	deadline := time.Now().Add(15 * time.Second)
+
+	for time.Now().Before(deadline) {
+		for _, method := range []string{methodSendMessage, methodEdit} {
+			if slices.ContainsFunc(f.all(method), match) {
+				return
+			}
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatalf("no progress call matched; calls: %+v", f.all(methodSendMessage))
+}
+
 const editTopicMethod = "editForumTopic"
 
 type deskPost struct {

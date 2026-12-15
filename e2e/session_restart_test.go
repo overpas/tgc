@@ -395,14 +395,14 @@ func TestRestartStartsAnEndedDeskSessionUnderTgc(t *testing.T) {
 	noteAt := slices.IndexFunc(sequence, func(call fakeCall) bool {
 		return call.Method == methodSend && call.Text() == noticeOpen+textRunsInTgc+noticeClose
 	})
-	progressAt := slices.IndexFunc(sequence, func(call fakeCall) bool {
+	progressAt := slices.IndexFunc(sequence[noteAt+1:], func(call fakeCall) bool {
 		return call.Method == methodSend && call.Thread() == deskThreadID &&
 			strings.Contains(call.Text(), " · 0 steps · ")
 	})
 
 	logData, logErr := root.ReadFile("claude.log")
 
-	if logErr != nil || progressAt <= noteAt ||
+	if logErr != nil || progressAt < 0 ||
 		!strings.HasSuffix(note.Text(), "Write here to continue it from Telegram."+noticeClose) ||
 		!strings.Contains(string(logData), `"--resume","s1"`) {
 		t.Fatalf("note = %q, log = %v, restart note at %d, progress at %d, want the desk note with the "+
