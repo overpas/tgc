@@ -1254,7 +1254,7 @@ func TestDeskStepClosesAnOpenPlanUnlessABackgroundAgentRanIt(t *testing.T) {
 		wantClosed bool
 	}{
 		{name: "step of the main agent", kind: attached.EventStep, wantClosed: true},
-		{name: "step of a background agent", kind: attached.EventAgentStep, wantClosed: false},
+		{name: "step of a subagent", kind: attached.EventSubagentStep, wantClosed: false},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			t.Parallel()
