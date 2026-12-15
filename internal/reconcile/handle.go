@@ -385,7 +385,7 @@ func (l *loop) answerRequest(
 ) {
 	asked, isDesk := l.desks.permissions[requestKey]
 	if isDesk {
-		l.tapDeskRequest(ctx, callback, asked, allow)
+		l.tapDeskPermission(ctx, callback, asked, allow)
 
 		return
 	}

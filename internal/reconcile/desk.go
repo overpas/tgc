@@ -211,6 +211,9 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventPrompt:
 		l.deskPrompt(ctx, desk, event.Text, event.Notice)
 	case attached.EventStep:
+		l.closeDialogs(desk, endAtDesk)
+		l.deskStep(desk, event.Step)
+	case attached.EventAgentStep:
 		l.deskStep(desk, event.Step)
 	case attached.EventNote:
 		l.deskNote(desk, event.Text)
@@ -223,7 +226,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventFinished:
 		l.deskFinished(desk, event)
 	case attached.EventPermission:
-		l.deskPermission(desk, event)
+		l.showDeskPermission(desk, event)
 	case attached.EventQuestion:
 		l.deskQuestion(desk, event)
 	case attached.EventPlan:

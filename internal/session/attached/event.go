@@ -19,6 +19,7 @@ const (
 	EventRequestExpired
 	EventQuestion
 	EventPlan
+	EventAgentStep
 )
 
 type Step struct {

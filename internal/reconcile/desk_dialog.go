@@ -91,7 +91,7 @@ func (l *loop) deskTargetOf(desk *deskSession) deskTarget {
 
 func (l *loop) deskQuestion(desk *deskSession, event attached.Event) {
 	desk.ensureTurn()
-	l.closeOlderDialogs(desk)
+	l.closeDialogs(desk, endAtDesk)
 
 	asked := l.sendQuestion(desk, desk.topic, l.deskTargetOf(desk), event.RequestID, event.Questions)
 	if asked == nil {
@@ -105,7 +105,7 @@ func (l *loop) deskQuestion(desk *deskSession, event attached.Event) {
 
 func (l *loop) deskPlan(desk *deskSession, event attached.Event) {
 	desk.ensureTurn()
-	l.closeOlderDialogs(desk)
+	l.closeDialogs(desk, endAtDesk)
 
 	text := event.Text
 	if text == "" {
@@ -122,14 +122,14 @@ func (l *loop) deskPlan(desk *deskSession, event attached.Event) {
 	l.showDeskProgress(desk)
 }
 
-func (l *loop) closeOlderDialogs(desk *deskSession) {
+func (l *loop) closeDialogs(desk *deskSession, end deskEnd) {
 	for _, asked := range questionsOf(l.questions, desk) {
-		l.closeQuestion(asked, endAtDesk.text(kindQuestion), asked.index)
+		l.closeQuestion(asked, end.text(kindQuestion), asked.index)
 		l.releaseRequest(asked.requestID)
 	}
 
 	for _, asked := range plansOf(l.plans, desk) {
-		l.settlePlan(asked, endAtDesk.text(kindPlan))
+		l.settlePlan(asked, end.text(kindPlan))
 		l.releaseRequest(asked.requestID)
 	}
 }

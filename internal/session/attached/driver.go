@@ -181,6 +181,10 @@ func (d *Driver) translate(
 		}
 
 		base.Kind = EventStep
+		if payload.Key("agent_id").Text() != "" {
+			base.Kind = EventAgentStep
+		}
+
 		base.Step = toolStep(payload)
 
 		return base, tool != ""
