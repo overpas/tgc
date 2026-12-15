@@ -144,9 +144,17 @@ func TestSetupContinuesFromStepsThatAreDone(t *testing.T) {
 		t.Fatalf("after the continued setup: %+v, want the Main chat only and no group:\n%s", doc, output)
 	}
 
-	saved, err := root.ReadFile(statePath)
-	if err != nil || !strings.Contains(string(saved), `"channelId": 0`) {
-		t.Fatalf("state = %s, %v, want no setup group", saved, err)
+	savedState, err := root.ReadFile(statePath)
+
+	var saved struct {
+		Group struct {
+			ChannelID int64 `json:"channelId"`
+		} `json:"group"`
+	}
+
+	stateErr := errors.Join(err, json.Unmarshal(savedState, &saved))
+	if stateErr != nil || saved.Group.ChannelID != 0 {
+		t.Fatalf("state = %s, %v, want no setup group", savedState, stateErr)
 	}
 }
 
@@ -173,20 +181,27 @@ func TestSetupKeepsTheServiceGroupWhenTelegramRefusesItsDeletion(t *testing.T) {
 		`"communityChannelId":1001,"communityAccessHash":31031,` +
 		`"group":{"channelId":1000,"accessHash":31000,"botAdded":true},"mainLinked":true,` +
 		`"projects":{}}`
-	account := func(undeletable string) string {
-		return `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` + botLogin +
-			`","signedIn":true,"nextId":1002,"bots":[{"userName":"tgc_aaaaaa_bot"}],` +
-			`"groups":[{"id":1000,"accessHash":31000,"title":"tgc","about":"","forum":false,` +
-			`"members":["tgc_aaaaaa_bot"],"admins":[],"rights":[],"undeletable":` + undeletable + `}],` +
-			`"communities":[{"id":1001,"title":"Claude Code","chats":[` +
-			`{"kind":"group","id":1000,"userName":""},` +
-			`{"kind":"bot","id":0,"userName":"tgc_aaaaaa_bot"}]}]}`
-	}
+	refusedAccount := `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,` +
+		`"botToken":"` + botLogin +
+		`","signedIn":true,"nextId":1002,"bots":[{"userName":"tgc_aaaaaa_bot"}],` +
+		`"groups":[{"id":1000,"accessHash":31000,"title":"tgc","about":"","forum":false,` +
+		`"members":["tgc_aaaaaa_bot"],"admins":[],"rights":[],"undeletable":true}],` +
+		`"communities":[{"id":1001,"title":"Claude Code","chats":[` +
+		`{"kind":"group","id":1000,"userName":""},` +
+		`{"kind":"bot","id":0,"userName":"tgc_aaaaaa_bot"}]}]}`
+	deletableAccount := `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,` +
+		`"botToken":"` + botLogin +
+		`","signedIn":true,"nextId":1002,"bots":[{"userName":"tgc_aaaaaa_bot"}],` +
+		`"groups":[{"id":1000,"accessHash":31000,"title":"tgc","about":"","forum":false,` +
+		`"members":["tgc_aaaaaa_bot"],"admins":[],"rights":[],"undeletable":false}],` +
+		`"communities":[{"id":1001,"title":"Claude Code","chats":[` +
+		`{"kind":"group","id":1000,"userName":""},` +
+		`{"kind":"bot","id":0,"userName":"tgc_aaaaaa_bot"}]}]}`
 
 	err = errors.Join(
 		root.MkdirAll(".tgc-standin/keychain", 0o750),
 		root.MkdirAll("Library/Application Support/tgc", 0o750),
-		root.WriteFile(accountPath, []byte(account("true")), 0o600),
+		root.WriteFile(accountPath, []byte(refusedAccount), 0o600),
 		root.WriteFile(botKeychainPath, []byte(botLogin), 0o600),
 		root.WriteFile(statePath, []byte(state), 0o600),
 	)
@@ -207,9 +222,15 @@ func TestSetupKeepsTheServiceGroupWhenTelegramRefusesItsDeletion(t *testing.T) {
 
 	var kept accountDoc
 
-	keptJSONErr := json.Unmarshal(keptData, &kept)
+	var keptSaved struct {
+		Group struct {
+			ChannelID int64 `json:"channelId"`
+		} `json:"group"`
+	}
 
-	err = root.WriteFile(accountPath, []byte(account("false")), 0o600)
+	keptJSONErr := errors.Join(json.Unmarshal(keptData, &kept), json.Unmarshal(keptState, &keptSaved))
+
+	err = root.WriteFile(accountPath, []byte(deletableAccount), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +248,15 @@ func TestSetupKeepsTheServiceGroupWhenTelegramRefusesItsDeletion(t *testing.T) {
 
 	var final accountDoc
 
-	finalJSONErr := json.Unmarshal(finalData, &final)
+	var finalSaved struct {
+		Group struct {
+			ChannelID int64 `json:"channelId"`
+		} `json:"group"`
+	}
+
+	finalJSONErr := errors.Join(
+		json.Unmarshal(finalData, &final), json.Unmarshal(finalState, &finalSaved),
+	)
 
 	wantChats := []docChat{{Kind: botChatKind, ID: 0, UserName: "tgc_aaaaaa_bot"}}
 
@@ -235,17 +264,16 @@ func TestSetupKeepsTheServiceGroupWhenTelegramRefusesItsDeletion(t *testing.T) {
 		firstErr, keptStateErr, keptDataErr, keptJSONErr, secondErr, finalStateErr, finalDataErr,
 		finalJSONErr,
 		strings.Contains(string(firstOutput), completeLine),
-		strings.Contains(string(firstOutput), `"tgc · setup"`) &&
+		strings.Contains(string(firstOutput), "the setup group of tgc") &&
 			strings.Contains(string(firstOutput), "next tgc setup deletes it"),
-		strings.Contains(string(keptState), `"channelId":1000`), len(kept.Groups),
+		keptSaved.Group.ChannelID, len(kept.Groups),
 		strings.Contains(string(secondOutput), completeLine),
-		strings.Contains(string(finalState), `"channelId":1000`) ||
-			strings.Contains(string(finalState), `"channelId": 1000`), len(final.Groups),
+		finalSaved.Group.ChannelID, len(final.Groups),
 		reflect.DeepEqual(final.Communities[0].Chats, wantChats),
 	}
 
 	want := []any{
-		nil, nil, nil, nil, nil, nil, nil, nil, true, true, true, 1, true, false, 0, true,
+		nil, nil, nil, nil, nil, nil, nil, nil, true, true, int64(1000), 1, true, int64(0), 0, true,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nfirst:\n%s\nsecond:\n%s", got, want, firstOutput, secondOutput)

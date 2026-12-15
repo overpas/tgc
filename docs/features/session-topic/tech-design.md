@@ -11,7 +11,10 @@
   setup, whose fake account refuses a Community whose first chat is the bot chat.
 - Setup may delete the service group after it linked the Main chat. Why: a Community stayed after
   its first group was deleted once a second group was linked. Source: measured: 2026-12-15 (the
-  user, in the Telegram app). Enforced by: none; the manual check on the test account.
+  user, in the Telegram app); that measurement had a second group, and the case where only the bot
+  chat stays is an assumption in `docs/features/delete-setup-group/business-spec.md` that the
+  manual setup on the test account must confirm. Enforced by: none; the manual check on the test
+  account.
 - Each creation call waits when Telegram answers with a wait, and then repeats. Why: Telegram
   answered a creation directly after another with a wait of about 6 seconds. Source: measured:
   2026-12-06 (spike a). Enforced by: a unit test of the account side with a fake that answers

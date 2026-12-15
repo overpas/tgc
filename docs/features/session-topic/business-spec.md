@@ -147,7 +147,7 @@ Sign-out:
   changes nothing.
 - A photo, a file, a voice message or a sticker in a session topic gets the answer that only text
   reaches the session.
-- `/close` in the Main chat, or in the General topic gets the answer that it works only in a
+- `/close` in the Main chat or in the General topic gets the answer that it works only in a
   session topic.
 - `tgc signout` while tgc runs tells the owner to stop tgc first.
 

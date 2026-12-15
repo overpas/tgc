@@ -55,7 +55,7 @@ func (a *refusingAccount) DeleteGroup(context.Context, provision.Group, provisio
 	return errRefused
 }
 
-func TestSetupMakesTheServiceGroupFirstAndKeepsItWhenTelegramRefusesTheDeletion(t *testing.T) {
+func TestSetupMakesTheServiceGroupWithItsNameAndDescriptionAsTheFirstChat(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 
 	dir, err := store.Open()
@@ -69,28 +69,46 @@ func TestSetupMakesTheServiceGroupFirstAndKeepsItWhenTelegramRefusesTheDeletion(
 		CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 		MainLinked: false, Projects: nil, Sessions: nil,
 	}
-	stderr := new(bytes.Buffer)
-	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: stderr}
 
 	err = ensureCommunity(t.Context(), dir, &state, account)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	deleteSetupGroup(t.Context(), term, dir, &state, account)
-
-	saved, _, loadErr := dir.LoadState()
-
 	wantCreated := []string{
 		"tgc · setup", "A service group for setup. tgc deletes it when setup ends.",
 	}
+	wantFirst := provision.GroupPeer(provision.Group{ChannelID: 1000, AccessHash: 31000})
 
-	if loadErr != nil || strings.Join(account.created, "|") != strings.Join(wantCreated, "|") ||
-		account.firstPeer != provision.GroupPeer(provision.Group{ChannelID: 1000, AccessHash: 31000}) ||
-		saved.Group.ChannelID != 1000 ||
-		!strings.Contains(stderr.String(), `"tgc · setup"`) ||
+	if strings.Join(account.created, "|") != strings.Join(wantCreated, "|") ||
+		account.firstPeer != wantFirst {
+		t.Fatalf("created %q, first %+v, want %q and %+v",
+			account.created, account.firstPeer, wantCreated, wantFirst)
+	}
+}
+
+func TestSetupKeepsTheGroupInTheStateAndWarnsWhenTelegramRefusesTheDeletion(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+
+	dir, err := store.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state := store.State{
+		Version: 0, OwnerID: 0, BotUserName: "tgc_aaaaaa_bot", CommunityChannelID: 1001,
+		CommunityAccessHash: 31031,
+		Group:               store.Group{ChannelID: 1000, AccessHash: 31000, BotAdded: true},
+		MainLinked:          true, Projects: nil, Sessions: nil,
+	}
+	stderr := new(bytes.Buffer)
+	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: stderr}
+
+	deleteSetupGroup(t.Context(), term, dir, &state, new(refusingAccount))
+
+	if state.Group.ChannelID != 1000 ||
+		!strings.Contains(stderr.String(), "the setup group of tgc") ||
 		!strings.Contains(stderr.String(), "next tgc setup deletes it") {
-		t.Fatalf("created %q, first %+v, saved %+v, %v, stderr %q, want the service group first, "+
-			"kept, and a warning", account.created, account.firstPeer, saved.Group, loadErr, stderr)
+		t.Fatalf("group %+v, stderr %q, want the group kept and a warning", state.Group, stderr)
 	}
 }

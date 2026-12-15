@@ -23,6 +23,10 @@ func GroupOf(group store.Group) Group {
 	return Group{ChannelID: group.ChannelID, AccessHash: group.AccessHash}
 }
 
+func CommunityOf(state store.State) Community {
+	return Community{ChannelID: state.CommunityChannelID, AccessHash: state.CommunityAccessHash}
+}
+
 func EnsureGroup(
 	ctx context.Context,
 	maker GroupMaker,

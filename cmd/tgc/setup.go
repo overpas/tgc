@@ -16,6 +16,7 @@ import (
 const (
 	communityTitle  = "Claude Code"
 	groupTitle      = "tgc · setup"
+	setupGroupName  = "the setup group of tgc"
 	groupAbout      = "A service group for setup. tgc deletes it when setup ends."
 	addOnOffText    = "Prompts from Telegram are off."
 	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
@@ -363,23 +364,25 @@ func deleteSetupGroup(
 		return
 	}
 
-	community := provision.Community{
-		ChannelID: state.CommunityChannelID, AccessHash: state.CommunityAccessHash,
-	}
-
-	err := account.DeleteGroup(ctx, provision.GroupOf(state.Group), community)
-	if err == nil {
-		state.Group = store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}
-
-		err = saveState(dir, *state)
-	}
-
+	err := account.DeleteGroup(ctx, provision.GroupOf(state.Group), provision.CommunityOf(*state))
 	if err != nil {
 		_, _ = fmt.Fprintf(
 			term.stderr,
-			"tgc could not delete the group %q: %v. It stays in the Community; "+
-				"the next tgc setup deletes it.\n",
-			groupTitle, err,
+			"tgc could not delete %s: %v. It stays in the Community; the next tgc setup deletes it.\n",
+			setupGroupName, err,
+		)
+
+		return
+	}
+
+	state.Group = store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}
+
+	err = saveState(dir, *state)
+	if err != nil {
+		_, _ = fmt.Fprintf(
+			term.stderr,
+			"tgc deleted %s but could not save its state: %v. The next tgc setup finishes it.\n",
+			setupGroupName, err,
 		)
 	}
 }

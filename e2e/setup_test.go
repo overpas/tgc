@@ -4,6 +4,7 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -158,8 +159,16 @@ func TestSetupLeavesOnlyTheMainChatInTheCommunity(t *testing.T) {
 	}
 
 	state, err := root.ReadFile(statePath)
-	if err != nil || !strings.Contains(string(state), `"channelId": 0`) {
-		t.Fatalf("state = %s, %v, want no setup group", state, err)
+
+	var saved struct {
+		Group struct {
+			ChannelID int64 `json:"channelId"`
+		} `json:"group"`
+	}
+
+	stateErr := errors.Join(err, json.Unmarshal(state, &saved))
+	if stateErr != nil || saved.Group.ChannelID != 0 {
+		t.Fatalf("state = %s, %v, want no setup group", state, stateErr)
 	}
 }
 

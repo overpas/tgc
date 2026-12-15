@@ -165,7 +165,8 @@ Earlier features stay:
   session does.
 - At a stop, the messages that wait for the end of the running turn are dropped, and the note says
   how many, as a stop of a turn does in feature 3.
-- `/new` and `/list` in the group "tgc" work as in the Main chat.
+- A group that an earlier setup left gets no answer to `/new` and `/list`; see
+  `docs/features/delete-setup-group/business-spec.md`.
 - A paused session never has its topic deleted; only an ended session counts down to the deletion.
 
 ## Platforms

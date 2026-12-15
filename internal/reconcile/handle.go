@@ -288,7 +288,7 @@ func onlyTopicText(command string) string {
 }
 
 func (l *loop) groupChats() []int64 {
-	chats := make([]int64, 0, len(l.state.Projects)+1)
+	chats := make([]int64, 0, len(l.state.Projects))
 	for _, project := range l.state.Projects {
 		chats = append(chats, provision.BotChatID(project.Group.ChannelID))
 	}

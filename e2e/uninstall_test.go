@@ -305,7 +305,7 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 		len(doc.Communities), errors.Is(folderErr, os.ErrNotExist),
 		strings.Contains(string(uninstallOutput), "- the bot @tgc_"),
 		strings.Contains(string(uninstallOutput), `- the Community "Claude Code"`),
-		strings.Contains(string(uninstallOutput), `- the group "`+"tgc"),
+		strings.Contains(string(uninstallOutput), "- the setup group of tgc"),
 		strings.Contains(string(uninstallOutput), "- the group of the project "),
 		strings.Contains(string(uninstallOutput), "What stays: the tgc file itself.\n"),
 	}
@@ -421,9 +421,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 	}
 
 	listed, _ := raw["groups"].([]any)
-	kept := []any{}
-
-	raw["groups"] = kept
+	raw["groups"] = []any{}
 
 	edited, marshalErr := json.Marshal(raw)
 
@@ -453,7 +451,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 		strings.Contains(string(uninstallOutput), "- the bot @tgc_"),
 		strings.Contains(string(uninstallOutput), `- the Community "Claude Code"`),
 		strings.Contains(string(uninstallOutput), "- the group of the project "),
-		len(seeded.Groups), len(listed) - len(kept),
+		len(seeded.Groups), len(listed),
 		strings.Contains(string(uninstallOutput), "What stays: the tgc file itself.\n"),
 	}
 
