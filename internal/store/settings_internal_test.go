@@ -33,11 +33,12 @@ func TestEachSettingOfTheTableHasALineAndChoicesInTheList(t *testing.T) {
 	lines := defaultSettings().Lines()
 
 	for index, entry := range settingTable() {
-		choices, ok := ChoicesOf(entry.name)
+		choices, err := ChoicesOf(entry.name)
 
-		if lines[index].Name != entry.name || !ok || choices.Hint == "" || len(choices.Common) == 0 {
+		if lines[index].Name != entry.name || err != nil || choices.Hint == "" ||
+			len(choices.Common) == 0 {
 			t.Fatalf("setting %s: line %+v, choices %+v, %v, want a line and choices", entry.name,
-				lines[index], choices, ok)
+				lines[index], choices, err)
 		}
 	}
 }

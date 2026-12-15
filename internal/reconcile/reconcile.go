@@ -49,6 +49,7 @@ type Options struct {
 	DeskRelease   func(id string) error
 	FileRequests  <-chan attached.FileRequest
 	OwnerMessages <-chan string
+	SettingsFiles settingsFiles
 }
 
 type topicKey struct {
@@ -108,6 +109,7 @@ type loop struct {
 	sends          *bot.SendQueue
 	reporting      sync.Mutex
 	sending        sync.WaitGroup
+	settings       settingsState
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -143,6 +145,7 @@ func newLoop(options Options) *loop {
 		sends:          nil,
 		reporting:      sync.Mutex{},
 		sending:        sync.WaitGroup{},
+		settings:       newSettingsState(),
 	}
 }
 
@@ -189,6 +192,7 @@ func Run(ctx context.Context, options Options) error {
 			current.sendMainPlain(text)
 		case <-lister.C:
 			current.listDesks(ctx)
+			current.reloadSettings()
 		case <-ticker.C:
 			current.sweepDesks(ctx)
 			current.deleteDue()
@@ -214,6 +218,7 @@ func (l *loop) start(ctx context.Context) {
 	l.listDesks(ctx)
 	l.probeAllPaused()
 	l.deleteDue()
+	l.rememberSettings()
 }
 
 func (l *loop) post(call func()) {
@@ -303,6 +308,7 @@ func (l *loop) setCommands(ctx context.Context) {
 	err := l.options.Bot.SetCommands(ctx, "all_private_chats", [][2]string{
 		{commandNew, "Start a session in a recent project"},
 		{commandList, "List the sessions with their state"},
+		{commandSettings, "See or change the settings of tgc"},
 	})
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)

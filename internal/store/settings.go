@@ -200,13 +200,13 @@ func (s Settings) Lines() []SettingLine {
 	return lines
 }
 
-func ChoicesOf(name string) (SettingChoices, bool) {
+func ChoicesOf(name string) (SettingChoices, error) {
 	entry, found := findSetting(settingTable(), name)
 	if !found || entry.name != name {
-		return SettingChoices{Name: "", Hint: "", Common: nil}, false
+		return SettingChoices{Name: "", Hint: "", Common: nil}, unknownSettingError(name)
 	}
 
-	return SettingChoices{Name: entry.name, Hint: entry.hint, Common: entry.common}, true
+	return SettingChoices{Name: entry.name, Hint: entry.hint, Common: entry.common}, nil
 }
 
 func (d Dir) SettingsContent() (string, error) {

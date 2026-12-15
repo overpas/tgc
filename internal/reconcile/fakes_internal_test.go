@@ -52,6 +52,25 @@ func (c telegramCall) name() string {
 	return name
 }
 
+func (c telegramCall) buttons() map[string]string {
+	markup, _ := c.params["reply_markup"].(map[string]any)
+	rows, _ := markup["inline_keyboard"].([]any)
+	buttons := map[string]string{}
+
+	for _, row := range rows {
+		cells, _ := row.([]any)
+
+		for _, cell := range cells {
+			button, _ := cell.(map[string]any)
+			label, _ := button["text"].(string)
+			data, _ := button["callback_data"].(string)
+			buttons[label] = data
+		}
+	}
+
+	return buttons
+}
+
 type fakeTelegram struct {
 	server      *httptest.Server
 	mutex       sync.Mutex
