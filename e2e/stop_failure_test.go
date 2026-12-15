@@ -61,7 +61,7 @@ func TestStopUnloadsTgcWhenTheCheckOfLaunchctlFails(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -69,10 +69,11 @@ func TestStopUnloadsTgcWhenTheCheckOfLaunchctlFails(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -99,32 +100,33 @@ func TestStopUnloadsTgcWhenTheCheckOfLaunchctlFails(t *testing.T) {
 
 	stopOutput, stopErr := stop.CombinedOutput()
 
-	code := 0
+	unloaded := false
 
 	for range 100 {
 		after := new(exec.Cmd)
 		after.Path = binDir + "/" + serviceName
-		after.Args = []string{after.Path, verbPrint, target}
+		after.Args = []string{after.Path, inspectVerb, target}
 		after.Env = env
 
-		_, afterErr := after.CombinedOutput()
-		code = 0
+		afterOutput, afterErr := after.CombinedOutput()
+		code := 0
 
 		exit, isExit := errors.AsType[*exec.ExitError](afterErr)
 		if isExit {
 			code = exit.ExitCode()
 		}
 
-		if code == 113 {
+		unloaded = code == notLoadedExit && strings.Contains(string(afterOutput), notLoadedText)
+		if unloaded {
 			break
 		}
 
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	got := []any{stopErr, code, strings.Contains(string(stopOutput), "tgc is stopped.")}
+	got := []any{stopErr, unloaded, strings.Contains(string(stopOutput), "tgc is stopped.")}
 
-	want := []any{nil, 113, true}
+	want := []any{nil, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nstop:\n%s", got, want, stopOutput)
 	}
@@ -177,7 +179,7 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -185,10 +187,11 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -217,7 +220,7 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 
 	after := new(exec.Cmd)
 	after.Path = binDir + "/" + serviceName
-	after.Args = []string{after.Path, verbPrint, target}
+	after.Args = []string{after.Path, inspectVerb, target}
 	after.Env = env
 
 	afterOutput, afterErr := after.CombinedOutput()
@@ -229,7 +232,7 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 	}
 
 	got := []any{
-		stopErr != nil, code, strings.Contains(string(afterOutput), "state = running"),
+		stopErr != nil, code, strings.Contains(string(afterOutput), runningText),
 		strings.Contains(string(stopOutput), turnOffWords),
 	}
 

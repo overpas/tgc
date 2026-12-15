@@ -16,6 +16,13 @@ const (
 	refuseEnv           = "FAKELAUNCHCTL_REFUSE"
 	refuseInspect       = "print"
 	refuseStop          = "bootout"
+	inspectVerb         = refuseInspect
+	stopVerb            = refuseStop
+	runningText         = "state = running"
+	notRunningText      = "state = not running"
+	pidPattern          = `pid = (\d+)`
+	notLoadedExit       = 113
+	notLoadedText       = "Could not find service"
 	stopRecordPath      = ".tgc-standin/launchd/" + launchLabel + ".bootout"
 	agentProgramFmt     = "<string>%s</string>"
 	agentVariableFmt    = "<key>%s</key>\n<string>%s</string>"

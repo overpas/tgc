@@ -77,39 +77,32 @@ jobs:
           scrambled_hash="$(cat "${RUNNER_TEMP}/app_hash_scrambled.txt")"
           export MACOSX_DEPLOYMENT_TARGET=13.0
           mkdir dist
-          for arch in arm64 amd64; do
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
+            system="${target%/*}"
+            arch="${target#*/}"
             work="$(mktemp -d)"
-            CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -trimpath \
+            cgo=0
+            if [[ "$system" == "darwin" ]]; then
+              cgo=1
+            fi
+            CGO_ENABLED="$cgo" GOOS="$system" GOARCH="$arch" go build -trimpath \
               -overlay "${RUNNER_TEMP}/overlay.json" -ldflags "-X main.version=${BUILD_VERSION}" \
               -o "$work/tgc" ./cmd/tgc
             if grep -qaF -- "${TGC_API_HASH}" "$work/tgc"; then
-              echo "::error::The app hash is in the $arch executable in plain text."
+              echo "::error::The app hash is in the $system $arch executable in plain text."
               exit 1
             fi
             if ! grep -qaF -- "$scrambled_hash" "$work/tgc"; then
-              echo "::error::The scrambled app hash is not in the $arch executable. The overlay did not take effect."
+              echo "::error::The scrambled app hash is not in the $system $arch executable. The overlay did not take effect."
               exit 1
             fi
-            otool -l "$work/tgc" | grep -q "minos ${MACOSX_DEPLOYMENT_TARGET}$" || {
-              echo "The minimum macOS version of the $arch build is not ${MACOSX_DEPLOYMENT_TARGET}." >&2
-              exit 1
-            }
-            tar -czf "dist/tgc-darwin-${arch}.tar.gz" -C "$work" tgc
-          done
-          for arch in amd64 arm64; do
-            work="$(mktemp -d)"
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
-              -overlay "${RUNNER_TEMP}/overlay.json" -ldflags "-X main.version=${BUILD_VERSION}" \
-              -o "$work/tgc" ./cmd/tgc
-            if grep -qaF -- "${TGC_API_HASH}" "$work/tgc"; then
-              echo "::error::The app hash is in the linux $arch executable in plain text."
-              exit 1
+            if [[ "$system" == "darwin" ]]; then
+              otool -l "$work/tgc" | grep -q "minos ${MACOSX_DEPLOYMENT_TARGET}$" || {
+                echo "The minimum macOS version of the $arch build is not ${MACOSX_DEPLOYMENT_TARGET}." >&2
+                exit 1
+              }
             fi
-            if ! grep -qaF -- "$scrambled_hash" "$work/tgc"; then
-              echo "::error::The scrambled app hash is not in the linux $arch executable. The overlay did not take effect."
-              exit 1
-            fi
-            tar -czf "dist/tgc-linux-${arch}.tar.gz" -C "$work" tgc
+            tar -czf "dist/tgc-${system}-${arch}.tar.gz" -C "$work" tgc
           done
           (cd dist && shasum -a 256 tgc-darwin-*.tar.gz tgc-linux-*.tar.gz > checksums.txt)
       - name: Stamp the installer with the tag

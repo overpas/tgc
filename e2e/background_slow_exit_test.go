@@ -84,7 +84,7 @@ func TestSetupSignOutAndUninstallWaitForTgcInTheBackgroundThatIsSlowToExit(t *te
 			t.Cleanup(func() {
 				bootout := new(exec.Cmd)
 				bootout.Path = binDir + "/" + serviceName
-				bootout.Args = []string{bootout.Path, verbBootout, target}
+				bootout.Args = []string{bootout.Path, stopVerb, target}
 				bootout.Env = env
 
 				_ = bootout.Run()
@@ -92,10 +92,11 @@ func TestSetupSignOutAndUninstallWaitForTgcInTheBackgroundThatIsSlowToExit(t *te
 				for range 100 {
 					probe := new(exec.Cmd)
 					probe.Path = binDir + "/" + serviceName
-					probe.Args = []string{probe.Path, verbPrint, target}
+					probe.Args = []string{probe.Path, inspectVerb, target}
 					probe.Env = env
 
-					if probe.Run() != nil {
+					probeOutput, probeErr := probe.CombinedOutput()
+					if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 						return
 					}
 
@@ -193,7 +194,7 @@ func TestCtrlCDuringTheWaitForTgcInTheBackgroundStartsItAgain(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -201,10 +202,11 @@ func TestCtrlCDuringTheWaitForTgcInTheBackgroundStartsItAgain(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -303,7 +305,7 @@ func TestStopWaitsForTgcInTheBackgroundThatIsSlowToExitSoStartWorksAtOnce(t *tes
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -311,10 +313,11 @@ func TestStopWaitsForTgcInTheBackgroundThatIsSlowToExitSoStartWorksAtOnce(t *tes
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -401,7 +404,7 @@ func TestStartWhileTgcRunsInTheBackgroundWaitsForItToExitAndRunsItAgain(t *testi
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -409,10 +412,11 @@ func TestStartWhileTgcRunsInTheBackgroundWaitsForItToExitAndRunsItAgain(t *testi
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -446,11 +450,11 @@ func TestStartWhileTgcRunsInTheBackgroundWaitsForItToExitAndRunsItAgain(t *testi
 	for range 50 {
 		probe := new(exec.Cmd)
 		probe.Path = binDir + "/" + serviceName
-		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Args = []string{probe.Path, inspectVerb, target}
 		probe.Env = env
 
 		probeOutput, probeErr = probe.CombinedOutput()
-		if probeErr == nil && strings.Contains(string(probeOutput), "state = running") {
+		if probeErr == nil && strings.Contains(string(probeOutput), runningText) {
 			break
 		}
 
@@ -458,7 +462,7 @@ func TestStartWhileTgcRunsInTheBackgroundWaitsForItToExitAndRunsItAgain(t *testi
 	}
 
 	if startErr != nil || probeErr != nil ||
-		!strings.Contains(string(probeOutput), "state = running") {
+		!strings.Contains(string(probeOutput), runningText) {
 		t.Fatalf("start, print = %v, %v, want tgc to run after start:\n%s\n%s",
 			startErr, probeErr, startOutput, probeOutput)
 	}

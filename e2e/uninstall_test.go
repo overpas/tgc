@@ -67,7 +67,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -75,10 +75,11 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -141,15 +142,18 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 
 	printed := new(exec.Cmd)
 	printed.Path = binDir + "/" + serviceName
-	printed.Args = []string{printed.Path, verbPrint, target}
+	printed.Args = []string{printed.Path, inspectVerb, target}
 	printed.Env = env
 
+	printedOutput, printedErr := printed.CombinedOutput()
 	exitCode := 0
 
-	exit, isExit := errors.AsType[*exec.ExitError](printed.Run())
+	exit, isExit := errors.AsType[*exec.ExitError](printedErr)
 	if isExit {
 		exitCode = exit.ExitCode()
 	}
+
+	unloaded := exitCode == notLoadedExit && strings.Contains(string(printedOutput), notLoadedText)
 
 	status := new(exec.Cmd)
 	status.Path = binDir + "/tgc"
@@ -169,7 +173,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 	_, folderAfterErr := root.Stat(tgcFolderPath)
 
 	got := []any{
-		uninstallErr, docErr, jsonErr, statusErr, againErr, exitCode, doc.SignedIn,
+		uninstallErr, docErr, jsonErr, statusErr, againErr, unloaded, doc.SignedIn,
 		len(doc.Bots), len(doc.Groups), len(doc.Communities),
 		errors.Is(agentErr, os.ErrNotExist), errors.Is(tokenErr, os.ErrNotExist),
 		errors.Is(sessionErr, os.ErrNotExist), errors.Is(folderErr, os.ErrNotExist),
@@ -185,7 +189,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 	}
 
 	want := []any{
-		nil, nil, nil, nil, nil, 113, false, 1, 2, 1, true, true, true, true, true, true, true, true,
+		nil, nil, nil, nil, nil, true, false, 1, 2, 1, true, true, true, true, true, true, true, true,
 		true, true, true, true,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -241,7 +245,7 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -249,10 +253,11 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -360,7 +365,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -368,10 +373,11 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -515,7 +521,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -523,10 +529,11 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -572,7 +579,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 
 	printed := new(exec.Cmd)
 	printed.Path = binDir + "/" + serviceName
-	printed.Args = []string{printed.Path, verbPrint, target}
+	printed.Args = []string{printed.Path, inspectVerb, target}
 	printed.Env = env
 
 	printOutput, printErr := printed.CombinedOutput()
@@ -581,7 +588,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 		declinedErr, emptyErr, docErr, jsonErr, agentErr, tokenErr, stateErr, printErr, doc.SignedIn,
 		len(doc.Bots), strings.Contains(string(declinedOutput), "Nothing was removed."),
 		strings.Contains(string(emptyOutput), "Nothing was removed."),
-		strings.Contains(string(printOutput), "state = running"),
+		strings.Contains(string(printOutput), runningText),
 	}
 
 	want := []any{nil, nil, nil, nil, nil, nil, nil, nil, true, 1, true, true, true}
@@ -637,7 +644,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -645,10 +652,11 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -714,15 +722,18 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 
 	printed := new(exec.Cmd)
 	printed.Path = binDir + "/" + serviceName
-	printed.Args = []string{printed.Path, verbPrint, target}
+	printed.Args = []string{printed.Path, inspectVerb, target}
 	printed.Env = env
 
+	printedOutput, printedErr := printed.CombinedOutput()
 	exitCode := 0
 
-	exit, isExit := errors.AsType[*exec.ExitError](printed.Run())
+	exit, isExit := errors.AsType[*exec.ExitError](printedErr)
 	if isExit {
 		exitCode = exit.ExitCode()
 	}
+
+	unloaded := exitCode == notLoadedExit && strings.Contains(string(printedOutput), notLoadedText)
 
 	unmarked := strings.Replace(string(afterData), `"undeletable": true`, `"undeletable": false`, 1)
 	unmarkErr := root.WriteFile(accountPath, []byte(unmarked), 0o600)
@@ -745,7 +756,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 	got := []any{
 		afterErr, jsonErr, agentErr, sessionErr, folderErr, unmarkErr, againErr, finalErr,
 		finalJSONErr, refusedErr == nil, after.SignedIn, len(after.Bots), len(after.Groups),
-		exitCode, strings.Contains(string(refusedOutput), "Deleted in Telegram: the bot @tgc_"),
+		unloaded, strings.Contains(string(refusedOutput), "Deleted in Telegram: the bot @tgc_"),
 		strings.Contains(string(refusedOutput), "Run tgc uninstall again, or press Return"),
 		strings.Count(string(refusedOutput), "tgc uninstall again") == 1,
 		strings.Contains(string(refusedOutput), "tgc is stopped."),
@@ -755,7 +766,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 	}
 
 	want := []any{
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, false, true, 0, 1, 113, true, true, true, true,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, false, true, 0, 1, true, true, true, true, true,
 		true, false, 0, 0, true,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -811,7 +822,7 @@ func TestUninstallAfterSignOutListsTheTelegramPartsAsStayingAndAsksNothingAboutT
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -819,10 +830,11 @@ func TestUninstallAfterSignOutListsTheTelegramPartsAsStayingAndAsksNothingAboutT
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 

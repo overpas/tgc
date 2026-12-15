@@ -55,7 +55,7 @@ func TestTgcInTheBackgroundTellsAboutANewVersionOnceAndStatusNamesIt(t *testing.
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -63,10 +63,11 @@ func TestTgcInTheBackgroundTellsAboutANewVersionOnceAndStatusNamesIt(t *testing.
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 

@@ -21,8 +21,6 @@ const (
 	verbStatus    = "status"
 	verbStop      = "stop"
 	verbStart     = "start"
-	verbPrint     = "print"
-	verbBootout   = "bootout"
 	uninstallVerb = "uninstall"
 	textBack      = "You said: back again"
 )
@@ -74,7 +72,7 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -82,10 +80,11 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -209,7 +208,7 @@ func TestNoVerbWhileTgcRunsInTheBackgroundNamesStop(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -217,10 +216,11 @@ func TestNoVerbWhileTgcRunsInTheBackgroundNamesStop(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -299,7 +299,7 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -307,10 +307,11 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -535,7 +536,7 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -543,10 +544,11 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -564,7 +566,7 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 
 	firstPrint := new(exec.Cmd)
 	firstPrint.Path = binDir + "/" + serviceName
-	firstPrint.Args = []string{firstPrint.Path, verbPrint, target}
+	firstPrint.Args = []string{firstPrint.Path, inspectVerb, target}
 	firstPrint.Env = env
 
 	firstOutput, firstErr := firstPrint.CombinedOutput()
@@ -578,12 +580,12 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 
 	secondPrint := new(exec.Cmd)
 	secondPrint.Path = binDir + "/" + serviceName
-	secondPrint.Args = []string{secondPrint.Path, verbPrint, target}
+	secondPrint.Args = []string{secondPrint.Path, inspectVerb, target}
 	secondPrint.Env = env
 
 	printOutput, printErr := secondPrint.CombinedOutput()
 
-	pidPattern := regexp.MustCompile(`pid = (\d+)`)
+	pidPattern := regexp.MustCompile(pidPattern)
 	firstPid := pidPattern.FindSubmatch(firstOutput)
 	secondPid := pidPattern.FindSubmatch(printOutput)
 
@@ -646,7 +648,7 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -654,10 +656,11 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -734,24 +737,27 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 
 	printed := new(exec.Cmd)
 	printed.Path = binDir + "/" + serviceName
-	printed.Args = []string{printed.Path, verbPrint, target}
+	printed.Args = []string{printed.Path, inspectVerb, target}
 	printed.Env = env
 
+	printedOutput, printedErr := printed.CombinedOutput()
 	exitCode := 0
 
-	exit, isExit := errors.AsType[*exec.ExitError](printed.Run())
+	exit, isExit := errors.AsType[*exec.ExitError](printedErr)
 	if isExit {
 		exitCode = exit.ExitCode()
 	}
+
+	unloaded := exitCode == notLoadedExit && strings.Contains(string(printedOutput), notLoadedText)
 
 	got := []any{
 		strings.Contains(string(terminalStatus), "runs in a terminal"),
 		setupRefusalErr == nil, strings.Contains(string(setupRefusal), "Ctrl+C"),
 		uninstallRefusalErr == nil, strings.Contains(string(uninstallRefusal), "Ctrl+C"),
-		afterErr, string(agentAfter) == string(agentBefore), tokenErr, exitCode,
+		afterErr, string(agentAfter) == string(agentBefore), tokenErr, unloaded,
 	}
 
-	want := []any{true, false, true, false, true, nil, true, nil, 113}
+	want := []any{true, false, true, false, true, nil, true, nil, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v: refusals that name Ctrl+C and nothing changed\n%s\n%s",
 			got, want, setupRefusal, uninstallRefusal)

@@ -2,8 +2,9 @@
 
 [![CI](https://github.com/overpas/tgc/actions/workflows/ci.yml/badge.svg)](https://github.com/overpas/tgc/actions/workflows/ci.yml)
 
-Work with Claude Code on your Mac or Linux computer from Telegram on your phone: follow each session, send prompts
-and files, answer permission requests and questions, get files from Claude and start new sessions.
+Work with Claude Code on your Mac or Linux computer from Telegram on your phone: follow each
+session, send prompts and files, answer permission requests and questions, get files from Claude
+and start new sessions.
 
 TGC uses the Telegram API and is not an official Telegram app.
 
@@ -30,9 +31,10 @@ You need Claude Code, a Telegram account and one of these:
    curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash
    ```
 
-   It downloads the build for your computer, checks it against the checksums of the release, and puts
-   `tgc` in `~/.local/bin`, with no `sudo`. Keep the file there: the start at login uses it. If
-   that folder is not on your `PATH`, the installer prints the line to add to `~/.zprofile` (macOS) or `~/.profile` (Linux).
+   It downloads the build for your computer, checks it against the checksums of the release, and
+   puts `tgc` in `~/.local/bin`, with no `sudo`. Keep the file there: the start at login uses it.
+   If that folder is not on your `PATH`, the installer prints the line to add to `~/.zprofile`
+   (macOS) or `~/.profile` (Linux).
 2. Run `tgc setup`. Scan the QR code in Telegram (Settings → Devices → Link Desktop Device), then
    type your two-step password.
 
@@ -124,11 +126,13 @@ tgc update
 ```
 
 > [!IMPORTANT]
-> On macOS, after each update, macOS asks for your login password up to two times, so that the new version can
-> read the Telegram sign-in that setup saved. Click **Always Allow** each time. If you click
-> **Deny** or close the window, `tgc update` puts the old version back. Run `tgc update` again.
+> On macOS, after each update, macOS asks for your login password up to two times, so that the
+> new version can read the Telegram sign-in that setup saved. Click **Always Allow** each time.
+> If you click **Deny** or close the window, `tgc update` puts the old version back. Run
+> `tgc update` again.
 
-On Linux, an update asks for nothing. `tgc update` does not run while TGC runs in a terminal: stop it with Ctrl+C first.
+On Linux, an update asks for nothing. `tgc update` does not run while TGC runs in a terminal: stop
+it with Ctrl+C first.
 
 <details>
 <summary>Update without <code>tgc update</code></summary>
@@ -142,8 +146,8 @@ and click **Always Allow**.
 
 ## Settings
 
-The file `~/Library/Application Support/tgc/settings` (Linux: `~/.config/tgc/settings`) has one `name: value` on each line. Run
-`tgc start` after a change.
+The file `~/Library/Application Support/tgc/settings` (Linux: `~/.config/tgc/settings`) has one
+`name: value` on each line. Run `tgc start` after a change.
 
 | Name | Value | Default |
 |---|---|---|
@@ -154,8 +158,9 @@ The file `~/Library/Application Support/tgc/settings` (Linux: `~/.config/tgc/set
 <summary>Use your own picture</summary>
 
 Before the setup, save a picture of up to 10 MB as `picture.png` or `picture.jpg` in the folder
-`~/Library/Application Support/tgc` (Linux: `~/.config/tgc`). Setup does not replace a picture that the bot or the
-Community already has: remove that picture in Telegram first, then run `tgc setup` again.
+`~/Library/Application Support/tgc` (Linux: `~/.config/tgc`). Setup does not replace a picture
+that the bot or the Community already has: remove that picture in Telegram first, then run
+`tgc setup` again.
 
 </details>
 

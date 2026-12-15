@@ -66,6 +66,10 @@ flowchart TB
 | tgc add-on | A Claude Code plugin, embedded in the executable. It types the prompts from Telegram into a desk session as your words, and gives each session a tool that sends a file to its topic. | Inside each Claude Code session. |
 | `tgc status`, `start`, `stop`, `signout`, `update`, `uninstall` | Terminal commands of the same executable. `signout` and `uninstall` also end the sign-in of the account. | When you run them. |
 
+On each system the background run, its log and its notice have one implementation behind the same
+functions: launchd on macOS, a systemd user unit on Linux
+([decision 0019](decisions/0019-linux-background-run-through-a-systemd-user-service.md)).
+
 ## The flows
 
 - **A session that tgc runs.** `/new` in the Main chat or in the General topic of a project group
@@ -90,9 +94,6 @@ flowchart TB
 - The sign-in of the account and the bot token stay in the keychain of the Mac
   ([decision 0002](decisions/0002-secrets-in-keychain.md)); on Linux they stay in the Secret Service
   of the desktop ([decision 0018](decisions/0018-linux-secrets-in-the-secret-service.md)).
-- The background run, its log, its notice and the secret store each have one implementation per
-  system behind the same functions: launchd on macOS, a systemd user unit on Linux
-  ([decision 0019](decisions/0019-linux-background-run-through-a-systemd-user-service.md)).
 - A release build carries the app id and the app hash of tgc scrambled in the executable, so a
   user needs no app id of their own. `TGC_API_ID` and `TGC_API_HASH` override it. A build from the
   source has none and needs both variables, as the README says.

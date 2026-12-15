@@ -15,26 +15,23 @@ const (
 )
 
 func arch(ctx context.Context) string {
-	probe := ""
-
-	if runtime.GOOS == darwinOS && runtime.GOARCH == amd64Arch {
+	return systemArch(runtime.GOOS, runtime.GOARCH, func() string {
 		output, _ := exec.CommandContext(ctx, sysctlPath, "-n", "hw.optional.arm64").Output()
-		probe = string(output)
-	}
 
-	return systemArch(runtime.GOOS, runtime.GOARCH, probe)
+		return string(output)
+	})
 }
 
 func assetName(system, arch string) string {
 	return "tgc-" + system + "-" + arch + ".tar.gz"
 }
 
-func systemArch(goos, goarch, armProbe string) string {
-	if goos != darwinOS {
+func systemArch(goos, goarch string, armProbe func() string) string {
+	if goos != darwinOS || goarch != amd64Arch {
 		return goarch
 	}
 
-	return assetArch(goarch, armProbe)
+	return assetArch(goarch, armProbe())
 }
 
 func assetArch(goarch, armProbe string) string {

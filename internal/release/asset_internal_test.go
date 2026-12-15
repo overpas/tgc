@@ -50,7 +50,9 @@ func TestSystemArchAppliesTheRosettaProbeOnlyOnMacOS(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := systemArch(testCase.goos, testCase.goarch, testCase.probe)
+			got := systemArch(
+				testCase.goos, testCase.goarch, func() string { return testCase.probe },
+			)
 			if got != testCase.want {
 				t.Fatalf("systemArch(%q, %q, %q) = %q, want %q",
 					testCase.goos, testCase.goarch, testCase.probe, got, testCase.want)

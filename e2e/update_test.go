@@ -22,7 +22,7 @@ const (
 	oldBuildFlag = "-X main.version=0.1.0"
 	newBuildFlag = "-X main.version=0.2.0"
 	newTag       = "v0.2.0"
-	runningState = "state = running"
+	runningState = runningText
 	latestLine   = "tgc 0.1.0 is the latest version."
 )
 
@@ -75,7 +75,7 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -83,10 +83,11 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -110,7 +111,7 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 	for range 100 {
 		probe := new(exec.Cmd)
 		probe.Path = binDir + "/" + serviceName
-		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Args = []string{probe.Path, inspectVerb, target}
 		probe.Env = env
 
 		before, _ = probe.CombinedOutput()
@@ -135,7 +136,7 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 	for range 100 {
 		probe := new(exec.Cmd)
 		probe.Path = binDir + "/" + serviceName
-		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Args = []string{probe.Path, inspectVerb, target}
 		probe.Env = env
 
 		after, _ = probe.CombinedOutput()
@@ -245,7 +246,7 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 			t.Cleanup(func() {
 				bootout := new(exec.Cmd)
 				bootout.Path = binDir + "/" + serviceName
-				bootout.Args = []string{bootout.Path, verbBootout, target}
+				bootout.Args = []string{bootout.Path, stopVerb, target}
 				bootout.Env = env
 
 				_ = bootout.Run()
@@ -253,10 +254,11 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 				for range 100 {
 					probe := new(exec.Cmd)
 					probe.Path = binDir + "/" + serviceName
-					probe.Args = []string{probe.Path, verbPrint, target}
+					probe.Args = []string{probe.Path, inspectVerb, target}
 					probe.Env = env
 
-					if probe.Run() != nil {
+					probeOutput, probeErr := probe.CombinedOutput()
+					if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 						return
 					}
 
@@ -280,7 +282,7 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 			for range 100 {
 				probe := new(exec.Cmd)
 				probe.Path = binDir + "/" + serviceName
-				probe.Args = []string{probe.Path, verbPrint, target}
+				probe.Args = []string{probe.Path, inspectVerb, target}
 				probe.Env = env
 
 				before, _ = probe.CombinedOutput()
@@ -307,7 +309,7 @@ func TestUpdateRefusesWithoutChangingAnything(t *testing.T) {
 
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
 			after, _ := probe.CombinedOutput()
@@ -372,7 +374,7 @@ func TestUpdateRefusesWhileTgcRunsInATerminal(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -492,7 +494,7 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -500,10 +502,11 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -537,7 +540,7 @@ func TestUpdateGoesBackToTheOldTgcWhenTheNewOneFailsToFinish(t *testing.T) {
 	for range 100 {
 		probe := new(exec.Cmd)
 		probe.Path = binDir + "/" + serviceName
-		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Args = []string{probe.Path, inspectVerb, target}
 		probe.Env = env
 
 		after, _ = probe.CombinedOutput()

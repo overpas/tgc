@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -369,8 +370,15 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 			chmod := exec.CommandContext(t.Context(), "chmod")
 			chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"),
 				filepath.Join(dest, "tgc"), filepath.Join(fakes, "curl"),
-				filepath.Join(fakes, "uname"), filepath.Join(fakes, "sysctl"),
-				filepath.Join(fakes, "plutil"))
+				filepath.Join(fakes, "uname"), filepath.Join(fakes, "sysctl"))
+
+			var plutilErr error
+
+			if runtime.GOOS != "darwin" {
+				chmod.Args = append(chmod.Args, filepath.Join(fakes, "plutil"))
+				plutilErr = os.WriteFile(filepath.Join(fakes, "plutil"), []byte(fakePlutil), 0o600)
+			}
+
 			tar := exec.CommandContext(t.Context(), "tar")
 			tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
 				"-C", stage, "tgc")
@@ -380,7 +388,7 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 
 			err := errors.Join(
 				readErr,
-				os.WriteFile(filepath.Join(fakes, "plutil"), []byte(fakePlutil), 0o600),
+				plutilErr,
 				os.MkdirAll(dest, 0o700),
 				os.MkdirAll(filepath.Dir(agentFile), 0o700),
 			)
@@ -487,7 +495,15 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 			chmod := exec.CommandContext(t.Context(), "chmod")
 			chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"),
 				filepath.Join(fakes, "curl"), filepath.Join(fakes, "uname"),
-				filepath.Join(fakes, "sysctl"), filepath.Join(fakes, "plutil"))
+				filepath.Join(fakes, "sysctl"))
+
+			var plutilErr error
+
+			if runtime.GOOS != "darwin" {
+				chmod.Args = append(chmod.Args, filepath.Join(fakes, "plutil"))
+				plutilErr = os.WriteFile(filepath.Join(fakes, "plutil"), []byte(fakePlutil), 0o600)
+			}
+
 			tar := exec.CommandContext(t.Context(), "tar")
 			tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
 				"-C", stage, "tgc")
@@ -497,7 +513,7 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 
 			err := errors.Join(
 				readErr,
-				os.WriteFile(filepath.Join(fakes, "plutil"), []byte(fakePlutil), 0o600),
+				plutilErr,
 				os.MkdirAll(dest, 0o700),
 				os.MkdirAll(filepath.Dir(agentFile), 0o700),
 				os.WriteFile(filepath.Join(fakes, "curl"), []byte(fakeCurl), 0o600),

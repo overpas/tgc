@@ -62,7 +62,7 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -70,10 +70,11 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -94,7 +95,7 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 
 	first := new(exec.Cmd)
 	first.Path = binDir + "/" + serviceName
-	first.Args = []string{first.Path, verbPrint, target}
+	first.Args = []string{first.Path, inspectVerb, target}
 	first.Env = env
 
 	firstOutput, firstErr := first.CombinedOutput()
@@ -113,20 +114,20 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 	uninstallOutput, uninstallErr := uninstall.CombinedOutput()
 	_, folderErr := root.Stat(tgcFolderPath)
 	mendErr := root.WriteFile(accountPath, valid, 0o600)
-	pidPattern := regexp.MustCompile(`pid = (\d+)`)
+	pidPattern := regexp.MustCompile(pidPattern)
 	firstPid := slices.Concat(pidPattern.FindStringSubmatch(string(firstOutput)), []string{"", "0"})[1]
 	newPid := ""
 
 	for range 60 {
 		probe := new(exec.Cmd)
 		probe.Path = binDir + "/" + serviceName
-		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Args = []string{probe.Path, inspectVerb, target}
 		probe.Env = env
 
 		output, _ := probe.CombinedOutput()
 
 		newPid = slices.Concat(pidPattern.FindStringSubmatch(string(output)), []string{"", ""})[1]
-		if strings.Contains(string(output), "state = running") && newPid != "" && newPid != firstPid {
+		if strings.Contains(string(output), runningText) && newPid != "" && newPid != firstPid {
 			break
 		}
 

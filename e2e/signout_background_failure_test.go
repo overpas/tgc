@@ -62,7 +62,7 @@ func TestFailedSignOutBeforeTelegramChangedStartsTgcInTheBackgroundAgain(t *test
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -70,10 +70,11 @@ func TestFailedSignOutBeforeTelegramChangedStartsTgcInTheBackgroundAgain(t *test
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -94,7 +95,7 @@ func TestFailedSignOutBeforeTelegramChangedStartsTgcInTheBackgroundAgain(t *test
 
 	first := new(exec.Cmd)
 	first.Path = binDir + "/" + serviceName
-	first.Args = []string{first.Path, verbPrint, target}
+	first.Args = []string{first.Path, inspectVerb, target}
 	first.Env = env
 
 	firstOutput, firstErr := first.CombinedOutput()
@@ -112,20 +113,20 @@ func TestFailedSignOutBeforeTelegramChangedStartsTgcInTheBackgroundAgain(t *test
 
 	signoutOutput, signoutErr := signout.CombinedOutput()
 	mendErr := root.WriteFile(accountPath, valid, 0o600)
-	pidPattern := regexp.MustCompile(`pid = (\d+)`)
+	pidPattern := regexp.MustCompile(pidPattern)
 	firstPid := slices.Concat(pidPattern.FindStringSubmatch(string(firstOutput)), []string{"", "0"})[1]
 	newPid := ""
 
 	for range 60 {
 		probe := new(exec.Cmd)
 		probe.Path = binDir + "/" + serviceName
-		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Args = []string{probe.Path, inspectVerb, target}
 		probe.Env = env
 
 		output, _ := probe.CombinedOutput()
 
 		newPid = slices.Concat(pidPattern.FindStringSubmatch(string(output)), []string{"", ""})[1]
-		if strings.Contains(string(output), "state = running") && newPid != "" && newPid != firstPid {
+		if strings.Contains(string(output), runningText) && newPid != "" && newPid != firstPid {
 			break
 		}
 
@@ -190,7 +191,7 @@ func TestFailedSignOutAfterTelegramEndedTheSignInLeavesTgcStopped(t *testing.T) 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -198,10 +199,11 @@ func TestFailedSignOutAfterTelegramEndedTheSignInLeavesTgcStopped(t *testing.T) 
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -236,7 +238,7 @@ func TestFailedSignOutAfterTelegramEndedTheSignInLeavesTgcStopped(t *testing.T) 
 
 	after := new(exec.Cmd)
 	after.Path = binDir + "/" + serviceName
-	after.Args = []string{after.Path, verbPrint, target}
+	after.Args = []string{after.Path, inspectVerb, target}
 	after.Env = env
 
 	afterOutput, afterErr := after.CombinedOutput()
@@ -248,11 +250,12 @@ func TestFailedSignOutAfterTelegramEndedTheSignInLeavesTgcStopped(t *testing.T) 
 	}
 
 	got := []any{
-		blockErr, signoutErr != nil, code, strings.Contains(string(afterOutput), "Could not find"),
+		blockErr, signoutErr != nil, code == notLoadedExit,
+		strings.Contains(string(afterOutput), notLoadedText),
 		strings.Contains(string(signoutOutput), "tgc is stopped. Run tgc signout again."),
 	}
 
-	want := []any{nil, true, 113, true, true}
+	want := []any{nil, true, true, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nsignout:\n%s", got, want, signoutOutput)
 	}
@@ -305,7 +308,7 @@ func TestSignOutStartsTgcInTheBackgroundAgainWhenTheLockFileCannotBeOpened(t *te
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -313,10 +316,11 @@ func TestSignOutStartsTgcInTheBackgroundAgainWhenTheLockFileCannotBeOpened(t *te
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -337,7 +341,7 @@ func TestSignOutStartsTgcInTheBackgroundAgainWhenTheLockFileCannotBeOpened(t *te
 
 	first := new(exec.Cmd)
 	first.Path = binDir + "/" + serviceName
-	first.Args = []string{first.Path, verbPrint, target}
+	first.Args = []string{first.Path, inspectVerb, target}
 	first.Env = env
 
 	_, firstErr := first.CombinedOutput()
@@ -354,7 +358,7 @@ func TestSignOutStartsTgcInTheBackgroundAgainWhenTheLockFileCannotBeOpened(t *te
 	signoutOutput, signoutErr := signout.CombinedOutput()
 	after := new(exec.Cmd)
 	after.Path = binDir + "/" + serviceName
-	after.Args = []string{after.Path, verbPrint, target}
+	after.Args = []string{after.Path, inspectVerb, target}
 	after.Env = env
 
 	afterOutput, afterErr := after.CombinedOutput()

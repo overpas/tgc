@@ -61,7 +61,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -69,10 +69,11 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -93,7 +94,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 
 	before := new(exec.Cmd)
 	before.Path = binDir + "/" + serviceName
-	before.Args = []string{before.Path, verbPrint, target}
+	before.Args = []string{before.Path, inspectVerb, target}
 	before.Env = env
 
 	beforeOutput, beforeErr := before.CombinedOutput()
@@ -107,15 +108,18 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 
 	after := new(exec.Cmd)
 	after.Path = binDir + "/" + serviceName
-	after.Args = []string{after.Path, verbPrint, target}
+	after.Args = []string{after.Path, inspectVerb, target}
 	after.Env = env
 
+	afterOutput, afterErr := after.CombinedOutput()
 	exitCode := 0
 
-	exit, isExit := errors.AsType[*exec.ExitError](after.Run())
+	exit, isExit := errors.AsType[*exec.ExitError](afterErr)
 	if isExit {
 		exitCode = exit.ExitCode()
 	}
+
+	unloaded := exitCode == notLoadedExit && strings.Contains(string(afterOutput), notLoadedText)
 
 	data, docErr := root.ReadFile(accountPath)
 	_, agentErr := root.Stat(agentPath)
@@ -126,15 +130,15 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 	jsonErr := json.Unmarshal(data, &doc)
 
 	got := []any{
-		beforeErr, signoutErr, docErr, jsonErr, exitCode, doc.SignedIn,
-		strings.Contains(string(beforeOutput), "state = running"),
+		beforeErr, signoutErr, docErr, jsonErr, unloaded, doc.SignedIn,
+		strings.Contains(string(beforeOutput), runningText),
 		errors.Is(agentErr, os.ErrNotExist), errors.Is(tokenErr, os.ErrNotExist),
 		strings.Contains(string(signoutOutput), "Signed out."),
 		strings.Contains(string(signoutOutput), "tgc no longer starts at login"),
 		strings.Contains(string(signoutOutput), "Run tgc setup to sign in again."),
 	}
 
-	want := []any{nil, nil, nil, nil, 113, false, true, true, true, true, true, true}
+	want := []any{nil, nil, nil, nil, true, false, true, true, true, true, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nsignout:\n%s", got, want, signoutOutput)
 	}

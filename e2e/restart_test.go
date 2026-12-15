@@ -74,7 +74,7 @@ func TestKilledTgcStartsAgainAndPausesTheSessions(t *testing.T) {
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -82,10 +82,11 @@ func TestKilledTgcStartsAgainAndPausesTheSessions(t *testing.T) {
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -123,10 +124,10 @@ func TestKilledTgcStartsAgainAndPausesTheSessions(t *testing.T) {
 		return call.Thread() == 501 && call.Text() == textHello
 	})
 
-	pidPattern := regexp.MustCompile(`pid = (\d+)`)
+	pidPattern := regexp.MustCompile(pidPattern)
 	firstPrint := new(exec.Cmd)
 	firstPrint.Path = binDir + "/" + serviceName
-	firstPrint.Args = []string{firstPrint.Path, verbPrint, target}
+	firstPrint.Args = []string{firstPrint.Path, inspectVerb, target}
 	firstPrint.Env = env
 
 	firstOutput, firstErr := firstPrint.CombinedOutput()
@@ -141,7 +142,7 @@ func TestKilledTgcStartsAgainAndPausesTheSessions(t *testing.T) {
 	for time.Now().Before(deadline) {
 		printed := new(exec.Cmd)
 		printed.Path = binDir + "/" + serviceName
-		printed.Args = []string{printed.Path, verbPrint, target}
+		printed.Args = []string{printed.Path, inspectVerb, target}
 		printed.Env = env
 
 		printOutput, _ := printed.CombinedOutput()
@@ -213,7 +214,7 @@ func TestProblemOfTheOwnerStopsTgcWithANotificationAndStartRunsItAgain(t *testin
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -221,10 +222,11 @@ func TestProblemOfTheOwnerStopsTgcWithANotificationAndStartRunsItAgain(t *testin
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -269,7 +271,7 @@ func TestProblemOfTheOwnerStopsTgcWithANotificationAndStartRunsItAgain(t *testin
 
 	printed := new(exec.Cmd)
 	printed.Path = binDir + "/" + serviceName
-	printed.Args = []string{printed.Path, verbPrint, target}
+	printed.Args = []string{printed.Path, inspectVerb, target}
 	printed.Env = env
 
 	printOutput, printErr := printed.CombinedOutput()
@@ -296,7 +298,7 @@ func TestProblemOfTheOwnerStopsTgcWithANotificationAndStartRunsItAgain(t *testin
 		strings.Contains(string(logData), refusedText),
 		strings.Contains(string(statusOutput), "tgc is stopped") &&
 			strings.Contains(string(statusOutput), "Telegram refuses the bot token"),
-		strings.Contains(string(printOutput), "state = not running"),
+		strings.Contains(string(printOutput), notRunningText),
 		string(laterNotifications) == string(notifications), startErr,
 	}
 
@@ -355,7 +357,7 @@ func TestTgcConnectsWhenTelegramAnswersAfterTheStartWithNoNotification(t *testin
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
 		bootout.Path = binDir + "/" + serviceName
-		bootout.Args = []string{bootout.Path, verbBootout, target}
+		bootout.Args = []string{bootout.Path, stopVerb, target}
 		bootout.Env = env
 
 		_ = bootout.Run()
@@ -363,10 +365,11 @@ func TestTgcConnectsWhenTelegramAnswersAfterTheStartWithNoNotification(t *testin
 		for range 100 {
 			probe := new(exec.Cmd)
 			probe.Path = binDir + "/" + serviceName
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
