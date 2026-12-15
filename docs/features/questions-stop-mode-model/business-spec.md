@@ -116,7 +116,7 @@ Commands:
 
 30. The command menu of each project group has `/stop`, `/mode`, `/model` and `/effort` next to
     `/close`.
-31. `/stop`, `/mode`, `/model` and `/effort` in the Main chat, or in the General topic answer that
+31. `/stop`, `/mode`, `/model` and `/effort` in the Main chat or in the General topic answer that
     they work only in a session topic.
 32. A change of the mode, the model or the effort lasts for the session only. A new session starts
     with the defaults of the owner.
