@@ -3,10 +3,10 @@
 ## Constraints and invariants
 
 - A version never goes down, and only stable tags set the base of the next version. Why: `tgc
-  update` never installs an older version. Source: user (issue #13; business spec, criteria 10 and
-  11). Enforced by: unit tests of the release script.
-- A dry run or a failed run makes no tag and no release. Source: user (business spec, criteria 8
-  and 12). Enforced by: none (the tag is made in the last step only).
+  update` never installs an older version. Source: user (issue #13; board, test-builds and
+  version-override). Enforced by: unit tests of the release script.
+- A dry run or a failed run makes no tag and no release. Source: user (board, release-preview).
+  Enforced by: none (the tag is made in the last step only).
 - The release keeps the macOS minimum version check, the app id checks, `checksums.txt` and the
   installer that points at its own tag. Source: user (issue #13, constraints). Enforced by: the
   steps of the release workflow.
@@ -16,7 +16,7 @@
 - No third-party action and no new Go module. Source: user (issue #13, constraints). Enforced by:
   none.
 - The pull request template has no line that starts with `BREAKING CHANGE:`, because the
-  description becomes the body of the squash commit. Source: user (business spec, criterion 5).
+  description becomes the body of the squash commit. Source: user (issue #13).
   Enforced by: a unit test that reads the template.
 
 ## Approach
@@ -32,7 +32,7 @@ The decision is [0017](../../decisions/0017-releases-from-conventional-commits-w
 
 ## Left to code
 
-The command line of the script, the exact layout of an entry in the notes within the spec, and the
+The command line of the script, the exact layout of an entry in the notes, and the
 names of the workflow and the job of the title check.
 
 ## Assumptions

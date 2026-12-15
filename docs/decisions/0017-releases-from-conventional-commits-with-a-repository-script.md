@@ -38,8 +38,8 @@ Facts:
 - A version never goes down, and a test build never counts for the next stable version. Why:
   `tgc update` never installs an older version. Source: user (issue #13, board version-override and
   test-builds). Enforced by: unit tests of the release script.
-- A failed or dry run leaves no tag and no release. Source: user (business spec, criteria 8 and
-  12). Enforced by: none (workflow order).
+- A failed or dry run leaves no tag and no release. Source: user (board, release-preview).
+  Enforced by: none (workflow order).
 - The text of a pull request title and of the "Version" field reaches the scripts only through
   environment variables, never inside a shell line. Why: a title is input from any contributor.
   Source: external: GitHub Actions security guidance. Enforced by: a unit test that scans the
@@ -49,8 +49,8 @@ Facts:
 
 ## Left to code
 
-The names of the script commands and the workflow files, the format of the notes entries within the
-spec, and the split of the work into steps.
+The names of the script commands and the workflow files, the format of the notes entries, and the
+split of the work into steps.
 
 ## Alternatives
 
@@ -59,7 +59,7 @@ spec, and the split of the work into steps.
 - semantic-release: a release on each push to `main`, which the board refused; it adds a Node tool
   chain to the release.
 - git-cliff with a script: good notes, but a downloaded tool for a few lines of grouping, and the
-  version rules of the spec still need code of our own.
+  version rules of issue #13 still need code of our own.
 
 ## Consequences
 
