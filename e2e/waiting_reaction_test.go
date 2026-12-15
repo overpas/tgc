@@ -104,14 +104,8 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 	bot.SayWithID(group, 501, ownerID, 12, "second turn")
 	bot.SayWithID(group, 501, ownerID, 13, "third turn")
 
-	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
-		return call.Params[keyMessageID] == float64(12) &&
-			call.Reaction() == reactionEyes
-	})
-	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
-		return call.Params[keyMessageID] == float64(13) &&
-			call.Reaction() == reactionEyes
-	})
+	bot.WaitReaction(t, 12, reactionEyes)
+	bot.WaitReaction(t, 13, reactionEyes)
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Text() == "You said: third turn"
 	})

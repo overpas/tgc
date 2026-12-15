@@ -1688,8 +1688,8 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	}
 }
 
-func openDeskTopic(t *testing.T) (*loop, *fakeTelegram) {
-	t.Helper()
+func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
+	t.Parallel()
 
 	fake := &fakeTelegram{
 		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
@@ -1748,14 +1748,6 @@ func openDeskTopic(t *testing.T) (*loop, *fakeTelegram) {
 		}
 	}
 
-	return current, fake
-}
-
-func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
-	t.Parallel()
-
-	current, fake := openDeskTopic(t)
-
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
@@ -1803,7 +1795,74 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
 	t.Parallel()
 
-	current, fake := openDeskTopic(t)
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil,
+		DeskHandOver: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: closingWords,
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Done · 0 steps")
+	})
 
 	current.desks.sessions[deskKey].busy = true
 
@@ -1815,7 +1874,7 @@ func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "Compact conversation")
 	})
 }

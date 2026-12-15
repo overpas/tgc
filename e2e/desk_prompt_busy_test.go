@@ -143,9 +143,7 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingReactionAndRunsInOrder(t *testi
 
 	bot.SayWithID(group, deskThreadID, ownerID, phoneMessageID+1, "two")
 
-	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
-		return call.Params[keyMessageID] == float64(phoneMessageID+1) && call.Reaction() == reactionEyes
-	})
+	bot.WaitReaction(t, phoneMessageID+1, reactionEyes)
 
 	answer := new(exec.Cmd)
 	answer.Path = binDir + "/tgc"
@@ -163,9 +161,7 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingReactionAndRunsInOrder(t *testi
 
 	hookErr = errors.Join(hookErr, answer.Run(), submitted.Run())
 
-	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
-		return call.Params[keyMessageID] == float64(phoneMessageID) && call.Reaction() == reactionClear
-	})
+	bot.WaitReaction(t, phoneMessageID, reactionClear)
 
 	reportErr := mod.report(t.Context(), "s1", first.ID, true)
 	second, nextErr := mod.next(t.Context(), "s1")

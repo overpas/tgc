@@ -71,14 +71,6 @@ func (c fakeCall) Reaction() string {
 	return string(reaction)
 }
 
-func (f *fakeBotAPI) WaitReaction(t *testing.T, messageID int, reaction string) fakeCall {
-	t.Helper()
-
-	return f.WaitCall(t, methodReact, func(call fakeCall) bool {
-		return call.Params[keyMessageID] == float64(messageID) && call.Reaction() == reaction
-	})
-}
-
 func (c fakeCall) ButtonData(text string) string {
 	for _, row := range c.Buttons() {
 		if row[0].Text == text {
@@ -419,6 +411,14 @@ func (f *fakeBotAPI) WaitCall(
 	t.Fatalf("no %s call matched; calls so far: %+v", method, f.Calls(method))
 
 	return fakeCall{Method: "", Params: nil}
+}
+
+func (f *fakeBotAPI) WaitReaction(t *testing.T, messageID int, reaction string) fakeCall {
+	t.Helper()
+
+	return f.WaitCall(t, methodReact, func(call fakeCall) bool {
+		return call.Params[keyMessageID] == float64(messageID) && call.Reaction() == reaction
+	})
 }
 
 func (f *fakeBotAPI) readParams(req *http.Request) map[string]any {
