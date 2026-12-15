@@ -102,7 +102,7 @@ func TestPermissionRequestGoesBeforeProgressChangeAfterAWait(t *testing.T) {
 	bot.RateLimitNextEdit()
 	bot.Say(group, 501, ownerID, "steps then ask")
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+	bot.WaitProgress(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 

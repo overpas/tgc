@@ -503,6 +503,8 @@ func (l *loop) deliver(live *liveSession, text string) {
 	live.changed = time.Now()
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
+
+	l.showProgress(live.turn, live.key, bot.ProgressWorking)
 }
 
 func truncate(text string, limit int) string {

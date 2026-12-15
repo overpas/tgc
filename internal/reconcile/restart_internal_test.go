@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -528,10 +529,15 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	wantCalls := []string{
 		methodReopen + ":",
 		methodSendMessage + ":" + noticeOpen + runsInTgcText + noticeClose,
-		methodSendMessage + ":" + answer,
 	}
-	if len(texts) < len(wantCalls) || !reflect.DeepEqual(texts[:len(wantCalls)], wantCalls) {
-		t.Fatalf("calls = %q, want the reopen, the note, then the answer", texts)
+	progressAt := slices.IndexFunc(texts, func(text string) bool {
+		return strings.Contains(text, " · 0 steps · ")
+	})
+	answerAt := slices.Index(texts, methodSendMessage+":"+answer)
+
+	if len(texts) < len(wantCalls) || !reflect.DeepEqual(texts[:len(wantCalls)], wantCalls) ||
+		progressAt != len(wantCalls) || answerAt != progressAt+1 {
+		t.Fatalf("calls = %q, want the reopen, the note, the progress, then the answer", texts)
 	}
 }
 

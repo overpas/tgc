@@ -97,6 +97,10 @@ func workingText(header string, steps []Step, note string) string {
 }
 
 func foldedText(header, plainHeader string, steps []Step) string {
+	if len(steps) == 0 {
+		return header
+	}
+
 	lines := make([]string, len(steps))
 	sizes := make([]int, len(steps))
 	total := utf16Units(plainHeader) + 1
