@@ -1,31 +1,81 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Dry run
+        type: boolean
+        default: false
+      test_build:
+        description: Test build
+        type: boolean
+        default: false
+      version:
+        description: Version
+        type: string
+        default: ""
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     name: Build and publish
     runs-on: macos-15
     steps:
+      - name: Require the main branch
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::A release runs on the main branch only."
+            exit 1
+          fi
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Plan the release
+        id: plan
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          TEST_BUILD: ${{ inputs.test_build }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$TEST_BUILD" == "true" ]]; then
+            args+=(--test-build)
+          fi
+          python3 scripts/release/conventional.py plan --repo "$GITHUB_WORKSPACE" \
+            --repo-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --github-output "$GITHUB_OUTPUT" --notes "${RUNNER_TEMP}/notes.md" ${args[@]+"${args[@]}"}
+      - name: Show the plan
+        env:
+          PLAN_TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          {
+            echo "## Release ${PLAN_TAG}"
+            echo
+            cat "${RUNNER_TEMP}/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-go@v5
+        if: ${{ !inputs.dry_run }}
         with:
           go-version-file: go.mod
           cache: false
       - name: Build the archives
+        if: ${{ !inputs.dry_run }}
         env:
+          PLAN_TAG: ${{ steps.plan.outputs.tag }}
           TGC_API_ID: ${{ secrets.TGC_API_ID }}
           TGC_API_HASH: ${{ secrets.TGC_API_HASH }}
         run: |
           set -euo pipefail
           python3 scripts/release/embed_app_id.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP"
           scrambled_hash="$(cat "${RUNNER_TEMP}/app_hash_scrambled.txt")"
-          version="${GITHUB_REF_NAME#v}"
+          version="${PLAN_TAG#v}"
           export MACOSX_DEPLOYMENT_TARGET=13.0
           mkdir dist
           for arch in arm64 amd64; do
@@ -49,27 +99,29 @@ jobs:
           done
           (cd dist && shasum -a 256 tgc-darwin-*.tar.gz > checksums.txt)
       - name: Stamp the installer with the tag
+        if: ${{ !inputs.dry_run }}
+        env:
+          PLAN_TAG: ${{ steps.plan.outputs.tag }}
         run: |
           set -euo pipefail
-          sed "s#releases/latest/download#releases/download/${GITHUB_REF_NAME}#" install.sh > dist/install.sh
-          grep -q "releases/download/${GITHUB_REF_NAME}" dist/install.sh
+          sed "s#releases/latest/download#releases/download/${PLAN_TAG}#" install.sh > dist/install.sh
+          grep -q "releases/download/${PLAN_TAG}" dist/install.sh
           if grep -q "releases/latest/download" dist/install.sh; then
             echo "The installer still points at latest." >&2
             exit 1
           fi
       - name: Publish the release
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN_TAG: ${{ steps.plan.outputs.tag }}
+          PRERELEASE: ${{ steps.plan.outputs.prerelease }}
         run: |
           set -euo pipefail
-          repo_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-          install_line="curl -fsSL ${repo_url}/releases/latest/download/install.sh | bash"
-          pin_line="curl -fsSL ${repo_url}/releases/download/${GITHUB_REF_NAME}/install.sh | bash"
-          notes="$(printf 'Install:\n\n```bash\n%s\n```\n\nInstall exactly this version:\n\n```bash\n%s\n```\n' "$install_line" "$pin_line")"
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          if [[ "$PRERELEASE" == "true" ]]; then
             channel=(--prerelease --latest=false)
           else
             channel=(--latest)
           fi
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" "${channel[@]}" \
-            --notes "$notes" --generate-notes dist/*
+          gh release create "$PLAN_TAG" --target "$GITHUB_SHA" --title "$PLAN_TAG" "${channel[@]}" \
+            --notes-file "${RUNNER_TEMP}/notes.md" dist/*
