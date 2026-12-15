@@ -730,7 +730,7 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 	uninstallRefusal, uninstallRefusalErr := blockedUninstall.CombinedOutput()
 
 	agentAfter, afterErr := root.ReadFile(agentPath)
-	_, tokenErr := root.Stat(botKeychainPath)
+	_, tokenErr := root.Stat(botStorePath)
 
 	printed := new(exec.Cmd)
 	printed.Path = binDir + "/" + serviceName

@@ -14,8 +14,10 @@ func TestRenderWritesEachKeyOfTheUnit(t *testing.T) {
 	t.Parallel()
 
 	service := systemd.Service{
-		Program:     "/opt/tgc/tgc",
-		Environment: map[string]string{"PATH": "/usr/bin", "TGC_BACKGROUND": "1"},
+		Command: systemd.Command{
+			Program:     "/opt/tgc/tgc",
+			Environment: map[string]string{"PATH": "/usr/bin", "TGC_BACKGROUND": "1"},
+		},
 		LogPath:     stateLog,
 		RestartWait: 5,
 		StopWait:    30,
@@ -46,12 +48,14 @@ func TestRenderEscapesValuesAndParseReadsThemBack(t *testing.T) {
 	t.Parallel()
 
 	service := systemd.Service{
-		Program: `/home/me/dev "test" 100%/$bin\tgc`,
-		Environment: map[string]string{
-			"PATH":         "/a b:/c'd:/e$f",
-			"TGC_API_HASH": `a"b'c\d%e`,
-			"LANG":         "en_US.UTF-8",
-			"MULTI":        "one\ntwo",
+		Command: systemd.Command{
+			Program: `/home/me/dev "test" 100%/$bin\tgc`,
+			Environment: map[string]string{
+				"PATH":         "/a b:/c'd:/e$f",
+				"TGC_API_HASH": `a"b'c\d%e`,
+				"LANG":         "en_US.UTF-8",
+				"MULTI":        "one\ntwo",
+			},
 		},
 		LogPath:     "/home/me/100%/tgc.log",
 		RestartWait: 5,
@@ -66,8 +70,8 @@ func TestRenderEscapesValuesAndParseReadsThemBack(t *testing.T) {
 		t.Fatalf("Render() = %s\nwant the special characters escaped", text)
 	}
 
-	if err != nil || got.Program != service.Program ||
-		!maps.Equal(got.Environment, service.Environment) {
+	if err != nil || got.Program != service.Command.Program ||
+		!maps.Equal(got.Environment, service.Command.Environment) {
 		t.Fatalf("Parse() = %+v, %v, want the service that Render wrote", got, err)
 	}
 }
@@ -133,42 +137,5 @@ func TestParseShowReadsTheOutputOfSystemctlShow(t *testing.T) {
 				t.Fatalf("ParseShow() = %+v, want %+v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestLogPathFollowsTheStateFolder(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		name  string
-		state string
-		want  string
-	}{
-		{"an absolute state folder", "/var/me/state", "/var/me/state/tgc/tgc.log"},
-		{"a relative state folder", "state", stateLog},
-		{"no state folder", "", stateLog},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			if got := systemd.LogPath("/home/me", tc.state); got != tc.want {
-				t.Fatalf("LogPath() = %s, want %s", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestUnitPathFollowsTheConfigFolder(t *testing.T) {
-	t.Parallel()
-
-	absolute := systemd.UnitPath("/home/me", "/etc/me", "tgc.service")
-	relative := systemd.UnitPath("/home/me", "conf", "tgc.service")
-	unset := systemd.UnitPath("/home/me", "", "tgc.service")
-
-	if absolute != "/etc/me/systemd/user/tgc.service" ||
-		relative != "/home/me/.config/systemd/user/tgc.service" || unset != relative {
-		t.Fatalf("UnitPath() = %s, %s, %s", absolute, relative, unset)
 	}
 }

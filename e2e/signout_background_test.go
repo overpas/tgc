@@ -119,7 +119,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 
 	data, docErr := root.ReadFile(accountPath)
 	_, agentErr := root.Stat(agentPath)
-	_, tokenErr := root.Stat(botKeychainPath)
+	_, tokenErr := root.Stat(botStorePath)
 
 	var doc accountDoc
 

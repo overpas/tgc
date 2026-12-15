@@ -2,6 +2,7 @@ package background
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -41,7 +42,39 @@ func openIn(path string, flag int) (*os.File, error) {
 	return file, nil
 }
 
-func TakeLaunchdMarker() bool {
+func prepareLog(home string) error {
+	logPath := LogPath(home)
+
+	err := os.MkdirAll(filepath.Dir(logPath), privateDirMode)
+	if err != nil {
+		return fmt.Errorf("make the folder of the log: %w", err)
+	}
+
+	log, err := openIn(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY)
+	if err != nil {
+		return fmt.Errorf("make the log: %w", err)
+	}
+
+	err = log.Close()
+	if err != nil {
+		return fmt.Errorf("make the log: %w", err)
+	}
+
+	return nil
+}
+
+func markedEnvironment(agent Agent) map[string]string {
+	environment := maps.Clone(agent.Environment)
+	if environment == nil {
+		environment = map[string]string{}
+	}
+
+	environment[markerName] = "1"
+
+	return environment
+}
+
+func TakeBackgroundMarker() bool {
 	marked := os.Getenv(markerName) != ""
 
 	_ = os.Unsetenv(markerName)

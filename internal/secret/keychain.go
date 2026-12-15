@@ -11,8 +11,10 @@ import (
 
 const service = "tgc"
 
-func Set(name string, value []byte) error {
-	err := Delete(name)
+type Store struct{}
+
+func (store *Store) Set(name string, value []byte) error {
+	err := store.Delete(name)
 	if err != nil {
 		return err
 	}
@@ -33,7 +35,7 @@ func Set(name string, value []byte) error {
 	return nil
 }
 
-func Get(name string) ([]byte, bool, error) {
+func (*Store) Get(name string) ([]byte, bool, error) {
 	data, err := keychain.GetGenericPassword(service, name, "", "")
 	if err != nil {
 		return nil, false, fmt.Errorf("read %s from the keychain: %w", name, err)
@@ -42,7 +44,7 @@ func Get(name string) ([]byte, bool, error) {
 	return data, data != nil, nil
 }
 
-func Delete(name string) error {
+func (*Store) Delete(name string) error {
 	err := keychain.DeleteGenericPasswordItem(service, name)
 	if err != nil && !errors.Is(err, keychain.ErrorItemNotFound) {
 		return fmt.Errorf("delete %s from the keychain: %w", name, err)
@@ -51,6 +53,6 @@ func Delete(name string) error {
 	return nil
 }
 
-func Check() error {
+func (*Store) Check() error {
 	return nil
 }

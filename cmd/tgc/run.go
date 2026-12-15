@@ -86,7 +86,7 @@ func prepare(dir store.Dir) (runConfig, error) {
 }
 
 func run(ctx context.Context, term terminal) error {
-	inBackground := background.TakeLaunchdMarker()
+	inBackground := background.TakeBackgroundMarker()
 
 	dir, err := store.Open()
 	if err != nil {

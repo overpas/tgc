@@ -51,7 +51,7 @@ func WaitUnloaded(ctx context.Context) error {
 
 	for time.Now().Before(deadline) {
 		if ctx.Err() != nil {
-			return fmt.Errorf("wait for tgc to leave launchd: %w", context.Cause(ctx))
+			return fmt.Errorf("wait for tgc to stop: %w", context.Cause(ctx))
 		}
 
 		state, err := Inspect(ctx)

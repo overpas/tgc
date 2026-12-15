@@ -28,9 +28,9 @@ func exists(path string) bool {
 func systemctl(ctx context.Context, args ...string) (result, error) {
 	switch {
 	case exists(systemctlPath):
-		return call(ctx, systemctlPath, args...)
+		return call(ctx, systemctlPath, scoped(args)...)
 	case exists(systemctlAlt):
-		return call(ctx, systemctlAlt, args...)
+		return call(ctx, systemctlAlt, scoped(args)...)
 	}
 
 	return result{}, fmt.Errorf("%w: %s", errNoProgram, systemctlPath)

@@ -10,84 +10,79 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/overpas/tgc/internal/background/systemd"
+	"github.com/overpas/tgc/internal/background/xdg"
 )
 
 const (
 	unitName     = "tgc.service"
 	unitDirMode  = 0o755
-	enableVerb   = "enable"
-	disableVerb  = "disable"
-	reloadVerb   = "daemon-reload"
-	userFlag     = "--user"
+	userFolder   = "systemd/user"
 	stopWaitSecs = int(exitWait / time.Second)
 )
 
-func unitPath(home string) string {
-	return systemd.UnitPath(home, os.Getenv("XDG_CONFIG_HOME"), unitName)
+func unitPath() (string, error) {
+	config, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("find the config folder: %w", err)
+	}
+
+	return filepath.Join(config, userFolder, unitName), nil
 }
 
 func Install(ctx context.Context, home string, agent Agent) error {
-	err := os.MkdirAll(filepath.Dir(unitPath(home)), unitDirMode)
-	if err != nil {
-		return fmt.Errorf("make the folder of the unit file: %w", err)
-	}
-
-	logPath := LogPath(home)
-
-	err = os.MkdirAll(filepath.Dir(logPath), privateDirMode)
-	if err != nil {
-		return fmt.Errorf("make the folder of the log: %w", err)
-	}
-
-	log, err := openIn(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY)
-	if err != nil {
-		return fmt.Errorf("make the log: %w", err)
-	}
-
-	err = log.Close()
-	if err != nil {
-		return fmt.Errorf("make the log: %w", err)
-	}
-
-	environment := maps.Clone(agent.Environment)
-	if environment == nil {
-		environment = map[string]string{}
-	}
-
-	environment[markerName] = "1"
-
-	text := systemd.Render(systemd.Service{
-		Program:     agent.Program,
-		Environment: environment,
-		LogPath:     logPath,
-		RestartWait: throttleWait,
-		StopWait:    stopWaitSecs,
-	})
-
-	err = os.WriteFile(unitPath(home), text, privateMode)
-	if err != nil {
-		return fmt.Errorf("write the unit file: %w", err)
-	}
-
-	err = os.Chmod(unitPath(home), privateMode)
-	if err != nil {
-		return fmt.Errorf("protect the unit file: %w", err)
-	}
-
-	err = manage(ctx, reloadVerb)
+	path, err := unitPath()
 	if err != nil {
 		return err
 	}
 
-	return manage(ctx, enableVerb, unitName)
+	err = os.MkdirAll(filepath.Dir(path), unitDirMode)
+	if err != nil {
+		return fmt.Errorf("make the folder of the unit file: %w", err)
+	}
+
+	err = prepareLog(home)
+	if err != nil {
+		return err
+	}
+
+	environment := markedEnvironment(agent)
+	maps.Copy(environment, xdg.Variables(os.Getenv(xdg.ConfigName), os.Getenv(xdg.StateName)))
+
+	text := systemd.Render(systemd.Service{
+		Command:     systemd.Command{Program: agent.Program, Environment: environment},
+		LogPath:     LogPath(home),
+		RestartWait: throttleWait,
+		StopWait:    stopWaitSecs,
+	})
+
+	err = os.WriteFile(path, text, privateMode)
+	if err != nil {
+		return fmt.Errorf("write the unit file: %w", err)
+	}
+
+	err = os.Chmod(path, privateMode)
+	if err != nil {
+		return fmt.Errorf("protect the unit file: %w", err)
+	}
+
+	err = userctl(ctx, reloadVerb)
+	if err != nil {
+		return err
+	}
+
+	return userctl(ctx, enableVerb, unitName)
 }
 
-func Read(home string) (Agent, bool, error) {
-	file, err := openIn(unitPath(home), os.O_RDONLY)
+func Read(_ string) (Agent, bool, error) {
+	path, err := unitPath()
+	if err != nil {
+		return Agent{}, false, err
+	}
+
+	file, err := openIn(path, os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
 		return emptyAgent(), false, nil
 	}
@@ -103,44 +98,36 @@ func Read(home string) (Agent, bool, error) {
 		return Agent{}, false, fmt.Errorf("read the unit file: %w", err)
 	}
 
-	service, err := systemd.Parse(data)
+	command, err := systemd.Parse(data)
 	if err != nil {
 		return Agent{}, false, fmt.Errorf("read the unit file: %w", err)
 	}
 
-	delete(service.Environment, markerName)
+	delete(command.Environment, markerName)
 
-	return Agent{Program: service.Program, Environment: service.Environment}, true, nil
+	return Agent{Program: command.Program, Environment: command.Environment}, true, nil
 }
 
-func Remove(ctx context.Context, home string) error {
-	_, statErr := os.Stat(unitPath(home))
+func Remove(ctx context.Context, _ string) error {
+	path, err := unitPath()
+	if err != nil {
+		return err
+	}
+
+	_, statErr := os.Stat(path)
 	if errors.Is(statErr, os.ErrNotExist) {
 		return nil
 	}
 
-	err := manage(ctx, disableVerb, unitName)
+	err = userctl(ctx, disableVerb, unitName)
 	if err != nil {
 		return err
 	}
 
-	err = os.Remove(unitPath(home))
+	err = os.Remove(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("delete the unit file: %w", err)
 	}
 
-	return manage(ctx, reloadVerb)
-}
-
-func manage(ctx context.Context, args ...string) error {
-	answer, err := systemctl(ctx, append([]string{userFlag}, args...)...)
-	if err != nil {
-		return err
-	}
-
-	if answer.code != 0 {
-		return fmt.Errorf("%w: %s: %s", errSystemctl, args[0], strings.TrimSpace(answer.output))
-	}
-
-	return nil
+	return userctl(ctx, reloadVerb)
 }

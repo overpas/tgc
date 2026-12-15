@@ -58,13 +58,7 @@ func render(agent Agent, logPath string) []byte {
 	fmt.Fprintf(&out, "<key>StandardErrorPath</key>\n<string>%s</string>\n", escape(logPath))
 	out.WriteString("<key>EnvironmentVariables</key>\n<dict>\n")
 
-	environment := maps.Clone(agent.Environment)
-	if environment == nil {
-		environment = map[string]string{}
-	}
-
-	environment[markerName] = "1"
-
+	environment := markedEnvironment(agent)
 	names := slices.Sorted(maps.Keys(environment))
 
 	for _, name := range names {
@@ -84,24 +78,12 @@ func Install(_ context.Context, home string, agent Agent) error {
 		return fmt.Errorf("make the folder of the agent file: %w", err)
 	}
 
-	logPath := LogPath(home)
-
-	err = os.MkdirAll(filepath.Dir(logPath), privateDirMode)
+	err = prepareLog(home)
 	if err != nil {
-		return fmt.Errorf("make the folder of the log: %w", err)
+		return err
 	}
 
-	log, err := openIn(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY)
-	if err != nil {
-		return fmt.Errorf("make the log: %w", err)
-	}
-
-	err = log.Close()
-	if err != nil {
-		return fmt.Errorf("make the log: %w", err)
-	}
-
-	err = os.WriteFile(plistPath(home), render(agent, logPath), privateMode)
+	err = os.WriteFile(plistPath(home), render(agent, LogPath(home)), privateMode)
 	if err != nil {
 		return fmt.Errorf("write the agent file: %w", err)
 	}

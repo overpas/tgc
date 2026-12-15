@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	sessionKeychainPath = ".tgc-standin/keychain/account-session"
-	deleteQuestionText  = "Also delete them in Telegram with all their messages? " +
+	sessionStorePath   = ".tgc-standin/secrets/account-session"
+	deleteQuestionText = "Also delete them in Telegram with all their messages? " +
 		"Type delete to delete them, or press Return to keep them."
 )
 
@@ -130,8 +130,8 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 
 	data, docErr := root.ReadFile(accountPath)
 	_, agentErr := root.Stat(agentPath)
-	_, tokenErr := root.Stat(botKeychainPath)
-	_, sessionErr := root.Stat(sessionKeychainPath)
+	_, tokenErr := root.Stat(botStorePath)
+	_, sessionErr := root.Stat(sessionStorePath)
 	_, folderErr := root.Stat(tgcFolderPath)
 	_, logErr := root.Stat(logFolderPath)
 
@@ -563,7 +563,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 
 	data, docErr := root.ReadFile(accountPath)
 	_, agentErr := root.Stat(agentPath)
-	_, tokenErr := root.Stat(botKeychainPath)
+	_, tokenErr := root.Stat(botStorePath)
 	_, stateErr := root.Stat(statePath)
 
 	var doc accountDoc
@@ -705,7 +705,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 
 	afterData, afterErr := root.ReadFile(accountPath)
 	_, agentErr := root.Stat(agentPath)
-	_, sessionErr := root.Stat(sessionKeychainPath)
+	_, sessionErr := root.Stat(sessionStorePath)
 	_, folderErr := root.Stat(tgcFolderPath)
 
 	var after accountDoc

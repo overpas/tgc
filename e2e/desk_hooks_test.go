@@ -329,7 +329,7 @@ func TestDeskHooksUninstallWithAnInvalidSettingsFileStillRemovesTheOtherParts(t 
 
 	uninstallOutput, uninstallErr := uninstall.CombinedOutput()
 	data, readErr := root.ReadFile(settingsRel)
-	_, sessionErr := root.Stat(sessionKeychainPath)
+	_, sessionErr := root.Stat(sessionStorePath)
 
 	if writeErr != nil || uninstallErr != nil || readErr != nil || string(data) != broken ||
 		!errors.Is(sessionErr, os.ErrNotExist) ||

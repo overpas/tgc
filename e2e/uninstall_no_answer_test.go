@@ -108,7 +108,7 @@ func TestUninstallEndsWithAClearMessageWhenTelegramDoesNotAnswer(t *testing.T) {
 	output, uninstallErr := uninstall.CombinedOutput()
 
 	afterData, afterErr := root.ReadFile(accountPath)
-	_, sessionErr := root.Stat(sessionKeychainPath)
+	_, sessionErr := root.Stat(sessionStorePath)
 	_, folderErr := root.Stat(tgcFolderPath)
 
 	var after accountDoc

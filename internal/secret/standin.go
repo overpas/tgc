@@ -13,6 +13,8 @@ import (
 
 const hideSwitch = "TGC_STANDIN_NO_SECRET_STORE"
 
+type Store struct{}
+
 const (
 	dirMode  = 0o700
 	fileMode = 0o600
@@ -24,10 +26,10 @@ func folder() (string, error) {
 		return "", err
 	}
 
-	return filepath.Join(root, "keychain"), nil
+	return filepath.Join(root, "secrets"), nil
 }
 
-func Set(name string, value []byte) error {
+func (*Store) Set(name string, value []byte) error {
 	dir, err := folder()
 	if err != nil {
 		return err
@@ -35,7 +37,7 @@ func Set(name string, value []byte) error {
 
 	err = os.MkdirAll(dir, dirMode)
 	if err != nil {
-		return fmt.Errorf("make the stand-in keychain: %w", err)
+		return fmt.Errorf("make the stand-in secret store: %w", err)
 	}
 
 	err = os.WriteFile(filepath.Join(dir, name), value, fileMode)
@@ -46,7 +48,7 @@ func Set(name string, value []byte) error {
 	return nil
 }
 
-func Get(name string) ([]byte, bool, error) {
+func (*Store) Get(name string) ([]byte, bool, error) {
 	dir, err := folder()
 	if err != nil {
 		return nil, false, err
@@ -58,7 +60,7 @@ func Get(name string) ([]byte, bool, error) {
 	}
 
 	if err != nil {
-		return nil, false, fmt.Errorf("open the stand-in keychain: %w", err)
+		return nil, false, fmt.Errorf("open the stand-in secret store: %w", err)
 	}
 
 	defer func() { _ = root.Close() }()
@@ -75,7 +77,7 @@ func Get(name string) ([]byte, bool, error) {
 	return data, true, nil
 }
 
-func Delete(name string) error {
+func (*Store) Delete(name string) error {
 	dir, err := folder()
 	if err != nil {
 		return err
@@ -89,7 +91,7 @@ func Delete(name string) error {
 	return nil
 }
 
-func Check() error {
+func (*Store) Check() error {
 	if os.Getenv(hideSwitch) != "" {
 		return fmt.Errorf("%w: the stand-in hides the store", ErrNoStore)
 	}

@@ -120,7 +120,7 @@ func uninstallAll(
 		}
 	}
 
-	return true, removeFromMac(ctx, term, home, dir)
+	return true, removeFromComputer(ctx, term, home, dir)
 }
 
 func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
@@ -314,7 +314,7 @@ func listOf(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-func removeFromMac(ctx context.Context, term terminal, home string, dir store.Dir) error {
+func removeFromComputer(ctx context.Context, term terminal, home string, dir store.Dir) error {
 	err := attached.Remove(home)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the hooks of tgc: %v\n", err)

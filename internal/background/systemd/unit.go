@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,18 +13,17 @@ const (
 	execKey        = "ExecStart="
 	environmentKey = "Environment="
 	appendPrefix   = "append:"
-	userFolder     = "systemd/user"
-	configFolder   = ".config"
-	stateFolder    = ".local/state"
-	logFolder      = "tgc"
-	logName        = "tgc.log"
 )
 
 var errUnit = errors.New("the unit file is not a unit file that tgc wrote")
 
-type Service struct {
+type Command struct {
 	Program     string
 	Environment map[string]string
+}
+
+type Service struct {
+	Command     Command
 	LogPath     string
 	RestartWait int
 	StopWait    int
@@ -34,22 +32,6 @@ type Service struct {
 type Status struct {
 	Loaded  bool
 	Running bool
-}
-
-func UnitPath(home, configHome, name string) string {
-	if !filepath.IsAbs(configHome) {
-		configHome = filepath.Join(home, configFolder)
-	}
-
-	return filepath.Join(configHome, userFolder, name)
-}
-
-func LogPath(home, stateHome string) string {
-	if !filepath.IsAbs(stateHome) {
-		stateHome = filepath.Join(home, stateFolder)
-	}
-
-	return filepath.Join(stateHome, logFolder, logName)
 }
 
 func escape(value string, dollar bool) string {
@@ -91,11 +73,11 @@ func Render(service Service) []byte {
 	var out strings.Builder
 
 	out.WriteString("[Unit]\nDescription=tgc\nStartLimitIntervalSec=0\n\n[Service]\nType=simple\n")
-	out.WriteString(execKey + escape(service.Program, true) + "\n")
+	out.WriteString(execKey + escape(service.Command.Program, true) + "\n")
 
-	for _, name := range slices.Sorted(maps.Keys(service.Environment)) {
+	for _, name := range slices.Sorted(maps.Keys(service.Command.Environment)) {
 		out.WriteString(
-			environmentKey + escape(name+"="+service.Environment[name], false) + "\n",
+			environmentKey + escape(name+"="+service.Command.Environment[name], false) + "\n",
 		)
 	}
 
@@ -161,10 +143,8 @@ func unescaped(char byte) byte {
 	return char
 }
 
-func Parse(data []byte) (Service, error) {
-	service := Service{
-		Program: "", Environment: map[string]string{}, LogPath: "", RestartWait: 0, StopWait: 0,
-	}
+func Parse(data []byte) (Command, error) {
+	command := Command{Program: "", Environment: map[string]string{}}
 	found := false
 
 	for line := range strings.SplitSeq(string(data), "\n") {
@@ -172,27 +152,27 @@ func Parse(data []byte) (Service, error) {
 		case strings.HasPrefix(line, execKey):
 			program, err := unquote(strings.TrimPrefix(line, execKey), true)
 			if err != nil {
-				return Service{}, err
+				return Command{}, err
 			}
 
-			service.Program = program
+			command.Program = program
 			found = true
 		case strings.HasPrefix(line, environmentKey):
 			assignment, err := unquote(strings.TrimPrefix(line, environmentKey), false)
 			if err != nil {
-				return Service{}, err
+				return Command{}, err
 			}
 
 			name, value, _ := strings.Cut(assignment, "=")
-			service.Environment[name] = value
+			command.Environment[name] = value
 		}
 	}
 
-	if !found || service.Program == "" {
-		return Service{}, fmt.Errorf("%w: no program", errUnit)
+	if !found || command.Program == "" {
+		return Command{}, fmt.Errorf("%w: no program", errUnit)
 	}
 
-	return service, nil
+	return command, nil
 }
 
 func ParseShow(output string) Status {

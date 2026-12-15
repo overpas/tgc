@@ -17,15 +17,17 @@ func TestReadGivesTheAgentOfTheUnitFileWithoutTheMarker(t *testing.T) {
 
 	home := t.TempDir()
 	text := systemd.Render(systemd.Service{
-		Program:     "/opt/tgc/tgc",
-		Environment: map[string]string{"PATH": "/usr/bin", markerName: "1"},
+		Command: systemd.Command{
+			Program:     "/opt/tgc/tgc",
+			Environment: map[string]string{"PATH": "/usr/bin", markerName: "1"},
+		},
 		LogPath:     LogPath(home),
 		RestartWait: throttleWait,
 		StopWait:    stopWaitSecs,
 	})
 
 	mkdirErr := os.MkdirAll(filepath.Join(config, "systemd", "user"), 0o700)
-	writeErr := os.WriteFile(unitPath(home), text, 0o600)
+	writeErr := os.WriteFile(filepath.Join(config, "systemd", "user", unitName), text, 0o600)
 
 	got, found, readErr := Read(home)
 
@@ -46,13 +48,5 @@ func TestReadNeedsNoUnitFile(t *testing.T) {
 
 	if err != nil || found {
 		t.Fatalf("Read() = %v, %v, want no file and no error", found, err)
-	}
-}
-
-func TestLogPathFollowsTheStateFolderOfTheOwner(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", "/var/me/state")
-
-	if got := LogPath("/home/me"); got != "/var/me/state/tgc/tgc.log" {
-		t.Fatalf("LogPath() = %s", got)
 	}
 }

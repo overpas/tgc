@@ -16,12 +16,12 @@ func systemctl(ctx context.Context, args ...string) (result, error) {
 	program := os.Getenv(standinSwitch)
 	if program == "" {
 		answer := result{output: "", code: 0}
-		if len(args) > 1 && args[1] == showVerb {
+		if len(args) > 0 && args[0] == showVerb {
 			answer.output = showNotLoaded
 		}
 
-		return answer, record("systemctl-calls", strings.Join(args, " "))
+		return answer, record("systemctl-calls", strings.Join(scoped(args), " "))
 	}
 
-	return call(ctx, program, args...)
+	return call(ctx, program, scoped(args)...)
 }
