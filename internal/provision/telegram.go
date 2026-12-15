@@ -149,7 +149,7 @@ func connect(
 	clientOptions.UpdateHandler = dispatcher
 	clientOptions.NoUpdates = options.NoUpdates
 	clientOptions.Device.DeviceModel = "tgc"
-	clientOptions.Device.SystemVersion = "macOS"
+	clientOptions.Device.SystemVersion = deviceSystem
 	clientOptions.Device.AppVersion = "tgc"
 
 	if options.AnswerWait > 0 {

@@ -81,9 +81,7 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 		return true, err
 	}
 
-	return true, say(term, "Signed out. The sign-in and the bot token are deleted from this Mac. "+
-		"tgc no longer starts at login. The bot, the Community and the groups stay. "+
-		"Run tgc setup to sign in again.")
+	return true, say(term, signedOutText)
 }
 
 func endSignIn(ctx context.Context, options provision.Options) (bool, error) {

@@ -8,10 +8,6 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
-const keychainText = "macOS can now ask for your login password up to two times, " +
-	"once for each keychain item, so that the new tgc can read them. " +
-	"Click \"Always Allow\" each time."
-
 func finishUpdate(ctx context.Context, term terminal) error {
 	dir, err := store.Open()
 	if err != nil {
@@ -23,7 +19,7 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return fmt.Errorf("find the home folder: %w", err)
 	}
 
-	err = say(term, keychainText)
+	err = updateSecretNotice(term)
 	if err != nil {
 		return err
 	}

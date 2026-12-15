@@ -67,7 +67,7 @@ func announce(
 	newer, err := release.Newer(latest, current)
 	if err == nil && newer && saved.Notified != latest {
 		select {
-		case ownerMessages <- availableText(latest) + " Run tgc update at the Mac.":
+		case ownerMessages <- availableText(latest) + updateRunText:
 			saved.Notified = latest
 		case <-ctx.Done():
 		}

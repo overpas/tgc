@@ -54,7 +54,7 @@ func TestAnnounceSendsTheTextAndMarksTheVersionNotified(t *testing.T) {
 	announce(t.Context(), term, checks, "0.1.0", foundVersion, texts)
 
 	got := <-received
-	if want := "tgc 0.2.0 is available. Run tgc update at the Mac."; got != want {
+	if want := "tgc 0.2.0 is available." + updateRunText; got != want {
 		t.Fatalf("text = %q, want %q", got, want)
 	}
 
