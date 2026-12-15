@@ -1,3 +1,5 @@
+//go:build darwin
+
 package background
 
 import (
@@ -80,7 +82,7 @@ func TestInstallWritesAnAgentFileOnlyTheOwnerReads(t *testing.T) {
 	home := t.TempDir()
 	agent := Agent{Program: tgcPath, Environment: map[string]string{pathKey: binPath}}
 
-	installErr := Install(home, agent)
+	installErr := Install(t.Context(), home, agent)
 
 	info, statErr := os.Stat(plistPath(home))
 	logInfo, logErr := os.Stat(LogPath(home))
@@ -103,10 +105,10 @@ func TestRemoveDeletesTheAgentFileAndNeedsNoFile(t *testing.T) {
 	t.Parallel()
 
 	home := t.TempDir()
-	installErr := Install(home, Agent{Program: tgcPath, Environment: map[string]string{}})
+	installErr := Install(t.Context(), home, Agent{Program: tgcPath, Environment: map[string]string{}})
 
-	firstErr := Remove(home)
-	secondErr := Remove(home)
+	firstErr := Remove(t.Context(), home)
+	secondErr := Remove(t.Context(), home)
 
 	_, found, readErr := Read(home)
 

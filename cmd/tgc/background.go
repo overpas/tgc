@@ -142,7 +142,7 @@ func startAtLogin(ctx context.Context, home string, options provision.Options) e
 
 	agent := background.Agent{Program: program, Environment: agentEnvironment(options)}
 
-	err = background.Install(home, agent)
+	err = background.Install(ctx, home, agent)
 	if err != nil {
 		return fmt.Errorf("make tgc start at login: %w", err)
 	}
@@ -150,8 +150,8 @@ func startAtLogin(ctx context.Context, home string, options provision.Options) e
 	return loadRun(ctx, home)
 }
 
-func removeStartAtLogin(home string) error {
-	err := background.Remove(home)
+func removeStartAtLogin(ctx context.Context, home string) error {
+	err := background.Remove(ctx, home)
 	if err != nil {
 		return fmt.Errorf("remove the start at login: %w", err)
 	}

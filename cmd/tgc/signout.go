@@ -56,7 +56,7 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	}
 
 	if !signedIn && !token {
-		err = removeStartAtLogin(home)
+		err = removeStartAtLogin(ctx, home)
 		if err != nil {
 			return false, err
 		}
@@ -76,7 +76,7 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 		return true, err
 	}
 
-	err = removeStartAtLogin(home)
+	err = removeStartAtLogin(ctx, home)
 	if err != nil {
 		return true, err
 	}

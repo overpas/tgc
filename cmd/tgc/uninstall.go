@@ -340,7 +340,7 @@ func removeFromMac(ctx context.Context, term terminal, home string, dir store.Di
 		return err
 	}
 
-	err = removeStartAtLogin(home)
+	err = removeStartAtLogin(ctx, home)
 	if err != nil {
 		return err
 	}
