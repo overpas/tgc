@@ -191,7 +191,7 @@ func (s *Session) ApprovePlan(requestID string) (string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	return modeLabel(s.catalog.prePlan), nil
+	return ModeLabel(s.catalog.prePlan), nil
 }
 
 func (s *Session) RevisePlan(requestID, text string) error {
@@ -375,7 +375,7 @@ func (s *Session) handle(line []byte) {
 
 				if mode != modePlan {
 					for _, exit := range s.planExits {
-						exit <- modeLabel(mode)
+						exit <- ModeLabel(mode)
 					}
 
 					s.planExits = nil
@@ -403,7 +403,7 @@ func (s *Session) handleRequest(node wire.Node) {
 	switch tool {
 	case "AskUserQuestion":
 		event = newEvent(EventQuestion)
-		event.Questions = parseQuestions(input)
+		event.Questions = ParseQuestions(input)
 
 		for _, question := range event.Questions {
 			held.questions = append(held.questions, question.Text)
@@ -424,7 +424,7 @@ func (s *Session) handleRequest(node wire.Node) {
 	s.emit(event)
 }
 
-func parseQuestions(input wire.Node) []Question {
+func ParseQuestions(input wire.Node) []Question {
 	items := input.Key("questions").List()
 	questions := make([]Question, 0, len(items))
 

@@ -3,9 +3,11 @@ package attached
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -130,7 +132,7 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
 				Step: Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: asked.RequestID, WorkFolder: testFolder, InputKey: asked.InputKey,
-				Notice: Notice{Line: "", Detail: ""},
+				Notice: Notice{Line: "", Detail: ""}, Dialog: nil,
 			}
 
 			if asked != want || asked.RequestID == "" || !strings.HasPrefix(asked.InputKey, "Bash:") {
@@ -367,11 +369,6 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
 				`"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`,
 		},
-		{
-			name: "plan approval", record: deskRecord, command: anyCommand, raw: "",
-			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
-				`"tool_name":"ExitPlanMode","tool_input":{"plan":"Do it"}}`,
-		},
 	}
 
 	for _, test := range tests {
@@ -427,6 +424,175 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 
 			if reply != nil || len(events) != 0 || time.Since(started) > time.Second {
 				t.Fatalf("reply = %q, %d events after %v", reply, len(events), time.Since(started))
+			}
+		})
+	}
+}
+
+func TestAskRequestOfAQuestionOrAPlanEndsWithTheAnswerInTheFormatOfClaudeCode(t *testing.T) {
+	t.Parallel()
+
+	const (
+		planText        = "Do it"
+		questionPayload = `{"hook_event_name":"PermissionRequest","session_id":"s1",` +
+			`"cwd":"/work/app","tool_name":"AskUserQuestion","tool_input":{"questions":[` +
+			`{"question":"Which?","header":"Pick","multiSelect":false,"options":[` +
+			`{"label":"A","description":"first"},{"label":"B","description":"second"}]},` +
+			`{"question":"Also?","header":"Extra","multiSelect":true,"options":[` +
+			`{"label":"X","description":""},{"label":"Y","description":""}]}]}}`
+		planPayload = `{"hook_event_name":"PermissionRequest","session_id":"s1",` +
+			`"cwd":"/work/app","tool_name":"ExitPlanMode",` +
+			`"tool_input":{"plan":"Do it","planFilePath":"/p.md"}}`
+		emptyPlanPayload = `{"hook_event_name":"PermissionRequest","session_id":"s1",` +
+			`"cwd":"/work/app","tool_name":"ExitPlanMode","tool_input":{}}`
+		frame = `The user doesn't want to proceed with this tool use. The tool use was rejected ` +
+			`(eg. if it was a file edit, the new_string was NOT written to the file). ` +
+			`To tell you how to proceed, the user said:\n`
+	)
+
+	questions := []owned.Question{
+		{
+			Header: "Pick", Text: "Which?", Multi: false,
+			Options: []owned.Option{
+				{Label: "A", Description: "first"}, {Label: "B", Description: "second"},
+			},
+		},
+		{
+			Header: "Extra", Text: "Also?", Multi: true,
+			Options: []owned.Option{{Label: "X", Description: ""}, {Label: "Y", Description: ""}},
+		},
+	}
+
+	tests := []struct {
+		name          string
+		payload       string
+		finish        func(driver *Driver, requestID string) error
+		wantKind      EventKind
+		wantText      string
+		wantQuestions []owned.Question
+		wantDecision  string
+	}{
+		{
+			name: "question answered", payload: questionPayload,
+			finish: func(driver *Driver, requestID string) error {
+				return driver.Answer(requestID, [][]string{{"A"}, {"X", "Y"}})
+			},
+			wantKind: EventQuestion, wantText: "", wantQuestions: questions,
+			wantDecision: `{"behavior":"allow","updatedInput":{"answers":{"Which?":"A",` +
+				`"Also?":"X, Y"},"questions":[` +
+				`{"question":"Which?","header":"Pick","multiSelect":false,"options":[` +
+				`{"label":"A","description":"first"},{"label":"B","description":"second"}]},` +
+				`{"question":"Also?","header":"Extra","multiSelect":true,"options":[` +
+				`{"label":"X","description":""},{"label":"Y","description":""}]}]}}`,
+		},
+		{
+			name: "plan approved", payload: planPayload,
+			finish:   func(driver *Driver, requestID string) error { return driver.Approve(requestID) },
+			wantKind: EventPlan, wantText: planText, wantQuestions: nil,
+			wantDecision: `{"behavior":"allow","updatedInput":{"plan":"Do it","planFilePath":"/p.md"}}`,
+		},
+		{
+			name: "plan with no text approved", payload: emptyPlanPayload,
+			finish:   func(driver *Driver, requestID string) error { return driver.Approve(requestID) },
+			wantKind: EventPlan, wantText: "", wantQuestions: nil,
+			wantDecision: `{"behavior":"allow","updatedInput":{}}`,
+		},
+		{
+			name: "plan changed", payload: planPayload,
+			finish: func(driver *Driver, requestID string) error {
+				return driver.Revise(requestID, "Use Go.", false)
+			},
+			wantKind: EventPlan, wantText: planText, wantQuestions: nil,
+			wantDecision: `{"behavior":"deny","message":"` + frame + `Use Go."}`,
+		},
+		{
+			name: "plan kept", payload: planPayload,
+			finish: func(driver *Driver, requestID string) error {
+				return driver.Revise(requestID, "Wait.", true)
+			},
+			wantKind: EventPlan, wantText: planText, wantQuestions: nil,
+			wantDecision: `{"behavior":"deny","message":"` + frame + `Wait.","interrupt":true}`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+			base := filepath.Join("/tmp", "prm"+rand.Text()[:8])
+			path := filepath.Join(base, "prompt.sock")
+
+			t.Cleanup(func() { _ = os.RemoveAll(base) })
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = errors.Join(
+					root.MkdirAll(".claude/sessions", 0o750),
+					root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600),
+					root.MkdirAll(".claude/projects/-work-app", 0o750),
+					root.WriteFile(".claude/projects/-work-app/s1.jsonl", []byte("{}"), 0o600),
+				)
+			}
+
+			wrapped, wrapErr := Wrap(testPID, []byte(test.payload))
+			if err != nil || wrapErr != nil {
+				t.Fatalf("prepare failed: %v, %v", err, wrapErr)
+			}
+
+			driver := New(home)
+			events := make(chan Event, 4)
+
+			server, serveErr := driver.ServeRequests(t.Context(), path, noFiles, func(event Event) {
+				events <- event
+			})
+			if serveErr != nil {
+				t.Fatal(serveErr)
+			}
+
+			t.Cleanup(func() { _ = server.Close() })
+
+			ctx, cancel := context.WithTimeout(t.Context(), askWait)
+			defer cancel()
+
+			replies := make(chan []byte, 1)
+
+			go func() { reply, _ := Ask(ctx, path, wrapped); replies <- reply }()
+
+			var asked Event
+
+			select {
+			case asked = <-events:
+			case <-ctx.Done():
+				t.Fatal("the request gave no event in time")
+			}
+
+			wrongKind := driver.Allow(asked.RequestID)
+			finishErr := test.finish(driver, asked.RequestID)
+			reply := <-replies
+
+			var got, want map[string]any
+
+			gotErr := json.Unmarshal(reply, &got)
+			wantErr := json.Unmarshal([]byte(
+				`{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":`+
+					test.wantDecision+`}}`), &want)
+
+			var gotQuestions []owned.Question
+
+			if asked.Dialog != nil {
+				gotQuestions = asked.Dialog.Questions
+			}
+
+			if !errors.Is(wrongKind, errUnknownRequest) || finishErr != nil || gotErr != nil ||
+				wantErr != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("wrong kind = %v, finish = %v, reply = %s, want %s",
+					wrongKind, finishErr, reply, test.wantDecision)
+			}
+
+			if asked.Kind != test.wantKind || asked.Text != test.wantText ||
+				!reflect.DeepEqual(gotQuestions, test.wantQuestions) || asked.Step.Tool == "" {
+				t.Fatalf("event = %+v", asked)
 			}
 		})
 	}

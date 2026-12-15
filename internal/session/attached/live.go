@@ -62,7 +62,7 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		Step: Step{Tool: "", Detail: ""},
 		Busy: live.Status == busyStatus, PlaceholderName: live.placeholderName(),
 		RequestID: "", InputKey: "",
-		Notice: Notice{Line: "", Detail: ""},
+		Notice: Notice{Line: "", Detail: ""}, Dialog: nil,
 	}, true
 }
 
