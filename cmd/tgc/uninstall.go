@@ -211,7 +211,7 @@ func telegramItems(state store.State) []telegramItem {
 		group := provision.GroupOf(state.Group)
 
 		items = append(items, telegramItem{
-			name: setupGroupName,
+			name: setupGroupLabel,
 			delete: func(ctx context.Context, account provision.Account) error {
 				return account.DeleteGroup(ctx, group, community)
 			},

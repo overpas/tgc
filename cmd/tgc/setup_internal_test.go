@@ -14,20 +14,20 @@ import (
 
 var errRefused = errors.New("CHAT_DELETE_REFUSED")
 
-type refusingAccount struct {
+type recordingAccount struct {
 	provision.Account
 
 	created   []string
 	firstPeer provision.Peer
 }
 
-func (a *refusingAccount) FindCommunity(
+func (a *recordingAccount) FindCommunity(
 	context.Context, string,
 ) (provision.Community, bool, error) {
 	return provision.Community{ChannelID: 0, AccessHash: 0}, false, nil
 }
 
-func (a *refusingAccount) CreateGroup(
+func (a *recordingAccount) CreateGroup(
 	_ context.Context, title, about string, _ bool,
 ) (provision.Group, error) {
 	a.created = append(a.created, title, about)
@@ -35,11 +35,11 @@ func (a *refusingAccount) CreateGroup(
 	return provision.Group{ChannelID: 1000, AccessHash: 31000}, nil
 }
 
-func (a *refusingAccount) AddBot(context.Context, provision.Group, string, bool) error {
+func (a *recordingAccount) AddBot(context.Context, provision.Group, string, bool) error {
 	return nil
 }
 
-func (a *refusingAccount) CreateCommunity(
+func (a *recordingAccount) CreateCommunity(
 	_ context.Context, _ string, first provision.Peer,
 ) (provision.Community, error) {
 	a.firstPeer = first
@@ -47,11 +47,13 @@ func (a *refusingAccount) CreateCommunity(
 	return provision.Community{ChannelID: 1001, AccessHash: 31031}, nil
 }
 
-func (a *refusingAccount) Link(context.Context, int64, provision.Peer) error {
+func (a *recordingAccount) Link(context.Context, int64, provision.Peer) error {
 	return nil
 }
 
-func (a *refusingAccount) DeleteGroup(context.Context, provision.Group, provision.Community) error {
+func (a *recordingAccount) DeleteGroup(
+	context.Context, provision.Group, provision.Community,
+) error {
 	return errRefused
 }
 
@@ -63,7 +65,7 @@ func TestSetupMakesTheServiceGroupWithItsNameAndDescriptionAsTheFirstChat(t *tes
 		t.Fatal(err)
 	}
 
-	account := new(refusingAccount)
+	account := new(recordingAccount)
 	state := store.State{
 		Version: 0, OwnerID: 0, BotUserName: "tgc_aaaaaa_bot", CommunityChannelID: 0,
 		CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
@@ -104,7 +106,7 @@ func TestSetupKeepsTheGroupInTheStateAndWarnsWhenTelegramRefusesTheDeletion(t *t
 	stderr := new(bytes.Buffer)
 	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: stderr}
 
-	deleteSetupGroup(t.Context(), term, dir, &state, new(refusingAccount))
+	deleteSetupGroup(t.Context(), term, dir, &state, new(recordingAccount))
 
 	if state.Group.ChannelID != 1000 ||
 		!strings.Contains(stderr.String(), "the setup group of tgc") ||

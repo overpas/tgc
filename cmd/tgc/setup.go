@@ -15,9 +15,9 @@ import (
 
 const (
 	communityTitle  = "Claude Code"
-	groupTitle      = "tgc · setup"
-	setupGroupName  = "the setup group of tgc"
-	groupAbout      = "A service group for setup. tgc deletes it when setup ends."
+	setupGroupTitle = "tgc · setup"
+	setupGroupLabel = "the setup group of tgc"
+	setupGroupAbout = "A service group for setup. tgc deletes it when setup ends."
 	addOnOffText    = "Prompts from Telegram are off."
 	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
 		"/reload-plugins at the desk or a new start of the session."
@@ -329,7 +329,9 @@ func makeCommunity(
 
 	state.Group, err = provision.EnsureGroup(
 		ctx, account, state.Group,
-		provision.GroupSpec{Title: groupTitle, About: groupAbout, Forum: false, BotAdmin: false},
+		provision.GroupSpec{
+			Title: setupGroupTitle, About: setupGroupAbout, Forum: false, BotAdmin: false,
+		},
 		state.BotUserName,
 		func(progress store.Group) error {
 			state.Group = progress
@@ -369,7 +371,7 @@ func deleteSetupGroup(
 		_, _ = fmt.Fprintf(
 			term.stderr,
 			"tgc could not delete %s: %v. It stays in the Community; the next tgc setup deletes it.\n",
-			setupGroupName, err,
+			setupGroupLabel, err,
 		)
 
 		return
@@ -382,7 +384,7 @@ func deleteSetupGroup(
 		_, _ = fmt.Fprintf(
 			term.stderr,
 			"tgc deleted %s but could not save its state: %v. The next tgc setup finishes it.\n",
-			setupGroupName, err,
+			setupGroupLabel, err,
 		)
 	}
 }
