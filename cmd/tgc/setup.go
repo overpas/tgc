@@ -15,8 +15,8 @@ import (
 
 const (
 	communityTitle  = "Claude Code"
-	groupTitle      = "tgc"
-	groupAbout      = "The group of tgc. It holds no session."
+	groupTitle      = "tgc · setup"
+	groupAbout      = "A service group for setup. tgc deletes it when setup ends."
 	addOnOffText    = "Prompts from Telegram are off."
 	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
 		"/reload-plugins at the desk or a new start of the session."
@@ -202,6 +202,8 @@ func setupSteps(
 		return err
 	}
 
+	deleteSetupGroup(ctx, term, dir, &state, account)
+
 	setPictures(ctx, term, dir, state, account)
 
 	err = dir.EnsureSettings()
@@ -348,6 +350,38 @@ func makeCommunity(
 	state.CommunityChannelID, state.CommunityAccessHash = community.ChannelID, community.AccessHash
 
 	return saveState(dir, *state)
+}
+
+func deleteSetupGroup(
+	ctx context.Context,
+	term terminal,
+	dir store.Dir,
+	state *store.State,
+	account provision.Account,
+) {
+	if state.Group.ChannelID == 0 {
+		return
+	}
+
+	community := provision.Community{
+		ChannelID: state.CommunityChannelID, AccessHash: state.CommunityAccessHash,
+	}
+
+	err := account.DeleteGroup(ctx, provision.GroupOf(state.Group), community)
+	if err == nil {
+		state.Group = store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}
+
+		err = saveState(dir, *state)
+	}
+
+	if err != nil {
+		_, _ = fmt.Fprintf(
+			term.stderr,
+			"tgc could not delete the group %q: %v. It stays in the Community; "+
+				"the next tgc setup deletes it.\n",
+			groupTitle, err,
+		)
+	}
 }
 
 func saveState(dir store.Dir, state store.State) error {

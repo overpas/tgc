@@ -136,9 +136,118 @@ func TestSetupContinuesFromStepsThatAreDone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(doc.Groups) != 1 || len(doc.Bots) != 1 || len(doc.Communities) != 1 ||
-		!reflect.DeepEqual(doc.Groups[0].Members, []string{"tgc_aaaaaa_bot"}) ||
-		len(doc.Communities[0].Chats) != 2 || !strings.Contains(string(output), completeLine) {
-		t.Fatalf("after the continued setup: %+v, want the one group tgc used again:\n%s", doc, output)
+	wantChats := []docChat{{Kind: botChatKind, ID: 0, UserName: "tgc_aaaaaa_bot"}}
+
+	if len(doc.Groups) != 0 || len(doc.Bots) != 1 || len(doc.Communities) != 1 ||
+		!reflect.DeepEqual(doc.Communities[0].Chats, wantChats) ||
+		!strings.Contains(string(output), completeLine) {
+		t.Fatalf("after the continued setup: %+v, want the Main chat only and no group:\n%s", doc, output)
+	}
+
+	saved, err := root.ReadFile(statePath)
+	if err != nil || !strings.Contains(string(saved), `"channelId": 0`) {
+		t.Fatalf("state = %s, %v, want no setup group", saved, err)
+	}
+}
+
+func TestSetupKeepsTheServiceGroupWhenTelegramRefusesItsDeletion(t *testing.T) {
+	t.Parallel()
+
+	binary := filepath.Join(t.TempDir(), "tgc")
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(build.Args, "-o", binary, "../cmd/tgc")
+
+	built, err := build.CombinedOutput()
+	if err != nil {
+		t.Fatalf("build failed: %v\n%s", err, built)
+	}
+
+	home := t.TempDir()
+
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state := `{"version":1,"ownerId":4242,"botUserName":"tgc_aaaaaa_bot",` +
+		`"communityChannelId":1001,"communityAccessHash":31031,` +
+		`"group":{"channelId":1000,"accessHash":31000,"botAdded":true},"mainLinked":true,` +
+		`"projects":{}}`
+	account := func(undeletable string) string {
+		return `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` + botLogin +
+			`","signedIn":true,"nextId":1002,"bots":[{"userName":"tgc_aaaaaa_bot"}],` +
+			`"groups":[{"id":1000,"accessHash":31000,"title":"tgc","about":"","forum":false,` +
+			`"members":["tgc_aaaaaa_bot"],"admins":[],"rights":[],"undeletable":` + undeletable + `}],` +
+			`"communities":[{"id":1001,"title":"Claude Code","chats":[` +
+			`{"kind":"group","id":1000,"userName":""},` +
+			`{"kind":"bot","id":0,"userName":"tgc_aaaaaa_bot"}]}]}`
+	}
+
+	err = errors.Join(
+		root.MkdirAll(".tgc-standin/keychain", 0o750),
+		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.WriteFile(accountPath, []byte(account("true")), 0o600),
+		root.WriteFile(botKeychainPath, []byte(botLogin), 0o600),
+		root.WriteFile(statePath, []byte(state), 0o600),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := new(exec.Cmd)
+	first.Path = binary
+	first.Args = []string{binary, setupVerb}
+
+	first.Env = append(os.Environ(), "HOME="+home, "TGC_API_ID=12345", "TGC_API_HASH=abcdef")
+	first.Stdin = strings.NewReader("")
+
+	firstOutput, firstErr := first.CombinedOutput()
+	keptState, keptStateErr := root.ReadFile(statePath)
+	keptData, keptDataErr := root.ReadFile(accountPath)
+
+	var kept accountDoc
+
+	keptJSONErr := json.Unmarshal(keptData, &kept)
+
+	err = root.WriteFile(accountPath, []byte(account("false")), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second := new(exec.Cmd)
+	second.Path = binary
+	second.Args = []string{binary, setupVerb}
+
+	second.Env = append(os.Environ(), "HOME="+home, "TGC_API_ID=12345", "TGC_API_HASH=abcdef")
+	second.Stdin = strings.NewReader("")
+
+	secondOutput, secondErr := second.CombinedOutput()
+	finalState, finalStateErr := root.ReadFile(statePath)
+	finalData, finalDataErr := root.ReadFile(accountPath)
+
+	var final accountDoc
+
+	finalJSONErr := json.Unmarshal(finalData, &final)
+
+	wantChats := []docChat{{Kind: botChatKind, ID: 0, UserName: "tgc_aaaaaa_bot"}}
+
+	got := []any{
+		firstErr, keptStateErr, keptDataErr, keptJSONErr, secondErr, finalStateErr, finalDataErr,
+		finalJSONErr,
+		strings.Contains(string(firstOutput), completeLine),
+		strings.Contains(string(firstOutput), `"tgc · setup"`) &&
+			strings.Contains(string(firstOutput), "next tgc setup deletes it"),
+		strings.Contains(string(keptState), `"channelId":1000`), len(kept.Groups),
+		strings.Contains(string(secondOutput), completeLine),
+		strings.Contains(string(finalState), `"channelId":1000`) ||
+			strings.Contains(string(finalState), `"channelId": 1000`), len(final.Groups),
+		reflect.DeepEqual(final.Communities[0].Chats, wantChats),
+	}
+
+	want := []any{
+		nil, nil, nil, nil, nil, nil, nil, nil, true, true, true, 1, true, false, 0, true,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("results = %v, want %v\nfirst:\n%s\nsecond:\n%s", got, want, firstOutput, secondOutput)
 	}
 }
