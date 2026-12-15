@@ -28,7 +28,6 @@ const (
 	enableGuide    = "systemctl --user enable " + unitName
 	unmaskGuide    = "systemctl --user unmask " + unitName
 	TurnOffGuide   = "To turn tgc off, run: systemctl --user disable --now " + unitName
-	startGuide     = "If you turned tgc off with systemd, turn it on with: " + enableGuide
 	maskedGuide    = "systemd masks tgc. Unmask it with: " + unmaskGuide + ", then run: " + enableGuide
 	disabledNotice = "The start of tgc at login is off. Turn it on with: " + enableGuide
 )
@@ -101,9 +100,7 @@ func Load(ctx context.Context, _ string) error {
 	}
 
 	if answer.code != 0 {
-		return fmt.Errorf(
-			"%w: start: %s. %s", errSystemctl, strings.TrimSpace(answer.output), startGuide,
-		)
+		return fmt.Errorf("%w: start: %s", errSystemctl, strings.TrimSpace(answer.output))
 	}
 
 	return nil

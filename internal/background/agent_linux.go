@@ -25,10 +25,9 @@ const (
 
 var errUnitFolder = errors.New("the user manager of systemd does not read the unit folder")
 
-type unitSite struct {
-	folder     string
-	managed    bool
-	managerErr error
+type unitFolder struct {
+	path   string
+	unread error
 }
 
 func preferredFolder() (string, error) {
@@ -40,58 +39,54 @@ func preferredFolder() (string, error) {
 	return filepath.Join(config, systemd.UserFolderName), nil
 }
 
-func chooseSite(answer result, answerErr error, home, preferred string) unitSite {
+func chooseFolder(answer result, answerErr error, home, preferred string) unitFolder {
 	if answerErr != nil {
-		return unitSite{folder: preferred, managed: false, managerErr: answerErr}
+		return unitFolder{path: preferred, unread: answerErr}
 	}
 
 	if answer.code != 0 {
-		return unitSite{
-			folder:  preferred,
-			managed: false,
-			managerErr: fmt.Errorf(
-				"%w: show: %s", errSystemctl, strings.TrimSpace(answer.output),
-			),
+		return unitFolder{
+			path:   preferred,
+			unread: fmt.Errorf("%w: show: %s", errSystemctl, strings.TrimSpace(answer.output)),
 		}
 	}
 
 	folder, found := systemd.UserFolder(answer.output, home, preferred)
 	if !found {
-		return unitSite{folder: preferred, managed: false, managerErr: nil}
+		return unitFolder{
+			path: preferred,
+			unread: fmt.Errorf(
+				"%w: it does not look for units in %s. Run tgc setup again in a session "+
+					"that has the XDG_CONFIG_HOME of the manager", errUnitFolder, preferred,
+			),
+		}
 	}
 
-	return unitSite{folder: folder, managed: true, managerErr: nil}
+	return unitFolder{path: folder, unread: nil}
 }
 
-func findSite(ctx context.Context, home string) (unitSite, error) {
+func findFolder(ctx context.Context, home string) (unitFolder, error) {
 	preferred, err := preferredFolder()
 	if err != nil {
-		return unitSite{}, err
+		return unitFolder{}, err
 	}
 
 	answer, answerErr := systemctl(ctx, showVerb, "-p", unitPathProp)
 
-	return chooseSite(answer, answerErr, home, preferred), nil
+	return chooseFolder(answer, answerErr, home, preferred), nil
 }
 
 func installPath(ctx context.Context, home string) (string, error) {
-	site, err := findSite(ctx, home)
+	folder, err := findFolder(ctx, home)
 	if err != nil {
 		return "", err
 	}
 
-	if site.managerErr != nil {
-		return "", site.managerErr
+	if folder.unread != nil {
+		return "", folder.unread
 	}
 
-	if !site.managed {
-		return "", fmt.Errorf(
-			"%w: it does not look for units in %s. Run tgc setup again in a session "+
-				"that has the XDG_CONFIG_HOME of the manager", errUnitFolder, site.folder,
-		)
-	}
-
-	return filepath.Join(site.folder, unitName), nil
+	return filepath.Join(folder.path, unitName), nil
 }
 
 func Install(ctx context.Context, home string, agent Agent) error {
@@ -139,12 +134,12 @@ func Install(ctx context.Context, home string, agent Agent) error {
 }
 
 func Read(ctx context.Context, home string) (Agent, bool, error) {
-	site, err := findSite(ctx, home)
+	folder, err := findFolder(ctx, home)
 	if err != nil {
 		return Agent{}, false, err
 	}
 
-	return readUnit(filepath.Join(site.folder, unitName))
+	return readUnit(filepath.Join(folder.path, unitName))
 }
 
 func readUnit(path string) (Agent, bool, error) {
@@ -175,12 +170,12 @@ func readUnit(path string) (Agent, bool, error) {
 }
 
 func Remove(ctx context.Context, home string) error {
-	site, err := findSite(ctx, home)
+	folder, err := findFolder(ctx, home)
 	if err != nil {
 		return err
 	}
 
-	path := filepath.Join(site.folder, unitName)
+	path := filepath.Join(folder.path, unitName)
 
 	_, statErr := os.Stat(path)
 	if errors.Is(statErr, os.ErrNotExist) {

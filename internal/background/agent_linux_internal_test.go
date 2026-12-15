@@ -3,6 +3,7 @@
 package background
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -50,7 +51,7 @@ func TestReadUnitNeedsNoUnitFile(t *testing.T) {
 	}
 }
 
-func TestChooseSiteFollowsTheFolderThatTheManagerReads(t *testing.T) {
+func TestChooseFolderFollowsTheFolderThatTheManagerReads(t *testing.T) {
 	t.Parallel()
 
 	home := "/home/owner"
@@ -58,46 +59,43 @@ func TestChooseSiteFollowsTheFolderThatTheManagerReads(t *testing.T) {
 	other := "/home/owner/.config/systemd/user"
 
 	cases := []struct {
-		name       string
-		answer     result
-		answerErr  error
-		want       string
-		wantManage bool
-		wantErr    bool
+		name      string
+		answer    result
+		answerErr error
+		want      string
+		wantErr   error
 	}{
 		{
 			"the manager lists the preferred folder",
 			result{output: "UnitPath=/etc/systemd/user " + preferred + "\n", code: 0},
-			nil, preferred, true, false,
+			nil, preferred, nil,
 		},
 		{
 			"the manager lists another folder",
 			result{output: "UnitPath=/etc/systemd/user " + other + "\n", code: 0},
-			nil, other, true, false,
+			nil, other, nil,
 		},
 		{
 			"the manager lists no folder of the owner",
 			result{output: "UnitPath=/etc/systemd/user\n", code: 0},
-			nil, preferred, false, false,
+			nil, preferred, errUnitFolder,
 		},
 		{
 			"the manager answers with an error",
 			result{output: "no bus", code: 1},
-			nil, preferred, false, true,
+			nil, preferred, errSystemctl,
 		},
-		{"systemctl does not run", result{output: "", code: 0}, errSystemctl, preferred, false, true},
+		{"systemctl does not run", result{output: "", code: 0}, errSystemctl, preferred, errSystemctl},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := chooseSite(testCase.answer, testCase.answerErr, home, preferred)
+			got := chooseFolder(testCase.answer, testCase.answerErr, home, preferred)
 
-			if got.folder != testCase.want || got.managed != testCase.wantManage ||
-				(got.managerErr != nil) != testCase.wantErr {
-				t.Fatalf("chooseSite() = %+v, want %q, %v, error %v",
-					got, testCase.want, testCase.wantManage, testCase.wantErr)
+			if got.path != testCase.want || !errors.Is(got.unread, testCase.wantErr) {
+				t.Fatalf("chooseFolder() = %+v, want %q, error %v", got, testCase.want, testCase.wantErr)
 			}
 		})
 	}
