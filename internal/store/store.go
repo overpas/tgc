@@ -35,6 +35,7 @@ const (
 var (
 	errUnknownVersion = errors.New("unknown state version")
 	ErrLocked         = errors.New("tgc already runs")
+	errFileLocked     = errors.New("the lock file is locked")
 	errNotPicture     = errors.New("the picture file is not a JPEG or a PNG image")
 	errPictureSize    = errors.New("the picture file is too large")
 	errPictureLink    = errors.New("the picture file is a link")
@@ -334,7 +335,12 @@ func (d Dir) Lock() (*Lock, error) {
 		return nil, err
 	}
 
-	return d.lockFile(false)
+	lock, err := d.lockFile(lockFile)
+	if errors.Is(err, errFileLocked) {
+		return nil, ErrLocked
+	}
+
+	return lock, err
 }
 
 func (d Dir) Locked() (bool, error) {
@@ -348,7 +354,7 @@ func (d Dir) Locked() (bool, error) {
 	}
 
 	lock, err := flock(file)
-	if errors.Is(err, ErrLocked) {
+	if errors.Is(err, errFileLocked) {
 		return true, nil
 	}
 
@@ -359,13 +365,10 @@ func (d Dir) Locked() (bool, error) {
 	return false, lock.Release()
 }
 
-func (d Dir) lockFile(settings bool) (*Lock, error) {
-	name := lockFile
-	if settings {
-		name = settingsLockFile
-	}
+func (d Dir) lockFile(name string) (*Lock, error) {
+	path := filepath.Clean(filepath.Join(d.path, name))
 
-	file, err := os.OpenFile(filepath.Join(d.path, name), os.O_CREATE|os.O_RDWR, fileMode)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, fileMode)
 	if err != nil {
 		return nil, fmt.Errorf("open the lock file: %w", err)
 	}
@@ -379,7 +382,7 @@ func flock(file *os.File) (*Lock, error) {
 		_ = file.Close()
 
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, ErrLocked
+			return nil, errFileLocked
 		}
 
 		return nil, fmt.Errorf("lock the lock file: %w", err)

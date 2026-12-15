@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -106,7 +107,11 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
-	if message.ChatID == l.mainChat() && l.takeSettingsValue(message, isCommand) {
+	if isCommand {
+		l.settings.wait = nil
+	}
+
+	if message.ChatID == l.mainChat() && l.takeSettingsValue(message) {
 		return
 	}
 
@@ -555,4 +560,12 @@ func resumeNote(reason, folder, sessionID string) string {
 
 func (l *loop) mainChat() int64 {
 	return l.state.OwnerID
+}
+
+func (l *loop) mainTopic() topicKey {
+	return topicKey{chatID: l.mainChat(), threadID: 0}
+}
+
+func (l *loop) inGroupChat(chatID int64) bool {
+	return slices.Contains(l.groupChats(), chatID)
 }

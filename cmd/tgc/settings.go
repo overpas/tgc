@@ -40,7 +40,7 @@ func listSettings(term terminal, dir store.Dir) error {
 	text := make([]string, 0, len(lines))
 
 	for _, line := range lines {
-		text = append(text, line.Name+": "+line.Value)
+		text = append(text, line.String())
 	}
 
 	return say(term, strings.Join(text, "\n"))
@@ -52,7 +52,7 @@ func changeSetting(term terminal, dir store.Dir, name, value string) error {
 		return settingNotice(err)
 	}
 
-	return say(term, line.Name+": "+line.Value)
+	return say(term, line.String())
 }
 
 func settingNotice(err error) error {

@@ -304,7 +304,7 @@ func TestChangeSettingFailsWhenAnotherProcessKeepsTheLock(t *testing.T) {
 
 	dir := Dir{path: t.TempDir()}
 
-	lock, err := dir.lockFile(true)
+	lock, err := dir.lockFile(settingsLockFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestChangeSettingWaitsForAShortLock(t *testing.T) {
 
 	dir := Dir{path: t.TempDir()}
 
-	lock, err := dir.lockFile(true)
+	lock, err := dir.lockFile(settingsLockFile)
 	if err != nil {
 		t.Fatal(err)
 	}

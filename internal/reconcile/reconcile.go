@@ -218,7 +218,6 @@ func (l *loop) start(ctx context.Context) {
 	l.listDesks(ctx)
 	l.probeAllPaused()
 	l.deleteDue()
-	l.rememberSettings()
 }
 
 func (l *loop) post(call func()) {

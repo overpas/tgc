@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -22,13 +21,10 @@ const (
 	settingsMainOnlyText = "Send /settings in the Main chat."
 	settingsUsageText    = "Send /settings, /settings NAME or /settings NAME VALUE."
 	badSettingsFileText  = "The settings file has a bad line, so tgc keeps the values in use. "
-	cannotChangeText     = "Cannot change the settings: "
-	tapTgcSetting        = 'n'
+	tapName              = 'n'
 	tapValue             = 'v'
 	tapCancel            = 'c'
 )
-
-var errNoSettingsFiles = errors.New("the settings files are not available")
 
 type SettingsFiles interface {
 	SettingsContent() (string, error)
@@ -36,8 +32,12 @@ type SettingsFiles interface {
 }
 
 type settingsMessage struct {
-	receipt *bot.Receipt
-	name    string
+	receipt  *bot.Receipt
+	valuesOf string
+}
+
+func (m *settingsMessage) isList() bool {
+	return m.valuesOf == ""
 }
 
 type settingsWait struct {
@@ -56,35 +56,16 @@ func newSettingsState(inUse store.Settings) settingsState {
 	return settingsState{inUse: inUse, content: "", messages: map[string]*settingsMessage{}, wait: nil}
 }
 
-func (l *loop) mainTopic() topicKey {
-	return topicKey{chatID: l.mainChat(), threadID: 0}
-}
-
-func tgcSettingText(err error) string {
+func settingErrorText(err error) string {
 	setting, isSetting := errors.AsType[store.SettingError](err)
 	if isSetting {
 		return setting.Detail
 	}
 
-	return cannotChangeText + err.Error()
-}
-
-func (l *loop) rememberSettings() {
-	if l.options.SettingsFiles == nil {
-		return
-	}
-
-	content, err := l.options.SettingsFiles.SettingsContent()
-	if err == nil {
-		l.settings.content = content
-	}
+	return err.Error()
 }
 
 func (l *loop) reloadSettings() {
-	if l.options.SettingsFiles == nil {
-		return
-	}
-
 	content, err := l.options.SettingsFiles.SettingsContent()
 	if err != nil || content == l.settings.content {
 		return
@@ -94,7 +75,7 @@ func (l *loop) reloadSettings() {
 
 	parsed, err := store.ReadSettings(content)
 	if err != nil {
-		l.sendNotice(l.mainTopic(), badSettingsFileText+tgcSettingText(err))
+		l.sendNotice(l.mainTopic(), badSettingsFileText+settingErrorText(err))
 
 		return
 	}
@@ -102,11 +83,7 @@ func (l *loop) reloadSettings() {
 	l.settings.inUse = parsed
 }
 
-func (l *loop) changeTgcSetting(name, value string) (store.SettingLine, error) {
-	if l.options.SettingsFiles == nil {
-		return store.SettingLine{Name: "", Value: ""}, errNoSettingsFiles
-	}
-
+func (l *loop) changeSetting(name, value string) (store.SettingLine, error) {
 	line, err := l.options.SettingsFiles.ChangeSetting(name, value)
 	if err != nil {
 		return store.SettingLine{Name: "", Value: ""}, fmt.Errorf("change the setting: %w", err)
@@ -117,13 +94,13 @@ func (l *loop) changeTgcSetting(name, value string) (store.SettingLine, error) {
 	return line, nil
 }
 
-func (l *loop) applyTgcSetting(name, value string) (string, bool) {
-	line, err := l.changeTgcSetting(name, value)
+func (l *loop) applySetting(name, value string) (string, bool) {
+	line, err := l.changeSetting(name, value)
 	if err != nil {
-		return tgcSettingText(err), false
+		return settingErrorText(err), false
 	}
 
-	return line.Name + ": " + line.Value + ".", true
+	return line.String() + ".", true
 }
 
 func (l *loop) handleSettingsCommand(message bot.Message) bool {
@@ -145,9 +122,9 @@ func (l *loop) handleSettingsCommand(message bot.Message) bool {
 	case 0:
 		l.showSettings()
 	case 1:
-		l.showTgcSettingValues(words[0])
+		l.showSettingValues(words[0])
 	case settingsChangeWords:
-		text, _ := l.applyTgcSetting(words[0], words[1])
+		text, _ := l.applySetting(words[0], words[1])
 
 		l.sendNotice(reply, text)
 	default:
@@ -155,10 +132,6 @@ func (l *loop) handleSettingsCommand(message bot.Message) bool {
 	}
 
 	return true
-}
-
-func (l *loop) inGroupChat(chatID int64) bool {
-	return slices.Contains(l.groupChats(), chatID)
 }
 
 func (l *loop) showSettings() {
@@ -170,27 +143,29 @@ func (l *loop) showSettings() {
 	texts = append(texts, settingsTitle)
 
 	for index, line := range lines {
-		texts = append(texts, line.Name+": "+line.Value)
-		data := tgcSettingData(key, tapTgcSetting, index)
+		texts = append(texts, line.String())
+		data := settingData(key, tapName, index)
 		rows = append(rows, []bot.Button{{Text: line.Name, Data: data}})
 	}
 
 	l.sendSettingsMessage(key, "", strings.Join(texts, "\n"), rows)
 }
 
-func tgcSettingData(key string, kind rune, index int) string {
+func settingData(key string, kind rune, index int) string {
 	return settingsPrefix + key + ":" + string(kind) + strconv.Itoa(index)
 }
 
 func (l *loop) sendSettingsMessage(key, name, text string, rows [][]bot.Button) {
 	main := l.mainTopic()
 
+	clear(l.settings.messages)
+
 	receipt := l.sendOutgoing(bot.Outgoing{
 		ChatID: main.chatID, ThreadID: main.threadID, Text: text,
 		Format: bot.FormatPlain, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 
-	l.settings.messages[key] = &settingsMessage{receipt: receipt, name: name}
+	l.settings.messages[key] = &settingsMessage{receipt: receipt, valuesOf: name}
 }
 
 func (l *loop) valuesView(key string, choices store.SettingChoices) (string, [][]bot.Button) {
@@ -203,18 +178,18 @@ func (l *loop) valuesView(key string, choices store.SettingChoices) (string, [][
 			label = checkMark + value
 		}
 
-		buttons = append(buttons, bot.Button{Text: label, Data: tgcSettingData(key, tapValue, index)})
+		buttons = append(buttons, bot.Button{Text: label, Data: settingData(key, tapValue, index)})
 	}
 
-	rows := [][]bot.Button{buttons, {{Text: cancelButton, Data: tgcSettingData(key, tapCancel, 0)}}}
+	rows := [][]bot.Button{buttons, {{Text: cancelButton, Data: settingData(key, tapCancel, 0)}}}
 
 	return choices.Name + ": " + current + "\n" + choices.Hint, rows
 }
 
-func (l *loop) showTgcSettingValues(name string) {
+func (l *loop) showSettingValues(name string) {
 	choices, err := store.ChoicesOf(name)
 	if err != nil {
-		l.sendNotice(l.mainTopic(), tgcSettingText(err))
+		l.sendNotice(l.mainTopic(), settingErrorText(err))
 
 		return
 	}
@@ -256,19 +231,19 @@ func (l *loop) endWaitOnForeignTap(callback bot.Callback) {
 	}
 }
 
-func (l *loop) takeSettingsValue(message bot.Message, isCommand bool) bool {
+func (l *loop) takeSettingsValue(message bot.Message) bool {
 	wait := l.settings.wait
 	if wait == nil {
 		return false
 	}
 
-	if isCommand || message.Text == "" {
+	if message.Text == "" {
 		l.settings.wait = nil
 
 		return false
 	}
 
-	text, changed := l.applyTgcSetting(wait.name, strings.TrimSpace(message.Text))
+	text, changed := l.applySetting(wait.name, strings.TrimSpace(message.Text))
 	if changed {
 		l.settings.wait = nil
 
@@ -303,20 +278,20 @@ func (l *loop) tapSettings(ctx context.Context, callback bot.Callback) {
 	kind := rune(fields[1][0])
 
 	switch {
-	case kind == tapTgcSetting && message.name == "":
-		l.tapTgcSettingName(fields[0], message, index)
-	case kind == tapValue && message.name != "":
-		l.tapTgcSettingValue(fields[0], message, index)
-	case kind == tapCancel && message.name != "":
+	case kind == tapName && message.isList():
+		l.tapSettingName(fields[0], message, index)
+	case kind == tapValue && !message.isList():
+		l.tapSettingValue(fields[0], message, index)
+	case kind == tapCancel && !message.isList():
 		l.settings.wait = nil
 
-		current := l.settings.inUse.Value(message.name)
+		line := store.SettingLine{Name: message.valuesOf, Value: l.settings.inUse.Value(message.valuesOf)}
 
-		l.endSettingsMessage(fields[0], message.name+": "+current+"."+notChangedText)
+		l.endSettingsMessage(fields[0], line.String()+"."+notChangedText)
 	}
 }
 
-func (l *loop) tapTgcSettingName(key string, message *settingsMessage, index int) {
+func (l *loop) tapSettingName(key string, message *settingsMessage, index int) {
 	lines := l.settings.inUse.Lines()
 	if index < 0 || index >= len(lines) {
 		return
@@ -327,7 +302,7 @@ func (l *loop) tapTgcSettingName(key string, message *settingsMessage, index int
 		return
 	}
 
-	message.name = choices.Name
+	message.valuesOf = choices.Name
 	text, rows := l.valuesView(key, choices)
 
 	l.reviseSettings(message, text, rows)
@@ -335,13 +310,13 @@ func (l *loop) tapTgcSettingName(key string, message *settingsMessage, index int
 	l.settings.wait = &settingsWait{key: key, name: choices.Name}
 }
 
-func (l *loop) tapTgcSettingValue(key string, message *settingsMessage, index int) {
-	choices, err := store.ChoicesOf(message.name)
+func (l *loop) tapSettingValue(key string, message *settingsMessage, index int) {
+	choices, err := store.ChoicesOf(message.valuesOf)
 	if err != nil || index < 0 || index >= len(choices.Common) {
 		return
 	}
 
-	text, changed := l.applyTgcSetting(message.name, choices.Common[index])
+	text, changed := l.applySetting(message.valuesOf, choices.Common[index])
 	if !changed {
 		l.sendNotice(l.mainTopic(), text)
 

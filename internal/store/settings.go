@@ -56,6 +56,10 @@ type SettingLine struct {
 	Value string
 }
 
+func (s SettingLine) String() string {
+	return s.Name + ": " + s.Value
+}
+
 type SettingChoices struct {
 	Name   string
 	Hint   string
@@ -287,7 +291,7 @@ func (d Dir) ChangeSetting(name, value string) (SettingLine, error) {
 	}
 
 	value = entry.current(scratch)
-	changed := replaceSettingLine(content, entry, entry.name+": "+value)
+	changed := replaceSettingLine(content, entry, SettingLine{Name: entry.name, Value: value}.String())
 
 	_, err = ReadSettings(changed)
 	if err != nil {
@@ -336,8 +340,8 @@ func (d Dir) lockSettings() (*Lock, error) {
 	deadline := time.Now().Add(settingsLockWait)
 
 	for {
-		lock, err := d.lockFile(true)
-		if !errors.Is(err, ErrLocked) {
+		lock, err := d.lockFile(settingsLockFile)
+		if !errors.Is(err, errFileLocked) {
 			return lock, err
 		}
 
