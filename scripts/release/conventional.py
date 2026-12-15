@@ -14,13 +14,14 @@ FORMAT = "<type>[(<scope>)][!]: <description>"
 TITLE = re.compile(
     r"(?P<type>" + "|".join(TYPES) + r")(?:\((?P<scope>[a-z0-9]+(?:-[a-z0-9]+)*)\))?(?P<bang>!)?: (?P<description>\S.*)"
 )
-VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
-STABLE_TAG = re.compile("v" + VERSION.pattern)
+VERSION_PATTERN = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+STABLE_TAG_PATTERN = re.compile("v" + VERSION_PATTERN.pattern)
+TEST_SUFFIX = "-dev."
 BREAKING_LINE = re.compile(r"^BREAKING CHANGE:", re.MULTILINE)
 FEATURE_TYPES = ("feat",)
 FIX_TYPES = ("fix", "perf")
-FIELD = "\x1f"
-RECORD = "\x1e"
+FIELD_SEPARATOR = "\x1f"
+RECORD_SEPARATOR = "\x1e"
 
 Version = tuple[int, int, int]
 
@@ -72,7 +73,7 @@ def format_version(version: Version) -> str:
 
 
 def last_stable(tags: list[str]) -> tuple[str, Version] | None:
-    stable = [(parse_version(match), tag) for tag in tags if (match := STABLE_TAG.fullmatch(tag))]
+    stable = [(parse_version(match), tag) for tag in tags if (match := STABLE_TAG_PATTERN.fullmatch(tag))]
     if not stable:
         return None
     version, tag = max(stable)
@@ -81,12 +82,12 @@ def last_stable(tags: list[str]) -> tuple[str, Version] | None:
 
 def read_commits(repo: str, base_tag: str | None) -> list[Commit]:
     revision = f"{base_tag}..HEAD" if base_tag else "HEAD"
-    log = git(repo, "log", "--first-parent", f"--format=%s{FIELD}%b{RECORD}", revision)
+    log = git(repo, "log", "--first-parent", f"--format=%s{FIELD_SEPARATOR}%b{RECORD_SEPARATOR}", revision)
     commits = []
-    for record in log.split(RECORD):
+    for record in log.split(RECORD_SEPARATOR):
         if not record.strip():
             continue
-        subject, _, body = record.partition(FIELD)
+        subject, _, body = record.partition(FIELD_SEPARATOR)
         match = TITLE.fullmatch(subject.strip())
         if not match:
             continue
@@ -114,7 +115,7 @@ def bump(base: Version, commits: list[Commit]) -> Version | None:
 
 def choose_version(base: Version, computed: Version | None, requested: str) -> Version:
     if requested:
-        match = VERSION.fullmatch(requested)
+        match = VERSION_PATTERN.fullmatch(requested)
         if not match:
             raise ReleaseError(f"The version {requested!r} is not in the form X.Y.Z.")
         version = parse_version(match)
@@ -129,7 +130,7 @@ def choose_version(base: Version, computed: Version | None, requested: str) -> V
 
 
 def next_test_number(tags: list[str], version: Version) -> int:
-    pattern = re.compile(rf"v{re.escape(format_version(version))}-dev\.(\d+)")
+    pattern = re.compile(rf"v{re.escape(format_version(version))}{re.escape(TEST_SUFFIX)}(\d+)")
     numbers = [int(match.group(1)) for tag in tags if (match := pattern.fullmatch(tag))]
     return max(numbers, default=0) + 1
 
@@ -165,7 +166,7 @@ def plan(args: argparse.Namespace) -> int:
         version = choose_version(base, bump(base, commits), args.version)
         build_version = format_version(version)
         if args.test_build:
-            build_version += f"-dev.{next_test_number(tags, version)}"
+            build_version += f"{TEST_SUFFIX}{next_test_number(tags, version)}"
         tag = f"v{build_version}"
     except ReleaseError as error:
         return fail(str(error))

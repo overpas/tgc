@@ -173,8 +173,8 @@ class NextVersionTest(unittest.TestCase):
                     text=True,
                 )
 
-                values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
                 self.assertEqual(result.returncode, 0, result.stdout)
+                values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
                 self.assertEqual(values["tag"], expected_tag)
                 self.assertEqual(values["build_version"], expected_tag[1:])
                 self.assertEqual(values["prerelease"], "false")
@@ -252,8 +252,8 @@ class NextVersionTest(unittest.TestCase):
                     text=True,
                 )
 
-                values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
                 self.assertEqual(result.returncode, 0, result.stdout)
+                values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
                 self.assertEqual(values["tag"], expected_tag)
                 self.assertEqual(values["build_version"], expected_tag[1:])
                 self.assertEqual(values["prerelease"], "true")
@@ -280,8 +280,8 @@ class NextVersionTest(unittest.TestCase):
             text=True,
         )
 
-        values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
         self.assertEqual(result.returncode, 0, result.stdout)
+        values = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
         self.assertEqual(values["tag"], "v0.2.0")
 
     def test_refuses_to_plan(self):
@@ -447,8 +447,8 @@ class NotesTest(unittest.TestCase):
                     text=True,
                 )
 
-                text = notes.read_text(encoding="utf-8")
                 self.assertEqual(result.returncode, 0, result.stdout)
+                text = notes.read_text(encoding="utf-8")
                 for expected in present:
                     self.assertIn(expected, text)
                 for unexpected in absent:
@@ -477,8 +477,8 @@ class NotesTest(unittest.TestCase):
             text=True,
         )
 
-        text = notes.read_text(encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stdout)
+        text = notes.read_text(encoding="utf-8")
         self.assertLess(text.index("## Breaking changes"), text.index("## Features"))
         self.assertLess(text.index("## Features"), text.index("## Fixes"))
         self.assertIn("- **desk:** new desk format (#24)", text)

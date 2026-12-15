@@ -60,6 +60,14 @@ class WorkflowTest(unittest.TestCase):
 
         self.assertRegex(text, r"(?m)^  title:\n    name: PR title$")
 
+    def test_the_title_check_runs_the_rules_of_the_base(self):
+        text = (_WORKFLOWS / "pr-title.yml").read_text(encoding="utf-8")
+
+        self.assertRegex(
+            text,
+            r"(?m)^      - uses: actions/checkout@v4\n        with:\n          ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$",
+        )
+
 
 class PullRequestTemplateTest(unittest.TestCase):
     def test_no_line_starts_with_the_breaking_change_marker(self):
