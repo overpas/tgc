@@ -16,8 +16,9 @@ import (
 
 const (
 	communityTitle  = "Claude Code"
-	groupTitle      = "tgc"
-	groupAbout      = "The group of tgc. It holds no session."
+	setupGroupTitle = "tgc · setup"
+	setupGroupLabel = "the setup group of tgc"
+	setupGroupAbout = "A service group for setup. tgc deletes it when setup ends."
 	addOnOffText    = "Prompts from Telegram are off."
 	addOnReloadText = "Sessions that are open now take messages from Telegram after " +
 		"/reload-plugins at the desk or a new start of the session."
@@ -230,6 +231,8 @@ func setupSteps(
 		return err
 	}
 
+	deleteSetupGroup(ctx, term, dir, &state, account)
+
 	setPictures(ctx, term, dir, state, account)
 
 	err = dir.EnsureSettings()
@@ -358,7 +361,9 @@ func makeCommunity(
 
 	state.Group, err = provision.EnsureGroup(
 		ctx, account, state.Group,
-		provision.GroupSpec{Title: groupTitle, About: groupAbout, Forum: false, BotAdmin: false},
+		provision.GroupSpec{
+			Title: setupGroupTitle, About: setupGroupAbout, Forum: false, BotAdmin: false,
+		},
 		state.BotUserName,
 		func(progress store.Group) error {
 			state.Group = progress
@@ -380,6 +385,40 @@ func makeCommunity(
 	state.CommunityChannelID, state.CommunityAccessHash = community.ChannelID, community.AccessHash
 
 	return saveState(dir, *state)
+}
+
+func deleteSetupGroup(
+	ctx context.Context,
+	term terminal,
+	dir store.Dir,
+	state *store.State,
+	account provision.Account,
+) {
+	if state.Group.ChannelID == 0 {
+		return
+	}
+
+	err := account.DeleteGroup(ctx, provision.GroupOf(state.Group), provision.CommunityOf(*state))
+	if err != nil {
+		_, _ = fmt.Fprintf(
+			term.stderr,
+			"tgc could not delete %s: %v. It stays in the Community; the next tgc setup deletes it.\n",
+			setupGroupLabel, err,
+		)
+
+		return
+	}
+
+	state.Group = store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}
+
+	err = saveState(dir, *state)
+	if err != nil {
+		_, _ = fmt.Fprintf(
+			term.stderr,
+			"tgc deleted %s but could not save its state: %v. The next tgc setup finishes it.\n",
+			setupGroupLabel, err,
+		)
+	}
 }
 
 func saveState(dir store.Dir, state store.State) error {

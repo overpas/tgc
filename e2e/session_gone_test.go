@@ -113,7 +113,7 @@ func TestDeletedProjectGroupIsMadeAgain(t *testing.T) {
 	var doc accountDoc
 
 	err = errors.Join(err, json.Unmarshal(data, &doc))
-	if err != nil || len(doc.Groups) != 3 || !doc.Groups[2].Forum {
+	if err != nil || len(doc.Groups) != 2 || !doc.Groups[1].Forum {
 		t.Fatalf("account = %+v, %v, want a second forum group of the project", doc, err)
 	}
 
@@ -131,7 +131,7 @@ func TestDeletedProjectGroupIsMadeAgain(t *testing.T) {
 	}
 
 	err = json.Unmarshal(state, &saved)
-	if err != nil || saved.Projects[project].Group.ChannelID != doc.Groups[2].ID {
-		t.Fatalf("state = %s, %v, want the project mapped to group %d", state, err, doc.Groups[2].ID)
+	if err != nil || saved.Projects[project].Group.ChannelID != doc.Groups[1].ID {
+		t.Fatalf("state = %s, %v, want the project mapped to group %d", state, err, doc.Groups[1].ID)
 	}
 }

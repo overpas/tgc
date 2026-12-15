@@ -189,7 +189,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 	}
 
 	want := []any{
-		nil, nil, nil, nil, nil, true, false, 1, 2, 1, true, true, true, true, true, true, true, true,
+		nil, nil, nil, nil, nil, true, false, 1, 1, 1, true, true, true, true, true, true, true, true,
 		true, true, true, true,
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -307,12 +307,12 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 		len(doc.Communities), errors.Is(folderErr, os.ErrNotExist),
 		strings.Contains(string(uninstallOutput), "- the bot @tgc_"),
 		strings.Contains(string(uninstallOutput), `- the Community "Claude Code"`),
-		strings.Contains(string(uninstallOutput), `- the group "tgc"`),
+		strings.Contains(string(uninstallOutput), "- the setup group of tgc"),
 		strings.Contains(string(uninstallOutput), "- the group of the project "),
 		strings.Contains(string(uninstallOutput), "What stays: the tgc file itself.\n"),
 	}
 
-	want := []any{nil, nil, nil, false, 0, 0, 0, true, true, true, true, true, true}
+	want := []any{nil, nil, nil, false, 0, 0, 0, true, true, true, false, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nuninstall:\n%s", got, want, uninstallOutput)
 	}
@@ -424,16 +424,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 	}
 
 	listed, _ := raw["groups"].([]any)
-	kept := make([]any, 0, len(listed))
-
-	for _, item := range listed {
-		entry, _ := item.(map[string]any)
-		if title, _ := entry["title"].(string); title == "tgc" {
-			kept = append(kept, item)
-		}
-	}
-
-	raw["groups"] = kept
+	raw["groups"] = []any{}
 
 	edited, marshalErr := json.Marshal(raw)
 
@@ -462,13 +453,12 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 		len(doc.Communities), errors.Is(folderErr, os.ErrNotExist),
 		strings.Contains(string(uninstallOutput), "- the bot @tgc_"),
 		strings.Contains(string(uninstallOutput), `- the Community "Claude Code"`),
-		strings.Contains(string(uninstallOutput), `- the group "tgc"`),
 		strings.Contains(string(uninstallOutput), "- the group of the project "),
-		len(seeded.Groups), len(listed) - len(kept),
+		len(seeded.Groups), len(listed),
 		strings.Contains(string(uninstallOutput), "What stays: the tgc file itself.\n"),
 	}
 
-	want := []any{nil, nil, nil, false, 0, 0, 0, true, true, true, true, true, 2, 1, true}
+	want := []any{nil, nil, nil, false, 0, 0, 0, true, true, true, true, 1, 1, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nuninstall:\n%s", got, want, uninstallOutput)
 	}
@@ -675,6 +665,17 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 		t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
 	}
 
+	bot.Say(mainChat, 0, ownerID, "/new")
+
+	picker := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return len(call.Buttons()) > 0
+	})
+
+	bot.Tap(mainChat, 0, ownerID, 1, picker.Buttons()[0][0].Data)
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: ")
+	})
+
 	data, readErr := root.ReadFile(accountPath)
 
 	var document map[string]any
@@ -686,7 +687,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 
 	groups, isList := document["groups"].([]any)
 	if !isList || len(groups) != 1 {
-		t.Fatalf("account = %s, want one group", data)
+		t.Fatalf("account = %s, want the group of the project only", data)
 	}
 
 	group, isGroup := groups[0].(map[string]any)
