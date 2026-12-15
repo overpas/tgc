@@ -15,7 +15,10 @@ const (
 	keepDaysName = "keep-days"
 )
 
-const keepThirty = "keep-days: 30\n"
+const (
+	keepThirty        = "keep-days: 30\n"
+	foldersKeepThirty = "folders: 10\nkeep-days: 30\n"
+)
 
 func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 	t.Parallel()
@@ -56,7 +59,7 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 		},
 		{
 			name: "list after the change", args: []string{settingsVerb},
-			wantOut: "folders: 10\nkeep-days: 30\n", wantFail: false, wantFile: keepThirty,
+			wantOut: foldersKeepThirty, wantFail: false, wantFile: keepThirty,
 		},
 		{
 			name: "bad value", args: []string{settingsVerb, keepDaysName, "400"},
