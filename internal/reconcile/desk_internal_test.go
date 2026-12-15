@@ -1756,7 +1756,7 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "Done · 0 steps")
 	})
 
@@ -1860,7 +1860,7 @@ func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "Done · 0 steps")
 	})
 
