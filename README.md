@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/overpas/tgc/actions/workflows/ci.yml/badge.svg)](https://github.com/overpas/tgc/actions/workflows/ci.yml)
 
-Work with Claude Code on your Mac from Telegram on your phone: follow each session, send prompts
+Work with Claude Code on your Mac or Linux computer from Telegram on your phone: follow each session, send prompts
 and files, answer permission requests and questions, get files from Claude and start new sessions.
 
 TGC uses the Telegram API and is not an official Telegram app.
@@ -13,7 +13,12 @@ TGC uses the Telegram API and is not an official Telegram app.
 
 ## Install
 
-You need macOS 13 or later, Claude Code, and a Telegram account.
+You need Claude Code, a Telegram account and one of these:
+
+- macOS 13 or later.
+- A Linux desktop on x86-64 or ARM64 with systemd 240 or later and a Secret Service (GNOME Keyring,
+  KWallet or another), for example Ubuntu 22.04, Debian 12 or Fedora 39 or later. `tgc setup` stops
+  before the QR code when no secret store answers.
 
 > [!IMPORTANT]
 > Setup needs two-step verification on your Telegram account. Turn it on in Telegram first:
@@ -25,9 +30,9 @@ You need macOS 13 or later, Claude Code, and a Telegram account.
    curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash
    ```
 
-   It downloads the build for your Mac, checks it against the checksums of the release, and puts
+   It downloads the build for your computer, checks it against the checksums of the release, and puts
    `tgc` in `~/.local/bin`, with no `sudo`. Keep the file there: the start at login uses it. If
-   that folder is not on your `PATH`, the installer prints the line to add to `~/.zprofile`.
+   that folder is not on your `PATH`, the installer prints the line to add to `~/.zprofile` (macOS) or `~/.profile` (Linux).
 2. Run `tgc setup`. Scan the QR code in Telegram (Settings → Devices → Link Desktop Device), then
    type your two-step password.
 
@@ -41,7 +46,8 @@ Setup changes these things:
 - **Claude Code:** hooks in `~/.claude/settings.json`, which send the events of each session to
   TGC, and the TGC add-on (a Claude Code plugin), which takes prompts from Telegram and lets Claude
   send files.
-- **The Mac:** TGC starts now and at each login.
+- **The computer:** TGC starts now and at each login. On Linux this is a systemd user unit,
+  `tgc.service`. Setup does not turn on lingering.
 
 `tgc uninstall` removes them.
 
@@ -106,23 +112,23 @@ setting `keep days` changes this: see [Settings](#settings).
 | `tgc stop` | Stops TGC until `tgc start` or the next login. The sessions that TGC runs pause, and the next message in a topic continues its session. |
 | `tgc start` | Starts TGC in the background, or starts it again. |
 | `tgc signout` | Stops TGC, removes the start at login and ends the sign-in. The chats stay. |
-| `tgc uninstall` | Removes all that setup added to the Mac after you type `yes`. Then it deletes the bot, the Community and the groups only if you type `delete`. The `tgc` file stays: delete it yourself. |
+| `tgc uninstall` | Removes all that setup added to the computer after you type `yes`. Then it deletes the bot, the Community and the groups only if you type `delete`. The `tgc` file stays: delete it yourself. |
 | `tgc version` | Shows the version. |
 
 ## Update
 
-TGC tells you in the Main chat and in `tgc status` when a new version is out. Run at the Mac:
+TGC tells you in the Main chat and in `tgc status` when a new version is out. Run on the computer:
 
 ```bash
 tgc update
 ```
 
 > [!IMPORTANT]
-> After each update, macOS asks for your login password up to two times, so that the new version can
+> On macOS, after each update, macOS asks for your login password up to two times, so that the new version can
 > read the Telegram sign-in that setup saved. Click **Always Allow** each time. If you click
 > **Deny** or close the window, `tgc update` puts the old version back. Run `tgc update` again.
 
-`tgc update` does not run while TGC runs in a terminal: stop it with Ctrl+C first.
+On Linux, an update asks for nothing. `tgc update` does not run while TGC runs in a terminal: stop it with Ctrl+C first.
 
 <details>
 <summary>Update without <code>tgc update</code></summary>
@@ -136,7 +142,7 @@ and click **Always Allow**.
 
 ## Settings
 
-The file `~/Library/Application Support/tgc/settings` has one `name: value` on each line. Run
+The file `~/Library/Application Support/tgc/settings` (Linux: `~/.config/tgc/settings`) has one `name: value` on each line. Run
 `tgc start` after a change.
 
 | Name | Value | Default |
@@ -148,16 +154,18 @@ The file `~/Library/Application Support/tgc/settings` has one `name: value` on e
 <summary>Use your own picture</summary>
 
 Before the setup, save a picture of up to 10 MB as `picture.png` or `picture.jpg` in the folder
-`~/Library/Application Support/tgc`. Setup does not replace a picture that the bot or the
+`~/Library/Application Support/tgc` (Linux: `~/.config/tgc`). Setup does not replace a picture that the bot or the
 Community already has: remove that picture in Telegram first, then run `tgc setup` again.
 
 </details>
 
 ## When something is wrong
 
-- When a known problem stops TGC in the background, a notification on the Mac names it and the
-  fix. `tgc status` shows the last problem again.
-- The log is `~/Library/Logs/tgc/tgc.log`.
+- When a known problem stops TGC in the background, a notification on the computer names it and
+  the fix. `tgc status` shows the last problem again. On Linux the notification needs
+  `notify-send`; without it the reason is only in the log and in `tgc status`.
+- The log is `~/Library/Logs/tgc/tgc.log` on macOS and `~/.local/state/tgc/tgc.log` on Linux (under
+  `XDG_STATE_HOME` when it is set).
 
 ## Limits
 
@@ -169,6 +177,12 @@ Community already has: remove that picture in Telegram first, then run `tgc setu
 - The build is not signed with an Apple Developer ID, so macOS lets only the version that saved the
   Telegram sign-in read it. That is why macOS asks for your password after each update: see
   [Update](#update).
+- On Linux, TGC keeps the Telegram sign-in and the bot token in the secret store of the desktop,
+  and any program of your user can read them while the store is open. A locked store stops TGC
+  until it opens.
+- On Linux, sessions at the desk come only from the terminal.
+- On Linux, TGC stops when you log out. `loginctl enable-linger` keeps it running, but it still
+  needs the secret store open.
 
 ## Build from the source
 
