@@ -267,6 +267,10 @@ func (f *fake) turn(message map[string]any) bool {
 	f.inTurn = true
 	defer func() { f.inTurn = false }()
 
+	if strings.Contains(text, "compact") {
+		f.compact()
+	}
+
 	outcome := f.run(text)
 	if outcome.exit {
 		return true
@@ -330,6 +334,16 @@ func (f *fake) run(text string) outcome {
 	}
 
 	return outcome{result: result, failed: failed, interrupted: interrupted, exit: false}
+}
+
+func (f *fake) compact() {
+	f.emit(map[string]any{keyType: typeSystem, keySubtype: keyStatus, keyStatus: "compacting"})
+	time.Sleep(gapDelay)
+	f.emit(map[string]any{keyType: typeSystem, keySubtype: keyStatus, keyStatus: nil})
+	f.emit(map[string]any{
+		keyType: typeSystem, keySubtype: "compact_boundary",
+		"compact_metadata": map[string]any{"trigger": "manual"},
+	})
 }
 
 func (f *fake) stepAndWait(wait time.Duration) {

@@ -450,6 +450,52 @@ func TestSessionReportsTextsAndStepsOfTheMainAgent(t *testing.T) {
 	}
 }
 
+const compactingLine = `{"type":"system","subtype":"status","status":"compacting"}`
+
+func TestSessionReportsOneStepForEachCompactionStart(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	go func() {
+		_, _ = io.Copy(io.Discard, stdinReader)
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	lines := []string{
+		`{"type":"system","subtype":"status","status":null,"permissionMode":"acceptEdits"}`,
+		compactingLine,
+		compactingLine,
+		`{"type":"system","subtype":"status","status":null}`,
+		`{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual"}}`,
+		compactingLine,
+		`{"type":"result","subtype":"success","is_error":false,"result":"ok"}`,
+	}
+
+	for _, line := range lines {
+		_, _ = io.WriteString(stdoutWriter, line+"\n")
+	}
+
+	got := make([]Event, 0, 3)
+
+	for range 3 {
+		got = append(got, <-session.Events())
+	}
+
+	session.Stop()
+
+	if got[0].Kind != EventStep || got[0].Step != (Step{Tool: "Compact", Detail: "conversation"}) ||
+		got[1].Kind != EventStep || got[1].Step != (Step{Tool: "Compact", Detail: "conversation"}) ||
+		got[2].Kind != EventResult {
+		t.Fatalf("events = %+v, want a step for each start of a compaction, then the result", got)
+	}
+}
+
 func TestSessionReportsQuestionsAndAnswersThemByQuestionText(t *testing.T) {
 	t.Parallel()
 
