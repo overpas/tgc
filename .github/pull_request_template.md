@@ -1,5 +1,5 @@
 Closes #<issue>
-
+<!-- The PR title becomes the squash commit message on main and must follow `<type>[(<scope>)][!]: <description>`. Types: feat, fix, perf, refactor, docs, test, build, ci, chore, revert. A breaking change gets `!` in the title. -->
 <!--
 GitHub closes the issue when this PR merges into main. Name each issue on its own line: "Closes #1", "Closes #2".
 If the issue must stay open after the merge, write "Part of #<issue>" instead, and say what is left.
