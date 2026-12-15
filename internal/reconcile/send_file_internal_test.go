@@ -112,6 +112,7 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 			}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -225,6 +226,7 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 	}
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -285,6 +287,7 @@ func TestSendFileRequestsFindADeskSessionByItsConversationID(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -312,7 +315,8 @@ func TestSendFileRequestsFindADeskSessionByItsConversationID(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
+		Dialog: nil,
+		Kind:   attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},

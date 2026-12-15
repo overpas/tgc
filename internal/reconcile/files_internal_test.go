@@ -49,6 +49,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 	}
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -202,6 +203,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 			}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -276,6 +278,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 	}
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -363,6 +366,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 	}
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -460,6 +464,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 			}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -546,6 +551,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -633,6 +639,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -662,7 +669,8 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
+		Dialog: nil,
+		Kind:   attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -727,6 +735,7 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -756,7 +765,8 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
+		Dialog: nil,
+		Kind:   attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},

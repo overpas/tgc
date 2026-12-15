@@ -48,6 +48,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 			t.Cleanup(fake.server.Close)
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -85,7 +86,8 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 				current.desks.sessions[deskKey] = newDeskSession(*current.record(deskKey))
 
 				current.handleDeskEvent(t.Context(), attached.Event{
-					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+					Dialog: nil,
+					Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 					Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 					Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 					Notice: attached.Notice{Line: "", Detail: ""},

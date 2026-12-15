@@ -22,7 +22,9 @@ const (
 )
 
 type pendingQuestion struct {
-	live      *liveSession
+	owner     any
+	topic     topicKey
+	target    answerTarget
 	requestID string
 	key       string
 	receipt   *bot.Receipt
@@ -34,11 +36,13 @@ type pendingQuestion struct {
 }
 
 func newPendingQuestion(
-	live *liveSession, key string, number int, requestID string, questions []owned.Question,
+	owner any, topic topicKey, target answerTarget, key string, number int, requestID string,
+	questions []owned.Question,
 ) *pendingQuestion {
 	asked := &pendingQuestion{
-		live: live, requestID: requestID, key: key, receipt: nil, questions: questions,
-		given: make([][]string, len(questions)), marked: nil, index: 0, number: number,
+		owner: owner, topic: topic, target: target, requestID: requestID, key: key, receipt: nil,
+		questions: questions, given: make([][]string, len(questions)), marked: nil, index: 0,
+		number: number,
 	}
 	asked.resetMarks()
 
@@ -87,6 +91,10 @@ func (q *pendingQuestion) render(
 
 		for index := range q.questions {
 			lines = append(lines, q.answerLine(index))
+		}
+
+		if outcome != "" {
+			lines = append(lines, "", outcome)
 		}
 
 		return strings.Join(lines, "\n")
@@ -174,30 +182,38 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 		return
 	}
 
+	target := liveTarget{requestAnswers: live.session}
+
+	l.sendQuestion(live, live.key, target, event.Request.ID, event.Questions)
+}
+
+func (l *loop) sendQuestion(
+	owner any, topic topicKey, target answerTarget, requestID string, questions []owned.Question,
+) *pendingQuestion {
 	key, number := l.newButtonKey()
-	asked := newPendingQuestion(live, key, number, event.Request.ID, event.Questions)
+	asked := newPendingQuestion(owner, topic, target, key, number, requestID, questions)
 
 	receipt, err := l.sends.Send(bot.Outgoing{
-		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: asked.text(),
+		ChatID: topic.chatID, ThreadID: topic.threadID, Text: asked.text(),
 		Format: bot.FormatPlain, Urgent: true, Silent: false, ReplyTo: 0, Rows: asked.rows(),
 	})
 	if err != nil {
 		l.reportf("Cannot send a question: %v", err)
 
-		return
+		return nil
 	}
 
 	asked.receipt = receipt
 	l.questions[asked.key] = asked
+
+	return asked
 }
 
-func oldestQuestion(
-	questions map[string]*pendingQuestion, live *liveSession,
-) *pendingQuestion {
+func oldestQuestion(questions map[string]*pendingQuestion, owner any) *pendingQuestion {
 	var oldest *pendingQuestion
 
 	for _, asked := range questions {
-		if asked.live == live && (oldest == nil || asked.number < oldest.number) {
+		if asked.owner == owner && (oldest == nil || asked.number < oldest.number) {
 			oldest = asked
 		}
 	}
@@ -216,6 +232,7 @@ func (l *loop) showQuestion(asked *pendingQuestion) {
 
 func (l *loop) closeQuestion(asked *pendingQuestion, outcome string, shown int) {
 	delete(l.questions, asked.key)
+	delete(l.desks.requests, asked.key)
 
 	err := l.sends.Revise(asked.receipt, bot.Revision{
 		Text: asked.textAt(outcome, shown), Rows: nil,
@@ -229,7 +246,7 @@ func (l *loop) tapQuestion(ctx context.Context, callback bot.Callback) {
 	parts := strings.Split(strings.TrimPrefix(callback.Data, questionPrefix), ":")
 
 	asked, found := l.questions[parts[0]]
-	if !found || len(parts) != questionFields || asked.live.key.chatID != callback.ChatID {
+	if !found || len(parts) != questionFields || asked.topic.chatID != callback.ChatID {
 		l.answer(ctx, callback.ID, questionClosed)
 
 		return
@@ -286,12 +303,14 @@ func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {
 		return
 	}
 
-	err := asked.live.session.AnswerQuestion(asked.requestID, asked.given)
+	err := asked.target.AnswerQuestion(asked.requestID, asked.given)
 	if err != nil {
-		l.closeQuestion(asked, outcomeOf(err), len(asked.questions)-1)
+		l.closeQuestion(asked, asked.failure(err), len(asked.questions)-1)
+		l.askEnded(asked.owner)
 
 		return
 	}
 
 	l.closeQuestion(asked, "", len(asked.questions))
+	l.askEnded(asked.owner)
 }

@@ -201,7 +201,7 @@ func (l *loop) handleFreeText(live *liveSession, text string) {
 	}
 
 	if asked := oldestPlan(l.plans, live); asked != nil {
-		l.revisePlan(asked, text, notApproved)
+		l.revisePlan(asked, text, notApproved, false)
 
 		return
 	}

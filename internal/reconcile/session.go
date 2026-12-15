@@ -419,7 +419,7 @@ func (l *loop) waitingRequests(live *liveSession) []waitingRequest {
 	}
 
 	for _, asked := range l.questions {
-		if asked.live == live {
+		if asked.owner == live {
 			waiting = append(waiting, waitingRequest{
 				id:      asked.requestID,
 				settle:  func(outcome string) { l.closeQuestion(asked, outcome, asked.index) },
@@ -429,7 +429,7 @@ func (l *loop) waitingRequests(live *liveSession) []waitingRequest {
 	}
 
 	for _, asked := range l.plans {
-		if asked.live == live {
+		if asked.owner == live {
 			waiting = append(waiting, waitingRequest{
 				id:      asked.requestID,
 				settle:  func(outcome string) { l.settlePlan(asked, outcome) },

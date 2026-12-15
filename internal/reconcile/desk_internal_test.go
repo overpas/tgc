@@ -53,6 +53,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -83,7 +84,8 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -110,7 +112,8 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: "go test"},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -159,7 +162,8 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "All **done**", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -193,6 +197,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -225,7 +230,8 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 	long := strings.Repeat("word ", 1900)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: long, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -254,13 +260,15 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 	account.failOnPost = len(posted) + 2
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "ok", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: long, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -300,6 +308,7 @@ func TestDeskPromptOfTheAppIsABotLineWithTheTextFoldedAndNoPostOfTheOwner(t *tes
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -330,7 +339,8 @@ func TestDeskPromptOfTheAppIsABotLineWithTheTextFoldedAndNoPostOfTheOwner(t *tes
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: createPR, Detail: prCommand},
@@ -373,6 +383,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -403,7 +414,8 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -419,7 +431,8 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -430,7 +443,8 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -441,7 +455,8 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "second", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -476,6 +491,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -506,7 +522,8 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -522,7 +539,8 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: betterName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
@@ -562,6 +580,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -592,7 +611,8 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -609,7 +629,8 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 
 	for range 5 {
 		current.handleDeskEvent(t.Context(), attached.Event{
-			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+			Dialog: nil,
+			Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: betterName, ProcessID: 4242, Text: "",
 			Step:   attached.Step{Tool: toolBash, Detail: stepMake},
@@ -659,6 +680,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -689,7 +711,8 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -705,7 +728,8 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: betterName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
@@ -724,7 +748,8 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 
 	for range 3 {
 		current.handleDeskEvent(t.Context(), attached.Event{
-			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+			Dialog: nil,
+			Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: betterName, ProcessID: 4242, Text: "",
 			Step:   attached.Step{Tool: toolBash, Detail: stepMake},
@@ -754,6 +779,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -784,7 +810,8 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Step: attached.Step{Tool: "", Detail: ""},
 		Text:   "Please refactor the whole parser module and then explain it",
@@ -822,6 +849,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -852,7 +880,8 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -868,7 +897,8 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -883,7 +913,8 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -898,7 +929,8 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "done", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -913,7 +945,8 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -947,6 +980,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -977,7 +1011,8 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1062,6 +1097,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1093,7 +1129,8 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1146,6 +1183,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1176,7 +1214,8 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1196,7 +1235,8 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 	forgotten := current.record(deskKey) == nil && len(current.desks.sessions) == 0
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "again", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1235,6 +1275,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1270,7 +1311,8 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "continue", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1316,6 +1358,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1346,7 +1389,8 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1362,7 +1406,8 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1413,6 +1458,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1507,6 +1553,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1542,7 +1589,8 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1558,7 +1606,8 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1603,6 +1652,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1633,7 +1683,8 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1649,7 +1700,8 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1659,14 +1711,16 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventNote, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "the closing words",
 		Step:   attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "the closing words",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -1708,6 +1762,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1749,7 +1804,8 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1765,7 +1821,8 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1810,6 +1867,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 		posts: nil, failOnPost: 1,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1840,7 +1898,8 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1901,6 +1960,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1931,7 +1991,8 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1947,7 +2008,8 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1963,7 +2025,8 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Dialog: nil,
+		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "one more", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},

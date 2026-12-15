@@ -220,9 +220,13 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventEnd:
 		l.endDesk(desk)
 	case attached.EventFinished:
-		l.deskFinished(desk, event.InputKey)
+		l.deskFinished(desk, event)
 	case attached.EventRequest:
 		l.deskAsks(desk, event)
+	case attached.EventQuestion:
+		l.deskQuestion(desk, event)
+	case attached.EventPlan:
+		l.deskPlan(desk, event)
 	case attached.EventRequestGone:
 		l.deskRequestEnded(desk, event.RequestID, answeredAtDeskText, false)
 	case attached.EventRequestExpired:
@@ -518,6 +522,7 @@ func (l *loop) deskPrompt(
 	}
 
 	l.closeDeskRequests(desk, answeredAtDeskText)
+	l.settleApprovedPlans(desk)
 
 	posted := notice.Line == "" && text != "" && !desk.takeHanded(text)
 
@@ -643,6 +648,7 @@ func (l *loop) deskWaits(desk *deskSession) {
 
 func (l *loop) deskAnswer(desk *deskSession, text string) {
 	l.closeDeskRequests(desk, answeredAtDeskText)
+	l.settleApprovedPlans(desk)
 
 	desk.forgetEnteredHanded()
 
@@ -667,6 +673,7 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 
 func (l *loop) endDesk(desk *deskSession) {
 	l.closeDeskRequests(desk, sessionEndedOutcome)
+	l.settleApprovedPlans(desk)
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
 	delete(l.desks.sessions, desk.key)
@@ -697,6 +704,7 @@ func (l *loop) releaseDesks() {
 	l.closeAllDeskRequests(tgcStoppedText)
 
 	for _, desk := range l.desks.sessions {
+		l.settleApprovedPlans(desk)
 		l.endDeskTurn(desk, bot.ProgressNotFollowed)
 	}
 }

@@ -23,6 +23,8 @@ type deskRequest struct {
 	topic     topicKey
 	inputKey  string
 	receipt   *bot.Receipt
+	question  *pendingQuestion
+	plan      *pendingPlan
 }
 
 func (l *loop) releaseRequest(requestID string) {
@@ -34,7 +36,7 @@ func (l *loop) releaseRequest(requestID string) {
 }
 
 func (l *loop) releaseUnseen(event attached.Event) {
-	if event.Kind == attached.EventRequest {
+	if isAsk(event) {
 		l.releaseRequest(event.RequestID)
 	}
 }
@@ -72,7 +74,7 @@ func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
 
 	l.desks.requests[key] = &deskRequest{
 		key: key, order: order, requestID: event.RequestID, deskKey: desk.key, topic: desk.topic,
-		inputKey: event.InputKey, receipt: receipt,
+		inputKey: event.InputKey, receipt: receipt, question: nil, plan: nil,
 	}
 
 	l.showDeskProgress(desk)
@@ -108,10 +110,32 @@ func (l *loop) tapDeskRequest(
 	l.settleDeskWait(request.deskKey, false)
 }
 
+func (r *deskRequest) outcomeOf(outcome string) string {
+	if outcome != answeredAtDeskText {
+		return outcome
+	}
+
+	switch {
+	case r.question != nil:
+		return closedAtDeskText
+	case r.plan != nil:
+		return notApprovedAtDeskText
+	}
+
+	return outcome
+}
+
 func (l *loop) closeDeskRequest(request *deskRequest, outcome string, release bool) {
 	delete(l.desks.requests, request.key)
 
-	l.noteRequest(request.receipt, outcome)
+	switch {
+	case request.question != nil:
+		l.closeQuestion(request.question, request.outcomeOf(outcome), request.question.index)
+	case request.plan != nil:
+		l.settlePlan(request.plan, request.outcomeOf(outcome))
+	default:
+		l.noteRequest(request.receipt, outcome)
+	}
 
 	if release {
 		l.releaseRequest(request.requestID)
@@ -155,7 +179,13 @@ func (l *loop) deskRequestEnded(desk *deskSession, requestID, outcome string, wa
 	}
 }
 
-func (l *loop) deskFinished(desk *deskSession, inputKey string) {
+func (l *loop) deskFinished(desk *deskSession, event attached.Event) {
+	if event.Dialog != nil && l.deskAskFinished(desk, event.Dialog) {
+		return
+	}
+
+	inputKey := event.InputKey
+
 	for _, request := range l.requestsOf(desk.key) {
 		if inputKey != "" && request.inputKey == inputKey {
 			l.closeDeskRequest(request, answeredAtDeskText, true)
@@ -170,8 +200,12 @@ func (l *loop) discardDeskRequests(match func(topic topicKey) bool) {
 	for key, request := range maps.All(l.desks.requests) {
 		if match(request.topic) {
 			delete(l.desks.requests, key)
+			delete(l.questions, key)
+			delete(l.plans, key)
 
 			l.releaseRequest(request.requestID)
 		}
 	}
+
+	l.discardApprovedPlans(match)
 }
