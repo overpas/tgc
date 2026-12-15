@@ -64,6 +64,8 @@ func (l *loop) stopTurn(live *liveSession) {
 		return
 	}
 
+	l.unmarkQueued(live)
+
 	live.dropped += len(live.queue)
 	live.queue = nil
 }

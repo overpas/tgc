@@ -13,6 +13,7 @@ import (
 const (
 	slowDelay    = 1500 * time.Millisecond
 	gapDelay     = 3200 * time.Millisecond
+	longGapDelay = 6400 * time.Millisecond
 	shortDelay   = 300 * time.Millisecond
 	leftoverWait = time.Minute
 	longLines    = 300
@@ -338,7 +339,7 @@ func (f *fake) run(text string) outcome {
 
 func (f *fake) compact() {
 	f.emit(map[string]any{keyType: typeSystem, keySubtype: keyStatus, keyStatus: "compacting"})
-	time.Sleep(gapDelay)
+	time.Sleep(longGapDelay)
 	f.emit(map[string]any{keyType: typeSystem, keySubtype: keyStatus, keyStatus: nil})
 	f.emit(map[string]any{
 		keyType: typeSystem, keySubtype: "compact_boundary",
@@ -502,7 +503,7 @@ func (f *fake) useTools() string {
 		keyType: typeToolUse, "id": "toolu_c", keyName: "Grep",
 		keyInput: map[string]any{"pattern": "hidden"},
 	})
-	time.Sleep(shortDelay)
+	time.Sleep(longGapDelay)
 
 	return "Built it"
 }

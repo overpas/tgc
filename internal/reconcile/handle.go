@@ -46,6 +46,7 @@ const (
 	refusePrefix         = "p:r:"
 	checkMark            = "✓ "
 	choiceClosedText     = "This choice is no longer open."
+	waitingReaction      = "👀"
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -203,11 +204,11 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(live, message.Text)
+		l.handleFreeText(live, message.ID, message.Text)
 	}
 }
 
-func (l *loop) handleFreeText(live *liveSession, text string) {
+func (l *loop) handleFreeText(live *liveSession, messageID int64, text string) {
 	if asked := oldestQuestion(l.questions, live); asked != nil {
 		l.commitAnswer(asked, []string{text})
 
@@ -220,7 +221,7 @@ func (l *loop) handleFreeText(live *liveSession, text string) {
 		return
 	}
 
-	l.prompt(live, text)
+	l.prompt(live, messageID, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -444,7 +445,7 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(live *liveSession, text string) {
+func (l *loop) prompt(live *liveSession, messageID int64, text string) {
 	if !live.named {
 		live.named = true
 
@@ -452,12 +453,42 @@ func (l *loop) prompt(live *liveSession, text string) {
 	}
 
 	if live.busy {
-		live.queue = append(live.queue, text)
+		live.queue = append(live.queue, queuedPrompt{text: text, messageID: messageID})
+
+		l.markWaiting(live.key, messageID)
 
 		return
 	}
 
 	l.deliver(live, text)
+}
+
+func (l *loop) markWaiting(topic topicKey, messageID int64) {
+	if messageID == 0 {
+		return
+	}
+
+	err := l.sends.SetReaction(topic.chatID, messageID, waitingReaction)
+	if err != nil {
+		l.reportf("Cannot mark a waiting message: %v", err)
+	}
+}
+
+func (l *loop) unmarkWaiting(topic topicKey, messageID int64) {
+	if messageID == 0 {
+		return
+	}
+
+	err := l.sends.ClearReaction(topic.chatID, messageID)
+	if err != nil {
+		l.reportf("Cannot unmark a waiting message: %v", err)
+	}
+}
+
+func (l *loop) unmarkQueued(live *liveSession) {
+	for _, waiting := range live.queue {
+		l.unmarkWaiting(live.key, waiting.messageID)
+	}
 }
 
 func (l *loop) renameTopic(live *liveSession, text string) {

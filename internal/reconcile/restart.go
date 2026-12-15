@@ -35,7 +35,9 @@ func (l *loop) handleEndedMessage(
 	}
 }
 
-func (l *loop) restartSession(ctx context.Context, ended store.Session, text string) {
+func (l *loop) restartSession(
+	ctx context.Context, ended store.Session, messageID int64, text string,
+) {
 	conversationID, prompted := ended.ID, ended.Prompted
 	if ended.Desk {
 		conversationID, prompted = ended.ConversationID, true
@@ -67,7 +69,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 		l.sendNotice(topic, runsInTgcText)
 	}
 
-	l.prompt(live, text)
+	l.prompt(live, messageID, text)
 }
 
 func (l *loop) takeFromDesk(deskID, conversationID string) {

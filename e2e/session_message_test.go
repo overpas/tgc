@@ -129,7 +129,7 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 	working := 0
 
 	for _, call := range bot.Calls("sendMessage") {
-		if strings.Contains(call.Text(), "Working · 0 steps") {
+		if strings.Contains(call.Text(), " · 0 steps · ") {
 			working++
 		}
 	}

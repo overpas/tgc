@@ -7,6 +7,7 @@ const (
 	keyText     = "text"
 	keyThreadID = "message_thread_id"
 	keyName     = "name"
+	keyMessage  = "message_id"
 )
 
 type Button struct {

@@ -521,7 +521,14 @@ func (l *loop) deskPrompt(
 
 	l.closeDeskRequests(desk, answeredAtDeskText)
 
-	posted := notice.Line == "" && text != "" && !desk.takeHanded(text)
+	posted := false
+
+	if notice.Line == "" && text != "" {
+		taken, found := desk.takeHanded(text)
+		posted = !found
+
+		l.unmarkWaiting(desk.topic, taken.messageID)
+	}
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
@@ -659,7 +666,7 @@ func (l *loop) deskWaits(desk *deskSession) {
 func (l *loop) deskAnswer(desk *deskSession, text string) {
 	l.closeDeskRequests(desk, answeredAtDeskText)
 
-	desk.forgetEnteredHanded()
+	l.unmarkHanded(desk, desk.forgetEnteredHanded()...)
 
 	if !desk.working() {
 		return
@@ -681,6 +688,10 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 }
 
 func (l *loop) endDesk(desk *deskSession) {
+	l.unmarkHanded(desk, desk.handed...)
+
+	desk.handed = nil
+
 	l.closeDeskRequests(desk, sessionEndedOutcome)
 	l.endDeskTurn(desk, bot.ProgressStopped)
 

@@ -21,6 +21,7 @@ const (
 	methodDelete      = "deleteForumTopic"
 	methodReopen      = "reopenForumTopic"
 	methodRename      = "editForumTopic"
+	methodReact       = "setMessageReaction"
 	topicNotModified  = "topic_not_modified"
 	repliedMissing    = "message to be replied not found"
 	probeReplyID      = 2147480000
@@ -60,6 +61,18 @@ func (c *Client) reopenTopic(ctx context.Context, chatID, threadID int64) error 
 	if refusedWith(err, topicNotModified) {
 		return nil
 	}
+
+	return err
+}
+
+func (c *Client) react(ctx context.Context, chatID, messageID int64, emoji string) error {
+	reaction := []map[string]string{}
+	if emoji != "" {
+		reaction = append(reaction, map[string]string{"type": "emoji", "emoji": emoji})
+	}
+
+	params := map[string]any{keyChatID: chatID, keyMessage: messageID, "reaction": reaction}
+	_, err := c.request(ctx, methodReact, params, callTimeout, retryQueued)
 
 	return err
 }
