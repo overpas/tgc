@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
@@ -25,22 +24,22 @@ const (
 )
 
 type pendingPlan struct {
-	owner     any
+	owner     requestOwner
 	topic     topicKey
 	target    answerTarget
 	requestID string
 	key       string
 	receipt   *bot.Receipt
 	number    int
-	approved  bool
+	modeTimer *time.Timer
 }
 
-func approvedNote(modeLabel string) string {
+func approvalNote(prefix, modeLabel string) string {
 	if modeLabel == "" {
-		return approvedPrefix
+		return prefix
 	}
 
-	return approvedPrefix + " Mode: " + modeLabel + "."
+	return prefix + " Mode: " + modeLabel + "."
 }
 
 func (l *loop) askPlan(live *liveSession, event owned.Event) {
@@ -50,7 +49,7 @@ func (l *loop) askPlan(live *liveSession, event owned.Event) {
 }
 
 func (l *loop) sendPlan(
-	owner any, topic topicKey, target answerTarget, requestID, text string,
+	owner requestOwner, topic topicKey, target answerTarget, requestID, text string,
 ) *pendingPlan {
 	key, number := l.newButtonKey()
 
@@ -71,18 +70,18 @@ func (l *loop) sendPlan(
 
 	asked := &pendingPlan{
 		owner: owner, topic: topic, target: target, requestID: requestID, key: key,
-		receipt: receipt, number: number, approved: false,
+		receipt: receipt, number: number, modeTimer: nil,
 	}
 	l.plans[key] = asked
 
 	return asked
 }
 
-func oldestPlan(plans map[string]*pendingPlan, owner any) *pendingPlan {
+func oldestPlan(plans map[string]*pendingPlan, owner requestOwner) *pendingPlan {
 	var oldest *pendingPlan
 
 	for _, asked := range plans {
-		if asked.owner == owner && !asked.approved && (oldest == nil || asked.number < oldest.number) {
+		if asked.owner == owner && (oldest == nil || asked.number < oldest.number) {
 			oldest = asked
 		}
 	}
@@ -92,7 +91,6 @@ func oldestPlan(plans map[string]*pendingPlan, owner any) *pendingPlan {
 
 func (l *loop) settlePlan(asked *pendingPlan, outcome string) {
 	delete(l.plans, asked.key)
-	delete(l.desks.requests, asked.key)
 
 	err := l.sends.Note(asked.receipt, outcome)
 	if err != nil {
@@ -104,7 +102,7 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 	key, choice, _ := strings.Cut(strings.TrimPrefix(callback.Data, planPrefix), ":")
 
 	asked, found := l.plans[key]
-	if !found || asked.approved || asked.topic.chatID != callback.ChatID {
+	if !found || asked.topic.chatID != callback.ChatID {
 		l.answer(ctx, callback.ID, planClosed)
 
 		return
@@ -129,50 +127,38 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 }
 
 func (l *loop) approvePlan(asked *pendingPlan) bool {
-	label, err := asked.target.ApprovePlan(asked.requestID)
+	label, modeLater, err := asked.target.ApprovePlan(asked.requestID)
 
 	switch {
-	case errors.Is(err, errModeLater):
-		asked.approved = true
-
-		delete(l.desks.requests, asked.key)
-		l.askEnded(asked.owner)
-		l.waitForMode(asked)
-
-		return true
 	case err != nil:
-		l.settlePlan(asked, asked.failure(err))
-		l.askEnded(asked.owner)
+		l.settlePlan(asked, asked.target.PlanFailure(err))
+		asked.target.Answered(false)
 
 		return false
+	case modeLater:
+		delete(l.plans, asked.key)
+		asked.target.AwaitMode(asked)
+		asked.target.Answered(false)
+
+		return true
 	}
 
-	l.settlePlan(asked, approvedNote(label))
+	l.settlePlan(asked, approvalNote(approvedPrefix, label))
 
 	return true
-}
-
-func (l *loop) waitForMode(asked *pendingPlan) {
-	time.AfterFunc(l.modeWait, func() {
-		l.post(func() {
-			if l.plans[asked.key] == asked {
-				l.settlePlan(asked, approvedNote(""))
-			}
-		})
-	})
 }
 
 func (l *loop) revisePlan(asked *pendingPlan, message, outcome string, stop bool) bool {
 	err := asked.target.RevisePlan(asked.requestID, message, stop)
 	if err != nil {
-		l.settlePlan(asked, asked.failure(err))
-		l.askEnded(asked.owner)
+		l.settlePlan(asked, asked.target.PlanFailure(err))
+		asked.target.Answered(false)
 
 		return false
 	}
 
 	l.settlePlan(asked, outcome)
-	l.askEnded(asked.owner)
+	asked.target.Answered(stop)
 
 	return true
 }

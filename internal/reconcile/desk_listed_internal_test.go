@@ -71,8 +71,8 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 	})
 
 	listed := attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -105,8 +105,8 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -188,8 +188,8 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: madeUpName, RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: madeUpName, RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -205,8 +205,8 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "fix the build please",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -223,8 +223,8 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "other prompt", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -297,8 +297,8 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -314,23 +314,23 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 	}
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: listedKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Other", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: listedKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Other", ProcessID: 4243, Text: "second", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -414,8 +414,8 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -440,8 +440,8 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -452,8 +452,8 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "All done", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -532,15 +532,15 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: oldTopicName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: listedKey, SessionID: "s2", Folder: deskFolder,
 		Name: "Just ended", ProcessID: 4243, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -623,8 +623,8 @@ func TestListedDeskSessionIsSkippedForAForgottenTopic(t *testing.T) {
 	})
 
 	listed := attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -648,8 +648,8 @@ func TestListedDeskSessionIsSkippedForAForgottenTopic(t *testing.T) {
 		current.record(deskKey) == nil
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "again", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -700,8 +700,8 @@ func TestListedDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgc
 
 	for index := range 30 {
 		listed = append(listed, attached.Event{
-			Dialog: nil,
-			Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+			Questions: nil, Finished: nil,
+			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventListed, Key: "local_" + strconv.Itoa(index),
 			SessionID: "s" + strconv.Itoa(index), Folder: deskFolder,
 			Name: "Session " + strconv.Itoa(index), ProcessID: 5000 + index, Text: "",
@@ -800,8 +800,8 @@ func TestListedDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testi
 
 	for index := range 3 {
 		listed = append(listed, attached.Event{
-			Dialog: nil,
-			Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+			Questions: nil, Finished: nil,
+			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventListed, Key: "local_" + strconv.Itoa(index),
 			SessionID: "s" + strconv.Itoa(index), Folder: deskFolder,
 			Name: "Session " + strconv.Itoa(index), ProcessID: 5000 + index, Text: "",
@@ -908,8 +908,8 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 		OwnerMessages: nil,
 		DeskSessions: func(context.Context) []attached.Event {
 			return []attached.Event{{
-				Dialog: nil,
-				Busy:   true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Finished: nil,
+				Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Notice: attached.Notice{Line: "", Detail: ""},
@@ -995,8 +995,8 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1012,8 +1012,8 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "All done", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1082,15 +1082,15 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1108,8 +1108,8 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 	noTopicForTheStep := len(fake.all(methodCreateTopic)) == 0 && current.record(deskKey) == nil
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1195,15 +1195,15 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Dialog: nil,
-		Busy:   false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Finished: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},

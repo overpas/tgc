@@ -132,10 +132,11 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
 				Step: Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: asked.RequestID, WorkFolder: testFolder, InputKey: asked.InputKey,
-				Notice: Notice{Line: "", Detail: ""}, Dialog: nil,
+				Notice: Notice{Line: "", Detail: ""}, Questions: nil, Finished: nil,
 			}
 
-			if asked != want || asked.RequestID == "" || !strings.HasPrefix(asked.InputKey, "Bash:") {
+			if !reflect.DeepEqual(asked, want) || asked.RequestID == "" ||
+				!strings.HasPrefix(asked.InputKey, "Bash:") {
 				t.Fatalf("event = %+v, want %+v", asked, want)
 			}
 		})
@@ -365,7 +366,7 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app"}`,
 		},
 		{
-			name: "question with options", record: deskRecord, command: anyCommand, raw: "",
+			name: "question with no questions", record: deskRecord, command: anyCommand, raw: "",
 			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
 				`"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`,
 		},
@@ -578,12 +579,6 @@ func TestAskRequestOfAQuestionOrAPlanEndsWithTheAnswerInTheFormatOfClaudeCode(t 
 				`{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":`+
 					test.wantDecision+`}}`), &want)
 
-			var gotQuestions []owned.Question
-
-			if asked.Dialog != nil {
-				gotQuestions = asked.Dialog.Questions
-			}
-
 			if !errors.Is(wrongKind, errUnknownRequest) || finishErr != nil || gotErr != nil ||
 				wantErr != nil || !reflect.DeepEqual(got, want) {
 				t.Fatalf("wrong kind = %v, finish = %v, reply = %s, want %s",
@@ -591,7 +586,7 @@ func TestAskRequestOfAQuestionOrAPlanEndsWithTheAnswerInTheFormatOfClaudeCode(t 
 			}
 
 			if asked.Kind != test.wantKind || asked.Text != test.wantText ||
-				!reflect.DeepEqual(gotQuestions, test.wantQuestions) || asked.Step.Tool == "" {
+				!reflect.DeepEqual(asked.Questions, test.wantQuestions) || asked.Step.Tool == "" {
 				t.Fatalf("event = %+v", asked)
 			}
 		})

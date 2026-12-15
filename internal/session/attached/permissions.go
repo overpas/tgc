@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -28,8 +27,6 @@ const (
 	allowBehavior  = "allow"
 	denyBehavior   = "deny"
 	askConnectWait = 500 * time.Millisecond
-	toolQuestion   = "AskUserQuestion"
-	toolPlan       = "ExitPlanMode"
 	emptyInput     = "{}"
 	refusalFrame   = "The user doesn't want to proceed with this tool use. The tool use was " +
 		"rejected (eg. if it was a file edit, the new_string was NOT written to the file). " +
@@ -87,12 +84,12 @@ func (w *waitingRequests) take(requestID string) *waitingRequest {
 	return request
 }
 
-func (w *waitingRequests) takeOnly(requestID string, only EventKind) *waitingRequest {
+func (w *waitingRequests) takeKind(requestID string, kind EventKind) *waitingRequest {
 	w.mutex.Lock()
 	defer w.mutex.Unlock()
 
 	request := w.open[requestID]
-	if request == nil || only != EventNone && request.base.Kind != only {
+	if request == nil || request.base.Kind != kind {
 		return nil
 	}
 
@@ -117,79 +114,70 @@ func (w *waitingRequests) takeAll() []*waitingRequest {
 }
 
 func (d *Driver) Allow(requestID string) error {
-	return d.settle(requestID, EventRequest, func(json.RawMessage) verdict {
+	return give(d.requests.takeKind(requestID, EventRequest), func(*waitingRequest) verdict {
 		return verdict{kind: verdictAllow, reason: "", input: nil, stop: false}
 	})
 }
 
 func (d *Driver) Refuse(requestID, reason string) error {
-	return d.settle(requestID, EventRequest, func(json.RawMessage) verdict {
+	return give(d.requests.takeKind(requestID, EventRequest), func(*waitingRequest) verdict {
 		return verdict{kind: verdictRefuse, reason: reason, input: nil, stop: false}
 	})
 }
 
 func (d *Driver) Release(requestID string) error {
-	return d.settle(requestID, EventNone, func(json.RawMessage) verdict {
+	return give(d.requests.take(requestID), func(*waitingRequest) verdict {
 		return verdict{kind: verdictNone, reason: "", input: nil, stop: false}
 	})
 }
 
 func (d *Driver) Answer(requestID string, answers [][]string) error {
-	return d.settle(requestID, EventQuestion, func(input json.RawMessage) verdict {
+	return give(d.requests.takeKind(requestID, EventQuestion), func(request *waitingRequest) verdict {
 		return verdict{
-			kind: verdictAllow, reason: "", input: answeredInput(input, answers), stop: false,
+			kind: verdictAllow, reason: "", input: answeredInput(request, answers), stop: false,
 		}
 	})
 }
 
 func (d *Driver) Approve(requestID string) error {
-	return d.settle(requestID, EventPlan, func(input json.RawMessage) verdict {
-		return verdict{kind: verdictAllow, reason: "", input: input, stop: false}
+	return give(d.requests.takeKind(requestID, EventPlan), func(request *waitingRequest) verdict {
+		return verdict{kind: verdictAllow, reason: "", input: request.input, stop: false}
 	})
 }
 
 func (d *Driver) Revise(requestID, text string, stop bool) error {
-	return d.settle(requestID, EventPlan, func(json.RawMessage) verdict {
+	return give(d.requests.takeKind(requestID, EventPlan), func(*waitingRequest) verdict {
 		return verdict{kind: verdictRefuse, reason: refusalFrame + text, input: nil, stop: stop}
 	})
 }
 
-func (d *Driver) settle(
-	requestID string, only EventKind, build func(input json.RawMessage) verdict,
-) error {
-	request := d.requests.takeOnly(requestID, only)
+func give(request *waitingRequest, build func(request *waitingRequest) verdict) error {
 	if request == nil {
 		return errUnknownRequest
 	}
 
-	request.answer <- build(request.input)
+	request.answer <- build(request)
 
 	return nil
 }
 
-func answeredInput(input json.RawMessage, answers [][]string) json.RawMessage {
-	updated := map[string]any{}
+func answeredInput(request *waitingRequest, answers [][]string) json.RawMessage {
+	var input any
 
-	_ = json.Unmarshal(input, &updated)
-
-	parsed, err := wire.Parse(input)
+	err := json.Unmarshal(request.input, &input)
 	if err != nil {
-		return input
+		return request.input
 	}
 
-	given := map[string]any{}
+	texts := make([]string, 0, len(request.base.Questions))
 
-	for index, question := range owned.ParseQuestions(parsed) {
-		if index < len(answers) {
-			given[question.Text] = strings.Join(answers[index], ", ")
-		}
+	for _, question := range request.base.Questions {
+		texts = append(texts, question.Text)
 	}
 
-	updated["answers"] = given
-
-	data, err := json.Marshal(updated)
+	data, err := json.Marshal(owned.AnsweredInput(input, texts, answers))
 	if err != nil {
-		return input
+		return request.input
 	}
 
 	return data
@@ -274,7 +262,7 @@ func askEvent(base Event, tool string, input wire.Node) (Event, bool) {
 		questions := owned.ParseQuestions(input)
 
 		base.Kind = EventQuestion
-		base.Dialog = &Dialog{Questions: questions, Answers: nil, Plan: false, Mode: ""}
+		base.Questions = questions
 
 		return base, len(questions) > 0
 	case toolPlan:

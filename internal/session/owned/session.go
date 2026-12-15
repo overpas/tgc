@@ -208,15 +208,21 @@ func (s *Session) AnswerQuestion(requestID string, answers [][]string) error {
 		return fmt.Errorf("%w: %s", ErrUnknownRequest, requestID)
 	}
 
+	updated := AnsweredInput(found.input, found.questions, answers)
+
+	return s.respond(requestID, map[string]any{behaviorKey: "allow", "updatedInput": updated})
+}
+
+func AnsweredInput(input any, questions []string, answers [][]string) map[string]any {
 	updated := map[string]any{}
 
-	if input, isMap := found.input.(map[string]any); isMap {
-		maps.Copy(updated, input)
+	if fields, isMap := input.(map[string]any); isMap {
+		maps.Copy(updated, fields)
 	}
 
 	given := map[string]any{}
 
-	for index, text := range found.questions {
+	for index, text := range questions {
 		if index < len(answers) {
 			given[text] = strings.Join(answers[index], ", ")
 		}
@@ -224,7 +230,7 @@ func (s *Session) AnswerQuestion(requestID string, answers [][]string) error {
 
 	updated["answers"] = given
 
-	return s.respond(requestID, map[string]any{behaviorKey: "allow", "updatedInput": updated})
+	return updated
 }
 
 func (s *Session) Interrupt() error {

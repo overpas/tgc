@@ -32,7 +32,7 @@ type deskLink struct {
 	stop     func()
 }
 
-func (l *deskLink) answerThrough(driver *attached.Driver) {
+func (l *deskLink) connectRequests(driver *attached.Driver) {
 	l.handOver = driver.Offer
 	l.allow = driver.Allow
 	l.refuse = driver.Refuse
@@ -85,7 +85,7 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	)
 	if requests != nil {
 		link.files = requested
-		link.answerThrough(driver)
+		link.connectRequests(driver)
 	}
 
 	if requests != nil && !approvalsOn(prepared.home) {

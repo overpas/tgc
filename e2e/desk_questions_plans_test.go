@@ -48,7 +48,7 @@ const (
 	planMatch     = "Do it"
 )
 
-func TestDeskQuestionAnsweredFromThePhoneGivesTheAnswersToClaudeCode(t *testing.T) {
+func TestDeskQuestionsPlansQuestionAnsweredFromThePhoneGivesTheAnswersToClaudeCode(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -147,19 +147,6 @@ func TestDeskQuestionAnsweredFromThePhoneGivesTheAnswersToClaudeCode(t *testing.
 		return name == deskTopicName
 	}).Chat()
 
-	step := new(exec.Cmd)
-	step.Path = binDir + "/tgc"
-	step.Args = []string{step.Path, hookVerb}
-	step.Env = tgc.Env
-	step.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","session_id":"s1",` +
-		`"cwd":"` + project + `","tool_name":"Bash","tool_input":{"command":"rm -rf build"}}`)
-
-	stepErr := step.Run()
-
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
-	})
-
 	ask := new(exec.Cmd)
 	ask.Path = binDir + "/tgc"
 	ask.Args = []string{ask.Path, hookVerb, askWord}
@@ -170,7 +157,7 @@ func TestDeskQuestionAnsweredFromThePhoneGivesTheAnswersToClaudeCode(t *testing.
 
 	ask.Stdout = &stdout
 
-	startErr := errors.Join(promptErr, stepErr, ask.Start())
+	startErr := errors.Join(promptErr, ask.Start())
 	if startErr != nil {
 		t.Fatalf("hooks = %v", startErr)
 	}
@@ -205,7 +192,7 @@ func TestDeskQuestionAnsweredFromThePhoneGivesTheAnswersToClaudeCode(t *testing.
 	}
 }
 
-func TestDeskPlanApprovedFromThePhoneGivesTheInputToClaudeCodeAndShowsTheMode(t *testing.T) {
+func TestDeskQuestionsPlansPlanApprovedFromThePhoneGivesTheInputAndShowsTheMode(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -304,19 +291,6 @@ func TestDeskPlanApprovedFromThePhoneGivesTheInputToClaudeCodeAndShowsTheMode(t 
 		return name == deskTopicName
 	}).Chat()
 
-	step := new(exec.Cmd)
-	step.Path = binDir + "/tgc"
-	step.Args = []string{step.Path, hookVerb}
-	step.Env = tgc.Env
-	step.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","session_id":"s1",` +
-		`"cwd":"` + project + `","tool_name":"Bash","tool_input":{"command":"rm -rf build"}}`)
-
-	stepErr := step.Run()
-
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
-	})
-
 	ask := new(exec.Cmd)
 	ask.Path = binDir + "/tgc"
 	ask.Args = []string{ask.Path, hookVerb, askWord}
@@ -327,7 +301,7 @@ func TestDeskPlanApprovedFromThePhoneGivesTheInputToClaudeCodeAndShowsTheMode(t 
 
 	ask.Stdout = &stdout
 
-	startErr := errors.Join(promptErr, stepErr, ask.Start())
+	startErr := errors.Join(promptErr, ask.Start())
 	if startErr != nil {
 		t.Fatalf("hooks = %v", startErr)
 	}
@@ -370,7 +344,7 @@ func TestDeskPlanApprovedFromThePhoneGivesTheInputToClaudeCodeAndShowsTheMode(t 
 	}
 }
 
-func TestDeskPlanKeepPlanningFromThePhoneStopsTheTurn(t *testing.T) {
+func TestDeskQuestionsPlansPlanKeepPlanningFromThePhoneStopsTheTurn(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -469,19 +443,6 @@ func TestDeskPlanKeepPlanningFromThePhoneStopsTheTurn(t *testing.T) {
 		return name == deskTopicName
 	}).Chat()
 
-	step := new(exec.Cmd)
-	step.Path = binDir + "/tgc"
-	step.Args = []string{step.Path, hookVerb}
-	step.Env = tgc.Env
-	step.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","session_id":"s1",` +
-		`"cwd":"` + project + `","tool_name":"Bash","tool_input":{"command":"rm -rf build"}}`)
-
-	stepErr := step.Run()
-
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
-	})
-
 	ask := new(exec.Cmd)
 	ask.Path = binDir + "/tgc"
 	ask.Args = []string{ask.Path, hookVerb, askWord}
@@ -492,7 +453,7 @@ func TestDeskPlanKeepPlanningFromThePhoneStopsTheTurn(t *testing.T) {
 
 	ask.Stdout = &stdout
 
-	startErr := errors.Join(promptErr, stepErr, ask.Start())
+	startErr := errors.Join(promptErr, ask.Start())
 	if startErr != nil {
 		t.Fatalf("hooks = %v", startErr)
 	}
@@ -527,7 +488,7 @@ func TestDeskPlanKeepPlanningFromThePhoneStopsTheTurn(t *testing.T) {
 	}
 }
 
-func TestDeskPlanChangedByATextMessageGivesTheChangeToClaudeCode(t *testing.T) {
+func TestDeskQuestionsPlansPlanChangedByATextMessageGivesTheChangeToClaudeCode(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -626,19 +587,6 @@ func TestDeskPlanChangedByATextMessageGivesTheChangeToClaudeCode(t *testing.T) {
 		return name == deskTopicName
 	}).Chat()
 
-	step := new(exec.Cmd)
-	step.Path = binDir + "/tgc"
-	step.Args = []string{step.Path, hookVerb}
-	step.Env = tgc.Env
-	step.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","session_id":"s1",` +
-		`"cwd":"` + project + `","tool_name":"Bash","tool_input":{"command":"rm -rf build"}}`)
-
-	stepErr := step.Run()
-
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
-	})
-
 	ask := new(exec.Cmd)
 	ask.Path = binDir + "/tgc"
 	ask.Args = []string{ask.Path, hookVerb, askWord}
@@ -649,7 +597,7 @@ func TestDeskPlanChangedByATextMessageGivesTheChangeToClaudeCode(t *testing.T) {
 
 	ask.Stdout = &stdout
 
-	startErr := errors.Join(promptErr, stepErr, ask.Start())
+	startErr := errors.Join(promptErr, ask.Start())
 	if startErr != nil {
 		t.Fatalf("hooks = %v", startErr)
 	}
@@ -684,7 +632,7 @@ func TestDeskPlanChangedByATextMessageGivesTheChangeToClaudeCode(t *testing.T) {
 	}
 }
 
-func TestDeskQuestionAnsweredAtTheDeskFirstShowsTheAnswersAndEndsTheHookWithNoOutput(t *testing.T) {
+func TestDeskQuestionsPlansQuestionAnsweredAtTheDeskFirstEndsTheHookWithNoOutput(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -783,19 +731,6 @@ func TestDeskQuestionAnsweredAtTheDeskFirstShowsTheAnswersAndEndsTheHookWithNoOu
 		return name == deskTopicName
 	})
 
-	step := new(exec.Cmd)
-	step.Path = binDir + "/tgc"
-	step.Args = []string{step.Path, hookVerb}
-	step.Env = tgc.Env
-	step.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","session_id":"s1",` +
-		`"cwd":"` + project + `","tool_name":"Bash","tool_input":{"command":"rm -rf build"}}`)
-
-	stepErr := step.Run()
-
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
-	})
-
 	ask := new(exec.Cmd)
 	ask.Path = binDir + "/tgc"
 	ask.Args = []string{ask.Path, hookVerb, askWord}
@@ -806,7 +741,7 @@ func TestDeskQuestionAnsweredAtTheDeskFirstShowsTheAnswersAndEndsTheHookWithNoOu
 
 	ask.Stdout = &stdout
 
-	startErr := errors.Join(promptErr, stepErr, ask.Start())
+	startErr := errors.Join(promptErr, ask.Start())
 	if startErr != nil {
 		t.Fatalf("hooks = %v", startErr)
 	}

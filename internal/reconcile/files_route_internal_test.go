@@ -79,7 +79,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 		{"revises a plan", func(current *loop, live *liveSession, receipt *bot.Receipt) {
 			current.plans["7"] = &pendingPlan{
 				owner: live, topic: live.key, target: liveTarget{requestAnswers: live.session},
-				requestID: "r1", key: "7", receipt: receipt, number: 7, approved: false,
+				requestID: "r1", key: "7", receipt: receipt, number: 7, modeTimer: nil,
 			}
 		}},
 	}
@@ -227,8 +227,8 @@ func TestAFileInADeskTopicThatCannotTakeMessagesGetsTheNoticeAndSavesNothing(t *
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Dialog: nil,
-		Kind:   attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
+		Questions: nil, Finished: nil,
+		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},

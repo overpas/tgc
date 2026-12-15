@@ -22,7 +22,7 @@ const (
 )
 
 type pendingQuestion struct {
-	owner     any
+	owner     requestOwner
 	topic     topicKey
 	target    answerTarget
 	requestID string
@@ -36,7 +36,8 @@ type pendingQuestion struct {
 }
 
 func newPendingQuestion(
-	owner any, topic topicKey, target answerTarget, key string, number int, requestID string,
+	owner requestOwner, topic topicKey, target answerTarget, key string, number int,
+	requestID string,
 	questions []owned.Question,
 ) *pendingQuestion {
 	asked := &pendingQuestion{
@@ -188,7 +189,8 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 }
 
 func (l *loop) sendQuestion(
-	owner any, topic topicKey, target answerTarget, requestID string, questions []owned.Question,
+	owner requestOwner, topic topicKey, target answerTarget, requestID string,
+	questions []owned.Question,
 ) *pendingQuestion {
 	key, number := l.newButtonKey()
 	asked := newPendingQuestion(owner, topic, target, key, number, requestID, questions)
@@ -209,7 +211,7 @@ func (l *loop) sendQuestion(
 	return asked
 }
 
-func oldestQuestion(questions map[string]*pendingQuestion, owner any) *pendingQuestion {
+func oldestQuestion(questions map[string]*pendingQuestion, owner requestOwner) *pendingQuestion {
 	var oldest *pendingQuestion
 
 	for _, asked := range questions {
@@ -232,7 +234,6 @@ func (l *loop) showQuestion(asked *pendingQuestion) {
 
 func (l *loop) closeQuestion(asked *pendingQuestion, outcome string, shown int) {
 	delete(l.questions, asked.key)
-	delete(l.desks.requests, asked.key)
 
 	err := l.sends.Revise(asked.receipt, bot.Revision{
 		Text: asked.textAt(outcome, shown), Rows: nil,
@@ -305,12 +306,12 @@ func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {
 
 	err := asked.target.AnswerQuestion(asked.requestID, asked.given)
 	if err != nil {
-		l.closeQuestion(asked, asked.failure(err), len(asked.questions)-1)
-		l.askEnded(asked.owner)
+		l.closeQuestion(asked, asked.target.QuestionFailure(err), len(asked.questions)-1)
+		asked.target.Answered(false)
 
 		return
 	}
 
 	l.closeQuestion(asked, "", len(asked.questions))
-	l.askEnded(asked.owner)
+	asked.target.Answered(false)
 }

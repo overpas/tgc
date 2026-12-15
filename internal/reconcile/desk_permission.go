@@ -15,6 +15,45 @@ const (
 	notAnsweredInTimeText = "Not answered here in time. Answer at the desk."
 )
 
+type deskEnd int
+
+const (
+	endAtDesk deskEnd = iota
+	endSession
+	endStopped
+	endExpired
+)
+
+type requestKind int
+
+const (
+	kindPermission requestKind = iota
+	kindQuestion
+	kindPlan
+)
+
+func (e deskEnd) text(kind requestKind) string {
+	switch e {
+	case endSession:
+		return sessionEndedOutcome
+	case endStopped:
+		return tgcStoppedText
+	case endExpired:
+		return notAnsweredInTimeText
+	case endAtDesk:
+	}
+
+	switch kind {
+	case kindQuestion:
+		return closedAtDeskText
+	case kindPlan:
+		return notApprovedAtDeskText
+	case kindPermission:
+	}
+
+	return answeredAtDeskText
+}
+
 type deskRequest struct {
 	key       string
 	order     int
@@ -23,8 +62,6 @@ type deskRequest struct {
 	topic     topicKey
 	inputKey  string
 	receipt   *bot.Receipt
-	question  *pendingQuestion
-	plan      *pendingPlan
 }
 
 func (l *loop) releaseRequest(requestID string) {
@@ -36,7 +73,7 @@ func (l *loop) releaseRequest(requestID string) {
 }
 
 func (l *loop) releaseUnseen(event attached.Event) {
-	if isAsk(event) {
+	if isRequestEvent(event) {
 		l.releaseRequest(event.RequestID)
 	}
 }
@@ -56,10 +93,11 @@ func (l *loop) requestsOf(deskKey string) []*deskRequest {
 }
 
 func (l *loop) hasOpenRequests(desk *deskSession) bool {
-	return len(l.requestsOf(desk.key)) > 0
+	return len(l.requestsOf(desk.key)) > 0 || oldestQuestion(l.questions, desk) != nil ||
+		oldestPlan(l.plans, desk) != nil
 }
 
-func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
+func (l *loop) deskPermission(desk *deskSession, event attached.Event) {
 	desk.ensureTurn()
 
 	key, order := l.newButtonKey()
@@ -74,7 +112,7 @@ func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
 
 	l.desks.requests[key] = &deskRequest{
 		key: key, order: order, requestID: event.RequestID, deskKey: desk.key, topic: desk.topic,
-		inputKey: event.InputKey, receipt: receipt, question: nil, plan: nil,
+		inputKey: event.InputKey, receipt: receipt,
 	}
 
 	l.showDeskProgress(desk)
@@ -110,32 +148,10 @@ func (l *loop) tapDeskRequest(
 	l.settleDeskWait(request.deskKey, false)
 }
 
-func (r *deskRequest) outcomeOf(outcome string) string {
-	if outcome != answeredAtDeskText {
-		return outcome
-	}
-
-	switch {
-	case r.question != nil:
-		return closedAtDeskText
-	case r.plan != nil:
-		return notApprovedAtDeskText
-	}
-
-	return outcome
-}
-
 func (l *loop) closeDeskRequest(request *deskRequest, outcome string, release bool) {
 	delete(l.desks.requests, request.key)
 
-	switch {
-	case request.question != nil:
-		l.closeQuestion(request.question, request.outcomeOf(outcome), request.question.index)
-	case request.plan != nil:
-		l.settlePlan(request.plan, request.outcomeOf(outcome))
-	default:
-		l.noteRequest(request.receipt, outcome)
-	}
+	l.noteRequest(request.receipt, outcome)
 
 	if release {
 		l.releaseRequest(request.requestID)
@@ -154,33 +170,70 @@ func (l *loop) settleDeskWait(deskKey string, waitsAtDesk bool) {
 	l.showDeskProgress(desk)
 }
 
-func (l *loop) closeDeskRequests(desk *deskSession, outcome string) {
+func (l *loop) closeDeskRequests(desk *deskSession, end deskEnd) {
 	for _, request := range l.requestsOf(desk.key) {
-		l.closeDeskRequest(request, outcome, true)
+		l.closeDeskRequest(request, end.text(kindPermission), true)
+	}
+
+	for _, asked := range l.deskQuestions(desk) {
+		l.closeQuestion(asked, end.text(kindQuestion), asked.index)
+		l.releaseRequest(asked.requestID)
+	}
+
+	for _, asked := range l.deskPlans(desk) {
+		l.settlePlan(asked, end.text(kindPlan))
+		l.releaseRequest(asked.requestID)
+	}
+
+	for _, asked := range l.approvedPlans(desk) {
+		l.settleApproved(asked, approvalNote(approvedPrefix, ""))
 	}
 }
 
-func (l *loop) closeAllDeskRequests(outcome string) {
+func (l *loop) closeAllDeskRequests(end deskEnd) {
 	for _, desk := range l.desks.sessions {
-		l.closeDeskRequests(desk, outcome)
+		l.closeDeskRequests(desk, end)
 	}
 }
 
-func (l *loop) deskRequestEnded(desk *deskSession, requestID, outcome string, waitsAtDesk bool) {
-	for _, request := range l.requestsOf(desk.key) {
-		if request.requestID != requestID {
-			continue
-		}
-
-		l.closeDeskRequest(request, outcome, false)
+func (l *loop) deskRequestEnded(
+	desk *deskSession, requestID string, end deskEnd, waitsAtDesk bool,
+) {
+	if l.endDeskRequest(desk, requestID, end) {
 		l.settleDeskWait(desk.key, waitsAtDesk)
-
-		return
 	}
+}
+
+func (l *loop) endDeskRequest(desk *deskSession, requestID string, end deskEnd) bool {
+	for _, request := range l.requestsOf(desk.key) {
+		if request.requestID == requestID {
+			l.closeDeskRequest(request, end.text(kindPermission), false)
+
+			return true
+		}
+	}
+
+	for _, asked := range l.deskQuestions(desk) {
+		if asked.requestID == requestID {
+			l.closeQuestion(asked, end.text(kindQuestion), asked.index)
+
+			return true
+		}
+	}
+
+	for _, asked := range l.deskPlans(desk) {
+		if asked.requestID == requestID {
+			l.settlePlan(asked, end.text(kindPlan))
+
+			return true
+		}
+	}
+
+	return false
 }
 
 func (l *loop) deskFinished(desk *deskSession, event attached.Event) {
-	if event.Dialog != nil && l.deskAskFinished(desk, event.Dialog) {
+	if event.Finished != nil && l.deskDialogFinished(desk, event.Finished) {
 		return
 	}
 
@@ -200,12 +253,14 @@ func (l *loop) discardDeskRequests(match func(topic topicKey) bool) {
 	for key, request := range maps.All(l.desks.requests) {
 		if match(request.topic) {
 			delete(l.desks.requests, key)
-			delete(l.questions, key)
-			delete(l.plans, key)
 
 			l.releaseRequest(request.requestID)
 		}
 	}
 
-	l.discardApprovedPlans(match)
+	for _, desk := range maps.All(l.desks.sessions) {
+		if match(desk.topic) {
+			l.discardDialogs(desk)
+		}
+	}
 }

@@ -23,6 +23,8 @@ const (
 	hookNotify       = "Notification"
 	hookPermission   = "PermissionRequest"
 	hookToolFinished = "PostToolUse"
+	toolQuestion     = "AskUserQuestion"
+	toolPlan         = "ExitPlanMode"
 	permissionKind   = "permission_prompt"
 	clearReason      = "clear"
 	maxOpenNotes     = 64
@@ -156,7 +158,7 @@ func (d *Driver) deskEvent(
 		WorkFolder: d.checkedFolder(cwd, sessionID), Name: found.title(), ProcessID: link.pid, Text: "",
 		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: found.placeholderName(), RequestID: "", InputKey: "",
-		Notice: Notice{Line: "", Detail: ""}, Dialog: nil,
+		Notice: Notice{Line: "", Detail: ""}, Questions: nil, Finished: nil,
 	}, found, true
 }
 
@@ -185,7 +187,7 @@ func (d *Driver) translate(
 	case hookToolFinished:
 		base.Kind = EventFinished
 		base.InputKey = inputKey(payload)
-		base.Dialog = finishedDialog(payload)
+		base.Finished = finished(payload)
 
 		return base, payload.Key("tool_name").Text() != ""
 	case hookPermission:
@@ -220,7 +222,7 @@ func staysAtDesk(tool string) bool {
 	return tool == toolQuestion || tool == toolPlan
 }
 
-func finishedDialog(payload wire.Node) *Dialog {
+func finished(payload wire.Node) *Finished {
 	switch payload.Key("tool_name").Text() {
 	case toolQuestion:
 		given, _ := payload.Path("tool_input", "answers").Raw().(map[string]any)
@@ -235,11 +237,11 @@ func finishedDialog(payload wire.Node) *Dialog {
 			answers[question] = text
 		}
 
-		return &Dialog{Questions: nil, Answers: answers, Plan: false, Mode: ""}
+		return &Finished{Kind: FinishedQuestion, Answers: answers, Mode: ""}
 	case toolPlan:
 		mode := owned.ModeLabel(payload.Key("permission_mode").Text())
 
-		return &Dialog{Questions: nil, Answers: nil, Plan: true, Mode: mode}
+		return &Finished{Kind: FinishedPlan, Answers: nil, Mode: mode}
 	}
 
 	return nil

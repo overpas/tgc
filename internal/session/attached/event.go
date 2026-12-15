@@ -31,11 +31,17 @@ type Notice struct {
 	Detail string
 }
 
-type Dialog struct {
-	Questions []owned.Question
-	Answers   map[string]string
-	Plan      bool
-	Mode      string
+type FinishedKind int
+
+const (
+	FinishedQuestion FinishedKind = iota
+	FinishedPlan
+)
+
+type Finished struct {
+	Kind    FinishedKind
+	Answers map[string]string
+	Mode    string
 }
 
 type Event struct {
@@ -53,5 +59,6 @@ type Event struct {
 	RequestID       string
 	InputKey        string
 	Notice          Notice
-	Dialog          *Dialog
+	Questions       []owned.Question
+	Finished        *Finished
 }
