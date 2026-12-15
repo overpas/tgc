@@ -55,6 +55,25 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotIn("push:", text)
         self.assertNotIn("--generate-notes", text)
 
+    def test_a_dry_run_publishes_nothing(self):
+        text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+
+        steps = re.split(r"(?m)^      - ", text)[1:]
+        names = [step.splitlines()[0] for step in steps]
+        self.assertIn("name: Show the plan", names)
+        later = steps[names.index("name: Show the plan") + 1 :]
+        self.assertTrue(later)
+        for step in later:
+            with self.subTest(step=step.splitlines()[0]):
+                self.assertRegex(step, r"(?m)^        if: \$\{\{ !inputs\.dry_run \}\}$")
+
+    def test_the_release_keeps_its_guards(self):
+        text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+
+        self.assertIn('"$GITHUB_REF" != "refs/heads/main"', text)
+        self.assertIn("--prerelease --latest=false", text)
+        self.assertIn('--target "$GITHUB_SHA"', text)
+
     def test_the_title_check_has_a_stable_job_name(self):
         text = (_WORKFLOWS / "pr-title.yml").read_text(encoding="utf-8")
 
@@ -65,7 +84,7 @@ class WorkflowTest(unittest.TestCase):
 
         self.assertRegex(
             text,
-            r"(?m)^      - uses: actions/checkout@v4\n        with:\n          ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$",
+            r"(?m)^      - uses: actions/checkout@v4\n        with:\n          ref: \$\{\{ github\.base_ref \}\}$",
         )
 
 

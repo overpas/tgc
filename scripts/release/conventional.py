@@ -187,7 +187,7 @@ def main(argv: list[str]) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check-title")
     planner = commands.add_parser("plan")
-    planner.add_argument("--repo", default=".")
+    planner.add_argument("--repo", required=True)
     planner.add_argument("--test-build", action="store_true")
     planner.add_argument("--version", default=os.environ.get("RELEASE_VERSION", ""))
     planner.add_argument("--github-output")
