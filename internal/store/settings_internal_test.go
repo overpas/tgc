@@ -45,6 +45,19 @@ func TestEachSettingOfTheTableHasALineAndChoicesInTheList(t *testing.T) {
 	}
 }
 
+func TestEachSettingDefaultOfTheTableGoesThroughTheReaderAndBack(t *testing.T) {
+	t.Parallel()
+
+	for _, entry := range settingTable() {
+		read, err := ReadSettings(entry.name + ": " + entry.fallback + "\n")
+		if err != nil || read.Value(entry.name) != entry.fallback ||
+			defaultSettings().Value(entry.name) != entry.fallback {
+			t.Fatalf("setting %s: default %q read as %q, %v", entry.name, entry.fallback,
+				read.Value(entry.name), err)
+		}
+	}
+}
+
 func TestEachCommonValueOfTheTableGoesThroughTheChangeAndTheReader(t *testing.T) {
 	t.Parallel()
 
@@ -313,8 +326,7 @@ func TestChangeSettingFailsWhenAnotherProcessKeepsTheLock(t *testing.T) {
 
 	_, err = dir.ChangeSetting("folders", "5")
 
-	setting, isSetting := errors.AsType[SettingError](err)
-	if !isSetting || !strings.Contains(setting.Detail, "another tgc process") {
+	if !errors.Is(err, ErrSettingsBusy) {
 		t.Fatalf("ChangeSetting() error = %v, want the message about the other process", err)
 	}
 }

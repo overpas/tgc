@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"syscall"
 	"time"
 )
@@ -314,19 +313,6 @@ func (d Dir) Remove() error {
 	}
 
 	return nil
-}
-
-func (d Dir) EnsureSettings() error {
-	_, err := os.Stat(filepath.Join(d.path, settingsFile))
-	if err == nil {
-		return nil
-	}
-
-	if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("check the settings: %w", err)
-	}
-
-	return d.writeAtomic(settingsFile, []byte(foldersName+": "+strconv.Itoa(defaultFolders)+"\n"))
 }
 
 func (d Dir) Lock() (*Lock, error) {

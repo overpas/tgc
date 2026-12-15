@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -56,9 +55,9 @@ func changeSetting(term terminal, dir store.Dir, name, value string) error {
 }
 
 func settingNotice(err error) error {
-	setting, isSetting := errors.AsType[store.SettingError](err)
+	detail, isSetting := store.SettingMessage(err)
 	if isSetting {
-		return notice(setting.Detail)
+		return notice(detail)
 	}
 
 	return err

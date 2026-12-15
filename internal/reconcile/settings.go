@@ -2,8 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -32,6 +30,7 @@ type SettingsFiles interface {
 }
 
 type settingsMessage struct {
+	key      string
 	receipt  *bot.Receipt
 	valuesOf string
 }
@@ -46,23 +45,23 @@ type settingsWait struct {
 }
 
 type settingsState struct {
-	inUse    store.Settings
-	content  string
-	messages map[string]*settingsMessage
-	wait     *settingsWait
+	inUse   store.Settings
+	content string
+	open    *settingsMessage
+	wait    *settingsWait
 }
 
 func newSettingsState(inUse store.Settings) settingsState {
-	return settingsState{inUse: inUse, content: "", messages: map[string]*settingsMessage{}, wait: nil}
+	return settingsState{inUse: inUse, content: "", open: nil, wait: nil}
 }
 
 func settingErrorText(err error) string {
-	setting, isSetting := errors.AsType[store.SettingError](err)
+	detail, isSetting := store.SettingMessage(err)
 	if isSetting {
-		return setting.Detail
+		return detail
 	}
 
-	return err.Error()
+	return "Cannot change the setting: " + err.Error()
 }
 
 func (l *loop) reloadSettings() {
@@ -83,22 +82,13 @@ func (l *loop) reloadSettings() {
 	l.settings.inUse = parsed
 }
 
-func (l *loop) changeSetting(name, value string) (store.SettingLine, error) {
-	line, err := l.options.SettingsFiles.ChangeSetting(name, value)
-	if err != nil {
-		return store.SettingLine{Name: "", Value: ""}, fmt.Errorf("change the setting: %w", err)
-	}
-
-	l.reloadSettings()
-
-	return line, nil
-}
-
 func (l *loop) applySetting(name, value string) (string, bool) {
-	line, err := l.changeSetting(name, value)
+	line, err := l.options.SettingsFiles.ChangeSetting(name, value)
 	if err != nil {
 		return settingErrorText(err), false
 	}
+
+	l.reloadSettings()
 
 	return line.String() + ".", true
 }
@@ -158,14 +148,12 @@ func settingData(key string, kind rune, index int) string {
 func (l *loop) sendSettingsMessage(key, name, text string, rows [][]bot.Button) {
 	main := l.mainTopic()
 
-	clear(l.settings.messages)
-
 	receipt := l.sendOutgoing(bot.Outgoing{
 		ChatID: main.chatID, ThreadID: main.threadID, Text: text,
 		Format: bot.FormatPlain, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 
-	l.settings.messages[key] = &settingsMessage{receipt: receipt, valuesOf: name}
+	l.settings.open = &settingsMessage{key: key, receipt: receipt, valuesOf: name}
 }
 
 func (l *loop) valuesView(key string, choices store.SettingChoices) (string, [][]bot.Button) {
@@ -214,12 +202,12 @@ func (l *loop) reviseSettings(message *settingsMessage, text string, rows [][]bo
 }
 
 func (l *loop) endSettingsMessage(key, text string) {
-	message, found := l.settings.messages[key]
-	if !found {
+	message := l.settings.open
+	if message == nil || message.key != key {
 		return
 	}
 
-	delete(l.settings.messages, key)
+	l.settings.open = nil
 
 	l.reviseSettings(message, text, nil)
 }
@@ -258,8 +246,8 @@ func (l *loop) takeSettingsValue(message bot.Message) bool {
 func (l *loop) tapSettings(ctx context.Context, callback bot.Callback) {
 	fields := strings.Split(strings.TrimPrefix(callback.Data, settingsPrefix), ":")
 
-	message, found := l.settings.messages[fields[0]]
-	if !found || len(fields) != settingsDataFields ||
+	message := l.settings.open
+	if message == nil || message.key != fields[0] || len(fields) != settingsDataFields ||
 		callback.ChatID != l.mainChat() || fields[1] == "" {
 		l.answer(ctx, callback.ID, choiceClosedText)
 

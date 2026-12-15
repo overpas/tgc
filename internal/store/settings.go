@@ -17,17 +17,18 @@ const (
 	settingsLockPoll = 10 * time.Millisecond
 	minFolders       = 1
 	maxFolders       = 100
-	defaultFolders   = 10
 	foldersName      = "folders"
 	keepDaysName     = "keep-days"
 	keepDaysOldName  = "keep days"
 	keepNever        = "never"
 	minKeepDays      = 1
 	maxKeepDays      = 365
-	defaultKeep      = 14
 )
 
-var errSetting = errors.New("invalid setting")
+var (
+	errSetting      = errors.New("invalid setting")
+	ErrSettingsBusy = errors.New("another tgc process is changing the settings, try again")
+)
 
 type SettingError struct {
 	Detail string
@@ -35,6 +36,15 @@ type SettingError struct {
 
 func (e SettingError) Error() string {
 	return errSetting.Error() + ": " + e.Detail
+}
+
+func SettingMessage(err error) (string, bool) {
+	setting, isSetting := errors.AsType[SettingError](err)
+	if !isSetting {
+		return "", false
+	}
+
+	return setting.Detail, true
 }
 
 type Settings struct {
@@ -69,6 +79,7 @@ type SettingChoices struct {
 type setting struct {
 	name     string
 	oldNames []string
+	fallback string
 	hint     string
 	common   []string
 	apply    func(target *Settings, value string) error
@@ -76,64 +87,71 @@ type setting struct {
 }
 
 func settingTable() []setting {
-	return []setting{
-		{
-			name:     foldersName,
-			oldNames: nil,
-			hint: fmt.Sprintf(
-				"Tap a value or send a whole number from %d to %d.", minFolders, maxFolders,
-			),
-			common: []string{"5", "10", "20", "50"},
-			apply: func(target *Settings, value string) error {
-				folders, err := strconv.Atoi(value)
-				if err != nil || folders < minFolders || folders > maxFolders {
-					return SettingError{Detail: fmt.Sprintf(
-						"%s must be a whole number from %d to %d, not %q",
-						foldersName, minFolders, maxFolders, value,
-					)}
-				}
+	return []setting{foldersSetting(), keepDaysSetting()}
+}
 
-				target.Folders = folders
+func foldersSetting() setting {
+	return setting{
+		name:     foldersName,
+		oldNames: nil,
+		fallback: "10",
+		hint: fmt.Sprintf(
+			"Tap a value or send a whole number from %d to %d.", minFolders, maxFolders,
+		),
+		common: []string{"5", "10", "20", "50"},
+		apply: func(target *Settings, value string) error {
+			folders, err := strconv.Atoi(value)
+			if err != nil || folders < minFolders || folders > maxFolders {
+				return SettingError{Detail: fmt.Sprintf(
+					"%s must be a whole number from %d to %d, not %q",
+					foldersName, minFolders, maxFolders, value,
+				)}
+			}
 
-				return nil
-			},
-			current: func(s Settings) string { return strconv.Itoa(s.Folders) },
+			target.Folders = folders
+
+			return nil
 		},
-		{
-			name:     keepDaysName,
-			oldNames: []string{keepDaysOldName},
-			hint: fmt.Sprintf(
-				"Tap a value or send a whole number from %d to %d, or %s.",
-				minKeepDays, maxKeepDays, keepNever,
-			),
-			common: []string{"7", "14", "30", "90", keepNever},
-			apply: func(target *Settings, value string) error {
-				if value == keepNever {
-					target.KeepForever = true
+		current: func(s Settings) string { return strconv.Itoa(s.Folders) },
+	}
+}
 
-					return nil
-				}
-
-				days, err := strconv.Atoi(value)
-				if err != nil || days < minKeepDays || days > maxKeepDays {
-					return SettingError{Detail: fmt.Sprintf(
-						"%s must be a whole number from %d to %d, or %s, not %q",
-						keepDaysName, minKeepDays, maxKeepDays, keepNever, value,
-					)}
-				}
-
-				target.KeepDays = days
-				target.KeepForever = false
+func keepDaysSetting() setting {
+	return setting{
+		name:     keepDaysName,
+		oldNames: []string{keepDaysOldName},
+		fallback: "14",
+		hint: fmt.Sprintf(
+			"Tap a value or send a whole number from %d to %d, or %s.",
+			minKeepDays, maxKeepDays, keepNever,
+		),
+		common: []string{"7", "14", "30", "90", keepNever},
+		apply: func(target *Settings, value string) error {
+			if value == keepNever {
+				target.KeepForever = true
 
 				return nil
-			},
-			current: func(s Settings) string {
-				if s.KeepForever {
-					return keepNever
-				}
+			}
 
-				return strconv.Itoa(s.KeepDays)
-			},
+			days, err := strconv.Atoi(value)
+			if err != nil || days < minKeepDays || days > maxKeepDays {
+				return SettingError{Detail: fmt.Sprintf(
+					"%s must be a whole number from %d to %d, or %s, not %q",
+					keepDaysName, minKeepDays, maxKeepDays, keepNever, value,
+				)}
+			}
+
+			target.KeepDays = days
+			target.KeepForever = false
+
+			return nil
+		},
+		current: func(s Settings) string {
+			if s.KeepForever {
+				return keepNever
+			}
+
+			return strconv.Itoa(s.KeepDays)
 		},
 	}
 }
@@ -153,11 +171,19 @@ func findSetting(table []setting, name string) (setting, bool) {
 }
 
 func emptySetting() setting {
-	return setting{name: "", oldNames: nil, hint: "", common: nil, apply: nil, current: nil}
+	return setting{
+		name: "", oldNames: nil, fallback: "", hint: "", common: nil, apply: nil, current: nil,
+	}
 }
 
 func defaultSettings() Settings {
-	return Settings{Folders: defaultFolders, KeepDays: defaultKeep, KeepForever: false}
+	settings := Settings{Folders: 0, KeepDays: 0, KeepForever: false}
+
+	for _, entry := range settingTable() {
+		_ = entry.apply(&settings, entry.fallback)
+	}
+
+	return settings
 }
 
 func unknownSettingError(name string) SettingError {
@@ -218,7 +244,7 @@ func (s Settings) Value(name string) string {
 	return entry.current(s)
 }
 
-func currentSetting(name string) (setting, error) {
+func settingNamed(name string) (setting, error) {
 	entry, found := findSetting(settingTable(), name)
 	if !found || entry.name != name {
 		return emptySetting(), unknownSettingError(name)
@@ -228,7 +254,7 @@ func currentSetting(name string) (setting, error) {
 }
 
 func ChoicesOf(name string) (SettingChoices, error) {
-	entry, err := currentSetting(name)
+	entry, err := settingNamed(name)
 	if err != nil {
 		return SettingChoices{Name: "", Hint: "", Common: nil}, err
 	}
@@ -261,7 +287,7 @@ func (d Dir) LoadSettings() (Settings, error) {
 func (d Dir) ChangeSetting(name, value string) (SettingLine, error) {
 	value = strings.TrimSpace(value)
 
-	entry, err := currentSetting(name)
+	entry, err := settingNamed(name)
 	if err != nil {
 		return SettingLine{}, err
 	}
@@ -346,9 +372,24 @@ func (d Dir) lockSettings() (*Lock, error) {
 		}
 
 		if time.Now().After(deadline) {
-			return nil, SettingError{Detail: "another tgc process is changing the settings, try again"}
+			return nil, ErrSettingsBusy
 		}
 
 		time.Sleep(settingsLockPoll)
 	}
+}
+
+func (d Dir) EnsureSettings() error {
+	_, err := os.Stat(filepath.Join(d.path, settingsFile))
+	if err == nil {
+		return nil
+	}
+
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("check the settings: %w", err)
+	}
+
+	line := SettingLine{Name: foldersName, Value: defaultSettings().Value(foldersName)}
+
+	return d.writeAtomic(settingsFile, []byte(line.String()+"\n"))
 }

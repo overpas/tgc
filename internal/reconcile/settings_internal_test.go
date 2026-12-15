@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http/httptest"
@@ -31,18 +30,6 @@ const (
 	keepDaysChanged     = "keep-days: 45."
 	defaultContent      = "folders: 10\nkeep-days: 14\n"
 )
-
-var errNoSettingsFile = errors.New("no settings file")
-
-type absentSettingsFiles struct{}
-
-func (absentSettingsFiles) SettingsContent() (string, error) {
-	return "", errNoSettingsFile
-}
-
-func (absentSettingsFiles) ChangeSetting(string, string) (store.SettingLine, error) {
-	return store.SettingLine{Name: "", Value: ""}, errNoSettingsFile
-}
 
 type fakeSettingsFiles struct {
 	mutex   sync.Mutex
@@ -555,28 +542,29 @@ func TestSettingsCommandWithWordsChangesAtOnceOrShowsTheValues(t *testing.T) {
 		name        string
 		text        string
 		wantNotice  string
-		wantEdit    string
+		wantValues  string
+		wantWait    string
 		wantChanges [][2]string
 	}{
 		{
 			name: "name and value", text: "/settings keep-days 45", wantNotice: keepDaysChanged,
-			wantEdit: "", wantChanges: [][2]string{{keepDaysName, "45"}},
+			wantValues: "", wantWait: "", wantChanges: [][2]string{{keepDaysName, "45"}},
 		},
 		{
 			name: "bad value", text: "/settings keep-days 400", wantNotice: keepDaysBadText,
-			wantEdit: "", wantChanges: nil,
+			wantValues: "", wantWait: "", wantChanges: nil,
 		},
 		{
 			name: "unknown name", text: "/settings nope 1", wantNotice: `unknown setting "nope". ` +
-				"The settings are folders, keep-days", wantEdit: "", wantChanges: nil,
+				"The settings are folders, keep-days", wantValues: "", wantWait: "", wantChanges: nil,
 		},
 		{
 			name: "too many words", text: "/settings keep-days 1 2", wantNotice: settingsUsageText,
-			wantEdit: "", wantChanges: nil,
+			wantValues: "", wantWait: "", wantChanges: nil,
 		},
 		{
-			name: "name only", text: "/settings keep-days", wantNotice: "", wantEdit: keepDaysValues,
-			wantChanges: nil,
+			name: "name only", text: "/settings keep-days", wantNotice: "", wantValues: keepDaysValues,
+			wantWait: keepDaysName, wantChanges: nil,
 		},
 	}
 
@@ -625,19 +613,27 @@ func TestSettingsCommandWithWordsChangesAtOnceOrShowsTheValues(t *testing.T) {
 				AlbumID: "", Attachments: nil,
 			})
 
-			want := test.wantEdit
-			method := methodSendMessage
+			want := test.wantValues
 
 			if test.wantNotice != "" {
 				want = noticeOpen + test.wantNotice + noticeClose
 			}
 
-			fake.waitFor(t, method, func(call telegramCall) bool {
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 				return call.text() == want
 			})
 
 			if got := files.changed(); !slices.Equal(got, test.wantChanges) {
 				t.Fatalf("changes = %v, want %v", got, test.wantChanges)
+			}
+
+			gotWait := ""
+			if current.settings.wait != nil {
+				gotWait = current.settings.wait.name
+			}
+
+			if gotWait != test.wantWait {
+				t.Fatalf("wait = %q, want %q", gotWait, test.wantWait)
 			}
 		})
 	}
@@ -748,8 +744,8 @@ func TestTheCommandMenuOfThePrivateChatHoldsSettings(t *testing.T) {
 	}
 }
 
-func newSettingsLoop(t *testing.T, files *fakeSettingsFiles) (*loop, *fakeTelegram) {
-	t.Helper()
+func TestTheFirstReloadAppliesAFileThatDiffersFromTheStartingSettings(t *testing.T) {
+	t.Parallel()
 
 	fake := &fakeTelegram{
 		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
@@ -757,6 +753,41 @@ func newSettingsLoop(t *testing.T, files *fakeSettingsFiles) (*loop, *fakeTelegr
 	fake.server = httptest.NewServer(fake)
 
 	t.Cleanup(fake.server.Close)
+
+	files := &fakeSettingsFiles{mutex: sync.Mutex{}, content: "keep-days: 30\n", changes: nil}
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+	})
+
+	current.reloadSettings()
+
+	if got := current.settings.inUse.KeepDays; got != 30 {
+		t.Fatalf("keep-days after the first reload = %d, want 30", got)
+	}
+}
+
+func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	files := &fakeSettingsFiles{mutex: sync.Mutex{}, content: defaultContent, changes: nil}
 
 	current := newLoop(Options{
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
@@ -785,28 +816,6 @@ func newSettingsLoop(t *testing.T, files *fakeSettingsFiles) (*loop, *fakeTelegr
 		running.Wait()
 	})
 
-	return current, fake
-}
-
-func TestTheFirstReloadAppliesAFileThatDiffersFromTheStartingSettings(t *testing.T) {
-	t.Parallel()
-
-	files := &fakeSettingsFiles{mutex: sync.Mutex{}, content: "keep-days: 30\n", changes: nil}
-	current, _ := newSettingsLoop(t, files)
-
-	current.reloadSettings()
-
-	if got := current.settings.inUse.KeepDays; got != 30 {
-		t.Fatalf("keep-days after the first reload = %d, want 30", got)
-	}
-}
-
-func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
-	t.Parallel()
-
-	files := &fakeSettingsFiles{mutex: sync.Mutex{}, content: defaultContent, changes: nil}
-	current, fake := newSettingsLoop(t, files)
-
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 		AlbumID: "", Attachments: nil,
@@ -821,10 +830,6 @@ func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 		AlbumID: "", Attachments: nil,
 	})
-
-	if len(current.settings.messages) != 1 {
-		t.Fatalf("open settings messages = %d, want 1", len(current.settings.messages))
-	}
 
 	current.handleCallback(t.Context(), bot.Callback{
 		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, Data: first,

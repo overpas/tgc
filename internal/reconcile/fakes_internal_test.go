@@ -17,6 +17,7 @@ import (
 
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -428,4 +429,16 @@ func (c *fakeContinuer) started() []continueCall {
 	defer c.mutex.Unlock()
 
 	return slices.Clone(c.calls)
+}
+
+var errNoSettingsFile = errors.New("no settings file")
+
+type absentSettingsFiles struct{}
+
+func (absentSettingsFiles) SettingsContent() (string, error) {
+	return "", errNoSettingsFile
+}
+
+func (absentSettingsFiles) ChangeSetting(string, string) (store.SettingLine, error) {
+	return store.SettingLine{Name: "", Value: ""}, errNoSettingsFile
 }
