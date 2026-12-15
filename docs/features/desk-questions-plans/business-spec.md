@@ -80,8 +80,10 @@ An answer at the desk:
     shows "Closed at the desk with no answer."
 15. In the terminal, the message of criteria 11 to 14 changes at once. In the desktop app, it
     changes at once after an answer or an approval, and after a refusal at the latest when Claude
-    continues or the turn ends. Why: the desktop app does not tell tgc of a refusal at the desk
-    (measured 2026-12-10 and 2026-12-15).
+    asks the next question or shows the next plan, the owner sends the next prompt, or the turn
+    ends. Why: the desktop app does not tell tgc of a refusal at the desk (measured 2026-12-10 and
+    2026-12-15), and a tool step of Claude can run while a question still waits (measured
+    2026-12-16).
 16. The first answer wins. A tap that comes after the answer of the desk never changes what happens
     at the desk. A tap on a message that lost its buttons gets the short notice of feature 3
     (criterion 8). Why: the issue asks for one answer from either side (overpas/tgc#26).
@@ -133,6 +135,9 @@ Earlier features stay:
 - The owner taps a button in the moment after an answer at the desk, before tgc learns of that
   answer: the message shows the answer of the phone, and the tap changes nothing at the desk. This
   can happen in the desktop app after a refusal of a plan at the desk.
+- In the desktop app, the owner refuses a plan at the desk and Claude works on: until criterion 15
+  closes the plan message, a text of the owner in the topic goes to that plan and does not reach
+  Claude.
 - The owner stops the turn at the desk while a question or a plan waits: the message shows "Closed
   at the desk with no answer." or "Not approved at the desk."
 - Claude Code gives tgc no plan text: the plan message says that the plan shows at the desk, and

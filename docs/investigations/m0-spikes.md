@@ -145,6 +145,14 @@ of session, for questions with options and plans:
 - The plan dialog of the terminal offers an approval with Auto, an approval with manual approval of
   edits, and a change text.
 
+Measurements of 2026-12-16 with Claude Code 2.1.347 in the terminal, the same throwaway hook:
+
+- The hook input of a tool step of the main agent has no agent id.
+- Claude can send a question and a file read in one message. When the question comes first in the
+  message, the read starts while the question waits for an answer. When the read comes first, it
+  ends before the question starts. So a tool step of the main agent does not show that a waiting
+  question or plan has ended.
+
 ## Spike d: Claude Code under a background service
 
 - A LaunchAgent with the minimal environment of the system started a one-shot Claude Code run.
