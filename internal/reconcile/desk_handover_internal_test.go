@@ -76,7 +76,7 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 
 	for _, conversation := range []string{"conversation-1", "conversation-2"} {
 		current.handleDeskEvent(t.Context(), attached.Event{
-			Questions: nil, DeskAnswer: nil,
+			Questions: nil, Dialog: nil,
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: conversation, Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: "",
@@ -194,7 +194,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, DeskAnswer: nil,
+		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: fromDeskText,
@@ -217,7 +217,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, DeskAnswer: nil,
+		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
@@ -367,7 +367,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, DeskAnswer: nil,
+				Questions: nil, Dialog: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: 4242, Text: "",
@@ -480,7 +480,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 			current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
 			event := attached.Event{
-				Questions: nil, DeskAnswer: nil,
+				Questions: nil, Dialog: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: key, SessionID: sessionID, Folder: deskFolder, Name: ownName,
 				ProcessID: 4242, Text: fromDeskText,
@@ -580,7 +580,7 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 	current.prompt(live, "second")
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, DeskAnswer: nil,
+		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: sessionID, SessionID: sessionID, Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
@@ -659,7 +659,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 	current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, DeskAnswer: nil,
+		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
@@ -675,7 +675,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 	keptName := current.record(hostKey).TopicName
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, DeskAnswer: nil,
+		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: "Renamed at the desk", ProcessID: 4242, Text: "",
@@ -760,7 +760,7 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 	current.adopt(topic, session, true)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, DeskAnswer: nil,
+		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: 4242, Text: "",
@@ -877,7 +877,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 			current.adopt(topic, session, true)
 
 			event := attached.Event{
-				Questions: nil, DeskAnswer: nil,
+				Questions: nil, Dialog: nil,
 				Busy: false, PlaceholderName: "", RequestID: "request-1", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: test.process, Text: fromDeskText,
@@ -1001,7 +1001,7 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 	current.closeSession(live, "closed")
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, DeskAnswer: nil,
+		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: stoppedID, Text: "",

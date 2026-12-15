@@ -54,18 +54,6 @@ func (t deskTarget) RevisePlan(requestID, text string, stop bool) error {
 	return t.revise(requestID, text, stop)
 }
 
-func (t deskTarget) AwaitMode(asked *pendingPlan) {
-	t.loop.desks.approved[asked.key] = asked
-
-	asked.modeTimer = time.AfterFunc(t.loop.modeWait, func() {
-		t.loop.post(func() {
-			if t.loop.desks.approved[asked.key] == asked {
-				t.loop.settleApproved(asked, approvalNote(approvedPrefix, ""))
-			}
-		})
-	})
-}
-
 func (deskTarget) QuestionFailure(error) string { return endAtDesk.text(kindQuestion) }
 
 func (deskTarget) PlanFailure(error) string { return endAtDesk.text(kindPlan) }
@@ -122,6 +110,18 @@ func (l *loop) deskPlan(desk *deskSession, event attached.Event) {
 	l.showDeskProgress(desk)
 }
 
+func (l *loop) awaitDeskMode(asked *pendingPlan) {
+	l.desks.approved[asked.key] = asked
+
+	asked.modeTimer = time.AfterFunc(l.modeWait, func() {
+		l.post(func() {
+			if l.desks.approved[asked.key] == asked {
+				l.settleApproved(asked, approvalNote(approvedPrefix, ""))
+			}
+		})
+	})
+}
+
 func (l *loop) closeDialogs(desk *deskSession, end deskEnd) {
 	for _, asked := range questionsOf(l.questions, desk) {
 		l.closeQuestion(asked, end.text(kindQuestion), asked.index)
@@ -134,15 +134,15 @@ func (l *loop) closeDialogs(desk *deskSession, end deskEnd) {
 	}
 }
 
-func (l *loop) deskDialogAnswered(desk *deskSession, answered *attached.DeskAnswer) bool {
-	if answered.Kind == attached.DeskAnswerPlan {
-		return l.planApprovedAtDesk(desk, answered.Mode)
+func (l *loop) deskDialogFinished(desk *deskSession, result *attached.DialogResult) bool {
+	if result.Kind == attached.DialogPlan {
+		return l.planFinished(desk, result.Mode)
 	}
 
-	return l.questionAnsweredAtDesk(desk, answered.Answers)
+	return l.questionAnsweredAtDesk(desk, result.Answers)
 }
 
-func (l *loop) planApprovedAtDesk(desk *deskSession, modeLabel string) bool {
+func (l *loop) planFinished(desk *deskSession, modeLabel string) bool {
 	if approved := oldestPlan(l.desks.approved, desk); approved != nil {
 		l.settleApproved(approved, approvalNote(approvedPrefix, modeLabel))
 

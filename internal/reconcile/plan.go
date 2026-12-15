@@ -154,7 +154,7 @@ func (l *loop) approvePlan(asked *pendingPlan) bool {
 		return false
 	case modeLater:
 		delete(l.plans, asked.key)
-		asked.target.AwaitMode(asked)
+		l.awaitDeskMode(asked)
 		asked.target.AfterAnswer(false)
 
 		return true

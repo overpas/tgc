@@ -225,25 +225,20 @@ func (v verdict) body() []byte {
 	return data
 }
 
-func (d *Driver) requestEvent(ctx context.Context, data []byte) (Event, json.RawMessage, bool) {
-	var (
-		none    Event
-		noInput json.RawMessage
-	)
-
+func (d *Driver) requestEvent(ctx context.Context, data []byte) (*waitingRequest, bool) {
 	wrapped, payload, valid := unwrap(data)
 	if !valid || payload.Key("hook_event_name").Text() != hookPermission {
-		return none, noInput, false
+		return nil, false
 	}
 
 	tool := payload.Key("tool_name").Text()
 	if tool == "" {
-		return none, noInput, false
+		return nil, false
 	}
 
 	base, _, ok := d.deskEvent(ctx, wrapped.PID, payload)
 	if !ok {
-		return none, noInput, false
+		return nil, false
 	}
 
 	input := payload.Key("tool_input")
@@ -252,8 +247,11 @@ func (d *Driver) requestEvent(ctx context.Context, data []byte) (Event, json.Raw
 	base.InputKey = inputKey(payload)
 
 	base, shown := askEvent(base, tool, input)
+	if !shown {
+		return nil, false
+	}
 
-	return base, rawInput(input), shown
+	return &waitingRequest{base: base, input: rawInput(input), answer: make(chan verdict, 1)}, true
 }
 
 func askEvent(base Event, tool string, input wire.Node) (Event, bool) {
@@ -300,18 +298,17 @@ func (d *Driver) askHandler(emit func(Event)) http.Handler {
 			return
 		}
 
-		event, input, ok := d.requestEvent(request.Context(), data)
+		waiting, ok := d.requestEvent(request.Context(), data)
 		if !ok {
 			writer.WriteHeader(http.StatusNoContent)
 
 			return
 		}
 
-		event.RequestID = rand.Text()[:idLength]
-		waiting := &waitingRequest{base: event, input: input, answer: make(chan verdict, 1)}
+		waiting.base.RequestID = rand.Text()[:idLength]
 
-		d.requests.add(event.RequestID, waiting)
-		emit(event)
+		d.requests.add(waiting.base.RequestID, waiting)
+		emit(waiting.base)
 
 		d.awaitAnswer(writer, request, waiting, emit)
 	})

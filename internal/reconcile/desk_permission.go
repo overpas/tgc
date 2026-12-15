@@ -96,7 +96,7 @@ func (l *loop) closeDeskPermission(request *deskPermission, outcome string, rele
 }
 
 func (l *loop) deskFinished(desk *deskSession, event attached.Event) {
-	if event.DeskAnswer != nil && l.deskDialogAnswered(desk, event.DeskAnswer) {
+	if event.Dialog != nil && l.deskDialogFinished(desk, event.Dialog) {
 		return
 	}
 

@@ -31,7 +31,6 @@ type answerTarget interface {
 	AnswerQuestion(requestID string, answers [][]string) error
 	ApprovePlan(requestID string) (mode string, modeLater bool, err error)
 	RevisePlan(requestID, text string, stop bool) error
-	AwaitMode(asked *pendingPlan)
 	QuestionFailure(err error) string
 	PlanFailure(err error) string
 	AfterAnswer(stopped bool)
@@ -58,8 +57,6 @@ func (t liveTarget) RevisePlan(requestID, text string, _ bool) error {
 
 	return nil
 }
-
-func (liveTarget) AwaitMode(*pendingPlan) {}
 
 func (liveTarget) QuestionFailure(err error) string { return outcomeOf(err) }
 

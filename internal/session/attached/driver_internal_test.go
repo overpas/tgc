@@ -1276,17 +1276,17 @@ func TestHandleGivesTheDeskAnswerOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name           string
-		payload        string
-		wantDeskAnswer *DeskAnswer
+		name       string
+		payload    string
+		wantDialog *DialogResult
 	}{
 		{
 			name: "question with answers",
 			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
 				`"tool_name":"AskUserQuestion","tool_input":{"questions":[],` +
 				`"answers":{"Which?":"A","Also?":"X, Y"}},"tool_response":{}}`,
-			wantDeskAnswer: &DeskAnswer{
-				Kind: DeskAnswerQuestion, Answers: map[string]string{"Which?": "A", "Also?": "X, Y"},
+			wantDialog: &DialogResult{
+				Kind: DialogQuestion, Answers: map[string]string{"Which?": "A", "Also?": "X, Y"},
 				Mode: "",
 			},
 		},
@@ -1294,20 +1294,20 @@ func TestHandleGivesTheDeskAnswerOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
 			name: "question with no answers",
 			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
 				`"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`,
-			wantDeskAnswer: nil,
+			wantDialog: nil,
 		},
 		{
 			name: "plan after an approval",
 			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
 				`"permission_mode":"acceptEdits","tool_name":"ExitPlanMode","tool_input":{},` +
 				`"tool_response":{"plan":"Do it","isAgent":false,"filePath":"/p.md"}}`,
-			wantDeskAnswer: &DeskAnswer{Kind: DeskAnswerPlan, Answers: nil, Mode: "Accept edits"},
+			wantDialog: &DialogResult{Kind: DialogPlan, Answers: nil, Mode: "Accept edits"},
 		},
 		{
 			name: "other tool",
 			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
 				`"permission_mode":"default","tool_name":"Read","tool_input":{}}`,
-			wantDeskAnswer: nil,
+			wantDialog: nil,
 		},
 	}
 
@@ -1334,8 +1334,8 @@ func TestHandleGivesTheDeskAnswerOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
 			got, accepted := New(home).Handle(context.Background(), wrapped)
 
 			if !accepted || got.Kind != EventFinished || got.InputKey == "" ||
-				!reflect.DeepEqual(got.DeskAnswer, test.wantDeskAnswer) {
-				t.Fatalf("Handle() = %+v, %v, want finished %+v", got, accepted, test.wantDeskAnswer)
+				!reflect.DeepEqual(got.Dialog, test.wantDialog) {
+				t.Fatalf("Handle() = %+v, %v, want finished %+v", got, accepted, test.wantDialog)
 			}
 		})
 	}

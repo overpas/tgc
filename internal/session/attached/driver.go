@@ -158,7 +158,7 @@ func (d *Driver) deskEvent(
 		WorkFolder: d.checkedFolder(cwd, sessionID), Name: found.title(), ProcessID: link.pid, Text: "",
 		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: found.placeholderName(), RequestID: "", InputKey: "",
-		Notice: Notice{Line: "", Detail: ""}, Questions: nil, DeskAnswer: nil,
+		Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil,
 	}, found, true
 }
 
@@ -187,7 +187,7 @@ func (d *Driver) translate(
 	case hookToolFinished:
 		base.Kind = EventFinished
 		base.InputKey = inputKey(payload)
-		base.DeskAnswer = deskAnswer(payload)
+		base.Dialog = dialogResult(payload)
 
 		return base, payload.Key("tool_name").Text() != ""
 	case hookPermission:
@@ -222,7 +222,7 @@ func staysAtDesk(tool string) bool {
 	return tool == toolQuestion || tool == toolPlan
 }
 
-func deskAnswer(payload wire.Node) *DeskAnswer {
+func dialogResult(payload wire.Node) *DialogResult {
 	switch payload.Key("tool_name").Text() {
 	case toolQuestion:
 		given, _ := payload.Path("tool_input", "answers").Raw().(map[string]any)
@@ -237,11 +237,11 @@ func deskAnswer(payload wire.Node) *DeskAnswer {
 			answers[question] = text
 		}
 
-		return &DeskAnswer{Kind: DeskAnswerQuestion, Answers: answers, Mode: ""}
+		return &DialogResult{Kind: DialogQuestion, Answers: answers, Mode: ""}
 	case toolPlan:
 		mode := owned.ModeLabel(payload.Key("permission_mode").Text())
 
-		return &DeskAnswer{Kind: DeskAnswerPlan, Answers: nil, Mode: mode}
+		return &DialogResult{Kind: DialogPlan, Answers: nil, Mode: mode}
 	}
 
 	return nil

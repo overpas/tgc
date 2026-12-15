@@ -31,15 +31,15 @@ type Notice struct {
 	Detail string
 }
 
-type DeskAnswerKind int
+type DialogKind int
 
 const (
-	DeskAnswerQuestion DeskAnswerKind = iota
-	DeskAnswerPlan
+	DialogQuestion DialogKind = iota
+	DialogPlan
 )
 
-type DeskAnswer struct {
-	Kind    DeskAnswerKind
+type DialogResult struct {
+	Kind    DialogKind
 	Answers map[string]string
 	Mode    string
 }
@@ -60,5 +60,5 @@ type Event struct {
 	InputKey        string
 	Notice          Notice
 	Questions       []owned.Question
-	DeskAnswer      *DeskAnswer
+	Dialog          *DialogResult
 }
