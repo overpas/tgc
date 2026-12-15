@@ -6,50 +6,38 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github/workflows"
 _TEMPLATE = _ROOT / ".github/pull_request_template.md"
-_UNTRUSTED = (
-    "${{ github.event.pull_request.title }}",
-    "${{ inputs.version }}",
-    "${{ github.event.inputs.version }}",
-)
-_ENV_ENTRY = re.compile(r"\s+[A-Za-z_][A-Za-z0-9_]*: \$\{\{.*\}\}\s*")
-
-
-def _indent(line):
-    return len(line) - len(line.lstrip())
-
-
-def _in_env_map(lines, index):
-    level = _indent(lines[index])
-    for earlier in reversed(lines[:index]):
-        if earlier.strip() and _indent(earlier) < level:
-            return earlier.strip() == "env:"
-    return False
+_UNTRUSTED = re.compile(r"\$\{\{\s*(github\.event\.pull_request(\.title|\[.title.\])|(github\.event\.)?inputs\.version)\s*\}\}")
+_ENV_ENTRY = re.compile(r"\s*[A-Za-z_][A-Za-z0-9_]*: \$\{\{.*\}\}\s*")
+_ENV_OPENER = re.compile(r"(\s*-)?\s*env:")
 
 
 class WorkflowTest(unittest.TestCase):
     def test_untrusted_text_reaches_steps_only_through_env(self):
         files = sorted(_WORKFLOWS.glob("*.y*ml"))
         self.assertTrue(files)
-        for path in files:
-            lines = path.read_text(encoding="utf-8").splitlines()
+        texts = [(path.name, path.read_text(encoding="utf-8"), True) for path in files]
+        texts += [
+            ("run line", "    steps:\n      - run: |\n          echo ${{ inputs.version }}\n", False),
+            ("tight run line", "    steps:\n      - run: echo ${{inputs.version}}\n", False),
+            ("loose run line", "    steps:\n      - run: echo ${{ inputs.version}}\n", False),
+            ("bracket title", "    steps:\n      - run: echo ${{ github.event.pull_request['title'] }}\n", False),
+            ("event input", "    steps:\n      - run: echo ${{ github.event.inputs.version }}\n", False),
+            ("env entry", "      - name: x\n        env:\n          V: ${{ inputs.version }}\n        run: x\n", True),
+            ("step env entry", "      - env:\n          V: ${{ inputs.version }}\n        run: x\n", True),
+        ]
+        for name, text, allowed in texts:
+            lines = text.splitlines()
             for index, line in enumerate(lines):
-                if not any(expression in line for expression in _UNTRUSTED):
+                if not _UNTRUSTED.search(line):
                     continue
-                with self.subTest(file=path.name, line=index + 1):
-                    self.assertTrue(
-                        _ENV_ENTRY.fullmatch(line) and _in_env_map(lines, index),
-                        f"{path.name}:{index + 1} puts untrusted text outside an env entry",
-                    )
-
-    def test_the_scan_catches_a_run_script(self):
-        lines = ["    steps:", "      - run: |", "          echo ${{ inputs.version }}"]
-
-        self.assertFalse(_ENV_ENTRY.fullmatch(lines[2]) and _in_env_map(lines, 2))
-
-    def test_the_scan_accepts_an_env_entry(self):
-        lines = ["      - name: x", "        env:", "          V: ${{ inputs.version }}", "        run: x"]
-
-        self.assertTrue(_ENV_ENTRY.fullmatch(lines[2]) and _in_env_map(lines, 2))
+                level = len(line) - len(line.lstrip())
+                in_env_map = False
+                for earlier in reversed(lines[:index]):
+                    if earlier.strip() and len(earlier) - len(earlier.lstrip()) < level:
+                        in_env_map = bool(_ENV_OPENER.fullmatch(earlier))
+                        break
+                with self.subTest(file=name, line=index + 1):
+                    self.assertEqual(bool(_ENV_ENTRY.fullmatch(line)) and in_env_map, allowed)
 
     def test_the_release_runs_by_hand_only(self):
         text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")

@@ -17,6 +17,8 @@ TITLE = re.compile(
 STABLE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 BREAKING_LINE = re.compile(r"^BREAKING CHANGE:", re.MULTILINE)
+FEATURE_TYPES = ("feat",)
+FIX_TYPES = ("fix", "perf")
 FIELD = "\x1f"
 RECORD = "\x1e"
 
@@ -64,15 +66,18 @@ def format_version(version: Version) -> str:
     return ".".join(str(part) for part in version)
 
 
-def last_stable(tags: list[str]) -> Version:
-    versions = [tuple(int(part) for part in match.groups()) for tag in tags if (match := STABLE_TAG.fullmatch(tag))]
-    return max(versions, default=(0, 0, 0))
+def last_stable(tags: list[str]) -> tuple[str, Version] | None:
+    stable = [
+        (tuple(int(part) for part in match.groups()), tag) for tag in tags if (match := STABLE_TAG.fullmatch(tag))
+    ]
+    if not stable:
+        return None
+    version, tag = max(stable)
+    return tag, version
 
 
-def read_commits(repo: str, base: Version, tags: list[str]) -> list[Commit]:
-    revision = "HEAD"
-    if f"v{format_version(base)}" in tags:
-        revision = f"v{format_version(base)}..HEAD"
+def read_commits(repo: str, base_tag: str | None) -> list[Commit]:
+    revision = f"{base_tag}..HEAD" if base_tag else "HEAD"
     log = git(repo, "log", "--first-parent", f"--format=%s{FIELD}%b{RECORD}", revision)
     commits = []
     for record in log.split(RECORD):
@@ -97,9 +102,9 @@ def bump(base: Version, commits: list[Commit]) -> Version | None:
     major, minor, patch = base
     if any(commit.breaking for commit in commits):
         return (major + 1, 0, 0) if major >= 1 else (major, minor + 1, 0)
-    if any(commit.type == "feat" for commit in commits):
+    if any(commit.type in FEATURE_TYPES for commit in commits):
         return (major, minor + 1, 0)
-    if any(commit.type in ("fix", "perf") for commit in commits):
+    if any(commit.type in FIX_TYPES for commit in commits):
         return (major, minor, patch + 1)
     return None
 
@@ -126,7 +131,7 @@ def next_test_number(tags: list[str], version: Version) -> int:
     return max(numbers, default=0) + 1
 
 
-def entry(commit: Commit) -> str:
+def notes_entry(commit: Commit) -> str:
     scope = f"**{commit.scope}:** " if commit.scope else ""
     return f"- {scope}{commit.description}"
 
@@ -134,10 +139,10 @@ def entry(commit: Commit) -> str:
 def render_notes(commits: list[Commit], repo_url: str, tag: str) -> str:
     sections = (
         ("Breaking changes", [c for c in commits if c.breaking]),
-        ("Features", [c for c in commits if not c.breaking and c.type == "feat"]),
-        ("Fixes", [c for c in commits if not c.breaking and c.type in ("fix", "perf")]),
+        ("Features", [c for c in commits if not c.breaking and c.type in FEATURE_TYPES]),
+        ("Fixes", [c for c in commits if not c.breaking and c.type in FIX_TYPES]),
     )
-    parts = [f"## {title}\n\n" + "\n".join(entry(c) for c in items) + "\n" for title, items in sections if items]
+    parts = [f"## {title}\n\n" + "\n".join(notes_entry(c) for c in items) + "\n" for title, items in sections if items]
     install_line = f"curl -fsSL {repo_url}/releases/latest/download/install.sh | bash"
     pin_line = f"curl -fsSL {repo_url}/releases/download/{tag}/install.sh | bash"
     parts.append(
@@ -151,8 +156,9 @@ def plan(args: argparse.Namespace) -> int:
         return fail("The option --repo-url is required with --notes.")
     try:
         tags = git(args.repo, "tag", "--list").split()
-        base = last_stable(tags)
-        commits = read_commits(args.repo, base, tags)
+        stable = last_stable(tags)
+        base_tag, base = stable if stable else (None, (0, 0, 0))
+        commits = read_commits(args.repo, base_tag)
         version = choose_version(base, bump(base, commits), args.version)
         tag = f"v{format_version(version)}"
         if args.test_build:
@@ -160,12 +166,11 @@ def plan(args: argparse.Namespace) -> int:
     except ReleaseError as error:
         return fail(str(error))
 
-    print(f"version={format_version(version)}")
-    print(f"tag={tag}")
-    print(f"prerelease={'true' if args.test_build else 'false'}")
+    result = f"build_version={tag[1:]}\ntag={tag}\nprerelease={str(args.test_build).lower()}\n"
+    print(result, end="")
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as output:
-            output.write(f"version={format_version(version)}\ntag={tag}\nprerelease={str(args.test_build).lower()}\n")
+            output.write(result)
     if args.notes:
         with open(args.notes, "w", encoding="utf-8") as notes:
             notes.write(render_notes(commits, args.repo_url, tag))

@@ -68,20 +68,19 @@ jobs:
       - name: Build the archives
         if: ${{ !inputs.dry_run }}
         env:
-          PLAN_TAG: ${{ steps.plan.outputs.tag }}
+          BUILD_VERSION: ${{ steps.plan.outputs.build_version }}
           TGC_API_ID: ${{ secrets.TGC_API_ID }}
           TGC_API_HASH: ${{ secrets.TGC_API_HASH }}
         run: |
           set -euo pipefail
           python3 scripts/release/embed_app_id.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP"
           scrambled_hash="$(cat "${RUNNER_TEMP}/app_hash_scrambled.txt")"
-          version="${PLAN_TAG#v}"
           export MACOSX_DEPLOYMENT_TARGET=13.0
           mkdir dist
           for arch in arm64 amd64; do
             work="$(mktemp -d)"
             CGO_ENABLED=1 GOOS=darwin GOARCH="$arch" go build -trimpath \
-              -overlay "${RUNNER_TEMP}/overlay.json" -ldflags "-X main.version=${version}" \
+              -overlay "${RUNNER_TEMP}/overlay.json" -ldflags "-X main.version=${BUILD_VERSION}" \
               -o "$work/tgc" ./cmd/tgc
             if grep -qaF -- "${TGC_API_HASH}" "$work/tgc"; then
               echo "::error::The app hash is in the $arch executable in plain text."
