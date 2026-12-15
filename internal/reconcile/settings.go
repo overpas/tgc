@@ -14,14 +14,14 @@ const (
 	settingsDataFields   = 2
 	settingsChangeWords  = 2
 	settingsTitle        = "Settings"
-	cancelButton         = "Cancel"
+	settingsCancelButton = "Cancel"
 	notChangedText       = " Not changed."
 	settingsMainOnlyText = "Send /settings in the Main chat."
 	settingsUsageText    = "Send /settings, /settings NAME or /settings NAME VALUE."
 	badSettingsFileText  = "The settings file has a bad line, so tgc keeps the values in use. "
-	tapName              = 'n'
-	tapValue             = 'v'
-	tapCancel            = 'c'
+	settingsKindName     = 'n'
+	settingsKindValue    = 'v'
+	settingsKindCancel   = 'c'
 )
 
 type SettingsFiles interface {
@@ -134,7 +134,7 @@ func (l *loop) showSettings() {
 
 	for index, line := range lines {
 		texts = append(texts, line.String())
-		data := settingData(key, tapName, index)
+		data := settingData(key, settingsKindName, index)
 		rows = append(rows, []bot.Button{{Text: line.Name, Data: data}})
 	}
 
@@ -166,12 +166,16 @@ func (l *loop) valuesView(key string, choices store.SettingChoices) (string, [][
 			label = checkMark + value
 		}
 
-		buttons = append(buttons, bot.Button{Text: label, Data: settingData(key, tapValue, index)})
+		data := settingData(key, settingsKindValue, index)
+		buttons = append(buttons, bot.Button{Text: label, Data: data})
 	}
 
-	rows := [][]bot.Button{buttons, {{Text: cancelButton, Data: settingData(key, tapCancel, 0)}}}
+	cancel := bot.Button{Text: settingsCancelButton, Data: settingData(key, settingsKindCancel, 0)}
+	rows := [][]bot.Button{buttons, {cancel}}
 
-	return choices.Name + ": " + current + "\n" + choices.Hint, rows
+	header := store.SettingLine{Name: choices.Name, Value: current}.String()
+
+	return header + "\n" + choices.Hint, rows
 }
 
 func (l *loop) showSettingValues(name string) {
@@ -217,6 +221,10 @@ func (l *loop) endWaitOnForeignTap(callback bot.Callback) {
 	if wait != nil && !strings.HasPrefix(callback.Data, settingsPrefix+wait.key+":") {
 		l.settings.wait = nil
 	}
+}
+
+func (l *loop) endWaitOnCommand() {
+	l.settings.wait = nil
 }
 
 func (l *loop) takeSettingsValue(message bot.Message) bool {
@@ -266,11 +274,11 @@ func (l *loop) tapSettings(ctx context.Context, callback bot.Callback) {
 	kind := rune(fields[1][0])
 
 	switch {
-	case kind == tapName && message.isList():
+	case kind == settingsKindName && message.isList():
 		l.tapSettingName(fields[0], message, index)
-	case kind == tapValue && !message.isList():
+	case kind == settingsKindValue && !message.isList():
 		l.tapSettingValue(fields[0], message, index)
-	case kind == tapCancel && !message.isList():
+	case kind == settingsKindCancel && !message.isList():
 		l.settings.wait = nil
 
 		line := store.SettingLine{Name: message.valuesOf, Value: l.settings.inUse.Value(message.valuesOf)}

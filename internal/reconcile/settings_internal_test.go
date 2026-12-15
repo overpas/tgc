@@ -216,7 +216,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 		return call.text() == keepDaysValues
 	})
 
-	wantLabels := []string{"7", checkMark + "14", "30", "90", "never", cancelButton}
+	wantLabels := []string{"7", checkMark + "14", "30", "90", "never", settingsCancelButton}
 
 	for _, label := range wantLabels {
 		if values.buttons()[label] == "" {
@@ -308,7 +308,7 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, Data: values.buttons()[cancelButton],
+		ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, Data: values.buttons()[settingsCancelButton],
 	})
 
 	fake.waitFor(t, editMessageMethod, func(call telegramCall) bool {

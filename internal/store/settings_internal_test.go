@@ -326,7 +326,7 @@ func TestChangeSettingFailsWhenAnotherProcessKeepsTheLock(t *testing.T) {
 
 	_, err = dir.ChangeSetting("folders", "5")
 
-	if !errors.Is(err, ErrSettingsBusy) {
+	if !errors.Is(err, errSettingsBusy) {
 		t.Fatalf("ChangeSetting() error = %v, want the message about the other process", err)
 	}
 }

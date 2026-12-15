@@ -108,7 +108,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	if isCommand {
-		l.settings.wait = nil
+		l.endWaitOnCommand()
 	}
 
 	if message.ChatID == l.mainChat() && l.takeSettingsValue(message) {

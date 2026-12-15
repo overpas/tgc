@@ -27,7 +27,7 @@ const (
 
 var (
 	errSetting      = errors.New("invalid setting")
-	ErrSettingsBusy = errors.New("another tgc process is changing the settings, try again")
+	errSettingsBusy = errors.New("another tgc process is changing the settings, try again")
 )
 
 type SettingError struct {
@@ -372,7 +372,7 @@ func (d Dir) lockSettings() (*Lock, error) {
 		}
 
 		if time.Now().After(deadline) {
-			return nil, ErrSettingsBusy
+			return nil, errSettingsBusy
 		}
 
 		time.Sleep(settingsLockPoll)
