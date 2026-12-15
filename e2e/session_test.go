@@ -519,23 +519,23 @@ func TestTapMakesGroupOnceAndTopicEachTime(t *testing.T) {
 	var doc accountDoc
 
 	err = errors.Join(err, json.Unmarshal(data, &doc))
-	if err != nil || len(doc.Groups) != 2 || len(doc.Communities[0].Chats) != 3 {
-		t.Fatalf("account = %+v, %v, want the group tgc and one group of the project", doc, err)
+	if err != nil || len(doc.Groups) != 1 || len(doc.Communities[0].Chats) != 2 {
+		t.Fatalf("account = %+v, %v, want one group of the project", doc, err)
 	}
 
 	botName := doc.Bots[0].UserName
 	wantGroup := docGroup{
-		ID: doc.Groups[1].ID, AccessHash: doc.Groups[1].AccessHash,
+		ID: doc.Groups[0].ID, AccessHash: doc.Groups[0].AccessHash,
 		Title: filepath.Base(project), About: project, Forum: true,
 		Members: []string{botName}, Admins: []string{botName},
 		Rights: []string{"manageTopics", "deleteMessages", "pinMessages"},
 	}
 
-	if !reflect.DeepEqual(doc.Groups[1], wantGroup) {
-		t.Fatalf("project group = %+v, want %+v", doc.Groups[1], wantGroup)
+	if !reflect.DeepEqual(doc.Groups[0], wantGroup) {
+		t.Fatalf("project group = %+v, want %+v", doc.Groups[0], wantGroup)
 	}
 
-	linked := doc.Communities[0].Chats[2]
+	linked := doc.Communities[0].Chats[1]
 	topics := bot.Calls("createForumTopic")
 
 	if linked.Kind != "group" || linked.ID != wantGroup.ID ||

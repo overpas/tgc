@@ -130,8 +130,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 }
 
 func (l *loop) listsAllProjects(chatID int64) bool {
-	return chatID == l.mainChat() ||
-		l.state.Group.ChannelID != 0 && chatID == provision.BotChatID(l.state.Group.ChannelID)
+	return chatID == l.mainChat()
 }
 
 func (l *loop) handleListOrNew(ctx context.Context, command string, reply topicKey) bool {
@@ -289,13 +288,9 @@ func onlyTopicText(command string) string {
 }
 
 func (l *loop) groupChats() []int64 {
-	chats := make([]int64, 0, len(l.state.Projects)+1)
+	chats := make([]int64, 0, len(l.state.Projects))
 	for _, project := range l.state.Projects {
 		chats = append(chats, provision.BotChatID(project.Group.ChannelID))
-	}
-
-	if l.state.Group.ChannelID != 0 {
-		chats = append(chats, provision.BotChatID(l.state.Group.ChannelID))
 	}
 
 	return chats

@@ -14,9 +14,10 @@ The owner is the only user: the person whose Telegram account and Mac tgc uses.
   1. The owner runs `tgc setup`. The terminal shows a QR code.
   2. The owner scans it in the Telegram app (Settings, Devices, Link Desktop Device) and types the
      two-step password in the terminal.
-  3. With no more questions, tgc makes the bot, the Community "Claude Code" with a small group
-     "tgc" in it, links the Main chat (the private chat of the bot) into the Community and writes
-     the settings file of tgc.
+  3. With no more questions, tgc makes the bot and the Community "Claude Code", links the Main
+     chat (the private chat of the bot) into the Community and writes the settings file of tgc.
+     The service group that setup needs for the Community is in the
+     [spec of its deletion](../delete-setup-group/business-spec.md).
   4. The terminal says that setup is complete, shows the link to the Main chat and tells the
      owner to start tgc.
 - Daily use:
@@ -49,8 +50,7 @@ Setup:
    the Telegram app. Why: the architecture plan requires it, so that a stolen sign-in cannot make
    a new sign-in by itself.
 4. Setup asks no other question. It ends with a bot that the owner owns, a Community "Claude
-   Code" that holds the group "tgc" and the Main chat, and a settings file with the number of
-   folders set to 10.
+   Code" that holds the Main chat, and a settings file with the number of folders set to 10.
 5. When Telegram asks tgc to wait between two creations, setup shows the wait and continues by
    itself.
 6. A second setup uses the bot and the Community of the first setup and makes no new ones.
@@ -147,8 +147,8 @@ Sign-out:
   changes nothing.
 - A photo, a file, a voice message or a sticker in a session topic gets the answer that only text
   reaches the session.
-- `/close` in the Main chat, in the General topic or in the group "tgc" gets the answer that it
-  works only in a session topic.
+- `/close` in the Main chat or in the General topic gets the answer that it works only in a
+  session topic.
 - `tgc signout` while tgc runs tells the owner to stop tgc first.
 
 ## Security and privacy

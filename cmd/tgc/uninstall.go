@@ -176,9 +176,7 @@ func inventory(ctx context.Context, term terminal, home string, stateFound bool)
 func telegramItems(state store.State) []telegramItem {
 	var items []telegramItem
 
-	community := provision.Community{
-		ChannelID: state.CommunityChannelID, AccessHash: state.CommunityAccessHash,
-	}
+	community := provision.CommunityOf(state)
 
 	if state.BotUserName != "" {
 		userName := state.BotUserName
@@ -213,7 +211,7 @@ func telegramItems(state store.State) []telegramItem {
 		group := provision.GroupOf(state.Group)
 
 		items = append(items, telegramItem{
-			name: `the group "` + groupTitle + `"`,
+			name: setupGroupLabel,
 			delete: func(ctx context.Context, account provision.Account) error {
 				return account.DeleteGroup(ctx, group, community)
 			},

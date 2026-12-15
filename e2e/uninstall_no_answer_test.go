@@ -126,7 +126,7 @@ func TestUninstallEndsWithAClearMessageWhenTelegramDoesNotAnswer(t *testing.T) {
 			"to keep the Telegram parts."),
 	}
 
-	want := []any{nil, nil, nil, nil, false, true, 1, 1, 1, true, true}
+	want := []any{nil, nil, nil, nil, false, true, 1, 0, 1, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nuninstall:\n%s", got, want, output)
 	}
