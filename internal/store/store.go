@@ -334,12 +334,7 @@ func (d Dir) Lock() (*Lock, error) {
 		return nil, err
 	}
 
-	file, err := os.OpenFile(filepath.Join(d.path, lockFile), os.O_CREATE|os.O_RDWR, fileMode)
-	if err != nil {
-		return nil, fmt.Errorf("open the lock file: %w", err)
-	}
-
-	return flock(file)
+	return d.lockFile(false)
 }
 
 func (d Dir) Locked() (bool, error) {
@@ -362,6 +357,20 @@ func (d Dir) Locked() (bool, error) {
 	}
 
 	return false, lock.Release()
+}
+
+func (d Dir) lockFile(settings bool) (*Lock, error) {
+	name := lockFile
+	if settings {
+		name = settingsLockFile
+	}
+
+	file, err := os.OpenFile(filepath.Join(d.path, name), os.O_CREATE|os.O_RDWR, fileMode)
+	if err != nil {
+		return nil, fmt.Errorf("open the lock file: %w", err)
+	}
+
+	return flock(file)
 }
 
 func flock(file *os.File) (*Lock, error) {

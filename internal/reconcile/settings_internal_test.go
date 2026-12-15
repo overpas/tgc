@@ -121,7 +121,7 @@ func TestReloadAppliesAChangedFileAndKeepsTheValuesOfABadOne(t *testing.T) {
 	files.replace("folders: 2\n")
 	current.reloadSettings()
 
-	if got := current.options.Settings; got.Folders != 2 || got.KeepDays != 14 {
+	if got := current.settings.inUse; got.Folders != 2 || got.KeepDays != 14 {
 		t.Fatalf("settings after a good change = %+v, want folders 2", got)
 	}
 
@@ -129,7 +129,7 @@ func TestReloadAppliesAChangedFileAndKeepsTheValuesOfABadOne(t *testing.T) {
 	current.reloadSettings()
 	current.reloadSettings()
 
-	if got := current.options.Settings; got.Folders != 2 {
+	if got := current.settings.inUse; got.Folders != 2 {
 		t.Fatalf("settings after a bad change = %+v, want the old values", got)
 	}
 
@@ -233,9 +233,9 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 	})
 
 	if got := files.changed(); !slices.Equal(got, [][2]string{{keepDaysName, "30"}}) ||
-		current.options.Settings.KeepDays != 30 {
+		current.settings.inUse.KeepDays != 30 {
 		t.Fatalf("changes = %v, keep days = %d, want 30 written and used at once",
-			got, current.options.Settings.KeepDays)
+			got, current.settings.inUse.KeepDays)
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
@@ -243,7 +243,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 	})
 
 	fake.waitFor(t, answerMethod, func(call telegramCall) bool {
-		return call.text() == pickerUsedText
+		return call.text() == choiceClosedText
 	})
 
 	if got := files.changed(); len(got) != 1 {
@@ -324,7 +324,7 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 	})
 
 	fake.waitFor(t, answerMethod, func(call telegramCall) bool {
-		return call.text() == pickerUsedText
+		return call.text() == choiceClosedText
 	})
 
 	if got := files.changed(); len(got) != 0 || current.settings.wait != nil {
@@ -414,7 +414,7 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 	})
 
 	if got := files.changed(); !slices.Equal(got, [][2]string{{keepDaysName, "45"}}) ||
-		current.settings.wait != nil || current.options.Settings.KeepDays != 45 {
+		current.settings.wait != nil || current.settings.inUse.KeepDays != 45 {
 		t.Fatalf("changes = %v, wait = %v, want 45 written and no wait", got, current.settings.wait)
 	}
 }

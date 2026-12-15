@@ -8,12 +8,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
 const (
 	settingsLockFile = "settings.lock"
+	settingsLockWait = 2 * time.Second
+	settingsLockPoll = 10 * time.Millisecond
 	minFolders       = 1
 	maxFolders       = 100
 	defaultFolders   = 10
@@ -144,7 +145,11 @@ func findSetting(table []setting, name string) (setting, bool) {
 		}
 	}
 
-	return setting{name: "", oldNames: nil, hint: "", common: nil, apply: nil, current: nil}, false
+	return emptySetting(), false
+}
+
+func emptySetting() setting {
+	return setting{name: "", oldNames: nil, hint: "", common: nil, apply: nil, current: nil}
 }
 
 func defaultSettings() Settings {
@@ -200,10 +205,28 @@ func (s Settings) Lines() []SettingLine {
 	return lines
 }
 
-func ChoicesOf(name string) (SettingChoices, error) {
+func (s Settings) Value(name string) string {
+	entry, found := findSetting(settingTable(), name)
+	if !found {
+		return ""
+	}
+
+	return entry.current(s)
+}
+
+func currentSetting(name string) (setting, error) {
 	entry, found := findSetting(settingTable(), name)
 	if !found || entry.name != name {
-		return SettingChoices{Name: "", Hint: "", Common: nil}, unknownSettingError(name)
+		return emptySetting(), unknownSettingError(name)
+	}
+
+	return entry, nil
+}
+
+func ChoicesOf(name string) (SettingChoices, error) {
+	entry, err := currentSetting(name)
+	if err != nil {
+		return SettingChoices{Name: "", Hint: "", Common: nil}, err
 	}
 
 	return SettingChoices{Name: entry.name, Hint: entry.hint, Common: entry.common}, nil
@@ -234,14 +257,14 @@ func (d Dir) LoadSettings() (Settings, error) {
 func (d Dir) ChangeSetting(name, value string) (SettingLine, error) {
 	value = strings.TrimSpace(value)
 
-	entry, found := findSetting(settingTable(), name)
-	if !found || entry.name != name {
-		return SettingLine{}, unknownSettingError(name)
+	entry, err := currentSetting(name)
+	if err != nil {
+		return SettingLine{}, err
 	}
 
 	scratch := defaultSettings()
 
-	err := entry.apply(&scratch, value)
+	err = entry.apply(&scratch, value)
 	if err != nil {
 		return SettingLine{}, err
 	}
@@ -263,6 +286,7 @@ func (d Dir) ChangeSetting(name, value string) (SettingLine, error) {
 		return SettingLine{}, err
 	}
 
+	value = entry.current(scratch)
 	changed := replaceSettingLine(content, entry, entry.name+": "+value)
 
 	_, err = ReadSettings(changed)
@@ -309,19 +333,18 @@ func replaceSettingLine(content string, entry setting, line string) string {
 }
 
 func (d Dir) lockSettings() (*Lock, error) {
-	file, err := os.OpenFile(
-		filepath.Join(d.path, settingsLockFile), os.O_CREATE|os.O_RDWR, fileMode,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("open the settings lock file: %w", err)
+	deadline := time.Now().Add(settingsLockWait)
+
+	for {
+		lock, err := d.lockFile(true)
+		if !errors.Is(err, ErrLocked) {
+			return lock, err
+		}
+
+		if time.Now().After(deadline) {
+			return nil, SettingError{Detail: "another tgc process is changing the settings, try again"}
+		}
+
+		time.Sleep(settingsLockPoll)
 	}
-
-	err = syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
-	if err != nil {
-		_ = file.Close()
-
-		return nil, fmt.Errorf("lock the settings lock file: %w", err)
-	}
-
-	return &Lock{file: file}, nil
 }

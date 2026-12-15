@@ -15,7 +15,6 @@ const (
 	modeRowSize        = 2
 	choiceRowSize      = 3
 	pickerGoneText     = "The session is not running."
-	pickerUsedText     = "This choice is no longer open."
 	commandMode        = "mode"
 	commandModel       = "model"
 	commandEffort      = "effort"
@@ -165,7 +164,7 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	}
 
 	if chosen.used {
-		l.answer(ctx, callback.ID, pickerUsedText)
+		l.answer(ctx, callback.ID, choiceClosedText)
 
 		return
 	}

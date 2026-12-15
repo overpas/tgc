@@ -4,10 +4,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestReadSettingsMessageNamesKeepDaysAndItsLimits(t *testing.T) {
@@ -75,7 +77,9 @@ func TestABadValueOfEachSettingOfTheTableChangesNothing(t *testing.T) {
 	for _, entry := range settingTable() {
 		dir := Dir{path: t.TempDir()}
 
-		_, err := dir.ChangeSetting(entry.name, entry.common[0])
+		err := os.WriteFile(
+			filepath.Join(dir.path, "settings"), []byte(entry.name+": "+entry.common[0]+"\n"), 0o600,
+		)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -275,5 +279,74 @@ func TestParallelChangesOfTwoSettingsKeepBoth(t *testing.T) {
 		if err != nil || got.Folders != round+1 || got.KeepDays != round+1 {
 			t.Fatalf("round %d: settings = %+v, %v, want both changes", round, got, err)
 		}
+	}
+}
+
+func TestChangeSettingWritesAndReturnsTheValueInUse(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	line, err := dir.ChangeSetting("keep-days", "+030")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	content, _ := dir.SettingsContent()
+	if line.Value != "30" || content != "keep-days: 30\n" {
+		t.Fatalf("answer %q and file %q, want 30 and %q", line.Value, content, "keep-days: 30\n")
+	}
+}
+
+func TestChangeSettingFailsWhenAnotherProcessKeepsTheLock(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	lock, err := dir.lockFile(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = lock.Release() }()
+
+	_, err = dir.ChangeSetting("folders", "5")
+
+	setting, isSetting := errors.AsType[SettingError](err)
+	if !isSetting || !strings.Contains(setting.Detail, "another tgc process") {
+		t.Fatalf("ChangeSetting() error = %v, want the message about the other process", err)
+	}
+}
+
+func TestChangeSettingWaitsForAShortLock(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	lock, err := dir.lockFile(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	time.AfterFunc(100*time.Millisecond, func() { _ = lock.Release() })
+
+	_, err = dir.ChangeSetting("folders", "5")
+	if err != nil {
+		t.Fatalf("ChangeSetting() error = %v, want none", err)
+	}
+}
+
+func TestSettingsValueGivesTheCurrentValueOfOneSetting(t *testing.T) {
+	t.Parallel()
+
+	settings, err := ReadSettings("keep-days: never\nfolders: 5\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := []string{settings.Value("keep-days"), settings.Value("folders"), settings.Value("nope")}
+	if !slices.Equal(got, []string{"never", "5", ""}) {
+		t.Fatalf("values = %q, want never, 5 and empty", got)
 	}
 }

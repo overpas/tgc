@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +44,7 @@ const (
 	allowPrefix          = "p:a:"
 	refusePrefix         = "p:r:"
 	checkMark            = "✓ "
+	choiceClosedText     = "This choice is no longer open."
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -221,7 +221,7 @@ func (l *loop) handleFreeText(live *liveSession, text string) {
 func (l *loop) handleOutsideSession(
 	ctx context.Context, message bot.Message, command string, isCommand bool,
 ) {
-	if !slices.Contains(l.groupChats(), message.ChatID) {
+	if !l.inGroupChat(message.ChatID) {
 		return
 	}
 
@@ -313,7 +313,7 @@ func folderHash(folder string) string {
 }
 
 func (l *loop) showFolders(reply topicKey) {
-	folders, err := owned.RecentFolders(l.options.Home, l.options.Settings.Folders)
+	folders, err := owned.RecentFolders(l.options.Home, l.settings.inUse.Folders)
 	if err != nil {
 		l.sendNotice(reply, "Cannot read the recent projects: "+err.Error())
 

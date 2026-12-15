@@ -360,7 +360,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 
 	t.Cleanup(started.Stop)
 
-	dueBefore := dueForDeletion(*current.record(sessionID), time.Now(), current.options.Settings)
+	dueBefore := dueForDeletion(*current.record(sessionID), time.Now(), current.settings.inUse)
 	topic := topicKey{chatID: deskChat, threadID: deskThread}
 
 	current.handleMessage(t.Context(), bot.Message{

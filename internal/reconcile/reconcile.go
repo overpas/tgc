@@ -49,7 +49,7 @@ type Options struct {
 	DeskRelease   func(id string) error
 	FileRequests  <-chan attached.FileRequest
 	OwnerMessages <-chan string
-	SettingsFiles settingsFiles
+	SettingsFiles SettingsFiles
 }
 
 type topicKey struct {
@@ -145,7 +145,7 @@ func newLoop(options Options) *loop {
 		sends:          nil,
 		reporting:      sync.Mutex{},
 		sending:        sync.WaitGroup{},
-		settings:       newSettingsState(),
+		settings:       newSettingsState(options.Settings),
 	}
 }
 
