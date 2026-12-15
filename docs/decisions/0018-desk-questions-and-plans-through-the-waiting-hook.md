@@ -27,8 +27,6 @@ desktop app runs its sessions, no Telegram ([measurement](../investigations/m0-s
   fires: for a question its input has the answers, for a plan its input is empty and the event has
   the mode after the approval.
 - A refusal of a plan at the dialog of the terminal ends the waiting hook.
-- A tool of the main agent in the same message as a question can run while the question waits
-  (measured 2026-12-16).
 
 ## Decision
 
@@ -45,8 +43,8 @@ desktop app runs its sessions, no Telegram ([measurement](../investigations/m0-s
   inputs of the request. It shows the answers of a question and the mode after an approval. The
   mode after an approval from the phone comes from the same event.
 - When a question or a plan ends at the desk with no answer that tgc can read (the hook is gone,
-  the next question or plan comes, the next prompt comes, the turn ends), the loop shows "Closed at
-  the desk with no answer." or "Not approved at the desk." A tool step does not close it.
+  the turn ends, the next prompt comes), the loop shows "Closed at the desk with no answer." or
+  "Not approved at the desk."
 
 ## Invariants
 
@@ -76,16 +74,11 @@ long the loop waits for the mode after an approval from the phone.
 - Match by the input, as for permission requests: the input of the event after the tool differs for
   questions and plans, so an answer at the desk would show only at the end of the turn.
 - A refusal with the bare text of the owner: Claude read it as a tool error (measured 2026-12-15).
-- Close an open question or plan at the next tool step of the main agent: a tool in the same message
-  as the question runs while the question waits (measured 2026-12-16), so the loop would close a
-  question that still waits. 0014 rejected the same rule for permission requests.
 
 ## Consequences
 
 - The rule of 0010 that hooks never return a decision has one more case: answers to questions and
   plans.
 - No new setup: sessions with the hooks of 0014 show the buttons after the update of tgc.
-- In the desktop app, tgc learns of a refusal of a plan at the desk only when Claude asks again,
-  the next prompt comes or the turn ends. Until then the plan message keeps its buttons, and a text
-  of the owner in the topic goes to that plan and does not reach Claude.
+- In the desktop app, tgc learns of a refusal of a plan at the desk only when Claude continues.
 - Only the manual check tests the real dialogs and the stop of the turn after "Keep planning".
