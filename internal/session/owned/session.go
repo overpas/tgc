@@ -345,6 +345,8 @@ func (s *Session) handle(line []byte) {
 
 	switch node.Key(typeKey).Text() {
 	case "result":
+		s.compacting = false
+
 		event := resultEvent(node)
 
 		s.mutex.Lock()
@@ -393,13 +395,17 @@ func (s *Session) handle(line []byte) {
 	}
 }
 
+func CompactionStep() Step {
+	return Step{Tool: compactTool, Detail: compactDetail}
+}
+
 func (s *Session) noteCompaction(compacting bool) {
 	started := compacting && !s.compacting
 	s.compacting = compacting
 
 	if started {
 		event := newEvent(EventStep)
-		event.Step = Step{Tool: compactTool, Detail: compactDetail}
+		event.Step = CompactionStep()
 
 		s.emit(event)
 	}

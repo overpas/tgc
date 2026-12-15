@@ -28,8 +28,6 @@ const (
 	clearReason      = "clear"
 	maxOpenNotes     = 64
 	maxAttachments   = 256
-	compactTool      = "Compact"
-	compactDetail    = "conversation"
 )
 
 type envelope struct {
@@ -191,10 +189,7 @@ func (d *Driver) translate(
 
 		return base, payload.Key("tool_name").Text() != ""
 	case hookCompact:
-		base.Kind = EventCompaction
-		base.Step = Step{Tool: compactTool, Detail: compactDetail}
-
-		return base, true
+		return compactionEvent(base), true
 	case hookPermission:
 		base.Kind = EventWaiting
 
@@ -225,6 +220,14 @@ func (d *Driver) translate(
 
 func staysAtDesk(tool string) bool {
 	return tool == "AskUserQuestion" || tool == "ExitPlanMode"
+}
+
+func compactionEvent(base Event) Event {
+	compaction := owned.CompactionStep()
+	base.Kind = EventCompaction
+	base.Step = Step{Tool: compaction.Tool, Detail: compaction.Detail}
+
+	return base
 }
 
 func toolStep(payload wire.Node) Step {

@@ -107,7 +107,7 @@ func TestProgressMessageShowsStepsAndNote(t *testing.T) {
 
 	_, silent := first.Params["disable_notification"]
 
-	step := bot.WaitProgress(t, func(call fakeCall) bool {
+	step := bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 

@@ -71,7 +71,7 @@ func (c *Client) react(ctx context.Context, chatID, messageID int64, emoji strin
 		reaction = append(reaction, map[string]string{"type": "emoji", "emoji": emoji})
 	}
 
-	params := map[string]any{keyChatID: chatID, keyMessage: messageID, "reaction": reaction}
+	params := map[string]any{keyChatID: chatID, keyMessageID: messageID, "reaction": reaction}
 	_, err := c.request(ctx, methodReact, params, callTimeout, retryQueued)
 
 	return err

@@ -131,7 +131,7 @@ func TestDeskSessionShowsTheTurnOfAnInteractiveSessionInItsOwnTopic(t *testing.T
 
 	stepErr := step.Run()
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 

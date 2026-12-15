@@ -34,7 +34,7 @@ func newPauseTracker() pauseTracker {
 func (l *loop) pauseSession(live *liveSession) {
 	l.releaseLive(live, tgcStoppedText)
 
-	receipt := l.sendNoticeReceipt(live.key, pausedText+droppedText(live.dropped+len(live.queue)))
+	receipt := l.sendNoticeReceipt(live.key, pausedText+droppedText(live.dropped))
 
 	l.pauses.unconfirmed = append(l.pauses.unconfirmed, pendingPause{id: live.id, receipt: receipt})
 }

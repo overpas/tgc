@@ -455,7 +455,7 @@ func (l *loop) prompt(live *liveSession, messageID int64, text string) {
 	if live.busy {
 		live.queue = append(live.queue, queuedPrompt{text: text, messageID: messageID})
 
-		l.markWaiting(live.key, messageID)
+		l.markWaitingMessage(live.key, messageID)
 
 		return
 	}
@@ -463,7 +463,7 @@ func (l *loop) prompt(live *liveSession, messageID int64, text string) {
 	l.deliver(live, text)
 }
 
-func (l *loop) markWaiting(topic topicKey, messageID int64) {
+func (l *loop) markWaitingMessage(topic topicKey, messageID int64) {
 	if messageID == 0 {
 		return
 	}
@@ -474,7 +474,7 @@ func (l *loop) markWaiting(topic topicKey, messageID int64) {
 	}
 }
 
-func (l *loop) unmarkWaiting(topic topicKey, messageID int64) {
+func (l *loop) unmarkWaitingMessage(topic topicKey, messageID int64) {
 	if messageID == 0 {
 		return
 	}
@@ -485,10 +485,13 @@ func (l *loop) unmarkWaiting(topic topicKey, messageID int64) {
 	}
 }
 
-func (l *loop) unmarkQueued(live *liveSession) {
-	for _, waiting := range live.queue {
-		l.unmarkWaiting(live.key, waiting.messageID)
+func (l *loop) dropQueue(live *liveSession) {
+	for _, queued := range live.queue {
+		l.unmarkWaitingMessage(live.key, queued.messageID)
 	}
+
+	live.dropped += len(live.queue)
+	live.queue = nil
 }
 
 func (l *loop) renameTopic(live *liveSession, text string) {

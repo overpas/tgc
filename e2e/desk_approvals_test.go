@@ -137,7 +137,7 @@ func TestDeskApprovalsAllowFromThePhoneGivesTheApprovalToClaudeCode(t *testing.T
 
 	stepErr := step.Run()
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
@@ -295,7 +295,7 @@ func TestDeskApprovalsRefuseFromThePhoneGivesTheRefusalToClaudeCode(t *testing.T
 
 	stepErr := step.Run()
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
@@ -453,7 +453,7 @@ func TestDeskApprovalsEndWithNoDecisionWhenTheTerminalAnswersFirst(t *testing.T)
 
 	stepErr := step.Run()
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
@@ -613,7 +613,7 @@ func TestDeskApprovalsEndWithNoDecisionWhenTheDesktopAppFinishedTheTool(t *testi
 
 	stepErr := step.Run()
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
@@ -779,7 +779,7 @@ func TestDeskApprovalsEndWithNoDecisionWhenTgcStops(t *testing.T) {
 
 	stepErr := step.Run()
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 

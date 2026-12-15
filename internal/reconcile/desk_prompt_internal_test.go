@@ -915,10 +915,15 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 
 	desk.openTurn()
 
-	desk.handed = []handedText{{text: phoneText, messageID: 0, entered: false, forgetAtTurn: 0}}
+	desk.handed = []handedText{{
+		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+	}}
 
-	desk.markEntered(phoneText)
-	desk.forgetEnteredHanded()
+	desk.markEntered(phoneText, 0)
+
+	if desk.forgets(desk.handed[0]) {
+		t.Fatal("the stop of the earlier turn forgot the entered text of the next prompt")
+	}
 
 	if _, taken := desk.takeHanded(phoneText); !taken {
 		t.Fatal("the stop of the earlier turn dropped the entered text of the next prompt")
@@ -933,13 +938,15 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 		busy: true, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 
-	desk.handed = []handedText{{text: phoneText, messageID: 0, entered: false, forgetAtTurn: 0}}
+	desk.handed = []handedText{{
+		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+	}}
 
 	if _, taken := desk.takeHanded(phoneText); taken {
 		t.Fatal("a desk prompt took a phone message that had not entered yet")
 	}
 
-	desk.markEntered(phoneText)
+	desk.markEntered(phoneText, 0)
 
 	if _, taken := desk.takeHanded(phoneText); !taken {
 		t.Fatal("the entered phone message was not taken by its prompt")

@@ -101,7 +101,7 @@ func TestCloseDuringTurnStopsProgressBeforeTheNote(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "work until stopped")
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 

@@ -264,7 +264,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 		next := live.queue[0]
 		live.queue = live.queue[1:]
 
-		l.unmarkWaiting(live.key, next.messageID)
+		l.unmarkWaitingMessage(live.key, next.messageID)
 		l.deliver(live, next.text)
 	}
 }
@@ -363,7 +363,7 @@ func (l *loop) stopProcess(live *liveSession) {
 func (l *loop) releaseLive(live *liveSession, outcome string) {
 	delete(l.live, live.key)
 
-	l.unmarkQueued(live)
+	l.dropQueue(live)
 
 	l.closeRequests(live, outcome)
 	l.endProgress(live, bot.ProgressStopped)

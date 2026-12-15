@@ -123,8 +123,23 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 		return call.Text() == "You said: third turn"
 	})
 
+	answers, cleared, progressAt := orderOfCalls(bot)
+
+	if answers["You said: second turn"] < answers["You said: slow first"] ||
+		answers["You said: third turn"] < answers["You said: second turn"] ||
+		cleared[12] == 0 || cleared[12] > answers["You said: second turn"] ||
+		cleared[13] == 0 || cleared[13] > answers["You said: third turn"] ||
+		progressAt < cleared[12] {
+		t.Fatalf("answers at %v, eyes cleared at %v, progress of the second turn at %d, want the "+
+			"turns in order and the eyes of a message gone before the progress of its turn",
+			answers, cleared, progressAt)
+	}
+}
+
+func orderOfCalls(bot *fakeBotAPI) (map[string]int, map[float64]int, int) {
 	answers := map[string]int{}
 	cleared := map[float64]int{}
+	progressAt, progresses := -1, 0
 
 	for index, call := range bot.Sequence() {
 		switch {
@@ -133,14 +148,14 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 		case call.Method == methodReact && fmt.Sprint(call.Params[keyReaction]) == reactionCleared:
 			id, _ := call.Params[keyMessageID].(float64)
 			cleared[id] = index
+		case call.Method == methodSend && strings.HasPrefix(call.Text(), "<b>"):
+			progresses++
+
+			if progresses == 2 {
+				progressAt = index
+			}
 		}
 	}
 
-	if answers["You said: second turn"] < answers["You said: slow first"] ||
-		answers["You said: third turn"] < answers["You said: second turn"] ||
-		cleared[12] == 0 || cleared[12] > answers["You said: second turn"] ||
-		cleared[13] == 0 || cleared[13] > answers["You said: third turn"] {
-		t.Fatalf("answers at %v, eyes cleared at %v, want the turns in order and the eyes of a "+
-			"message gone when its turn starts", answers, cleared)
-	}
+	return answers, cleared, progressAt
 }

@@ -162,7 +162,7 @@ func TestDeskApprovalsOffWithTheHooksOfDeskSessionsOnlyGiveANoticeAndChangeNothi
 		t.Fatalf("step hook failed: %v", stepErr)
 	}
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 

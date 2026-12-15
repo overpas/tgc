@@ -358,7 +358,7 @@ func (f *fakeBotAPI) Calls(method string) []fakeCall {
 	return found
 }
 
-func (f *fakeBotAPI) WaitProgress(t *testing.T, match func(call fakeCall) bool) fakeCall {
+func (f *fakeBotAPI) WaitSendOrEdit(t *testing.T, match func(call fakeCall) bool) fakeCall {
 	t.Helper()
 
 	deadline := time.Now().Add(20 * time.Second)
@@ -373,7 +373,7 @@ func (f *fakeBotAPI) WaitProgress(t *testing.T, match func(call fakeCall) bool) 
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	t.Fatalf("no progress call matched; calls so far: %+v", f.Sequence())
+	t.Fatalf("no send or edit call matched; calls so far: %+v", f.Sequence())
 
 	return fakeCall{Method: "", Params: nil}
 }

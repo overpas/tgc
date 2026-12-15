@@ -3,11 +3,11 @@ package bot
 import "context"
 
 const (
-	keyChatID   = "chat_id"
-	keyText     = "text"
-	keyThreadID = "message_thread_id"
-	keyName     = "name"
-	keyMessage  = "message_id"
+	keyChatID    = "chat_id"
+	keyText      = "text"
+	keyThreadID  = "message_thread_id"
+	keyName      = "name"
+	keyMessageID = "message_id"
 )
 
 type Button struct {

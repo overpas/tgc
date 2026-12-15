@@ -18,6 +18,7 @@ const (
 type handedText struct {
 	text         string
 	messageID    int64
+	marked       bool
 	entered      bool
 	forgetAtTurn int
 }
@@ -46,18 +47,19 @@ func (l *loop) promptDesk(
 	key := desk.key
 	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 
-	handed := handedText{text: text, messageID: 0, entered: false, forgetAtTurn: 0}
+	desk.handed = append(desk.handed, handedText{
+		text: text, messageID: messageID, marked: queued, entered: false, forgetAtTurn: 0,
+	})
+
 	if queued {
-		handed.messageID = messageID
+		l.markWaitingMessage(desk.topic, messageID)
 	}
 
-	desk.handed = append(desk.handed, handed)
-
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
-		l.post(func() { l.handedResult(key, text, result) })
+		l.post(func() { l.handedResult(key, text, messageID, result) })
 	})
 	if err != nil {
-		desk.dropHanded(text)
+		l.dropHanded(desk, text, messageID)
 
 		refusal, refused := errors.AsType[attached.RefusalError](err)
 		if refused {
@@ -69,43 +71,82 @@ func (l *loop) promptDesk(
 		return false
 	}
 
-	if queued {
-		l.markWaiting(desk.topic, messageID)
-	}
-
 	return true
 }
 
-func (l *loop) unmarkHanded(desk *deskSession, handed ...handedText) {
-	for _, waiting := range handed {
-		l.unmarkWaiting(desk.topic, waiting.messageID)
+func (l *loop) unmarkHanded(desk *deskSession, handed handedText) {
+	if handed.marked {
+		l.unmarkWaitingMessage(desk.topic, handed.messageID)
 	}
 }
 
-func (l *loop) handedResult(key, text string, result attached.PromptResult) {
+func (l *loop) takeHanded(desk *deskSession, text string) bool {
+	taken, found := desk.takeHanded(text)
+	if found {
+		l.unmarkHanded(desk, taken)
+	}
+
+	return found
+}
+
+func (l *loop) dropHanded(desk *deskSession, text string, messageID int64) {
+	index := desk.firstNotEntered(text, messageID)
+	if index < 0 {
+		return
+	}
+
+	dropped := desk.handed[index]
+	desk.handed = slices.Delete(desk.handed, index, index+1)
+
+	l.unmarkHanded(desk, dropped)
+}
+
+func (l *loop) forgetEnteredHanded(desk *deskSession) {
+	kept := make([]handedText, 0, len(desk.handed))
+
+	for _, handed := range desk.handed {
+		if desk.forgets(handed) {
+			l.unmarkHanded(desk, handed)
+		} else {
+			kept = append(kept, handed)
+		}
+	}
+
+	desk.handed = kept
+}
+
+func (l *loop) endHanded(desk *deskSession) {
+	for _, handed := range desk.handed {
+		l.unmarkHanded(desk, handed)
+	}
+
+	desk.handed = nil
+}
+
+func (l *loop) handedResult(key, text string, messageID int64, result attached.PromptResult) {
 	desk := l.desks.sessions[key]
 	if desk == nil {
 		return
 	}
 
 	if result == attached.PromptEntered {
-		desk.markEntered(text)
+		desk.markEntered(text, messageID)
 
 		return
 	}
 
-	l.unmarkHanded(desk, desk.dropHanded(text)...)
+	l.dropHanded(desk, text, messageID)
 	l.sendNotice(desk.topic, deskNotReachedText)
 }
 
-func (d *deskSession) firstNotEntered(text string) int {
+func (d *deskSession) firstNotEntered(text string, messageID int64) int {
 	return slices.IndexFunc(d.handed, func(handed handedText) bool {
-		return handed.text == text && !handed.entered
+		return handed.text == text && handed.messageID == messageID && !handed.entered
 	})
 }
 
-func (d *deskSession) markEntered(text string) {
-	index := d.firstNotEntered(text)
+func (d *deskSession) markEntered(text string, messageID int64) {
+	index := d.firstNotEntered(text, messageID)
 	if index >= 0 {
 		d.handed[index].entered = true
 		d.handed[index].forgetAtTurn = d.forgetTurnOfEntered()
@@ -120,16 +161,8 @@ func (d *deskSession) forgetTurnOfEntered() int {
 	return d.turns
 }
 
-func (d *deskSession) dropHanded(text string) []handedText {
-	index := d.firstNotEntered(text)
-	if index < 0 {
-		return nil
-	}
-
-	dropped := d.handed[index]
-	d.handed = slices.Delete(d.handed, index, index+1)
-
-	return []handedText{dropped}
+func (d *deskSession) forgets(handed handedText) bool {
+	return handed.entered && d.turns >= handed.forgetAtTurn
 }
 
 func (d *deskSession) takeHanded(text string) (handedText, bool) {
@@ -139,27 +172,17 @@ func (d *deskSession) takeHanded(text string) (handedText, bool) {
 		return handed.text == text && handed.entered
 	})
 	if index < 0 && !d.working() {
-		index = d.firstNotEntered(text)
+		index = slices.IndexFunc(d.handed, func(handed handedText) bool {
+			return handed.text == text && !handed.entered
+		})
 	}
 
 	if index < 0 {
-		return handedText{text: "", messageID: 0, entered: false, forgetAtTurn: 0}, false
+		return handedText{text: "", messageID: 0, marked: false, entered: false, forgetAtTurn: 0}, false
 	}
 
 	taken := d.handed[index]
 	d.handed = slices.Delete(d.handed, index, index+1)
 
 	return taken, true
-}
-
-func (d *deskSession) forgetEnteredHanded() []handedText {
-	forgotten := slices.DeleteFunc(slices.Clone(d.handed), func(handed handedText) bool {
-		return !handed.entered || d.turns < handed.forgetAtTurn
-	})
-
-	d.handed = slices.DeleteFunc(d.handed, func(handed handedText) bool {
-		return handed.entered && d.turns >= handed.forgetAtTurn
-	})
-
-	return forgotten
 }

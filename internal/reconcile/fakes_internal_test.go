@@ -195,7 +195,7 @@ func (f *fakeTelegram) waitFor(
 	return telegramCall{method: "", params: nil}
 }
 
-func (f *fakeTelegram) waitForProgress(
+func (f *fakeTelegram) waitForSendOrEdit(
 	t *testing.T, match func(call telegramCall) bool,
 ) {
 	t.Helper()
@@ -212,7 +212,7 @@ func (f *fakeTelegram) waitForProgress(
 		time.Sleep(10 * time.Millisecond)
 	}
 
-	t.Fatalf("no progress call matched; calls: %+v", f.all(methodSendMessage))
+	t.Fatalf("no send or edit call matched; calls: %+v", f.all(methodSendMessage))
 }
 
 const editTopicMethod = "editForumTopic"

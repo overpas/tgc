@@ -137,7 +137,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 				Notice: attached.Notice{Line: "", Detail: ""},
 			})
 
-			fake.waitForProgress(t, func(call telegramCall) bool {
+			fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 				return strings.Contains(call.text(), workingAgain)
 			})
 
@@ -302,7 +302,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitForProgress(t, func(call telegramCall) bool {
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingAgain)
 	})
 
@@ -457,7 +457,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitForProgress(t, func(call telegramCall) bool {
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingAgain)
 	})
 
@@ -609,7 +609,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				Notice: attached.Notice{Line: "", Detail: ""},
 			})
 
-			fake.waitForProgress(t, func(call telegramCall) bool {
+			fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 				return strings.Contains(call.text(), workingAgain)
 			})
 
@@ -757,7 +757,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitForProgress(t, func(call telegramCall) bool {
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingAgain)
 	})
 
@@ -905,7 +905,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 				Notice: attached.Notice{Line: "", Detail: ""},
 			})
 
-			fake.waitForProgress(t, func(call telegramCall) bool {
+			fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 				return strings.Contains(call.text(), workingAgain)
 			})
 

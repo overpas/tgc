@@ -120,7 +120,7 @@ func TestDeskCompactionDuringATurnShowsAsAStepOfTheProgress(t *testing.T) {
 
 	compactErr := compact.Run()
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step") &&
 			strings.Contains(call.Text(), "<code>Compact conversation</code>")
 	})

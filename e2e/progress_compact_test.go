@@ -101,7 +101,7 @@ func TestCompactionShowsAsAStepOfTheProgress(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "compact the conversation")
 
-	bot.WaitProgress(t, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step") &&
 			strings.Contains(call.Text(), "<code>Compact conversation</code>")
 	})

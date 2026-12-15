@@ -475,24 +475,26 @@ func TestSessionReportsOneStepForEachCompactionStart(t *testing.T) {
 		`{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual"}}`,
 		compactingLine,
 		`{"type":"result","subtype":"success","is_error":false,"result":"ok"}`,
+		compactingLine,
 	}
 
 	for _, line := range lines {
 		_, _ = io.WriteString(stdoutWriter, line+"\n")
 	}
 
-	got := make([]Event, 0, 3)
+	got := make([]Event, 0, 4)
 
-	for range 3 {
+	for range 4 {
 		got = append(got, <-session.Events())
 	}
 
 	session.Stop()
 
-	if got[0].Kind != EventStep || got[0].Step != (Step{Tool: "Compact", Detail: "conversation"}) ||
-		got[1].Kind != EventStep || got[1].Step != (Step{Tool: "Compact", Detail: "conversation"}) ||
-		got[2].Kind != EventResult {
-		t.Fatalf("events = %+v, want a step for each start of a compaction, then the result", got)
+	if got[0].Kind != EventStep || got[0].Step != CompactionStep() ||
+		got[1].Kind != EventStep || got[1].Step != CompactionStep() ||
+		got[2].Kind != EventResult ||
+		got[3].Kind != EventStep || got[3].Step != CompactionStep() {
+		t.Fatalf("events = %+v, want a step for each start of a compaction, also after a lost end", got)
 	}
 }
 

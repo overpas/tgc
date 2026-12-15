@@ -64,10 +64,7 @@ func (l *loop) stopTurn(live *liveSession) {
 		return
 	}
 
-	l.unmarkQueued(live)
-
-	live.dropped += len(live.queue)
-	live.queue = nil
+	l.dropQueue(live)
 }
 
 func (l *loop) tapStop(ctx context.Context, callback bot.Callback) {
