@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/session/attached"
@@ -60,6 +61,11 @@ func setup(ctx context.Context, term terminal) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("find the home folder: %w", err)
+	}
+
+	err = background.CheckFolder(ctx, home)
+	if err != nil {
+		return fmt.Errorf("check the start at login: %w", err)
 	}
 
 	addOn, err := installAndStart(

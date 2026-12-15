@@ -89,6 +89,12 @@ func installPath(ctx context.Context, home string) (string, error) {
 	return filepath.Join(folder.path, unitName), nil
 }
 
+func CheckFolder(ctx context.Context, home string) error {
+	_, err := installPath(ctx, home)
+
+	return err
+}
+
 func Install(ctx context.Context, home string, agent Agent) error {
 	path, err := installPath(ctx, home)
 	if err != nil {

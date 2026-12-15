@@ -20,6 +20,7 @@ const (
 	refusedExit   = 1
 	refuseName    = "FAKESYSTEMCTL_REFUSE"
 	slowExitName  = "FAKESYSTEMCTL_SLOW_EXIT"
+	unitPathName  = "FAKESYSTEMCTL_UNIT_PATH"
 	minArgs       = 2
 	planFile      = "unit.service"
 	enabledFile   = "enabled"
@@ -133,6 +134,11 @@ func showUnitPath() int {
 	folder, err := unitFolder()
 	if err != nil {
 		return refusedExit
+	}
+
+	managerFolder := os.Getenv(unitPathName)
+	if managerFolder != "" {
+		folder = managerFolder
 	}
 
 	_, _ = fmt.Fprintf(os.Stdout, "UnitPath=%s /etc/systemd/user\n", folder)

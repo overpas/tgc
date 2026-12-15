@@ -72,6 +72,10 @@ func render(agent Agent, logPath string) []byte {
 	return []byte(out.String())
 }
 
+func CheckFolder(context.Context, string) error {
+	return nil
+}
+
 func Install(_ context.Context, home string, agent Agent) error {
 	err := os.MkdirAll(filepath.Dir(plistPath(home)), agentDirMode)
 	if err != nil {
