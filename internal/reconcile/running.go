@@ -34,7 +34,7 @@ type answerTarget interface {
 	AwaitMode(asked *pendingPlan)
 	QuestionFailure(err error) string
 	PlanFailure(err error) string
-	Answered(interrupted bool)
+	AfterAnswer(stopped bool)
 }
 
 type liveTarget struct {
@@ -65,7 +65,7 @@ func (liveTarget) QuestionFailure(err error) string { return outcomeOf(err) }
 
 func (liveTarget) PlanFailure(err error) string { return outcomeOf(err) }
 
-func (liveTarget) Answered(bool) {}
+func (liveTarget) AfterAnswer(bool) {}
 
 type sessionSettings interface {
 	Setting(setting owned.Setting) (owned.SettingState, error)

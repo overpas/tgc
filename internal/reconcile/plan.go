@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -89,6 +90,22 @@ func oldestPlan(plans map[string]*pendingPlan, owner requestOwner) *pendingPlan 
 	return oldest
 }
 
+func plansOf(plans map[string]*pendingPlan, owner requestOwner) []*pendingPlan {
+	var found []*pendingPlan
+
+	for _, asked := range plans {
+		if asked.owner == owner {
+			found = append(found, asked)
+		}
+	}
+
+	slices.SortFunc(found, func(first, second *pendingPlan) int {
+		return first.number - second.number
+	})
+
+	return found
+}
+
 func (l *loop) settlePlan(asked *pendingPlan, outcome string) {
 	delete(l.plans, asked.key)
 
@@ -132,18 +149,19 @@ func (l *loop) approvePlan(asked *pendingPlan) bool {
 	switch {
 	case err != nil:
 		l.settlePlan(asked, asked.target.PlanFailure(err))
-		asked.target.Answered(false)
+		asked.target.AfterAnswer(false)
 
 		return false
 	case modeLater:
 		delete(l.plans, asked.key)
 		asked.target.AwaitMode(asked)
-		asked.target.Answered(false)
+		asked.target.AfterAnswer(false)
 
 		return true
 	}
 
 	l.settlePlan(asked, approvalNote(approvedPrefix, label))
+	asked.target.AfterAnswer(false)
 
 	return true
 }
@@ -152,13 +170,13 @@ func (l *loop) revisePlan(asked *pendingPlan, message, outcome string, stop bool
 	err := asked.target.RevisePlan(asked.requestID, message, stop)
 	if err != nil {
 		l.settlePlan(asked, asked.target.PlanFailure(err))
-		asked.target.Answered(false)
+		asked.target.AfterAnswer(false)
 
 		return false
 	}
 
 	l.settlePlan(asked, outcome)
-	asked.target.Answered(stop)
+	asked.target.AfterAnswer(stop)
 
 	return true
 }

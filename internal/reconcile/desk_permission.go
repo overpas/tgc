@@ -54,7 +54,7 @@ func (e deskEnd) text(kind requestKind) string {
 	return answeredAtDeskText
 }
 
-type deskRequest struct {
+type deskPermission struct {
 	key       string
 	order     int
 	requestID string
@@ -78,22 +78,29 @@ func (l *loop) releaseUnseen(event attached.Event) {
 	}
 }
 
-func (l *loop) requestsOf(deskKey string) []*deskRequest {
-	var found []*deskRequest
+func isRequestEvent(event attached.Event) bool {
+	return event.Kind == attached.EventPermission || event.Kind == attached.EventQuestion ||
+		event.Kind == attached.EventPlan
+}
 
-	for _, request := range l.desks.requests {
+func (l *loop) permissionsOf(deskKey string) []*deskPermission {
+	var found []*deskPermission
+
+	for _, request := range l.desks.permissions {
 		if request.deskKey == deskKey {
 			found = append(found, request)
 		}
 	}
 
-	slices.SortFunc(found, func(first, second *deskRequest) int { return first.order - second.order })
+	slices.SortFunc(found, func(first, second *deskPermission) int {
+		return first.order - second.order
+	})
 
 	return found
 }
 
 func (l *loop) hasOpenRequests(desk *deskSession) bool {
-	return len(l.requestsOf(desk.key)) > 0 || oldestQuestion(l.questions, desk) != nil ||
+	return len(l.permissionsOf(desk.key)) > 0 || oldestQuestion(l.questions, desk) != nil ||
 		oldestPlan(l.plans, desk) != nil
 }
 
@@ -110,7 +117,7 @@ func (l *loop) deskPermission(desk *deskSession, event attached.Event) {
 		return
 	}
 
-	l.desks.requests[key] = &deskRequest{
+	l.desks.permissions[key] = &deskPermission{
 		key: key, order: order, requestID: event.RequestID, deskKey: desk.key, topic: desk.topic,
 		inputKey: event.InputKey, receipt: receipt,
 	}
@@ -119,7 +126,7 @@ func (l *loop) deskPermission(desk *deskSession, event attached.Event) {
 }
 
 func (l *loop) tapDeskRequest(
-	ctx context.Context, callback bot.Callback, request *deskRequest, allow bool,
+	ctx context.Context, callback bot.Callback, request *deskPermission, allow bool,
 ) {
 	if l.options.DeskAllow == nil || l.options.DeskRefuse == nil {
 		l.answer(ctx, callback.ID, noLongerOpenText)
@@ -144,12 +151,12 @@ func (l *loop) tapDeskRequest(
 	}
 
 	l.answer(ctx, callback.ID, verdict)
-	l.closeDeskRequest(request, verdict, false)
+	l.closeDeskPermission(request, verdict, false)
 	l.settleDeskWait(request.deskKey, false)
 }
 
-func (l *loop) closeDeskRequest(request *deskRequest, outcome string, release bool) {
-	delete(l.desks.requests, request.key)
+func (l *loop) closeDeskPermission(request *deskPermission, outcome string, release bool) {
+	delete(l.desks.permissions, request.key)
 
 	l.noteRequest(request.receipt, outcome)
 
@@ -171,21 +178,21 @@ func (l *loop) settleDeskWait(deskKey string, waitsAtDesk bool) {
 }
 
 func (l *loop) closeDeskRequests(desk *deskSession, end deskEnd) {
-	for _, request := range l.requestsOf(desk.key) {
-		l.closeDeskRequest(request, end.text(kindPermission), true)
+	for _, request := range l.permissionsOf(desk.key) {
+		l.closeDeskPermission(request, end.text(kindPermission), true)
 	}
 
-	for _, asked := range l.deskQuestions(desk) {
+	for _, asked := range questionsOf(l.questions, desk) {
 		l.closeQuestion(asked, end.text(kindQuestion), asked.index)
 		l.releaseRequest(asked.requestID)
 	}
 
-	for _, asked := range l.deskPlans(desk) {
+	for _, asked := range plansOf(l.plans, desk) {
 		l.settlePlan(asked, end.text(kindPlan))
 		l.releaseRequest(asked.requestID)
 	}
 
-	for _, asked := range l.approvedPlans(desk) {
+	for _, asked := range plansOf(l.desks.approved, desk) {
 		l.settleApproved(asked, approvalNote(approvedPrefix, ""))
 	}
 }
@@ -205,15 +212,15 @@ func (l *loop) deskRequestEnded(
 }
 
 func (l *loop) endDeskRequest(desk *deskSession, requestID string, end deskEnd) bool {
-	for _, request := range l.requestsOf(desk.key) {
+	for _, request := range l.permissionsOf(desk.key) {
 		if request.requestID == requestID {
-			l.closeDeskRequest(request, end.text(kindPermission), false)
+			l.closeDeskPermission(request, end.text(kindPermission), false)
 
 			return true
 		}
 	}
 
-	for _, asked := range l.deskQuestions(desk) {
+	for _, asked := range questionsOf(l.questions, desk) {
 		if asked.requestID == requestID {
 			l.closeQuestion(asked, end.text(kindQuestion), asked.index)
 
@@ -221,7 +228,7 @@ func (l *loop) endDeskRequest(desk *deskSession, requestID string, end deskEnd) 
 		}
 	}
 
-	for _, asked := range l.deskPlans(desk) {
+	for _, asked := range plansOf(l.plans, desk) {
 		if asked.requestID == requestID {
 			l.settlePlan(asked, end.text(kindPlan))
 
@@ -233,15 +240,15 @@ func (l *loop) endDeskRequest(desk *deskSession, requestID string, end deskEnd) 
 }
 
 func (l *loop) deskFinished(desk *deskSession, event attached.Event) {
-	if event.Finished != nil && l.deskDialogFinished(desk, event.Finished) {
+	if event.DeskAnswer != nil && l.deskDialogAnswered(desk, event.DeskAnswer) {
 		return
 	}
 
 	inputKey := event.InputKey
 
-	for _, request := range l.requestsOf(desk.key) {
+	for _, request := range l.permissionsOf(desk.key) {
 		if inputKey != "" && request.inputKey == inputKey {
-			l.closeDeskRequest(request, answeredAtDeskText, true)
+			l.closeDeskPermission(request, answeredAtDeskText, true)
 			l.settleDeskWait(desk.key, false)
 
 			return
@@ -250,9 +257,9 @@ func (l *loop) deskFinished(desk *deskSession, event attached.Event) {
 }
 
 func (l *loop) discardDeskRequests(match func(topic topicKey) bool) {
-	for key, request := range maps.All(l.desks.requests) {
+	for key, request := range maps.All(l.desks.permissions) {
 		if match(request.topic) {
-			delete(l.desks.requests, key)
+			delete(l.desks.permissions, key)
 
 			l.releaseRequest(request.requestID)
 		}

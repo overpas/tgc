@@ -69,7 +69,7 @@ func TestDeskPromptOfTheAppAsTheFirstEventMakesATopicNamedByTheFolderUntilTheTyp
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -91,14 +91,14 @@ func TestDeskPromptOfTheAppAsTheFirstEventMakesATopicNamedByTheFolderUntilTheTyp
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Notice: attached.Notice{Line: createPR, Detail: prCommand},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: typedPrompt, Step: attached.Step{Tool: "", Detail: ""},
@@ -160,7 +160,7 @@ func TestDeskPromptOfTheAppAsTheFirstEventNamesTheTopicByTheNameOfClaudeCode(t *
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: claudeName, RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -182,7 +182,7 @@ func TestDeskPromptOfTheAppAsTheFirstEventNamesTheTopicByTheNameOfClaudeCode(t *
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: claudeName, RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: typedPrompt, Step: attached.Step{Tool: "", Detail: ""},
@@ -240,7 +240,7 @@ func TestDeskTopicTakesItsNameFromTheCaptionOfAFilePromptAndNotFromTheFileLine(t
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: claudeName, RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -262,7 +262,7 @@ func TestDeskTopicTakesItsNameFromTheCaptionOfAFilePromptAndNotFromTheFileLine(t
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: claudeName, RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "[File from Telegram: /w/f/chart.png]\nfix the chart",
@@ -321,7 +321,7 @@ func TestDeskTopicTakesItsNameFromTheFirstFileNameOfAFilePromptWithoutACaption(t
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: claudeName, RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -343,7 +343,7 @@ func TestDeskTopicTakesItsNameFromTheFirstFileNameOfAFilePromptWithoutACaption(t
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: claudeName, RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "[File from Telegram: /w/.tgc-files/1_2/chart.png]",
@@ -402,7 +402,7 @@ func TestDeskPromptOfContextOnlyKeepsTheTurnSoThatTheTextAnswerShows(t *testing.
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -419,7 +419,7 @@ func TestDeskPromptOfContextOnlyKeepsTheTurnSoThatTheTextAnswerShows(t *testing.
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "All **done**", Step: attached.Step{Tool: "", Detail: ""},
@@ -481,7 +481,7 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: typedPrompt, Step: attached.Step{Tool: "", Detail: ""},
@@ -498,7 +498,7 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
@@ -510,7 +510,7 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -522,7 +522,7 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},

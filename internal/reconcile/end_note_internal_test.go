@@ -86,7 +86,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 				current.desks.sessions[deskKey] = newDeskSession(*current.record(deskKey))
 
 				current.handleDeskEvent(t.Context(), attached.Event{
-					Questions: nil, Finished: nil,
+					Questions: nil, DeskAnswer: nil,
 					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 					Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 					Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},

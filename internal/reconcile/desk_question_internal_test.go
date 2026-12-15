@@ -117,7 +117,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -148,7 +148,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 					{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 				},
 			},
-		}, Finished: nil,
+		}, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -209,7 +209,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	})
 
 	if !slices.Equal(answered, []string{"q1[[Sweet] [Nuts]]"}) || len(released) != 0 ||
-		len(approved) != 0 || len(revised) != 0 || len(current.desks.requests) != 0 ||
+		len(approved) != 0 || len(revised) != 0 || len(current.desks.permissions) != 0 ||
 		len(port.taken()) != 0 {
 		t.Fatalf("answered = %v, released = %v", answered, released)
 	}
@@ -286,7 +286,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -304,7 +304,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
@@ -343,9 +343,9 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil,
-		Finished:  &attached.Finished{Kind: attached.FinishedPlan, Answers: nil, Mode: autoMode},
-		Busy:      false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
+		Questions:  nil,
+		DeskAnswer: &attached.DeskAnswer{Kind: attached.DeskAnswerPlan, Answers: nil, Mode: autoMode},
+		Busy:       false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
 		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -365,7 +365,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	if !slices.Equal(approved, []string{planRequest}) || len(revised) != 0 || len(answered) != 0 ||
-		len(released) != 0 || len(current.plans) != 0 || len(current.desks.requests) != 0 {
+		len(released) != 0 || len(current.plans) != 0 || len(current.desks.permissions) != 0 {
 		t.Fatalf("approved = %v, revised = %v, released = %v", approved, revised, released)
 	}
 }
@@ -441,7 +441,7 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -461,7 +461,7 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	current.modeWait = 20 * time.Millisecond
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
@@ -510,38 +510,31 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	}
 }
 
-type deskDialogRig struct {
-	current  *loop
-	fake     *fakeTelegram
-	port     *fakeHandOver
-	answered []string
-	approved []string
-	revised  []string
-	released []string
-}
+func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPrompt(t *testing.T) {
+	t.Parallel()
 
-func newDeskDialogRig(t *testing.T) *deskDialogRig {
-	t.Helper()
-
-	rig := &deskDialogRig{
-		current: nil,
-		fake: &fakeTelegram{
-			server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
-		},
-		port:     &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil},
-		answered: nil, approved: nil, revised: nil, released: nil,
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
 	}
-	rig.fake.server = httptest.NewServer(rig.fake)
+	fake.server = httptest.NewServer(fake)
 
-	t.Cleanup(rig.fake.server.Close)
+	t.Cleanup(fake.server.Close)
 
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
 	account := &fakeAccount{
 		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
 		posts: nil, failOnPost: 0,
 	}
 
-	rig.current = newLoop(Options{
-		Bot: bot.New(rig.fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+	var (
+		answered []string
+		approved []string
+		revised  []string
+		released []string
+	)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -550,51 +543,45 @@ func newDeskDialogRig(t *testing.T) *deskDialogRig {
 		},
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: rig.port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
+		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
-			rig.released = append(rig.released, id)
+			released = append(released, id)
 
 			return nil
 		},
 		DeskAnswer: func(id string, answers [][]string) error {
-			rig.answered = append(rig.answered, fmt.Sprint(id, answers))
+			answered = append(answered, fmt.Sprint(id, answers))
 
 			return nil
 		},
 		DeskApprove: func(id string) error {
-			rig.approved = append(rig.approved, id)
+			approved = append(approved, id)
 
 			return nil
 		},
 		DeskRevise: func(id, text string, stop bool) error {
-			rig.revised = append(rig.revised, fmt.Sprint(id, ":", text, ":", stop))
+			revised = append(revised, fmt.Sprint(id, ":", text, ":", stop))
 
 			return nil
 		},
 	})
 
-	rig.current.openQueue()
+	current.openQueue()
 
 	runCtx, stop := context.WithCancel(context.Background())
 
 	var running sync.WaitGroup
 
-	running.Go(func() { rig.current.sends.Run(runCtx) })
+	running.Go(func() { current.sends.Run(runCtx) })
 
 	t.Cleanup(func() {
 		stop()
 		running.Wait()
 	})
 
-	return rig
-}
-
-func (r *deskDialogRig) openDesk(t *testing.T) {
-	t.Helper()
-
-	r.current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -602,212 +589,659 @@ func (r *deskDialogRig) openDesk(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	for len(r.current.desks.starts) > 0 {
+	for len(current.desks.starts) > 0 {
 		select {
-		case call := <-r.current.calls:
+		case call := <-current.calls:
 			call()
 		case <-time.After(waitForFinish):
 			t.Fatal("the topic was never made")
 		}
 	}
-}
 
-func (r *deskDialogRig) event(kind attached.EventKind, requestID, text string) attached.Event {
-	return attached.Event{
-		Questions: nil, Finished: nil,
-		Busy: false, PlaceholderName: "", RequestID: requestID, WorkFolder: "", InputKey: "",
-		Kind: kind, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: text,
-		Step:   attached.Step{Tool: "", Detail: ""},
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
-	}
-}
+	})
 
-func (r *deskDialogRig) askPlan(t *testing.T) map[string]string {
-	t.Helper()
-
-	r.current.handleDeskEvent(t.Context(), r.event(attached.EventPlan, planRequest, planBody))
-
-	sent := r.fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+	planSent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.Contains(call.text(), planBody)
 	})
 
-	return buttonsOf(sent)
-}
+	planButtons := map[string]string{}
+	planButtonsMarkup, _ := planSent.params["reply_markup"].(map[string]any)
+	planButtonsRows, _ := planButtonsMarkup["inline_keyboard"].([]any)
 
-func (r *deskDialogRig) askQuestion(t *testing.T) map[string]string {
-	t.Helper()
-
-	asked := r.event(attached.EventQuestion, questionRequest, "")
-	asked.Questions = []owned.Question{{
-		Header: flavorHeader, Text: flavorText, Multi: false,
-		Options: []owned.Option{
-			{Label: sweetOption, Description: mildText}, {Label: sourOption, Description: sharpText},
-		},
-	}}
-
-	r.current.handleDeskEvent(t.Context(), asked)
-
-	sent := r.fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.Contains(call.text(), flavorText)
-	})
-
-	return buttonsOf(sent)
-}
-
-func (r *deskDialogRig) tap(data string) {
-	r.current.handleCallback(context.Background(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
-	})
-}
-
-func buttonsOf(sent telegramCall) map[string]string {
-	buttons := map[string]string{}
-	markup, _ := sent.params["reply_markup"].(map[string]any)
-	rows, _ := markup["inline_keyboard"].([]any)
-
-	for _, row := range rows {
+	for _, row := range planButtonsRows {
 		cells, _ := row.([]any)
 
 		for _, cell := range cells {
 			button, _ := cell.(map[string]any)
 			label, _ := button["text"].(string)
 			data, _ := button["callback_data"].(string)
-			buttons[label] = data
+			planButtons[label] = data
 		}
 	}
 
-	return buttons
-}
+	current.handleCallback(t.Context(), bot.Callback{
+		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[keepButton],
+	})
 
-func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPrompt(t *testing.T) {
-	t.Parallel()
-
-	rig := newDeskDialogRig(t)
-	rig.openDesk(t)
-
-	buttons := rig.askPlan(t)
-
-	rig.tap(buttons[keepButton])
-
-	rig.fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.HasSuffix(call.text(), keptOutcome) && strings.Contains(call.text(), planBody)
 	})
-	rig.fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "Stopped")
 	})
 
-	rig.current.handleMessage(t.Context(), bot.Message{
+	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: typedChange, Caption: "",
 		AlbumID: "", Attachments: nil,
 	})
-	rig.current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, "marker")
-	rig.fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, "marker")
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.Contains(call.text(), "marker")
 	})
 
 	queued := false
 
-	for _, call := range rig.fake.all(methodSendMessage) {
+	for _, call := range fake.all(methodSendMessage) {
 		queued = queued || strings.Contains(call.text(), deskQueuedText)
 	}
 
-	offers := rig.port.taken()
+	offers := port.taken()
 
-	if !slices.Equal(rig.revised, []string{"pl1:" + keepMessage + ":true"}) || queued ||
-		len(offers) != 1 || offers[0].text != typedChange || len(rig.released) != 0 ||
-		len(rig.current.plans) != 0 {
-		t.Fatalf("revised = %v, queued = %v, offers = %v", rig.revised, queued, offers)
+	if !slices.Equal(revised, []string{"pl1:" + keepMessage + ":true"}) || queued ||
+		len(offers) != 1 || offers[0].text != typedChange || len(released) != 0 ||
+		len(current.plans) != 0 {
+		t.Fatalf("revised = %v, queued = %v, offers = %v", revised, queued, offers)
 	}
 }
 
 func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testing.T) {
 	t.Parallel()
 
-	rig := newDeskDialogRig(t)
-	rig.openDesk(t)
-	rig.askPlan(t)
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
 
-	rig.current.handleMessage(t.Context(), bot.Message{
+	t.Cleanup(fake.server.Close)
+
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+
+	var (
+		answered []string
+		approved []string
+		revised  []string
+		released []string
+	)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
+		OwnerMessages: nil,
+		DeskRelease: func(id string) error {
+			released = append(released, id)
+
+			return nil
+		},
+		DeskAnswer: func(id string, answers [][]string) error {
+			answered = append(answered, fmt.Sprint(id, answers))
+
+			return nil
+		},
+		DeskApprove: func(id string) error {
+			approved = append(approved, id)
+
+			return nil
+		},
+		DeskRevise: func(id, text string, stop bool) error {
+			revised = append(revised, fmt.Sprint(id, ":", text, ":", stop))
+
+			return nil
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), planBody)
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: typedChange, Caption: "",
 		AlbumID: "", Attachments: nil,
 	})
 
-	rig.fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.HasSuffix(call.text(), notApproved) && strings.Contains(call.text(), planBody)
 	})
-	rig.fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingProgress)
 	})
 
 	wantRevised := []string{"pl1:" + typedChange + ":false"}
 
-	if !slices.Equal(rig.revised, wantRevised) || len(rig.approved) != 0 ||
-		len(rig.released) != 0 || len(rig.current.plans) != 0 || len(rig.port.taken()) != 0 {
-		t.Fatalf("revised = %v, approved = %v, offers = %v", rig.revised, rig.approved, rig.port.taken())
+	if !slices.Equal(revised, wantRevised) || len(approved) != 0 ||
+		len(released) != 0 || len(current.plans) != 0 || len(port.taken()) != 0 {
+		t.Fatalf("revised = %v, approved = %v, offers = %v", revised, approved, port.taken())
 	}
 }
 
 func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testing.T) {
 	t.Parallel()
 
-	rig := newDeskDialogRig(t)
-	rig.openDesk(t)
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
 
-	questionButtons := rig.askQuestion(t)
-	planButtons := rig.askPlan(t)
+	t.Cleanup(fake.server.Close)
 
-	rig.current.dropTopic(topicKey{chatID: deskChat, threadID: deskThread})
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
 
-	rig.tap(questionButtons[sweetOption])
-	rig.fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
+	var (
+		answered []string
+		approved []string
+		revised  []string
+		released []string
+	)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
+		OwnerMessages: nil,
+		DeskRelease: func(id string) error {
+			released = append(released, id)
+
+			return nil
+		},
+		DeskAnswer: func(id string, answers [][]string) error {
+			answered = append(answered, fmt.Sprint(id, answers))
+
+			return nil
+		},
+		DeskApprove: func(id string) error {
+			approved = append(approved, id)
+
+			return nil
+		},
+		DeskRevise: func(id, text string, stop bool) error {
+			revised = append(revised, fmt.Sprint(id, ":", text, ":", stop))
+
+			return nil
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: []owned.Question{{
+			Header: flavorHeader, Text: flavorText, Multi: false,
+			Options: []owned.Option{
+				{Label: sweetOption, Description: mildText}, {Label: sourOption, Description: sharpText},
+			},
+		}}, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: toolQuestion, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	questionSent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), flavorText)
+	})
+
+	questionButtons := map[string]string{}
+	questionButtonsMarkup, _ := questionSent.params["reply_markup"].(map[string]any)
+	questionButtonsRows, _ := questionButtonsMarkup["inline_keyboard"].([]any)
+
+	for _, row := range questionButtonsRows {
+		cells, _ := row.([]any)
+
+		for _, cell := range cells {
+			button, _ := cell.(map[string]any)
+			label, _ := button["text"].(string)
+			data, _ := button["callback_data"].(string)
+			questionButtons[label] = data
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	planSent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), planBody)
+	})
+
+	planButtons := map[string]string{}
+	planButtonsMarkup, _ := planSent.params["reply_markup"].(map[string]any)
+	planButtonsRows, _ := planButtonsMarkup["inline_keyboard"].([]any)
+
+	for _, row := range planButtonsRows {
+		cells, _ := row.([]any)
+
+		for _, cell := range cells {
+			button, _ := cell.(map[string]any)
+			label, _ := button["text"].(string)
+			data, _ := button["callback_data"].(string)
+			planButtons[label] = data
+		}
+	}
+
+	current.dropTopic(topicKey{chatID: deskChat, threadID: deskThread})
+
+	current.handleCallback(t.Context(), bot.Callback{
+		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: questionButtons[sweetOption],
+	})
+	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == questionClosed
 	})
-	rig.tap(planButtons[approveButton])
-	rig.fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
+	current.handleCallback(t.Context(), bot.Callback{
+		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+	})
+	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == planClosed
 	})
 
 	changed := false
 
-	for _, call := range rig.fake.all(updateMethod) {
+	for _, call := range fake.all(updateMethod) {
 		changed = changed || strings.Contains(call.text(), planBody) ||
 			strings.Contains(call.text(), "Claude asked")
 	}
 
-	released := slices.Clone(rig.released)
-	slices.Sort(released)
+	releasedSorted := slices.Clone(released)
+	slices.Sort(releasedSorted)
 
-	if !slices.Equal(released, []string{planRequest, questionRequest}) || changed ||
-		len(rig.current.questions) != 0 || len(rig.current.plans) != 0 ||
-		len(rig.answered) != 0 || len(rig.approved) != 0 {
+	if !slices.Equal(releasedSorted, []string{planRequest, questionRequest}) || changed ||
+		len(current.questions) != 0 || len(current.plans) != 0 ||
+		len(answered) != 0 || len(approved) != 0 {
 		t.Fatalf("released = %v, changed = %v, answered = %v, approved = %v",
-			released, changed, rig.answered, rig.approved)
+			releasedSorted, changed, answered, approved)
 	}
 }
 
 func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing.T) {
 	t.Parallel()
 
-	rig := newDeskDialogRig(t)
-	rig.openDesk(t)
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
 
-	buttons := rig.askPlan(t)
+	t.Cleanup(fake.server.Close)
 
-	rig.tap(buttons[approveButton])
-	rig.fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+
+	var (
+		answered []string
+		approved []string
+		revised  []string
+		released []string
+	)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
+		OwnerMessages: nil,
+		DeskRelease: func(id string) error {
+			released = append(released, id)
+
+			return nil
+		},
+		DeskAnswer: func(id string, answers [][]string) error {
+			answered = append(answered, fmt.Sprint(id, answers))
+
+			return nil
+		},
+		DeskApprove: func(id string) error {
+			approved = append(approved, id)
+
+			return nil
+		},
+		DeskRevise: func(id, text string, stop bool) error {
+			revised = append(revised, fmt.Sprint(id, ":", text, ":", stop))
+
+			return nil
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	planSent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), planBody)
+	})
+
+	planButtons := map[string]string{}
+	planButtonsMarkup, _ := planSent.params["reply_markup"].(map[string]any)
+	planButtonsRows, _ := planButtonsMarkup["inline_keyboard"].([]any)
+
+	for _, row := range planButtonsRows {
+		cells, _ := row.([]any)
+
+		for _, cell := range cells {
+			button, _ := cell.(map[string]any)
+			label, _ := button["text"].(string)
+			data, _ := button["callback_data"].(string)
+			planButtons[label] = data
+		}
+	}
+
+	current.handleCallback(t.Context(), bot.Callback{
+		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+	})
+
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingProgress)
 	})
 
-	rig.current.handleDeskEvent(t.Context(), rig.event(attached.EventAnswer, "", "Done."))
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "Done.",
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
 
-	rig.fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.HasSuffix(call.text(), "\n\nApproved.") && strings.Contains(call.text(), planBody)
 	})
 
-	if !slices.Equal(rig.approved, []string{planRequest}) || len(rig.current.plans) != 0 ||
-		len(rig.current.desks.approved) != 0 || len(rig.released) != 0 {
-		t.Fatalf("approved = %v, released = %v", rig.approved, rig.released)
+	if !slices.Equal(approved, []string{planRequest}) || len(current.plans) != 0 ||
+		len(current.desks.approved) != 0 || len(released) != 0 {
+		t.Fatalf("approved = %v, released = %v", approved, released)
+	}
+}
+
+func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+
+	var (
+		answered []string
+		approved []string
+		revised  []string
+		released []string
+	)
+
+	current := newLoop(Options{
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
+		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
+		OwnerMessages: nil,
+		DeskRelease: func(id string) error {
+			released = append(released, id)
+
+			return nil
+		},
+		DeskAnswer: func(id string, answers [][]string) error {
+			answered = append(answered, fmt.Sprint(id, answers))
+
+			return nil
+		},
+		DeskApprove: func(id string) error {
+			approved = append(approved, id)
+
+			return nil
+		},
+		DeskRevise: func(id, text string, stop bool) error {
+			revised = append(revised, fmt.Sprint(id, ":", text, ":", stop))
+
+			return nil
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	const secondPlanBody = "Do it another way"
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), planBody)
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, DeskAnswer: nil,
+		Busy: false, PlaceholderName: "", RequestID: "pl2", WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: secondPlanBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), secondPlanBody)
+	})
+
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+		return strings.HasSuffix(call.text(), notApprovedAtDeskText) &&
+			strings.Contains(call.text(), planBody)
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: typedChange, Caption: "",
+		AlbumID: "", Attachments: nil,
+	})
+
+	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
+		return strings.HasSuffix(call.text(), notApproved) &&
+			strings.Contains(call.text(), secondPlanBody)
+	})
+
+	if !slices.Equal(released, []string{planRequest}) ||
+		!slices.Equal(revised, []string{"pl2:" + typedChange + ":false"}) ||
+		len(current.plans) != 0 {
+		t.Fatalf("released = %v, revised = %v", released, revised)
 	}
 }
 
@@ -882,7 +1316,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -905,7 +1339,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 			Options: []owned.Option{
 				{Label: sweetOption, Description: mildText}, {Label: sourOption, Description: sharpText},
 			},
-		}}, Finished: nil,
+		}}, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -951,8 +1385,8 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 		{
 			name: "question answered at the desk",
 			end: attached.Event{
-				Questions: nil, Finished: &attached.Finished{
-					Kind: attached.FinishedQuestion, Answers: map[string]string{
+				Questions: nil, DeskAnswer: &attached.DeskAnswer{
+					Kind: attached.DeskAnswerQuestion, Answers: map[string]string{
 						flavorText: sourOption, toppingText: seedsOption,
 					}, Mode: "",
 				},
@@ -968,7 +1402,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 		{
 			name: "question closed at the desk",
 			end: attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventRequestGone, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1052,7 +1486,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1083,7 +1517,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 							{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 						},
 					},
-				}, Finished: nil,
+				}, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1127,7 +1561,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			})
 
 			open := len(answered) + len(approved) + len(revised) + len(current.questions) +
-				len(current.plans) + len(current.desks.requests)
+				len(current.plans) + len(current.desks.permissions)
 
 			if !slices.Equal(released, test.wantReleased) || open != 0 {
 				t.Fatalf("released = %v, answered = %v, approved = %v", released, answered, approved)
@@ -1150,7 +1584,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 		{
 			name: "question open when the turn ends",
 			end: attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "done",
@@ -1163,7 +1597,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 		{
 			name: "question not answered in time",
 			end: attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventRequestExpired, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1176,7 +1610,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 		{
 			name: "question open when tgc stops",
 			end: attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventNone, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1260,7 +1694,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1291,7 +1725,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 							{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 						},
 					},
-				}, Finished: nil,
+				}, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1339,7 +1773,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			})
 
 			open := len(answered) + len(approved) + len(revised) + len(current.questions) +
-				len(current.plans) + len(current.desks.requests)
+				len(current.plans) + len(current.desks.permissions)
 
 			if !slices.Equal(released, test.wantReleased) || open != 0 {
 				t.Fatalf("released = %v, answered = %v, approved = %v", released, answered, approved)
@@ -1361,9 +1795,9 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 		{
 			name: "plan approved at the desk",
 			end: attached.Event{
-				Questions: nil,
-				Finished:  &attached.Finished{Kind: attached.FinishedPlan, Answers: nil, Mode: autoMode},
-				Busy:      false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
+				Questions:  nil,
+				DeskAnswer: &attached.DeskAnswer{Kind: attached.DeskAnswerPlan, Answers: nil, Mode: autoMode},
+				Busy:       false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
 				Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -1375,7 +1809,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 		{
 			name: "plan refused at the desk",
 			end: attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventRequestGone, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1459,7 +1893,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1477,7 +1911,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: planBody,
@@ -1521,7 +1955,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			})
 
 			open := len(answered) + len(approved) + len(revised) + len(current.questions) +
-				len(current.plans) + len(current.desks.requests)
+				len(current.plans) + len(current.desks.permissions)
 
 			if !slices.Equal(released, test.wantReleased) || open != 0 {
 				t.Fatalf("released = %v, answered = %v, approved = %v", released, answered, approved)
@@ -1543,7 +1977,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 		{
 			name: "plan open when the next prompt comes",
 			end: attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "next",
@@ -1556,7 +1990,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 		{
 			name: "plan open when the session ends",
 			end: attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1640,7 +2074,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1658,7 +2092,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Finished: nil,
+				Questions: nil, DeskAnswer: nil,
 				Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: planBody,
@@ -1702,7 +2136,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			})
 
 			open := len(answered) + len(approved) + len(revised) + len(current.questions) +
-				len(current.plans) + len(current.desks.requests)
+				len(current.plans) + len(current.desks.permissions)
 
 			if !slices.Equal(released, test.wantReleased) || open != 0 {
 				t.Fatalf("released = %v, answered = %v, approved = %v", released, answered, approved)
@@ -1782,7 +2216,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -1815,7 +2249,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 					{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 				},
 			},
-		}, Finished: nil,
+		}, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -1823,7 +2257,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,

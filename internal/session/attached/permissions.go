@@ -114,13 +114,13 @@ func (w *waitingRequests) takeAll() []*waitingRequest {
 }
 
 func (d *Driver) Allow(requestID string) error {
-	return give(d.requests.takeKind(requestID, EventRequest), func(*waitingRequest) verdict {
+	return give(d.requests.takeKind(requestID, EventPermission), func(*waitingRequest) verdict {
 		return verdict{kind: verdictAllow, reason: "", input: nil, stop: false}
 	})
 }
 
 func (d *Driver) Refuse(requestID, reason string) error {
-	return give(d.requests.takeKind(requestID, EventRequest), func(*waitingRequest) verdict {
+	return give(d.requests.takeKind(requestID, EventPermission), func(*waitingRequest) verdict {
 		return verdict{kind: verdictRefuse, reason: reason, input: nil, stop: false}
 	})
 }
@@ -272,7 +272,7 @@ func askEvent(base Event, tool string, input wire.Node) (Event, bool) {
 		return base, true
 	}
 
-	base.Kind = EventRequest
+	base.Kind = EventPermission
 	base.Text = owned.Summarize(input, input.Key("description").Text())
 
 	return base, true

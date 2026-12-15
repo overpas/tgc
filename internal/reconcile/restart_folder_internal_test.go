@@ -92,7 +92,7 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 
 			for _, step := range test.events {
 				events = append(events, attached.Event{
-					Questions: nil, Finished: nil,
+					Questions: nil, DeskAnswer: nil,
 					Kind: attached.EventNone, Key: deskKey, SessionID: step.conversation,
 					Folder: deskFolder, WorkFolder: step.workFolder, Name: "", ProcessID: 0, Text: "",
 					Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
@@ -141,7 +141,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 	})
 
 	current.followAtDesk(current.record(deskKey), attached.Event{
-		Questions: nil, Finished: nil,
+		Questions: nil, DeskAnswer: nil,
 		Kind: attached.EventNone, Key: deskKey, SessionID: "c1", Folder: deskFolder,
 		WorkFolder: workFolder, Name: "", ProcessID: 0, Text: "",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",

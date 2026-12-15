@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -223,6 +224,38 @@ func oldestQuestion(questions map[string]*pendingQuestion, owner requestOwner) *
 	return oldest
 }
 
+func questionsOf(questions map[string]*pendingQuestion, owner requestOwner) []*pendingQuestion {
+	var found []*pendingQuestion
+
+	for _, asked := range questions {
+		if asked.owner == owner {
+			found = append(found, asked)
+		}
+	}
+
+	slices.SortFunc(found, func(first, second *pendingQuestion) int {
+		return first.number - second.number
+	})
+
+	return found
+}
+
+func (l *loop) answerWithText(owner requestOwner, text string) bool {
+	if asked := oldestQuestion(l.questions, owner); asked != nil {
+		l.commitAnswer(asked, []string{text})
+
+		return true
+	}
+
+	if asked := oldestPlan(l.plans, owner); asked != nil {
+		l.revisePlan(asked, text, notApproved, false)
+
+		return true
+	}
+
+	return false
+}
+
 func (l *loop) showQuestion(asked *pendingQuestion) {
 	err := l.sends.Revise(asked.receipt, bot.Revision{
 		Text: asked.text(), Rows: asked.rows(),
@@ -307,11 +340,11 @@ func (l *loop) commitAnswer(asked *pendingQuestion, labels []string) {
 	err := asked.target.AnswerQuestion(asked.requestID, asked.given)
 	if err != nil {
 		l.closeQuestion(asked, asked.target.QuestionFailure(err), len(asked.questions)-1)
-		asked.target.Answered(false)
+		asked.target.AfterAnswer(false)
 
 		return
 	}
 
 	l.closeQuestion(asked, "", len(asked.questions))
-	asked.target.Answered(false)
+	asked.target.AfterAnswer(false)
 }

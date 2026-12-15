@@ -2,8 +2,6 @@ package reconcile
 
 import (
 	"errors"
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/overpas/tgc/internal/bot"
@@ -72,8 +70,8 @@ func (deskTarget) QuestionFailure(error) string { return endAtDesk.text(kindQues
 
 func (deskTarget) PlanFailure(error) string { return endAtDesk.text(kindPlan) }
 
-func (t deskTarget) Answered(interrupted bool) {
-	if interrupted {
+func (t deskTarget) AfterAnswer(stopped bool) {
+	if stopped {
 		t.desk.waiting = false
 
 		t.loop.endDeskTurn(t.desk, bot.ProgressStopped)
@@ -82,11 +80,6 @@ func (t deskTarget) Answered(interrupted bool) {
 	}
 
 	t.loop.settleDeskWait(t.desk.key, false)
-}
-
-func isRequestEvent(event attached.Event) bool {
-	return event.Kind == attached.EventRequest || event.Kind == attached.EventQuestion ||
-		event.Kind == attached.EventPlan
 }
 
 func (l *loop) deskTargetOf(desk *deskSession) deskTarget {
@@ -98,6 +91,7 @@ func (l *loop) deskTargetOf(desk *deskSession) deskTarget {
 
 func (l *loop) deskQuestion(desk *deskSession, event attached.Event) {
 	desk.ensureTurn()
+	l.closeOlderDialogs(desk)
 
 	asked := l.sendQuestion(desk, desk.topic, l.deskTargetOf(desk), event.RequestID, event.Questions)
 	if asked == nil {
@@ -111,6 +105,7 @@ func (l *loop) deskQuestion(desk *deskSession, event attached.Event) {
 
 func (l *loop) deskPlan(desk *deskSession, event attached.Event) {
 	desk.ensureTurn()
+	l.closeOlderDialogs(desk)
 
 	text := event.Text
 	if text == "" {
@@ -127,45 +122,36 @@ func (l *loop) deskPlan(desk *deskSession, event attached.Event) {
 	l.showDeskProgress(desk)
 }
 
-func (l *loop) answerDeskDialog(deskKey, text string) bool {
-	desk := l.desks.sessions[deskKey]
-	if desk == nil {
-		return false
+func (l *loop) closeOlderDialogs(desk *deskSession) {
+	for _, asked := range questionsOf(l.questions, desk) {
+		l.closeQuestion(asked, endAtDesk.text(kindQuestion), asked.index)
+		l.releaseRequest(asked.requestID)
 	}
 
-	if asked := oldestQuestion(l.questions, desk); asked != nil {
-		l.commitAnswer(asked, []string{text})
-
-		return true
+	for _, asked := range plansOf(l.plans, desk) {
+		l.settlePlan(asked, endAtDesk.text(kindPlan))
+		l.releaseRequest(asked.requestID)
 	}
-
-	if asked := oldestPlan(l.plans, desk); asked != nil {
-		l.revisePlan(asked, text, notApproved, false)
-
-		return true
-	}
-
-	return false
 }
 
-func (l *loop) deskDialogFinished(desk *deskSession, finished *attached.Finished) bool {
-	if finished.Kind == attached.FinishedPlan {
-		return l.planApprovedAtDesk(desk, finished.Mode)
+func (l *loop) deskDialogAnswered(desk *deskSession, answered *attached.DeskAnswer) bool {
+	if answered.Kind == attached.DeskAnswerPlan {
+		return l.planApprovedAtDesk(desk, answered.Mode)
 	}
 
-	return l.questionAnsweredAtDesk(desk, finished.Answers)
+	return l.questionAnsweredAtDesk(desk, answered.Answers)
 }
 
 func (l *loop) planApprovedAtDesk(desk *deskSession, modeLabel string) bool {
-	if approved := l.approvedPlans(desk); len(approved) > 0 {
-		l.settleApproved(approved[0], approvalNote(approvedPrefix, modeLabel))
+	if approved := oldestPlan(l.desks.approved, desk); approved != nil {
+		l.settleApproved(approved, approvalNote(approvedPrefix, modeLabel))
 
 		return true
 	}
 
-	if open := l.deskPlans(desk); len(open) > 0 {
-		l.settlePlan(open[0], approvalNote(approvedAtDeskPrefix, modeLabel))
-		l.releaseRequest(open[0].requestID)
+	if open := oldestPlan(l.plans, desk); open != nil {
+		l.settlePlan(open, approvalNote(approvedAtDeskPrefix, modeLabel))
+		l.releaseRequest(open.requestID)
 		l.settleDeskWait(desk.key, false)
 
 		return true
@@ -175,7 +161,7 @@ func (l *loop) planApprovedAtDesk(desk *deskSession, modeLabel string) bool {
 }
 
 func (l *loop) questionAnsweredAtDesk(desk *deskSession, answers map[string]string) bool {
-	for _, asked := range l.deskQuestions(desk) {
+	for _, asked := range questionsOf(l.questions, desk) {
 		if !answersEach(asked, answers) {
 			continue
 		}
@@ -205,46 +191,6 @@ func answersEach(asked *pendingQuestion, answers map[string]string) bool {
 	return true
 }
 
-func (l *loop) deskQuestions(desk *deskSession) []*pendingQuestion {
-	var found []*pendingQuestion
-
-	for _, asked := range maps.All(l.questions) {
-		if asked.owner == desk {
-			found = append(found, asked)
-		}
-	}
-
-	slices.SortFunc(found, func(first, second *pendingQuestion) int {
-		return first.number - second.number
-	})
-
-	return found
-}
-
-func (l *loop) deskPlans(desk *deskSession) []*pendingPlan {
-	return sortedPlans(l.plans, desk)
-}
-
-func (l *loop) approvedPlans(desk *deskSession) []*pendingPlan {
-	return sortedPlans(l.desks.approved, desk)
-}
-
-func sortedPlans(plans map[string]*pendingPlan, desk *deskSession) []*pendingPlan {
-	var found []*pendingPlan
-
-	for _, asked := range maps.All(plans) {
-		if asked.owner == desk {
-			found = append(found, asked)
-		}
-	}
-
-	slices.SortFunc(found, func(first, second *pendingPlan) int {
-		return first.number - second.number
-	})
-
-	return found
-}
-
 func (l *loop) settleApproved(asked *pendingPlan, outcome string) {
 	asked.modeTimer.Stop()
 	delete(l.desks.approved, asked.key)
@@ -256,17 +202,17 @@ func (l *loop) settleApproved(asked *pendingPlan, outcome string) {
 }
 
 func (l *loop) discardDialogs(desk *deskSession) {
-	for _, asked := range l.deskQuestions(desk) {
+	for _, asked := range questionsOf(l.questions, desk) {
 		delete(l.questions, asked.key)
 		l.releaseRequest(asked.requestID)
 	}
 
-	for _, asked := range l.deskPlans(desk) {
+	for _, asked := range plansOf(l.plans, desk) {
 		delete(l.plans, asked.key)
 		l.releaseRequest(asked.requestID)
 	}
 
-	for _, asked := range l.approvedPlans(desk) {
+	for _, asked := range plansOf(l.desks.approved, desk) {
 		asked.modeTimer.Stop()
 		delete(l.desks.approved, asked.key)
 	}

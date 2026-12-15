@@ -14,7 +14,7 @@ const (
 	EventEnd
 	EventListed
 	EventFinished
-	EventRequest
+	EventPermission
 	EventRequestGone
 	EventRequestExpired
 	EventQuestion
@@ -31,15 +31,15 @@ type Notice struct {
 	Detail string
 }
 
-type FinishedKind int
+type DeskAnswerKind int
 
 const (
-	FinishedQuestion FinishedKind = iota
-	FinishedPlan
+	DeskAnswerQuestion DeskAnswerKind = iota
+	DeskAnswerPlan
 )
 
-type Finished struct {
-	Kind    FinishedKind
+type DeskAnswer struct {
+	Kind    DeskAnswerKind
 	Answers map[string]string
 	Mode    string
 }
@@ -60,5 +60,5 @@ type Event struct {
 	InputKey        string
 	Notice          Notice
 	Questions       []owned.Question
-	Finished        *Finished
+	DeskAnswer      *DeskAnswer
 }

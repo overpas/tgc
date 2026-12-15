@@ -58,7 +58,7 @@ type deskTracker struct {
 	starts      map[string][]attached.Event
 	unlisted    map[string]bool
 	retryAt     map[string]time.Time
-	requests    map[string]*deskRequest
+	permissions map[string]*deskPermission
 	approved    map[string]*pendingPlan
 }
 
@@ -67,7 +67,7 @@ func newDeskTracker() deskTracker {
 		sessions: map[string]*deskSession{}, mirrored: map[postedKey]bool{},
 		unconfirmed: nil, starts: map[string][]attached.Event{},
 		unlisted: map[string]bool{}, retryAt: map[string]time.Time{},
-		requests: map[string]*deskRequest{}, approved: map[string]*pendingPlan{},
+		permissions: map[string]*deskPermission{}, approved: map[string]*pendingPlan{},
 	}
 }
 
@@ -222,7 +222,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 		l.endDesk(desk)
 	case attached.EventFinished:
 		l.deskFinished(desk, event)
-	case attached.EventRequest:
+	case attached.EventPermission:
 		l.deskPermission(desk, event)
 	case attached.EventQuestion:
 		l.deskQuestion(desk, event)

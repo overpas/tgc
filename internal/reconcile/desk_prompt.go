@@ -36,7 +36,7 @@ func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		if !l.answerDeskDialog(route.session.ID, text) {
+		if !l.answerWithText(l.desks.sessions[route.session.ID], text) {
 			route.deliver(text)
 		}
 	}

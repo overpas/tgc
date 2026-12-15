@@ -18,9 +18,10 @@ import (
 const (
 	askPayload = `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
 		`"tool_name":"Bash","tool_input":{"command":"rm -rf build"}}`
-	askWait     = 5 * time.Second
-	oneShotRun  = "claude -p fix"
-	allowOutput = `{"hookSpecificOutput":{"hookEventName":"PermissionRequest",` +
+	askWait       = 5 * time.Second
+	oneShotRun    = "claude -p fix"
+	tgcSessionRun = "claude -p --input-format stream-json --output-format stream-json --verbose"
+	allowOutput   = `{"hookSpecificOutput":{"hookEventName":"PermissionRequest",` +
 		`"decision":{"behavior":"allow"}}}`
 	refuseOutput = `{"hookSpecificOutput":{"hookEventName":"PermissionRequest",` +
 		`"decision":{"behavior":"deny","message":"The owner refused this."}}}`
@@ -128,11 +129,11 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 			}
 
 			want := Event{
-				Kind: EventRequest, Key: deskHostID, SessionID: "s1", Folder: testFolder,
+				Kind: EventPermission, Key: deskHostID, SessionID: "s1", Folder: testFolder,
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
 				Step: Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: asked.RequestID, WorkFolder: testFolder, InputKey: asked.InputKey,
-				Notice: Notice{Line: "", Detail: ""}, Questions: nil, Finished: nil,
+				Notice: Notice{Line: "", Detail: ""}, Questions: nil, DeskAnswer: nil,
 			}
 
 			if !reflect.DeepEqual(asked, want) || asked.RequestID == "" ||
@@ -329,7 +330,7 @@ func TestAskRequestEndsWithNoDecisionAndAnExpiredEventAtTheTimeLimitOfTgc(t *tes
 		t.Fatal("the request gave no event in time")
 	}
 
-	if reply != nil || asked.Kind != EventRequest || ended.Kind != EventRequestExpired ||
+	if reply != nil || asked.Kind != EventPermission || ended.Kind != EventRequestExpired ||
 		ended.RequestID != asked.RequestID {
 		t.Fatalf("reply = %q, events = %+v and %+v", reply, asked, ended)
 	}
@@ -347,11 +348,24 @@ func TestAskRequestEndsAtOnceWithNoDecisionAndNoEventWhenTheSessionGetsNoButtons
 	}{
 		{
 			name: "session of tgc", record: termRecord, payload: askPayload, raw: "",
-			command: "claude -p --input-format stream-json --output-format stream-json --verbose",
+			command: tgcSessionRun,
 		},
 		{
 			name: "one-shot run", record: termRecord, command: oneShotRun, payload: askPayload,
 			raw: "",
+		},
+		{
+			name: "question of a session of tgc", record: termRecord, raw: "",
+			command: tgcSessionRun,
+			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
+				`"tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Which?",` +
+				`"header":"Pick","options":[{"label":"A","description":"a"}],"multiSelect":false}]}}`,
+		},
+		{
+			name: "plan of a session of tgc", record: termRecord, raw: "",
+			command: tgcSessionRun,
+			payload: `{"hook_event_name":"PermissionRequest","session_id":"s1","cwd":"/work/app",` +
+				`"tool_name":"ExitPlanMode","tool_input":{"plan":"Do it"}}`,
 		},
 		{
 			name: "body that is not an envelope", record: deskRecord, command: anyCommand,
