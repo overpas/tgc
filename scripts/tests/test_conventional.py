@@ -180,6 +180,36 @@ class NextVersionTest(unittest.TestCase):
                 self.assertEqual(values["prerelease"], "false")
                 self.assertIn(f"tag={expected_tag}", result.stdout)
 
+    def test_ignores_commits_of_merged_branches(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        repo = Path(directory.name) / "repo"
+        repo.mkdir()
+        commands = [
+            ["init", "-q", "-b", "main"],
+            ["commit", "--allow-empty", "-q", "-m", "chore: start"],
+            ["tag", "v0.1.0"],
+            ["checkout", "-q", "-b", "side"],
+            ["commit", "--allow-empty", "-q", "-m", "feat: side feature (#1)"],
+            ["checkout", "-q", "main"],
+            ["commit", "--allow-empty", "-q", "-m", "docs: main (#2)"],
+            ["merge", "--no-ff", "-q", "-m", "Merge branch 'side' into main", "side"],
+        ]
+        for command in commands:
+            subprocess.run(["git", "-C", str(repo), *command], check=True, capture_output=True, env=_GIT_ENV)
+        notes = Path(directory.name) / "notes.md"
+
+        result = subprocess.run(
+            [sys.executable, str(_SCRIPT), "plan", "--repo", str(repo), "--notes", str(notes), "--repo-url", _REPO_URL],
+            env=_GIT_ENV,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("nothing to release", result.stdout)
+        self.assertFalse(notes.exists())
+
     def test_plans_the_test_build_tag(self):
         base = ["chore: start", "tag:v0.1.0", "feat: a (#1)"]
         cases = (

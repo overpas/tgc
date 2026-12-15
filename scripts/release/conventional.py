@@ -14,8 +14,8 @@ FORMAT = "<type>[(<scope>)][!]: <description>"
 TITLE = re.compile(
     r"(?P<type>" + "|".join(TYPES) + r")(?:\((?P<scope>[a-z0-9]+(?:-[a-z0-9]+)*)\))?(?P<bang>!)?: (?P<description>\S.*)"
 )
-STABLE_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+STABLE_TAG = re.compile("v" + VERSION.pattern)
 BREAKING_LINE = re.compile(r"^BREAKING CHANGE:", re.MULTILINE)
 FEATURE_TYPES = ("feat",)
 FIX_TYPES = ("fix", "perf")
@@ -62,14 +62,17 @@ def git(repo: str, *args: str) -> str:
     return result.stdout
 
 
+def parse_version(match: re.Match[str]) -> Version:
+    major, minor, patch = (int(part) for part in match.groups())
+    return (major, minor, patch)
+
+
 def format_version(version: Version) -> str:
     return ".".join(str(part) for part in version)
 
 
 def last_stable(tags: list[str]) -> tuple[str, Version] | None:
-    stable = [
-        (tuple(int(part) for part in match.groups()), tag) for tag in tags if (match := STABLE_TAG.fullmatch(tag))
-    ]
+    stable = [(parse_version(match), tag) for tag in tags if (match := STABLE_TAG.fullmatch(tag))]
     if not stable:
         return None
     version, tag = max(stable)
@@ -114,7 +117,7 @@ def choose_version(base: Version, computed: Version | None, requested: str) -> V
         match = VERSION.fullmatch(requested)
         if not match:
             raise ReleaseError(f"The version {requested!r} is not in the form X.Y.Z.")
-        version = tuple(int(part) for part in match.groups())
+        version = parse_version(match)
         if version <= base:
             raise ReleaseError(
                 f"The version {requested} is not higher than the last stable version {format_version(base)}."
@@ -160,13 +163,14 @@ def plan(args: argparse.Namespace) -> int:
         base_tag, base = stable if stable else (None, (0, 0, 0))
         commits = read_commits(args.repo, base_tag)
         version = choose_version(base, bump(base, commits), args.version)
-        tag = f"v{format_version(version)}"
+        build_version = format_version(version)
         if args.test_build:
-            tag += f"-dev.{next_test_number(tags, version)}"
+            build_version += f"-dev.{next_test_number(tags, version)}"
+        tag = f"v{build_version}"
     except ReleaseError as error:
         return fail(str(error))
 
-    result = f"build_version={tag[1:]}\ntag={tag}\nprerelease={str(args.test_build).lower()}\n"
+    result = f"build_version={build_version}\ntag={tag}\nprerelease={str(args.test_build).lower()}\n"
     print(result, end="")
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as output:

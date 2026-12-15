@@ -6,7 +6,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github/workflows"
 _TEMPLATE = _ROOT / ".github/pull_request_template.md"
-_UNTRUSTED = re.compile(r"\$\{\{\s*(github\.event\.pull_request(\.title|\[.title.\])|(github\.event\.)?inputs\.version)\s*\}\}")
+_UNTRUSTED = re.compile(r"\$\{\{(?:(?!\}\}).)*\b(github\.event\.pull_request(?!\.base\.sha\b)|(github\.event\.)?inputs(\.version\b|\[))")
 _ENV_ENTRY = re.compile(r"\s*[A-Za-z_][A-Za-z0-9_]*: \$\{\{.*\}\}\s*")
 _ENV_OPENER = re.compile(r"(\s*-)?\s*env:")
 
@@ -22,14 +22,20 @@ class WorkflowTest(unittest.TestCase):
             ("loose run line", "    steps:\n      - run: echo ${{ inputs.version}}\n", False),
             ("bracket title", "    steps:\n      - run: echo ${{ github.event.pull_request['title'] }}\n", False),
             ("event input", "    steps:\n      - run: echo ${{ github.event.inputs.version }}\n", False),
+            ("operator", "    steps:\n      - run: echo ${{ inputs.version || '' }}\n", False),
+            ("function", "    steps:\n      - run: echo ${{ format('{0}', inputs.version) }}\n", False),
+            ("bracket input", "    steps:\n      - run: echo ${{ inputs['version'] }}\n", False),
+            ("whole event", "    steps:\n      - run: echo ${{ toJSON(github.event.pull_request) }}\n", False),
             ("env entry", "      - name: x\n        env:\n          V: ${{ inputs.version }}\n        run: x\n", True),
             ("step env entry", "      - env:\n          V: ${{ inputs.version }}\n        run: x\n", True),
         ]
         for name, text, allowed in texts:
             lines = text.splitlines()
+            flagged = 0
             for index, line in enumerate(lines):
                 if not _UNTRUSTED.search(line):
                     continue
+                flagged += 1
                 level = len(line) - len(line.lstrip())
                 in_env_map = False
                 for earlier in reversed(lines[:index]):
@@ -38,6 +44,9 @@ class WorkflowTest(unittest.TestCase):
                         break
                 with self.subTest(file=name, line=index + 1):
                     self.assertEqual(bool(_ENV_ENTRY.fullmatch(line)) and in_env_map, allowed)
+            if not name.endswith(".yml"):
+                with self.subTest(file=name, check="scan sees the expression"):
+                    self.assertGreater(flagged, 0)
 
     def test_the_release_runs_by_hand_only(self):
         text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")
