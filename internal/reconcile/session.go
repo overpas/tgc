@@ -253,9 +253,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	default:
 		l.sendMarkdown(live.key, result.Text)
 
-		if dropped > 0 {
-			l.sendNotice(live.key, strings.TrimSpace(droppedText(dropped)))
-		}
+		l.sendDroppedNote(live.key, dropped)
 	}
 
 	l.endProgress(live, state)
@@ -369,13 +367,16 @@ func (l *loop) releaseLive(live *liveSession, outcome string) {
 	l.endProgress(live, bot.ProgressStopped)
 }
 
+func (l *loop) sendDroppedNote(key topicKey, count int) {
+	if count > 0 {
+		l.sendNotice(key, strings.TrimSpace(droppedText(count)))
+	}
+}
+
 func (l *loop) finishSession(live *liveSession, reason string) {
 	l.releaseLive(live, sessionEndedOutcome)
 
-	dropped := droppedText(live.dropped)
-	if dropped != "" {
-		l.sendNotice(live.key, strings.TrimSpace(dropped))
-	}
+	l.sendDroppedNote(live.key, live.dropped)
 
 	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason)
 }

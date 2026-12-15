@@ -616,7 +616,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 	}
 }
 
-func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
+func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingReaction(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{

@@ -48,7 +48,7 @@ func (l *loop) promptDesk(
 	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 
 	desk.handed = append(desk.handed, handedText{
-		text: text, messageID: messageID, marked: queued, entered: false, forgetAtTurn: 0,
+		text: text, messageID: messageID, marked: false, entered: false, forgetAtTurn: 0,
 	})
 
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
@@ -68,6 +68,7 @@ func (l *loop) promptDesk(
 	}
 
 	if queued {
+		desk.handed[len(desk.handed)-1].marked = true
 		l.markWaitingMessage(desk.topic, messageID)
 	}
 

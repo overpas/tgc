@@ -263,7 +263,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 	}
 }
 
-func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
+func TestDeskMessageToAnIdleSessionGetsNoWaitingReaction(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
