@@ -160,7 +160,8 @@ func TestSecretsStayOutOfPlainFiles(t *testing.T) {
 	var leaks []string
 
 	err = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil || entry.IsDir() || strings.HasPrefix(name, ".tgc-standin/secrets/") {
+		if walkErr != nil || !entry.Type().IsRegular() ||
+			strings.HasPrefix(name, ".tgc-standin/secrets/") {
 			return walkErr
 		}
 
