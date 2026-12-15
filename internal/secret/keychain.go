@@ -1,4 +1,4 @@
-//go:build !standin
+//go:build darwin && !standin
 
 package secret
 
@@ -48,5 +48,9 @@ func Delete(name string) error {
 		return fmt.Errorf("delete %s from the keychain: %w", name, err)
 	}
 
+	return nil
+}
+
+func Check() error {
 	return nil
 }

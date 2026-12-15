@@ -11,6 +11,8 @@ import (
 	"github.com/overpas/tgc/internal/standin"
 )
 
+const hideSwitch = "TGC_STANDIN_NO_SECRET_STORE"
+
 const (
 	dirMode  = 0o700
 	fileMode = 0o600
@@ -82,6 +84,14 @@ func Delete(name string) error {
 	err = os.Remove(filepath.Join(dir, name))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("delete %s: %w", name, err)
+	}
+
+	return nil
+}
+
+func Check() error {
+	if os.Getenv(hideSwitch) != "" {
+		return fmt.Errorf("%w: the stand-in hides the store", ErrNoStore)
 	}
 
 	return nil

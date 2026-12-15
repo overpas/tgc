@@ -37,7 +37,7 @@ func TestReleaseBuildHasNoStandin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, marker := range []string{"TGC_STANDIN", ".tgc-standin"} {
+	for _, marker := range []string{"TGC_STANDIN", "TGC_STANDIN_NO_SECRET_STORE", ".tgc-standin"} {
 		if bytes.Contains(binary, []byte(marker)) {
 			t.Fatalf("the release binary holds %q", marker)
 		}

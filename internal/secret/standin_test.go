@@ -4,6 +4,7 @@ package secret_test
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/overpas/tgc/internal/secret"
@@ -40,5 +41,19 @@ func TestStandinStoresAndDeletesASecret(t *testing.T) {
 	err = secret.Delete(secret.BotToken)
 	if err != nil {
 		t.Fatalf("second Delete() = %v", err)
+	}
+}
+
+func TestStandinCheckFailsOnlyWhenTheSwitchHidesTheStore(t *testing.T) {
+	t.Setenv("TGC_STANDIN_NO_SECRET_STORE", "")
+
+	openErr := secret.Check()
+
+	t.Setenv("TGC_STANDIN_NO_SECRET_STORE", "1")
+
+	hiddenErr := secret.Check()
+
+	if openErr != nil || !errors.Is(hiddenErr, secret.ErrNoStore) {
+		t.Fatalf("Check() = %v with the store, %v with it hidden", openErr, hiddenErr)
 	}
 }

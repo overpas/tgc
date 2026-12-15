@@ -32,7 +32,19 @@ const errNoTwoStep notice = "The account has no two-step password. " +
 	"Turn it on in the Telegram app (Settings, Privacy and Security, Two-Step Verification), " +
 	"then run tgc setup again."
 
+const errNoSecretStore notice = "tgc needs the secret store of a desktop, such as GNOME Keyring " +
+	"or KWallet, to keep the sign-in and the bot token. Start one, then run tgc setup again."
+
 func setup(ctx context.Context, term terminal) error {
+	err := secret.Check()
+	if errors.Is(err, secret.ErrNoStore) {
+		return errNoSecretStore
+	}
+
+	if err != nil {
+		return fmt.Errorf("check the secret store: %w", err)
+	}
+
 	options, err := accountOptions(term)
 	if err != nil {
 		return err
