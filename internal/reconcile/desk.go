@@ -625,6 +625,10 @@ func (l *loop) showDeskProgress(desk *deskSession) {
 func (l *loop) deskStep(desk *deskSession, step attached.Step) {
 	desk.ensureTurn()
 
+	l.addDeskStep(desk, step)
+}
+
+func (l *loop) addDeskStep(desk *deskSession, step attached.Step) {
 	desk.waiting = false
 
 	desk.turn.addStep(step.Tool, step.Detail)
@@ -636,10 +640,7 @@ func (l *loop) deskCompaction(desk *deskSession, step attached.Step) {
 		return
 	}
 
-	desk.waiting = false
-
-	desk.turn.addStep(step.Tool, step.Detail)
-	l.showDeskProgress(desk)
+	l.addDeskStep(desk, step)
 }
 
 func (l *loop) deskNote(desk *deskSession, text string) {
@@ -718,6 +719,7 @@ func (l *loop) releaseDesks() {
 	l.closeAllDeskRequests(tgcStoppedText)
 
 	for _, desk := range l.desks.sessions {
+		l.endHanded(desk)
 		l.endDeskTurn(desk, bot.ProgressNotFollowed)
 	}
 }

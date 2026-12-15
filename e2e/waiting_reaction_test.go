@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -123,20 +124,6 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 		return call.Text() == "You said: third turn"
 	})
 
-	answers, cleared, progressAt := orderOfCalls(bot)
-
-	if answers["You said: second turn"] < answers["You said: slow first"] ||
-		answers["You said: third turn"] < answers["You said: second turn"] ||
-		cleared[12] == 0 || cleared[12] > answers["You said: second turn"] ||
-		cleared[13] == 0 || cleared[13] > answers["You said: third turn"] ||
-		progressAt < cleared[12] {
-		t.Fatalf("answers at %v, eyes cleared at %v, progress of the second turn at %d, want the "+
-			"turns in order and the eyes of a message gone before the progress of its turn",
-			answers, cleared, progressAt)
-	}
-}
-
-func orderOfCalls(bot *fakeBotAPI) (map[string]int, map[float64]int, int) {
 	answers := map[string]int{}
 	cleared := map[float64]int{}
 	progressAt, progresses := -1, 0
@@ -157,5 +144,21 @@ func orderOfCalls(bot *fakeBotAPI) (map[string]int, map[float64]int, int) {
 		}
 	}
 
-	return answers, cleared, progressAt
+	chains := [][]int{
+		{
+			answers["You said: slow first"], answers["You said: second turn"],
+			answers["You said: third turn"],
+		},
+		{cleared[12], answers["You said: second turn"]},
+		{cleared[13], answers["You said: third turn"]},
+		{cleared[12], progressAt},
+	}
+
+	for _, chain := range chains {
+		if !slices.IsSorted(chain) || slices.Contains(chain, 0) {
+			t.Fatalf("answers at %v, eyes cleared at %v, progress of the second turn at %d, want the "+
+				"turns in order and the eyes of a message gone before the progress of its turn",
+				answers, cleared, progressAt)
+		}
+	}
 }

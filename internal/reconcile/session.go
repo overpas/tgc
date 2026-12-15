@@ -371,6 +371,12 @@ func (l *loop) releaseLive(live *liveSession, outcome string) {
 
 func (l *loop) finishSession(live *liveSession, reason string) {
 	l.releaseLive(live, sessionEndedOutcome)
+
+	dropped := droppedText(live.dropped)
+	if dropped != "" {
+		l.sendNotice(live.key, strings.TrimSpace(dropped))
+	}
+
 	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason)
 }
 

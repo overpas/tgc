@@ -51,10 +51,6 @@ func (l *loop) promptDesk(
 		text: text, messageID: messageID, marked: queued, entered: false, forgetAtTurn: 0,
 	})
 
-	if queued {
-		l.markWaitingMessage(desk.topic, messageID)
-	}
-
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
 		l.post(func() { l.handedResult(key, text, messageID, result) })
 	})
@@ -71,6 +67,10 @@ func (l *loop) promptDesk(
 		return false
 	}
 
+	if queued {
+		l.markWaitingMessage(desk.topic, messageID)
+	}
+
 	return true
 }
 
@@ -81,12 +81,17 @@ func (l *loop) unmarkHanded(desk *deskSession, handed handedText) {
 }
 
 func (l *loop) takeHanded(desk *deskSession, text string) bool {
-	taken, found := desk.takeHanded(text)
-	if found {
-		l.unmarkHanded(desk, taken)
+	index := desk.echoIndex(text)
+	if index < 0 {
+		return false
 	}
 
-	return found
+	taken := desk.handed[index]
+	desk.handed = slices.Delete(desk.handed, index, index+1)
+
+	l.unmarkHanded(desk, taken)
+
+	return true
 }
 
 func (l *loop) dropHanded(desk *deskSession, text string, messageID int64) {
@@ -165,7 +170,7 @@ func (d *deskSession) forgets(handed handedText) bool {
 	return handed.entered && d.turns >= handed.forgetAtTurn
 }
 
-func (d *deskSession) takeHanded(text string) (handedText, bool) {
+func (d *deskSession) echoIndex(text string) int {
 	text = strings.TrimSpace(text)
 
 	index := slices.IndexFunc(d.handed, func(handed handedText) bool {
@@ -177,12 +182,5 @@ func (d *deskSession) takeHanded(text string) (handedText, bool) {
 		})
 	}
 
-	if index < 0 {
-		return handedText{text: "", messageID: 0, marked: false, entered: false, forgetAtTurn: 0}, false
-	}
-
-	taken := d.handed[index]
-	d.handed = slices.Delete(d.handed, index, index+1)
-
-	return taken, true
+	return index
 }
