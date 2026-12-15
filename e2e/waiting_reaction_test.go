@@ -4,20 +4,12 @@ package e2e_test
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-)
-
-const (
-	methodReact     = "setMessageReaction"
-	keyReaction     = "reaction"
-	reactionEyes    = "[map[emoji:👀 type:emoji]]"
-	reactionCleared = "[]"
 )
 
 func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
@@ -114,11 +106,11 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 
 	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
 		return call.Params[keyMessageID] == float64(12) &&
-			fmt.Sprint(call.Params[keyReaction]) == reactionEyes
+			call.Reaction() == reactionEyes
 	})
 	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
 		return call.Params[keyMessageID] == float64(13) &&
-			fmt.Sprint(call.Params[keyReaction]) == reactionEyes
+			call.Reaction() == reactionEyes
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Text() == "You said: third turn"
@@ -132,7 +124,7 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 		switch {
 		case call.Method == methodSend && strings.HasPrefix(call.Text(), "You said: "):
 			answers[call.Text()] = index
-		case call.Method == methodReact && fmt.Sprint(call.Params[keyReaction]) == reactionCleared:
+		case call.Method == methodReact && call.Reaction() == reactionClear:
 			id, _ := call.Params[keyMessageID].(float64)
 			cleared[id] = index
 		case call.Method == methodSend && strings.HasPrefix(call.Text(), "<b>"):

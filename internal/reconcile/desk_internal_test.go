@@ -1688,8 +1688,8 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 	}
 }
 
-func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
-	t.Parallel()
+func openDeskTopic(t *testing.T) (*loop, *fakeTelegram) {
+	t.Helper()
 
 	fake := &fakeTelegram{
 		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
@@ -1748,6 +1748,14 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 		}
 	}
 
+	return current, fake
+}
+
+func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
+	t.Parallel()
+
+	current, fake := openDeskTopic(t)
+
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
@@ -1790,6 +1798,26 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 		t.Fatalf("shown = %v, turn = %v, want no progress and no open turn after a compaction "+
 			"outside a turn", shown, current.desks.sessions[deskKey].turn)
 	}
+}
+
+func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
+	t.Parallel()
+
+	current, fake := openDeskTopic(t)
+
+	current.desks.sessions[deskKey].busy = true
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventCompaction, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: "Compact", Detail: "conversation"},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	fake.waitFor(t, "editMessageText", func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Compact conversation")
+	})
 }
 
 func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.T) {

@@ -32,6 +32,10 @@ const (
 	mainChat       = ownerID
 	methodSend     = "sendMessage"
 	methodEdit     = "editMessageText"
+	methodReact    = "setMessageReaction"
+	keyReaction    = "reaction"
+	reactionEyes   = `[{"emoji":"👀","type":"emoji"}]`
+	reactionClear  = "[]"
 	modeHTML       = "HTML"
 	noticeOpen     = "⚙️ <i>"
 	noticeClose    = "</i>"
@@ -56,6 +60,23 @@ func (c fakeCall) Text() string {
 	text, _ := c.Params[keyText].(string)
 
 	return text
+}
+
+func (c fakeCall) Reaction() string {
+	reaction, err := json.Marshal(c.Params[keyReaction])
+	if err != nil {
+		return err.Error()
+	}
+
+	return string(reaction)
+}
+
+func (f *fakeBotAPI) WaitReaction(t *testing.T, messageID int, reaction string) fakeCall {
+	t.Helper()
+
+	return f.WaitCall(t, methodReact, func(call fakeCall) bool {
+		return call.Params[keyMessageID] == float64(messageID) && call.Reaction() == reaction
+	})
 }
 
 func (c fakeCall) ButtonData(text string) string {

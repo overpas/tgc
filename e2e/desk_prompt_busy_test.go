@@ -144,10 +144,7 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingReactionAndRunsInOrder(t *testi
 	bot.SayWithID(group, deskThreadID, ownerID, phoneMessageID+1, "two")
 
 	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
-		reaction, _ := json.Marshal(call.Params[keyReaction])
-
-		return call.Params[keyMessageID] == float64(phoneMessageID+1) &&
-			string(reaction) == `[{"emoji":"👀","type":"emoji"}]`
+		return call.Params[keyMessageID] == float64(phoneMessageID+1) && call.Reaction() == reactionEyes
 	})
 
 	answer := new(exec.Cmd)
@@ -167,9 +164,7 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingReactionAndRunsInOrder(t *testi
 	hookErr = errors.Join(hookErr, answer.Run(), submitted.Run())
 
 	bot.WaitCall(t, methodReact, func(call fakeCall) bool {
-		reaction, _ := json.Marshal(call.Params[keyReaction])
-
-		return call.Params[keyMessageID] == float64(phoneMessageID) && string(reaction) == "[]"
+		return call.Params[keyMessageID] == float64(phoneMessageID) && call.Reaction() == reactionClear
 	})
 
 	reportErr := mod.report(t.Context(), "s1", first.ID, true)

@@ -636,9 +636,11 @@ func (l *loop) addDeskStep(desk *deskSession, step attached.Step) {
 }
 
 func (l *loop) deskCompaction(desk *deskSession, step attached.Step) {
-	if desk.turn == nil {
+	if !desk.working() {
 		return
 	}
+
+	desk.ensureTurn()
 
 	l.addDeskStep(desk, step)
 }

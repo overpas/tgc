@@ -490,10 +490,12 @@ func TestSessionReportsOneStepForEachCompactionStart(t *testing.T) {
 
 	session.Stop()
 
-	if got[0].Kind != EventStep || got[0].Step != CompactionStep() ||
-		got[1].Kind != EventStep || got[1].Step != CompactionStep() ||
+	compaction := Step{Tool: "Compact", Detail: "conversation"}
+
+	if got[0].Kind != EventStep || got[0].Step != compaction ||
+		got[1].Kind != EventStep || got[1].Step != compaction ||
 		got[2].Kind != EventResult ||
-		got[3].Kind != EventStep || got[3].Step != CompactionStep() {
+		got[3].Kind != EventStep || got[3].Step != compaction {
 		t.Fatalf("events = %+v, want a step for each start of a compaction, also after a lost end", got)
 	}
 }
