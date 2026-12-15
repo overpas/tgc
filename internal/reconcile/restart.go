@@ -10,9 +10,10 @@ import (
 const (
 	endedCommandText   = "This session ended. Write a message here to continue it."
 	noConversationText = "This session cannot continue from Telegram. Open it at the desk."
-	runsInTgcText      = "This session now runs in tgc. To continue at the desk, open it there again."
-	staysEndedText     = " The session stays ended."
-	anotherTopicText   = "Cannot continue this session. Another topic holds it."
+	runsInTgcText      = "The session continues here, and your message went to it. " +
+		"To use it at the desk again, open it there."
+	staysEndedText   = " The session stays ended."
+	anotherTopicText = "Cannot continue this session. Another topic holds it."
 )
 
 func (l *loop) handleEndedMessage(

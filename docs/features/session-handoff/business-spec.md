@@ -52,7 +52,8 @@ A message in the topic of an ended session:
 6. The session then runs under tgc as a session from `/new` does: each behavior of a session topic
    of features 1 to 4 applies. `/list` shows it with no desk mark.
 7. A topic of a desk session that starts again this way gets one line before the progress message:
-   "This session now runs in tgc. To continue at the desk, open it there again."
+   "The session continues here, and your message went to it. To use it at the desk again, open it
+   there." The [progress at once](../progress-at-once/business-spec.md) feature sets this text.
 8. When the session ends again, by `/close` or by itself, its topic closes with the end note of
    criterion 1 and a new day of deletion.
 9. When tgc stops while the session runs, the session pauses and continues at the next message, as
@@ -163,8 +164,8 @@ feature has no screen of its own, only messages in Telegram.
 - End note of a desk session: "The session ended at the desk. This topic will be deleted on
   24 Dec. Write here to continue it from Telegram."
 - A message in a closed topic: the topic opens, then the progress message and the answer.
-- A desk session that starts again: "This session now runs in tgc. To continue at the desk, open
-  it there again."
+- A desk session that starts again: "The session continues here, and your message went to it. To
+  use it at the desk again, open it there."
 - A command in a closed topic: "This session ended. Write a message here to continue it."
 - Open at the desk: "This session is open at the desk. Close it there first, then write here
   again."
