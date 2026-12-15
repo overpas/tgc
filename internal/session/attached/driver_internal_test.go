@@ -61,13 +61,6 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 			wantOK: true,
 		},
 		{
-			name: "step of a subagent",
-			payload: `{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"/work/app",` +
-				`"agent_id":"a1","tool_name":"Read","tool_input":{"file_path":"/work/app/main.go"}}`,
-			wantKind: EventSubagentStep, wantText: "", wantStep: Step{Tool: "Read", Detail: "main.go"},
-			wantOK: true,
-		},
-		{
 			name: "step with a command",
 			payload: `{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"/work/app",` +
 				`"tool_name":"Bash","tool_input":{"command":"go test ./..."}}`,
