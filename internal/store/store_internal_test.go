@@ -230,11 +230,14 @@ func TestLoadSettingsKeepDays(t *testing.T) {
 		wantErr bool
 	}{
 		{"no line gives 14 days", new("folders: 5\n"), 14, false, false},
-		{"value 30", new("keep days: 30\n"), 30, false, false},
-		{"never gives no deletion", new("keep days: never\n"), 14, true, false},
-		{"value 0", new("keep days: 0\n"), 0, false, true},
-		{"value 366", new("keep days: 366\n"), 0, false, true},
-		{"value x", new("keep days: x\n"), 0, false, true},
+		{"value 30", new("keep-days: 30\n"), 30, false, false},
+		{"old name value 30", new("keep days: 30\n"), 30, false, false},
+		{"never gives no deletion", new("keep-days: never\n"), 14, true, false},
+		{"old name never", new("keep days: never\n"), 14, true, false},
+		{"value 0", new("keep-days: 0\n"), 0, false, true},
+		{"value 366", new("keep-days: 366\n"), 0, false, true},
+		{"old name value 366", new("keep days: 366\n"), 0, false, true},
+		{"value x", new("keep-days: x\n"), 0, false, true},
 	}
 
 	for _, test := range tests {
@@ -255,8 +258,8 @@ func TestLoadSettingsKeepDays(t *testing.T) {
 			got, loadErr := dir.LoadSettings()
 
 			if test.wantErr {
-				if !errors.As(loadErr, &setting) || !strings.Contains(loadErr.Error(), "keep days") {
-					t.Fatalf("LoadSettings() error = %v, want a message that names keep days", loadErr)
+				if !errors.As(loadErr, &setting) || !strings.Contains(loadErr.Error(), "keep-days") {
+					t.Fatalf("LoadSettings() error = %v, want a message that names keep-days", loadErr)
 				}
 
 				return

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -26,15 +25,6 @@ const (
 	addOnFolder      = "addon"
 	dirMode          = 0o700
 	fileMode         = 0o600
-	minFolders       = 1
-	maxFolders       = 100
-	defaultFolders   = 10
-	foldersName      = "folders"
-	keepDaysName     = "keep days"
-	keepNever        = "never"
-	minKeepDays      = 1
-	maxKeepDays      = 365
-	defaultKeep      = 14
 	maxPictureMiB    = 10
 	bytesInMiB       = 1 << 20
 	maxPictureBytes  = maxPictureMiB * bytesInMiB
@@ -45,19 +35,10 @@ const (
 var (
 	errUnknownVersion = errors.New("unknown state version")
 	ErrLocked         = errors.New("tgc already runs")
-	errSetting        = errors.New("invalid setting")
 	errNotPicture     = errors.New("the picture file is not a JPEG or a PNG image")
 	errPictureSize    = errors.New("the picture file is too large")
 	errPictureLink    = errors.New("the picture file is a link")
 )
-
-type SettingError struct {
-	Detail string
-}
-
-func (e SettingError) Error() string {
-	return errSetting.Error() + ": " + e.Detail
-}
 
 type Group struct {
 	ChannelID  int64 `json:"channelId"`
@@ -113,20 +94,6 @@ type State struct {
 	MainLinked          bool               `json:"mainLinked"`
 	Projects            map[string]Project `json:"projects"`
 	Sessions            []Session          `json:"sessions"`
-}
-
-type Settings struct {
-	Folders     int
-	KeepDays    int
-	KeepForever bool
-}
-
-func (s *Settings) DeletionDay(ended time.Time) (time.Time, bool) {
-	if s.KeepForever {
-		return time.Time{}, false
-	}
-
-	return ended.AddDate(0, 0, s.KeepDays), true
 }
 
 type Run struct {
@@ -343,76 +310,6 @@ func (d Dir) Remove() error {
 	err := os.RemoveAll(d.path)
 	if err != nil {
 		return fmt.Errorf("delete the folder of tgc: %w", err)
-	}
-
-	return nil
-}
-
-func (d Dir) LoadSettings() (Settings, error) {
-	settings := Settings{Folders: defaultFolders, KeepDays: defaultKeep, KeepForever: false}
-
-	data, err := os.ReadFile(filepath.Join(d.path, settingsFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return settings, nil
-	}
-
-	if err != nil {
-		return Settings{}, fmt.Errorf("read the settings: %w", err)
-	}
-
-	for line := range strings.SplitSeq(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-
-		name, value, found := strings.Cut(line, ":")
-		name, value = strings.TrimSpace(name), strings.TrimSpace(value)
-
-		if !found {
-			return Settings{}, SettingError{Detail: fmt.Sprintf("unknown line %q", line)}
-		}
-
-		err = settings.apply(name, value)
-		if err != nil {
-			return Settings{}, err
-		}
-	}
-
-	return settings, nil
-}
-
-func (s *Settings) apply(name, value string) error {
-	switch name {
-	case foldersName:
-		folders, err := strconv.Atoi(value)
-		if err != nil || folders < minFolders || folders > maxFolders {
-			return SettingError{Detail: fmt.Sprintf(
-				"%s must be a whole number from %d to %d, not %q",
-				foldersName, minFolders, maxFolders, value,
-			)}
-		}
-
-		s.Folders = folders
-	case keepDaysName:
-		if value == keepNever {
-			s.KeepForever = true
-
-			return nil
-		}
-
-		days, err := strconv.Atoi(value)
-		if err != nil || days < minKeepDays || days > maxKeepDays {
-			return SettingError{Detail: fmt.Sprintf(
-				"%s must be a whole number from %d to %d, or %s, not %q",
-				keepDaysName, minKeepDays, maxKeepDays, keepNever, value,
-			)}
-		}
-
-		s.KeepDays = days
-		s.KeepForever = false
-	default:
-		return SettingError{Detail: fmt.Sprintf("unknown line %q", name+": "+value)}
 	}
 
 	return nil

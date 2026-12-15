@@ -1,0 +1,278 @@
+package store
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+)
+
+func TestReadSettingsMessageNamesKeepDaysAndItsLimits(t *testing.T) {
+	t.Parallel()
+
+	_, err := ReadSettings("keep-days: 400\n")
+
+	var setting SettingError
+
+	if !errors.As(err, &setting) {
+		t.Fatalf("ReadSettings() error = %v, want a setting error", err)
+	}
+
+	want := `keep-days must be a whole number from 1 to 365, or never, not "400"`
+	if setting.Detail != want {
+		t.Fatalf("detail = %q, want %q", setting.Detail, want)
+	}
+}
+
+func TestEachSettingOfTheTableHasALineAndChoicesInTheList(t *testing.T) {
+	t.Parallel()
+
+	lines := defaultSettings().Lines()
+
+	for index, entry := range settingTable() {
+		choices, ok := ChoicesOf(entry.name)
+
+		if lines[index].Name != entry.name || !ok || choices.Hint == "" || len(choices.Common) == 0 {
+			t.Fatalf("setting %s: line %+v, choices %+v, %v, want a line and choices", entry.name,
+				lines[index], choices, ok)
+		}
+	}
+}
+
+func TestEachCommonValueOfTheTableGoesThroughTheChangeAndTheReader(t *testing.T) {
+	t.Parallel()
+
+	for _, entry := range settingTable() {
+		dir := Dir{path: t.TempDir()}
+
+		for _, value := range entry.common {
+			changed, err := dir.ChangeSetting(entry.name, value)
+			if err != nil || changed.Value != value {
+				t.Fatalf("ChangeSetting(%s, %s) = %+v, %v, want the value", entry.name, value, changed, err)
+			}
+
+			loaded, err := dir.LoadSettings()
+			if err != nil {
+				t.Fatalf("LoadSettings() after %s %s: %v", entry.name, value, err)
+			}
+
+			for _, line := range loaded.Lines() {
+				if line.Name == entry.name && line.Value != value {
+					t.Fatalf("list value of %s = %q, want %q", entry.name, line.Value, value)
+				}
+			}
+		}
+	}
+}
+
+func TestABadValueOfEachSettingOfTheTableChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, entry := range settingTable() {
+		dir := Dir{path: t.TempDir()}
+
+		_, err := dir.ChangeSetting(entry.name, entry.common[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		before, _ := dir.SettingsContent()
+
+		_, err = dir.ChangeSetting(entry.name, "x")
+		after, _ := dir.SettingsContent()
+
+		setting, isSetting := errors.AsType[SettingError](err)
+		if !isSetting || !strings.Contains(setting.Detail, entry.name) || after != before {
+			t.Fatalf("bad value of %s: error %v, file %q, want a message that names it and no change",
+				entry.name, err, after)
+		}
+	}
+}
+
+func TestChangeSettingReplacesOnlyTheNamedLineAndKeepsTheOthers(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	err := os.WriteFile(filepath.Join(path, "settings"), []byte("keep-days: 7\nfolders:   5\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = dir.ChangeSetting("keep-days", "30")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := dir.SettingsContent()
+	if want := "keep-days: 30\nfolders:   5\n"; got != want {
+		t.Fatalf("file = %q, want %q", got, want)
+	}
+}
+
+func TestChangeSettingAddsAMissingLine(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	err := os.WriteFile(filepath.Join(path, "settings"), []byte("folders: 5\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = dir.ChangeSetting("keep-days", "30")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := dir.SettingsContent()
+	if want := "folders: 5\nkeep-days: 30\n"; got != want {
+		t.Fatalf("file = %q, want %q", got, want)
+	}
+}
+
+func TestChangeSettingRewritesTheOldNameAndDropsDuplicateLines(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	err := os.WriteFile(
+		filepath.Join(path, "settings"),
+		[]byte("keep days: 7\nfolders: 5\nkeep-days: 90\nkeep days: 3\n"), 0o600,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = dir.ChangeSetting("keep-days", "30")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := dir.SettingsContent()
+	if want := "keep-days: 30\nfolders: 5\n"; got != want {
+		t.Fatalf("file = %q, want %q", got, want)
+	}
+}
+
+func TestChangeSettingWithAnUnknownNameChangesNothingAndListsTheNames(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	err := os.WriteFile(filepath.Join(path, "settings"), []byte("folders: 5\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, changeErr := dir.ChangeSetting("nope", "1")
+
+	var setting SettingError
+
+	if !errors.As(changeErr, &setting) ||
+		!strings.Contains(setting.Detail, "folders") || !strings.Contains(setting.Detail, "keep-days") {
+		t.Fatalf("error = %v, want a message that lists the setting names", changeErr)
+	}
+
+	got, _ := dir.SettingsContent()
+	if got != "folders: 5\n" {
+		t.Fatalf("file = %q, want it unchanged", got)
+	}
+}
+
+func TestChangeSettingRefusesWhenAnotherSettingHasABadLine(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	err := os.WriteFile(filepath.Join(path, "settings"), []byte("folders: 500\nkeep-days: 7\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, changeErr := dir.ChangeSetting("keep-days", "30")
+
+	var setting SettingError
+
+	if !errors.As(changeErr, &setting) || !strings.Contains(setting.Detail, "folders") {
+		t.Fatalf("error = %v, want the message about folders", changeErr)
+	}
+
+	got, _ := dir.SettingsContent()
+	if got != "folders: 500\nkeep-days: 7\n" {
+		t.Fatalf("file = %q, want it unchanged", got)
+	}
+
+	_, repairErr := dir.ChangeSetting("folders", "20")
+	if repairErr != nil {
+		t.Fatalf("ChangeSetting(folders, 20) = %v, want the repair to work", repairErr)
+	}
+
+	got, _ = dir.SettingsContent()
+	if got != "folders: 20\nkeep-days: 7\n" {
+		t.Fatalf("file = %q, want the repaired line", got)
+	}
+}
+
+func TestChangeSettingMakesTheFolderWhenItIsMissing(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: filepath.Join(t.TempDir(), "tgc")}
+
+	_, err := dir.ChangeSetting("folders", "20")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := dir.SettingsContent()
+	if got != "folders: 20\n" {
+		t.Fatalf("file = %q, want the new line", got)
+	}
+}
+
+func TestChangeSettingRefusesAValueWithASecondLine(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	_, err := dir.ChangeSetting("keep-days", "30\nfolders: 5")
+
+	_, isSetting := errors.AsType[SettingError](err)
+	if !isSetting {
+		t.Fatalf("error = %v, want a setting error", err)
+	}
+
+	got, _ := dir.SettingsContent()
+	if got != "" {
+		t.Fatalf("file = %q, want no file content", got)
+	}
+}
+
+func TestParallelChangesOfTwoSettingsKeepBoth(t *testing.T) {
+	t.Parallel()
+
+	const rounds = 20
+
+	for round := range rounds {
+		dir := Dir{path: t.TempDir()}
+
+		var running sync.WaitGroup
+
+		running.Go(func() { _, _ = dir.ChangeSetting("folders", strconv.Itoa(round+1)) })
+		running.Go(func() { _, _ = dir.ChangeSetting("keep-days", strconv.Itoa(round+1)) })
+		running.Wait()
+
+		got, err := dir.LoadSettings()
+		if err != nil || got.Folders != round+1 || got.KeepDays != round+1 {
+			t.Fatalf("round %d: settings = %+v, %v, want both changes", round, got, err)
+		}
+	}
+}
