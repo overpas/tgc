@@ -15,21 +15,21 @@ class WorkflowTest(unittest.TestCase):
     def test_untrusted_text_reaches_steps_only_through_env(self):
         files = sorted(_WORKFLOWS.glob("*.y*ml"))
         self.assertTrue(files)
-        texts = [(path.name, path.read_text(encoding="utf-8"), True) for path in files]
+        texts = [(path.name, path.read_text(encoding="utf-8"), True, False) for path in files]
         texts += [
-            ("run line", "    steps:\n      - run: |\n          echo ${{ inputs.version }}\n", False),
-            ("tight run line", "    steps:\n      - run: echo ${{inputs.version}}\n", False),
-            ("loose run line", "    steps:\n      - run: echo ${{ inputs.version}}\n", False),
-            ("bracket title", "    steps:\n      - run: echo ${{ github.event.pull_request['title'] }}\n", False),
-            ("event input", "    steps:\n      - run: echo ${{ github.event.inputs.version }}\n", False),
-            ("operator", "    steps:\n      - run: echo ${{ inputs.version || '' }}\n", False),
-            ("function", "    steps:\n      - run: echo ${{ format('{0}', inputs.version) }}\n", False),
-            ("bracket input", "    steps:\n      - run: echo ${{ inputs['version'] }}\n", False),
-            ("whole event", "    steps:\n      - run: echo ${{ toJSON(github.event.pull_request) }}\n", False),
-            ("env entry", "      - name: x\n        env:\n          V: ${{ inputs.version }}\n        run: x\n", True),
-            ("step env entry", "      - env:\n          V: ${{ inputs.version }}\n        run: x\n", True),
+            ("run line", "    steps:\n      - run: |\n          echo ${{ inputs.version }}\n", False, True),
+            ("tight run line", "    steps:\n      - run: echo ${{inputs.version}}\n", False, True),
+            ("loose run line", "    steps:\n      - run: echo ${{ inputs.version}}\n", False, True),
+            ("bracket title", "    steps:\n      - run: echo ${{ github.event.pull_request['title'] }}\n", False, True),
+            ("event input", "    steps:\n      - run: echo ${{ github.event.inputs.version }}\n", False, True),
+            ("operator", "    steps:\n      - run: echo ${{ inputs.version || '' }}\n", False, True),
+            ("function", "    steps:\n      - run: echo ${{ format('{0}', inputs.version) }}\n", False, True),
+            ("bracket input", "    steps:\n      - run: echo ${{ inputs['version'] }}\n", False, True),
+            ("whole event", "    steps:\n      - run: echo ${{ toJSON(github.event.pull_request) }}\n", False, True),
+            ("env entry", "      - name: x\n        env:\n          V: ${{ inputs.version }}\n        run: x\n", True, True),
+            ("step env entry", "      - env:\n          V: ${{ inputs.version }}\n        run: x\n", True, True),
         ]
-        for name, text, allowed in texts:
+        for name, text, allowed, must_flag in texts:
             lines = text.splitlines()
             flagged = 0
             for index, line in enumerate(lines):
@@ -44,7 +44,7 @@ class WorkflowTest(unittest.TestCase):
                         break
                 with self.subTest(file=name, line=index + 1):
                     self.assertEqual(bool(_ENV_ENTRY.fullmatch(line)) and in_env_map, allowed)
-            if not name.endswith(".yml"):
+            if must_flag:
                 with self.subTest(file=name, check="scan sees the expression"):
                     self.assertGreater(flagged, 0)
 
