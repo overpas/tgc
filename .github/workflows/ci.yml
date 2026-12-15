@@ -17,8 +17,12 @@ env:
 
 jobs:
   static:
-    name: "L1: Static analysis"
-    runs-on: macos-latest
+    name: "L1: Static analysis (${{ matrix.os }})"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -34,8 +38,12 @@ jobs:
         run: python3 .agent-kit/check.py
 
   unit:
-    name: "L2: Unit tests"
-    runs-on: macos-latest
+    name: "L2: Unit tests (${{ matrix.os }})"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -44,9 +52,13 @@ jobs:
       - run: go test -race ./...
 
   e2e:
-    name: "L2: E2E tests"
+    name: "L2: E2E tests (${{ matrix.os }})"
     needs: [static, unit]
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

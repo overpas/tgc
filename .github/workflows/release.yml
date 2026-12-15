@@ -96,7 +96,22 @@ jobs:
             }
             tar -czf "dist/tgc-darwin-${arch}.tar.gz" -C "$work" tgc
           done
-          (cd dist && shasum -a 256 tgc-darwin-*.tar.gz > checksums.txt)
+          for arch in amd64 arm64; do
+            work="$(mktemp -d)"
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
+              -overlay "${RUNNER_TEMP}/overlay.json" -ldflags "-X main.version=${BUILD_VERSION}" \
+              -o "$work/tgc" ./cmd/tgc
+            if grep -qaF -- "${TGC_API_HASH}" "$work/tgc"; then
+              echo "::error::The app hash is in the linux $arch executable in plain text."
+              exit 1
+            fi
+            if ! grep -qaF -- "$scrambled_hash" "$work/tgc"; then
+              echo "::error::The scrambled app hash is not in the linux $arch executable. The overlay did not take effect."
+              exit 1
+            fi
+            tar -czf "dist/tgc-linux-${arch}.tar.gz" -C "$work" tgc
+          done
+          (cd dist && shasum -a 256 tgc-darwin-*.tar.gz tgc-linux-*.tar.gz > checksums.txt)
       - name: Stamp the installer with the tag
         if: ${{ !inputs.dry_run }}
         env:

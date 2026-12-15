@@ -92,7 +92,8 @@ func TestLatestReadsTheVersionFromTheRedirect(t *testing.T) {
 
 			t.Cleanup(server.Close)
 
-			got, err := Source{base: server.URL + "/o/tgc", arch: arm64Arch}.Latest(t.Context())
+			source := Source{base: server.URL + "/o/tgc", system: darwinOS, arch: arm64Arch}
+			got, err := source.Latest(t.Context())
 
 			if got != testCase.want || (err != nil) != testCase.fails {
 				t.Fatalf("Latest = %q, %v, want %q, fails %v", got, err, testCase.want, testCase.fails)
@@ -148,7 +149,8 @@ func TestFetchWritesTheBinaryOfAnArchiveWithAMatchingChecksum(t *testing.T) {
 
 			target := filepath.Join(folder, ".tgc.new")
 
-			err = Source{base: server.URL + "/o/tgc", arch: arm64Arch}.Fetch(t.Context(), newVersion, target)
+			source := Source{base: server.URL + "/o/tgc", system: darwinOS, arch: arm64Arch}
+			err = source.Fetch(t.Context(), newVersion, target)
 
 			written, readErr := root.ReadFile(".tgc.new")
 			info, statErr := root.Stat(".tgc.new")
@@ -220,7 +222,8 @@ func TestFetchRefusesADamagedOrIncompleteRelease(t *testing.T) {
 
 			target := filepath.Join(folder, ".tgc.new")
 
-			err = Source{base: server.URL + "/o/tgc", arch: arm64Arch}.Fetch(t.Context(), newVersion, target)
+			source := Source{base: server.URL + "/o/tgc", system: darwinOS, arch: arm64Arch}
+			err = source.Fetch(t.Context(), newVersion, target)
 
 			entries, readErr := os.ReadDir(folder)
 

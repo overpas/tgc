@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -43,12 +44,13 @@ var (
 )
 
 type Source struct {
-	base string
-	arch string
+	base   string
+	system string
+	arch   string
 }
 
 func Default(ctx context.Context) Source {
-	return Source{base: base(), arch: arch(ctx)}
+	return Source{base: base(), system: runtime.GOOS, arch: arch(ctx)}
 }
 
 func (s Source) Latest(ctx context.Context) (string, error) {
@@ -81,7 +83,7 @@ func (s Source) Latest(ctx context.Context) (string, error) {
 }
 
 func (s Source) Fetch(ctx context.Context, version, destination string) error {
-	name := "tgc-darwin-" + s.arch + ".tar.gz"
+	name := assetName(s.system, s.arch)
 	folder := s.base + "/releases/download/" + tagPrefix + version + "/"
 
 	sums, err := get(ctx, folder+"checksums.txt", maxChecksums)
