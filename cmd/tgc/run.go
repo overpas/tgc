@@ -86,6 +86,8 @@ func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
 }
 
 func run(ctx context.Context, term terminal) error {
+	secrets := new(secret.Store)
+
 	inBackground := background.TakeBackgroundMarker()
 
 	dir, err := store.Open()
@@ -104,7 +106,7 @@ func run(ctx context.Context, term terminal) error {
 		}
 	}
 
-	err = runTgc(ctx, term, dir, inBackground)
+	err = runTgc(ctx, term, secrets, dir, inBackground)
 	if inBackground {
 		return endInBackground(ctx, term, dir, err)
 	}
@@ -117,8 +119,10 @@ func run(ctx context.Context, term terminal) error {
 	return err
 }
 
-func runTgc(ctx context.Context, term terminal, dir store.Dir, inBackground bool) error {
-	prepared, err := prepare(term.secrets, dir)
+func runTgc(
+	ctx context.Context, term terminal, secrets *secret.Store, dir store.Dir, inBackground bool,
+) error {
+	prepared, err := prepare(secrets, dir)
 	if err != nil {
 		return err
 	}
@@ -147,7 +151,7 @@ func runTgc(ctx context.Context, term terminal, dir store.Dir, inBackground bool
 	}
 
 	err = provision.Run(
-		ctx, term.secrets, options,
+		ctx, secrets, options,
 		func(ctx context.Context, account provision.Account) error {
 			return serve(ctx, term, prepared, account)
 		},

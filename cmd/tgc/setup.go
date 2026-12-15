@@ -36,7 +36,9 @@ const errNoSecretStore notice = "tgc needs the secret store of a desktop, such a
 	"or KWallet, to keep the sign-in and the bot token. Start one, then run tgc setup again."
 
 func setup(ctx context.Context, term terminal) error {
-	err := term.secrets.Check()
+	secrets := new(secret.Store)
+
+	err := secrets.Check()
 	if errors.Is(err, secret.ErrNoStore) {
 		return errNoSecretStore
 	}
@@ -62,7 +64,7 @@ func setup(ctx context.Context, term terminal) error {
 
 	addOn, err := installAndStart(
 		ctx, term, dir, home, errTerminalSetup, options,
-		func() error { return signInAndProvision(ctx, term, dir, options) },
+		func() error { return signInAndProvision(ctx, term, secrets, dir, options) },
 	)
 	if err != nil {
 		return err
@@ -133,7 +135,11 @@ func installAddOn(ctx context.Context, term terminal, dir store.Dir) bool {
 }
 
 func signInAndProvision(
-	ctx context.Context, term terminal, dir store.Dir, options provision.Options,
+	ctx context.Context,
+	term terminal,
+	secrets *secret.Store,
+	dir store.Dir,
+	options provision.Options,
 ) error {
 	state, _, err := dir.LoadState()
 	if err != nil {
@@ -141,13 +147,13 @@ func signInAndProvision(
 	}
 
 	err = provision.Run(
-		ctx, term.secrets, options,
+		ctx, secrets, options,
 		func(ctx context.Context, account provision.Account) error {
-			return setupSteps(ctx, term, dir, state, account)
+			return setupSteps(ctx, term, secrets, dir, state, account)
 		},
 	)
 	if errors.Is(err, provision.ErrNoTwoStep) {
-		_ = term.secrets.Delete(secret.AccountSession)
+		_ = secrets.Delete(secret.AccountSession)
 
 		return errNoTwoStep
 	}
@@ -191,6 +197,7 @@ func finishSetup(term terminal, dir store.Dir, addOn bool) error {
 func setupSteps(
 	ctx context.Context,
 	term terminal,
+	secrets *secret.Store,
 	dir store.Dir,
 	state store.State,
 	account provision.Account,
@@ -207,7 +214,7 @@ func setupSteps(
 
 	state.OwnerID = ownerID
 
-	err = ensureBot(ctx, term.secrets, dir, &state, account)
+	err = ensureBot(ctx, secrets, dir, &state, account)
 	if err != nil {
 		return err
 	}

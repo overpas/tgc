@@ -3,6 +3,7 @@
 package background
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -33,5 +34,15 @@ func TestLoginProblemNamesTheCommandThatTurnsTheStartAtLoginOn(t *testing.T) {
 				t.Fatalf("loginProblem(%q) = %v, want %q", testCase.output, err, testCase.want)
 			}
 		})
+	}
+}
+
+func TestLoginProblemIsNotASystemctlFailure(t *testing.T) {
+	t.Parallel()
+
+	err := loginProblem("disabled\n")
+
+	if err == nil || errors.Is(err, errSystemctl) {
+		t.Fatalf("loginProblem() = %v, want an error that is not errSystemctl", err)
 	}
 }

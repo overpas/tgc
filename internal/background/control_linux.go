@@ -35,6 +35,10 @@ const (
 
 var errSystemctl = errors.New("systemctl failed")
 
+type startAtLoginOffError string
+
+func (e startAtLoginOffError) Error() string { return string(e) }
+
 func scoped(args []string) []string {
 	return append([]string{userFlag}, args...)
 }
@@ -72,9 +76,9 @@ func Inspect(ctx context.Context) (State, error) {
 func loginProblem(output string) error {
 	switch strings.TrimSpace(output) {
 	case maskedAnswer, maskedAnswer + "-runtime":
-		return fmt.Errorf("%w: %s", errSystemctl, maskedGuide)
+		return startAtLoginOffError(maskedGuide)
 	case disabledAnswer:
-		return fmt.Errorf("%w: %s", errSystemctl, disabledNotice)
+		return startAtLoginOffError(disabledNotice)
 	}
 
 	return nil

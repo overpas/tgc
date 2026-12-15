@@ -9,6 +9,7 @@ import (
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/release"
+	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -36,7 +37,7 @@ func status(ctx context.Context, term terminal) error {
 		return fmt.Errorf("open the folder of tgc: %w", err)
 	}
 
-	_, _, err = loadSetUp(term.secrets, dir)
+	_, _, err = loadSetUp(new(secret.Store), dir)
 	if errors.Is(err, errNotSetUp) {
 		return say(term, string(errNotSetUp))
 	}

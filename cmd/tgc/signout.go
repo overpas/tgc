@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -14,6 +15,8 @@ const errStopFirst notice = "tgc runs. Stop tgc first, then run tgc signout."
 const signOutAgainText = "Run tgc signout again."
 
 func signout(ctx context.Context, term terminal) error {
+	secrets := new(secret.Store)
+
 	dir, err := store.Open()
 	if err != nil {
 		return fmt.Errorf("open the folder of tgc: %w", err)
@@ -29,7 +32,7 @@ func signout(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	keepStopped, err := signoutSteps(ctx, term, home)
+	keepStopped, err := signoutSteps(ctx, term, secrets, home)
 
 	_ = lock.Release()
 
@@ -40,8 +43,10 @@ func signout(ctx context.Context, term terminal) error {
 	return settleBackground(ctx, term, home, wasLoaded, keepStopped, err, signOutAgainText)
 }
 
-func signoutSteps(ctx context.Context, term terminal, home string) (bool, error) {
-	signedIn, token, err := storedSecrets(term.secrets)
+func signoutSteps(
+	ctx context.Context, term terminal, secrets *secret.Store, home string,
+) (bool, error) {
+	signedIn, token, err := storedSecrets(secrets)
 	if err != nil {
 		return false, err
 	}
@@ -65,13 +70,13 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	}
 
 	if signedIn {
-		keepStopped, endErr := endSignIn(ctx, term, options)
+		keepStopped, endErr := endSignIn(ctx, secrets, options)
 		if endErr != nil {
 			return keepStopped, endErr
 		}
 	}
 
-	err = deleteSecrets(term.secrets)
+	err = deleteSecrets(secrets)
 	if err != nil {
 		return true, err
 	}
@@ -84,13 +89,15 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	return true, say(term, signedOutText)
 }
 
-func endSignIn(ctx context.Context, term terminal, options provision.Options) (bool, error) {
+func endSignIn(
+	ctx context.Context, secrets *secret.Store, options provision.Options,
+) (bool, error) {
 	options.NoUpdates = true
 
 	signedOut := false
 
 	err := provision.Run(
-		ctx, term.secrets, options,
+		ctx, secrets, options,
 		func(ctx context.Context, account provision.Account) error {
 			var signOutErr error
 

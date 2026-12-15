@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -24,7 +25,7 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	_, _, err = loadSetUp(term.secrets, dir)
+	_, _, err = loadSetUp(new(secret.Store), dir)
 	if err != nil {
 		return err
 	}

@@ -15,7 +15,8 @@ const (
 	environmentKey = "Environment="
 	appendPrefix   = "append:"
 	unitPathKey    = "UnitPath="
-	userSuffix     = "/systemd/user"
+	UserFolderName = "systemd/user"
+	userSuffix     = "/" + UserFolderName
 )
 
 var errUnit = errors.New("the unit file is not a unit file that tgc wrote")

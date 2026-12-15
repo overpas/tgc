@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/overpas/tgc/internal/background/systemd"
@@ -19,11 +20,16 @@ import (
 const (
 	unitName     = "tgc.service"
 	unitDirMode  = 0o755
-	userFolder   = "systemd/user"
 	stopWaitSecs = int(exitWait / time.Second)
 )
 
 var errUnitFolder = errors.New("the user manager of systemd does not read the unit folder")
+
+type unitSite struct {
+	folder     string
+	managed    bool
+	managerErr error
+}
 
 func preferredFolder() (string, error) {
 	config, err := os.UserConfigDir()
@@ -31,47 +37,61 @@ func preferredFolder() (string, error) {
 		return "", fmt.Errorf("find the config folder: %w", err)
 	}
 
-	return filepath.Join(config, userFolder), nil
+	return filepath.Join(config, systemd.UserFolderName), nil
 }
 
-func managerFolder(ctx context.Context, home, preferred string) (string, bool) {
-	answer, err := systemctl(ctx, showVerb, "-p", unitPathProp)
-	if err != nil || answer.code != 0 {
-		return "", false
+func chooseSite(answer result, answerErr error, home, preferred string) unitSite {
+	if answerErr != nil {
+		return unitSite{folder: preferred, managed: false, managerErr: answerErr}
 	}
 
-	return systemd.UserFolder(answer.output, home, preferred)
+	if answer.code != 0 {
+		return unitSite{
+			folder:  preferred,
+			managed: false,
+			managerErr: fmt.Errorf(
+				"%w: show: %s", errSystemctl, strings.TrimSpace(answer.output),
+			),
+		}
+	}
+
+	folder, found := systemd.UserFolder(answer.output, home, preferred)
+	if !found {
+		return unitSite{folder: preferred, managed: false, managerErr: nil}
+	}
+
+	return unitSite{folder: folder, managed: true, managerErr: nil}
 }
 
-func unitPath(ctx context.Context, home string) (string, error) {
+func findSite(ctx context.Context, home string) (unitSite, error) {
 	preferred, err := preferredFolder()
 	if err != nil {
-		return "", err
+		return unitSite{}, err
 	}
 
-	folder, found := managerFolder(ctx, home, preferred)
-	if !found {
-		folder = preferred
-	}
+	answer, answerErr := systemctl(ctx, showVerb, "-p", unitPathProp)
 
-	return filepath.Join(folder, unitName), nil
+	return chooseSite(answer, answerErr, home, preferred), nil
 }
 
 func installPath(ctx context.Context, home string) (string, error) {
-	preferred, err := preferredFolder()
+	site, err := findSite(ctx, home)
 	if err != nil {
 		return "", err
 	}
 
-	folder, found := managerFolder(ctx, home, preferred)
-	if !found {
+	if site.managerErr != nil {
+		return "", site.managerErr
+	}
+
+	if !site.managed {
 		return "", fmt.Errorf(
 			"%w: it does not look for units in %s. Run tgc setup again in a session "+
-				"that has the XDG_CONFIG_HOME of the manager", errUnitFolder, preferred,
+				"that has the XDG_CONFIG_HOME of the manager", errUnitFolder, site.folder,
 		)
 	}
 
-	return filepath.Join(folder, unitName), nil
+	return filepath.Join(site.folder, unitName), nil
 }
 
 func Install(ctx context.Context, home string, agent Agent) error {
@@ -119,11 +139,15 @@ func Install(ctx context.Context, home string, agent Agent) error {
 }
 
 func Read(ctx context.Context, home string) (Agent, bool, error) {
-	path, err := unitPath(ctx, home)
+	site, err := findSite(ctx, home)
 	if err != nil {
 		return Agent{}, false, err
 	}
 
+	return readUnit(filepath.Join(site.folder, unitName))
+}
+
+func readUnit(path string) (Agent, bool, error) {
 	file, err := openIn(path, os.O_RDONLY)
 	if errors.Is(err, os.ErrNotExist) {
 		return emptyAgent(), false, nil
@@ -151,10 +175,12 @@ func Read(ctx context.Context, home string) (Agent, bool, error) {
 }
 
 func Remove(ctx context.Context, home string) error {
-	path, err := unitPath(ctx, home)
+	site, err := findSite(ctx, home)
 	if err != nil {
 		return err
 	}
+
+	path := filepath.Join(site.folder, unitName)
 
 	_, statErr := os.Stat(path)
 	if errors.Is(statErr, os.ErrNotExist) {
