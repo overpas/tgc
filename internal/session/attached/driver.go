@@ -23,10 +23,13 @@ const (
 	hookNotify       = "Notification"
 	hookPermission   = "PermissionRequest"
 	hookToolFinished = "PostToolUse"
+	hookCompact      = "PreCompact"
 	permissionKind   = "permission_prompt"
 	clearReason      = "clear"
 	maxOpenNotes     = 64
 	maxAttachments   = 256
+	compactTool      = "Compact"
+	compactDetail    = "conversation"
 )
 
 type envelope struct {
@@ -100,7 +103,7 @@ func Discardable(data []byte) bool {
 }
 
 func handledEvents() []string {
-	return append(neededEvents(), hookToolFinished)
+	return append(neededEvents(), hookToolFinished, hookCompact)
 }
 
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
@@ -187,6 +190,11 @@ func (d *Driver) translate(
 		base.InputKey = inputKey(payload)
 
 		return base, payload.Key("tool_name").Text() != ""
+	case hookCompact:
+		base.Kind = EventCompaction
+		base.Step = Step{Tool: compactTool, Detail: compactDetail}
+
+		return base, true
 	case hookPermission:
 		base.Kind = EventWaiting
 

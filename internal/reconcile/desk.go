@@ -211,6 +211,8 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 		l.deskPrompt(ctx, desk, event.Text, event.Notice)
 	case attached.EventStep:
 		l.deskStep(desk, event.Step)
+	case attached.EventCompaction:
+		l.deskCompaction(desk, event.Step)
 	case attached.EventNote:
 		l.deskNote(desk, event.Text)
 	case attached.EventWaiting:
@@ -618,6 +620,17 @@ func (l *loop) showDeskProgress(desk *deskSession) {
 
 func (l *loop) deskStep(desk *deskSession, step attached.Step) {
 	desk.ensureTurn()
+
+	desk.waiting = false
+
+	desk.turn.addStep(step.Tool, step.Detail)
+	l.showDeskProgress(desk)
+}
+
+func (l *loop) deskCompaction(desk *deskSession, step attached.Step) {
+	if desk.turn == nil {
+		return
+	}
 
 	desk.waiting = false
 

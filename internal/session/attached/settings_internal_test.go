@@ -100,7 +100,7 @@ func TestInstallTwiceAddsNoSecondCopyAndReplacesAnOldPath(t *testing.T) {
 
 	text := string(data)
 
-	if strings.Count(text, `"\"/new place/tgc\" hook"`) != len(neededEvents()) ||
+	if strings.Count(text, `"\"/new place/tgc\" hook"`) != len(handledEvents())-1 ||
 		strings.Contains(text, "/old/place") {
 		t.Fatalf("settings = %s", text)
 	}
@@ -298,6 +298,42 @@ func TestInstallWritesTheWaitingFormForThePermissionEventAndAReportingHookForFin
 		finished[0].Hooks[0].Command != `"/opt/tgc" hook` ||
 		finished[0].Hooks[0].Timeout != 10 {
 		t.Fatalf("permission and finished hooks = %+v and %+v", permission, finished)
+	}
+}
+
+func TestInstallWritesTheCompactionHookOnceAndRemoveDropsIt(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	root, rootErr := os.OpenRoot(home)
+
+	installErr := Install(home, "/opt/tgc")
+	again := Install(home, "/opt/tgc")
+	data, readErr := root.ReadFile(settingsName)
+	removeErr := Remove(home)
+	left, leftErr := HasOwn(home)
+
+	var doc struct {
+		Hooks map[string][]struct {
+			Hooks []struct {
+				Command string `json:"command"`
+				Timeout int    `json:"timeout"`
+			} `json:"hooks"`
+		} `json:"hooks"`
+	}
+
+	jsonErr := json.Unmarshal(data, &doc)
+	if rootErr != nil || installErr != nil || again != nil || readErr != nil || removeErr != nil ||
+		leftErr != nil || jsonErr != nil {
+		t.Fatalf("errors = %v %v %v %v %v %v %v",
+			rootErr, installErr, again, readErr, removeErr, leftErr, jsonErr)
+	}
+
+	compact := doc.Hooks["PreCompact"]
+
+	if len(compact) != 1 || compact[0].Hooks[0].Command != `"/opt/tgc" hook` ||
+		compact[0].Hooks[0].Timeout != 10 || left {
+		t.Fatalf("compaction hooks = %+v, left %v, want one hook that Remove drops", compact, left)
 	}
 }
 
