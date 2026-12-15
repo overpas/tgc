@@ -287,7 +287,8 @@ func launchSupervisor(dir string) int {
 	_ = command.Process.Release()
 
 	for range startPolls {
-		if loaded(dir) {
+		_, exitedErr := readFile(dir, exitedFile)
+		if loaded(dir) || exitedErr == nil {
 			return 0
 		}
 

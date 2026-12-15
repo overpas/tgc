@@ -169,7 +169,9 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 		bytes.Equal(before, after),
 	}
 
-	want := []any{nil, nil, nil, nil, nil, nil, true, 0, true, true, true, "tgc 0.2.0", true, false}
+	want := []any{
+		nil, nil, nil, nil, nil, nil, true, 0, true, true, passwordPromptNamed, "tgc 0.2.0", true, false,
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nupdate:\n%s\nlaunchctl before:\n%s\nafter:\n%s",
 			got, want, updateOutput, before, after)
