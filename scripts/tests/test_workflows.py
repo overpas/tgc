@@ -6,7 +6,7 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github/workflows"
 _TEMPLATE = _ROOT / ".github/pull_request_template.md"
-_UNTRUSTED = re.compile(r"\$\{\{(?:(?!\}\}).)*\b(github\.event\.pull_request(?!\.base\.sha\b)|(github\.event\.)?inputs(\.version\b|\[))")
+_UNTRUSTED = re.compile(r"\$\{\{(?:(?!\}\}).)*\b(github\.event\.pull_request|(github\.event\.)?inputs(\.version\b|\[))")
 _ENV_ENTRY = re.compile(r"\s*[A-Za-z_][A-Za-z0-9_]*: \$\{\{.*\}\}\s*")
 _ENV_OPENER = re.compile(r"(\s*-)?\s*env:")
 

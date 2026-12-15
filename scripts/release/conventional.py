@@ -11,13 +11,13 @@ from dataclasses import dataclass
 
 TYPES = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "revert")
 FORMAT = "<type>[(<scope>)][!]: <description>"
-TITLE = re.compile(
+TITLE_PATTERN = re.compile(
     r"(?P<type>" + "|".join(TYPES) + r")(?:\((?P<scope>[a-z0-9]+(?:-[a-z0-9]+)*)\))?(?P<bang>!)?: (?P<description>\S.*)"
 )
 VERSION_PATTERN = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 STABLE_TAG_PATTERN = re.compile("v" + VERSION_PATTERN.pattern)
 TEST_SUFFIX = "-dev."
-BREAKING_LINE = re.compile(r"^BREAKING CHANGE:", re.MULTILINE)
+BREAKING_LINE_PATTERN = re.compile(r"^BREAKING CHANGE:", re.MULTILINE)
 FEATURE_TYPES = ("feat",)
 FIX_TYPES = ("fix", "perf")
 FIELD_SEPARATOR = "\x1f"
@@ -45,7 +45,7 @@ def fail(message: str) -> int:
 
 def check_title() -> int:
     title = os.environ.get("PR_TITLE", "")
-    if TITLE.fullmatch(title):
+    if TITLE_PATTERN.fullmatch(title):
         print(f"The title is valid: {title}")
         return 0
     return fail(
@@ -88,7 +88,7 @@ def read_commits(repo: str, base_tag: str | None) -> list[Commit]:
         if not record.strip():
             continue
         subject, _, body = record.partition(FIELD_SEPARATOR)
-        match = TITLE.fullmatch(subject.strip())
+        match = TITLE_PATTERN.fullmatch(subject.strip())
         if not match:
             continue
         commits.append(
@@ -96,7 +96,7 @@ def read_commits(repo: str, base_tag: str | None) -> list[Commit]:
                 type=match["type"],
                 scope=match["scope"] or "",
                 description=match["description"],
-                breaking=bool(match["bang"]) or bool(BREAKING_LINE.search(body)),
+                breaking=bool(match["bang"]) or bool(BREAKING_LINE_PATTERN.search(body)),
             )
         )
     return commits
