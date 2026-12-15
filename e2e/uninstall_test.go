@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,8 +16,6 @@ import (
 
 const (
 	sessionKeychainPath = ".tgc-standin/keychain/account-session"
-	tgcFolderPath       = "Library/Application Support/tgc"
-	logFolderPath       = "Library/Logs/tgc"
 	deleteQuestionText  = "Also delete them in Telegram with all their messages? " +
 		"Type delete to delete them, or press Return to keep them."
 )
@@ -29,7 +26,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -40,7 +37,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -59,17 +56,17 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -77,7 +74,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -143,7 +140,7 @@ func TestUninstallKeepsTheTelegramPartsWhenTheOwnerPressesReturn(t *testing.T) {
 	jsonErr := json.Unmarshal(data, &doc)
 
 	printed := new(exec.Cmd)
-	printed.Path = binDir + "/launchctl"
+	printed.Path = binDir + "/" + serviceName
 	printed.Args = []string{printed.Path, verbPrint, target}
 	printed.Env = env
 
@@ -203,7 +200,7 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -214,7 +211,7 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -233,17 +230,17 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -251,7 +248,7 @@ func TestUninstallWithDeleteRemovesTheChatsAndTheBotInTelegram(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -322,7 +319,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -333,7 +330,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -352,17 +349,17 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -370,7 +367,7 @@ func TestUninstallWithDeleteTreatsAGroupThatTelegramNoLongerHasAsDeleted(t *test
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -477,7 +474,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -488,7 +485,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -507,17 +504,17 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -525,7 +522,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -574,7 +571,7 @@ func TestUninstallRemovesNothingWithoutTheWordYes(t *testing.T) {
 	jsonErr := json.Unmarshal(data, &doc)
 
 	printed := new(exec.Cmd)
-	printed.Path = binDir + "/launchctl"
+	printed.Path = binDir + "/" + serviceName
 	printed.Args = []string{printed.Path, verbPrint, target}
 	printed.Env = env
 
@@ -599,7 +596,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -610,7 +607,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -629,17 +626,17 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -647,7 +644,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -716,7 +713,7 @@ func TestUninstallStopsWhenTelegramRefusesADeletionAndContinuesAfterTheFix(t *te
 	jsonErr := json.Unmarshal(afterData, &after)
 
 	printed := new(exec.Cmd)
-	printed.Path = binDir + "/launchctl"
+	printed.Path = binDir + "/" + serviceName
 	printed.Args = []string{printed.Path, verbPrint, target}
 	printed.Env = env
 
@@ -773,7 +770,7 @@ func TestUninstallAfterSignOutListsTheTelegramPartsAsStayingAndAsksNothingAboutT
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -784,7 +781,7 @@ func TestUninstallAfterSignOutListsTheTelegramPartsAsStayingAndAsksNothingAboutT
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -803,17 +800,17 @@ func TestUninstallAfterSignOutListsTheTelegramPartsAsStayingAndAsksNothingAboutT
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -821,7 +818,7 @@ func TestUninstallAfterSignOutListsTheTelegramPartsAsStayingAndAsksNothingAboutT
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 

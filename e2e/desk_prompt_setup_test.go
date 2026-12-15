@@ -73,9 +73,9 @@ func TestSetupRegistersTheAddOnAndUninstallRemovesIt(t *testing.T) {
 
 	secondOutput, secondErr := second.CombinedOutput()
 
-	addOn := filepath.Join(home, "Library/Application Support/tgc/addon")
+	addOn := filepath.Join(home, tgcFolderPath+"/addon")
 
-	_, pluginErr := root.Stat("Library/Application Support/tgc/addon/tgc/hooks/register.ts")
+	_, pluginErr := root.Stat(tgcFolderPath + "/addon/tgc/hooks/register.ts")
 
 	uninstall := new(exec.Cmd)
 	uninstall.Path = binDir + "/tgc"

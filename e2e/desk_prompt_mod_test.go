@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	promptSocketPath = "Library/Application Support/tgc/prompt.sock"
+	promptSocketPath = tgcFolderPath + "/prompt.sock"
 	phonePromptText  = "ship it"
 	phoneMessageID   = 8001
 )

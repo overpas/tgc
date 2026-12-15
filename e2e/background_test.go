@@ -4,12 +4,12 @@ package e2e_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -17,9 +17,6 @@ import (
 )
 
 const (
-	launchLabel   = "com.github.overpas.tgc"
-	agentPath     = "Library/LaunchAgents/" + launchLabel + ".plist"
-	logFilePath   = "Library/Logs/tgc/tgc.log"
 	setupDone     = "Setup is complete. tgc runs in the background and starts at each login."
 	verbStatus    = "status"
 	verbStop      = "stop"
@@ -36,7 +33,7 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -47,7 +44,7 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -66,17 +63,17 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -84,7 +81,7 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -141,10 +138,10 @@ func TestSetupStartsTgcInTheBackgroundWithItsAgentFile(t *testing.T) {
 
 	got := []any{
 		agentErr, infoErr, resolveErr, statusErr, markerErr, len(marker), agentInfo.Mode().Perm(),
-		strings.Contains(string(agent), "<string>"+resolved+"</string>"),
-		strings.Contains(string(agent), "<key>PATH</key>\n<string>"+binDir),
-		strings.Contains(string(agent), "<key>TGC_API_ID</key>\n<string>12345</string>"),
-		strings.Contains(string(agent), "<key>TGC_API_HASH</key>\n<string>abcdef</string>"),
+		strings.Contains(string(agent), fmt.Sprintf(agentProgramFmt, resolved)),
+		strings.Contains(string(agent), agentPathStart+binDir),
+		strings.Contains(string(agent), fmt.Sprintf(agentVariableFmt, "TGC_API_ID", "12345")),
+		strings.Contains(string(agent), fmt.Sprintf(agentVariableFmt, "TGC_API_HASH", "abcdef")),
 		strings.Contains(string(setupOutput), setupDone),
 		strings.Contains(string(setupOutput), "Main chat: https://t.me/tgc_"),
 		strings.Contains(string(setupOutput), "tgc status") &&
@@ -171,7 +168,7 @@ func TestNoVerbWhileTgcRunsInTheBackgroundNamesStop(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -182,7 +179,7 @@ func TestNoVerbWhileTgcRunsInTheBackgroundNamesStop(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -201,17 +198,17 @@ func TestNoVerbWhileTgcRunsInTheBackgroundNamesStop(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -219,7 +216,7 @@ func TestNoVerbWhileTgcRunsInTheBackgroundNamesStop(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -261,7 +258,7 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -272,7 +269,7 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -291,17 +288,17 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -309,7 +306,7 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -497,7 +494,7 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -508,7 +505,7 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -527,17 +524,17 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -545,7 +542,7 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -566,7 +563,7 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 	setupOutput, setupErr := setup.CombinedOutput()
 
 	firstPrint := new(exec.Cmd)
-	firstPrint.Path = binDir + "/launchctl"
+	firstPrint.Path = binDir + "/" + serviceName
 	firstPrint.Args = []string{firstPrint.Path, verbPrint, target}
 	firstPrint.Env = env
 
@@ -580,7 +577,7 @@ func TestSecondSetupWhileTgcRunsInTheBackgroundStartsItAgain(t *testing.T) {
 	secondOutput, secondErr := second.CombinedOutput()
 
 	secondPrint := new(exec.Cmd)
-	secondPrint.Path = binDir + "/launchctl"
+	secondPrint.Path = binDir + "/" + serviceName
 	secondPrint.Args = []string{secondPrint.Path, verbPrint, target}
 	secondPrint.Env = env
 
@@ -608,7 +605,7 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -619,7 +616,7 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -638,17 +635,17 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -656,7 +653,7 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -736,7 +733,7 @@ func TestTerminalRunBlocksSetupAndUninstall(t *testing.T) {
 	_, tokenErr := root.Stat(botKeychainPath)
 
 	printed := new(exec.Cmd)
-	printed.Path = binDir + "/launchctl"
+	printed.Path = binDir + "/" + serviceName
 	printed.Args = []string{printed.Path, verbPrint, target}
 	printed.Env = env
 

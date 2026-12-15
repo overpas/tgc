@@ -144,7 +144,7 @@ func TestDeskHookVerbAnswersNothingAndEndsAtOnceWithADaemon(t *testing.T) {
 	listening := false
 
 	for range 500 {
-		_, statErr := root.Stat("Library/Application Support/tgc/hook.sock")
+		_, statErr := root.Stat(tgcFolderPath + "/hook.sock")
 		if statErr == nil {
 			listening = true
 

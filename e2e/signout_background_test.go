@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +20,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -32,7 +31,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -51,17 +50,17 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
 		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
+		bootout.Path = binDir + "/" + serviceName
 		bootout.Args = []string{bootout.Path, verbBootout, target}
 		bootout.Env = env
 
@@ -69,7 +68,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
+			probe.Path = binDir + "/" + serviceName
 			probe.Args = []string{probe.Path, verbPrint, target}
 			probe.Env = env
 
@@ -93,7 +92,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 	}
 
 	before := new(exec.Cmd)
-	before.Path = binDir + "/launchctl"
+	before.Path = binDir + "/" + serviceName
 	before.Args = []string{before.Path, verbPrint, target}
 	before.Env = env
 
@@ -107,7 +106,7 @@ func TestSignOutStopsTgcInTheBackgroundAndRemovesItsStartAtLogin(t *testing.T) {
 	signoutOutput, signoutErr := signout.CombinedOutput()
 
 	after := new(exec.Cmd)
-	after.Path = binDir + "/launchctl"
+	after.Path = binDir + "/" + serviceName
 	after.Args = []string{after.Path, verbPrint, target}
 	after.Env = env
 
