@@ -1716,7 +1716,7 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1820,7 +1820,7 @@ func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
