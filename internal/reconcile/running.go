@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/overpas/tgc/internal/session/owned"
@@ -17,6 +18,51 @@ type requestAnswers interface {
 	RevisePlan(requestID, text string) error
 	AnswerQuestion(requestID string, answers [][]string) error
 }
+
+type requestOwner interface {
+	holdsRequests()
+}
+
+func (*liveSession) holdsRequests() {}
+
+func (*deskSession) holdsRequests() {}
+
+type answerTarget interface {
+	AnswerQuestion(requestID string, answers [][]string) error
+	ApprovePlan(requestID string) (mode string, modeLater bool, err error)
+	RevisePlan(requestID, text string, stop bool) error
+	QuestionFailure(err error) string
+	PlanFailure(err error) string
+	AfterAnswer(stopped bool)
+}
+
+type liveTarget struct {
+	requestAnswers
+}
+
+func (t liveTarget) ApprovePlan(requestID string) (string, bool, error) {
+	label, err := t.requestAnswers.ApprovePlan(requestID)
+	if err != nil {
+		return "", false, fmt.Errorf("approve the plan: %w", err)
+	}
+
+	return label, false, nil
+}
+
+func (t liveTarget) RevisePlan(requestID, text string, _ bool) error {
+	err := t.requestAnswers.RevisePlan(requestID, text)
+	if err != nil {
+		return fmt.Errorf("revise the plan: %w", err)
+	}
+
+	return nil
+}
+
+func (liveTarget) QuestionFailure(err error) string { return outcomeOf(err) }
+
+func (liveTarget) PlanFailure(err error) string { return outcomeOf(err) }
+
+func (liveTarget) AfterAnswer(bool) {}
 
 type sessionSettings interface {
 	Setting(setting owned.Setting) (owned.SettingState, error)

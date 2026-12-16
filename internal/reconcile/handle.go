@@ -209,19 +209,9 @@ func (l *loop) handleTopicMessage(
 }
 
 func (l *loop) handleFreeText(live *liveSession, messageID int64, text string) {
-	if asked := oldestQuestion(l.questions, live); asked != nil {
-		l.commitAnswer(asked, []string{text})
-
-		return
+	if !l.answerWithText(live, text) {
+		l.prompt(live, messageID, text)
 	}
-
-	if asked := oldestPlan(l.plans, live); asked != nil {
-		l.revisePlan(asked, text, notApproved)
-
-		return
-	}
-
-	l.prompt(live, messageID, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -408,9 +398,9 @@ func verdictOf(allow bool) (string, string) {
 func (l *loop) answerRequest(
 	ctx context.Context, callback bot.Callback, requestKey string, allow bool,
 ) {
-	asked, isDesk := l.desks.requests[requestKey]
+	asked, isDesk := l.desks.permissions[requestKey]
 	if isDesk {
-		l.tapDeskRequest(ctx, callback, asked, allow)
+		l.tapDeskPermission(ctx, callback, asked, allow)
 
 		return
 	}

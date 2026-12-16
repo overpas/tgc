@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -336,7 +337,7 @@ func TestHandleTellsADeskSessionFromAOneShotRun(t *testing.T) {
 		},
 		{
 			name: "session of tgc", record: termRecord,
-			command: "claude -p --input-format stream-json --output-format stream-json --verbose",
+			command: tgcSessionRun,
 			wantKey: "", wantOK: false,
 		},
 		{
@@ -1273,6 +1274,75 @@ func TestHandleGivesTheWorkFolderOnlyWhenItHoldsTheConversation(t *testing.T) {
 
 			if !ok || got.WorkFolder != test.want {
 				t.Fatalf("Handle() work folder = %q, %v, want %q", got.WorkFolder, ok, test.want)
+			}
+		})
+	}
+}
+
+func TestHandleGivesTheDialogResultOfAQuestionAndTheModeAfterAPlan(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		payload    string
+		wantDialog *DialogResult
+	}{
+		{
+			name: "question with answers",
+			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+				`"tool_name":"AskUserQuestion","tool_input":{"questions":[],` +
+				`"answers":{"Which?":"A","Also?":"X, Y"}},"tool_response":{}}`,
+			wantDialog: &DialogResult{
+				Kind: DialogQuestion, Answers: map[string]string{"Which?": "A", "Also?": "X, Y"},
+				ModeLabel: "",
+			},
+		},
+		{
+			name: "question with no answers",
+			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+				`"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`,
+			wantDialog: nil,
+		},
+		{
+			name: "plan after an approval",
+			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+				`"permission_mode":"acceptEdits","tool_name":"ExitPlanMode","tool_input":{},` +
+				`"tool_response":{"plan":"Do it","isAgent":false,"filePath":"/p.md"}}`,
+			wantDialog: &DialogResult{Kind: DialogPlan, Answers: nil, ModeLabel: "Accept edits"},
+		},
+		{
+			name: "other tool",
+			payload: `{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+				`"permission_mode":"default","tool_name":"Read","tool_input":{}}`,
+			wantDialog: nil,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600)
+			}
+
+			wrapped, wrapErr := Wrap(testPID, []byte(test.payload))
+			if err != nil || wrapErr != nil {
+				t.Fatalf("prepare failed: %v, %v", err, wrapErr)
+			}
+
+			got, accepted := New(home).Handle(context.Background(), wrapped)
+
+			if !accepted || got.Kind != EventFinished || got.InputKey == "" ||
+				!reflect.DeepEqual(got.Dialog, test.wantDialog) {
+				t.Fatalf("Handle() = %+v, %v, want finished %+v", got, accepted, test.wantDialog)
 			}
 		})
 	}

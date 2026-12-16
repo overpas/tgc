@@ -429,24 +429,20 @@ func (l *loop) waitingRequests(live *liveSession) []waitingRequest {
 		}
 	}
 
-	for _, asked := range l.questions {
-		if asked.live == live {
-			waiting = append(waiting, waitingRequest{
-				id:      asked.requestID,
-				settle:  func(outcome string) { l.closeQuestion(asked, outcome, asked.index) },
-				discard: func() { delete(l.questions, asked.key) },
-			})
-		}
+	for _, asked := range questionsOf(l.questions, live) {
+		waiting = append(waiting, waitingRequest{
+			id:      asked.requestID,
+			settle:  func(outcome string) { l.closeQuestion(asked, outcome, asked.index) },
+			discard: func() { delete(l.questions, asked.key) },
+		})
 	}
 
-	for _, asked := range l.plans {
-		if asked.live == live {
-			waiting = append(waiting, waitingRequest{
-				id:      asked.requestID,
-				settle:  func(outcome string) { l.settlePlan(asked, outcome) },
-				discard: func() { delete(l.plans, asked.key) },
-			})
-		}
+	for _, asked := range plansOf(l.plans, live) {
+		waiting = append(waiting, waitingRequest{
+			id:      asked.requestID,
+			settle:  func(outcome string) { l.settlePlan(asked, outcome) },
+			discard: func() { delete(l.plans, asked.key) },
+		})
 	}
 
 	return waiting

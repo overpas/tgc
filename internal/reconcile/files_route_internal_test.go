@@ -69,15 +69,17 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 		open func(current *loop, live *liveSession, receipt *bot.Receipt)
 	}{
 		{"answers a question", func(current *loop, live *liveSession, receipt *bot.Receipt) {
-			asked := newPendingQuestion(live, "7", 7, "r1", []owned.Question{{
-				Header: "Pick", Text: "Pick one", Multi: false, Options: nil,
-			}})
+			asked := newPendingQuestion(
+				live, live.key, liveTarget{requestAnswers: live.session}, "7", 7, "r1",
+				[]owned.Question{{Header: "Pick", Text: "Pick one", Multi: false, Options: nil}},
+			)
 			asked.receipt = receipt
 			current.questions["7"] = asked
 		}},
 		{"revises a plan", func(current *loop, live *liveSession, receipt *bot.Receipt) {
 			current.plans["7"] = &pendingPlan{
-				live: live, requestID: "r1", key: "7", receipt: receipt, number: 7,
+				owner: live, topic: live.key, target: liveTarget{requestAnswers: live.session},
+				requestID: "r1", key: "7", receipt: receipt, number: 7, modeTimer: nil,
 			}
 		}},
 	}
@@ -103,6 +105,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 			}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -196,6 +199,7 @@ func TestAFileInADeskTopicThatCannotTakeMessagesGetsTheNoticeAndSavesNothing(t *
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -223,6 +227,7 @@ func TestAFileInADeskTopicThatCannotTakeMessagesGetsTheNoticeAndSavesNothing(t *
 	})
 
 	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
@@ -267,6 +272,7 @@ func TestAFileInAnEndedDeskTopicWithoutAConversationSavesNothing(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{

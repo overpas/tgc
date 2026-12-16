@@ -58,7 +58,8 @@ type deskTracker struct {
 	starts      map[string][]attached.Event
 	unlisted    map[string]bool
 	retryAt     map[string]time.Time
-	requests    map[string]*deskRequest
+	permissions map[string]*deskPermission
+	approved    map[string]*pendingPlan
 }
 
 func newDeskTracker() deskTracker {
@@ -66,7 +67,7 @@ func newDeskTracker() deskTracker {
 		sessions: map[string]*deskSession{}, mirrored: map[postedKey]bool{},
 		unconfirmed: nil, starts: map[string][]attached.Event{},
 		unlisted: map[string]bool{}, retryAt: map[string]time.Time{},
-		requests: map[string]*deskRequest{},
+		permissions: map[string]*deskPermission{}, approved: map[string]*pendingPlan{},
 	}
 }
 
@@ -222,13 +223,17 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventEnd:
 		l.endDesk(desk)
 	case attached.EventFinished:
-		l.deskFinished(desk, event.InputKey)
-	case attached.EventRequest:
-		l.deskAsks(desk, event)
+		l.deskFinished(desk, event)
+	case attached.EventPermission:
+		l.showDeskPermission(desk, event)
+	case attached.EventQuestion:
+		l.deskQuestion(desk, event)
+	case attached.EventPlan:
+		l.deskPlan(desk, event)
 	case attached.EventRequestGone:
-		l.deskRequestEnded(desk, event.RequestID, answeredAtDeskText, false)
+		l.deskRequestEnded(desk, event.RequestID, endAtDesk, false)
 	case attached.EventRequestExpired:
-		l.deskRequestEnded(desk, event.RequestID, notAnsweredInTimeText, true)
+		l.deskRequestEnded(desk, event.RequestID, endExpired, true)
 	}
 }
 
@@ -519,7 +524,7 @@ func (l *loop) deskPrompt(
 		return
 	}
 
-	l.closeDeskRequests(desk, answeredAtDeskText)
+	l.closeDeskRequests(desk, endAtDesk)
 
 	posted := false
 
@@ -657,7 +662,7 @@ func (l *loop) deskWaits(desk *deskSession) {
 }
 
 func (l *loop) deskAnswer(desk *deskSession, text string) {
-	l.closeDeskRequests(desk, answeredAtDeskText)
+	l.closeDeskRequests(desk, endAtDesk)
 
 	l.forgetEnteredHanded(desk)
 
@@ -683,7 +688,7 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 func (l *loop) endDesk(desk *deskSession) {
 	l.endHanded(desk)
 
-	l.closeDeskRequests(desk, sessionEndedOutcome)
+	l.closeDeskRequests(desk, endSession)
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
 	delete(l.desks.sessions, desk.key)
@@ -711,7 +716,7 @@ func (l *loop) sweepDesks(ctx context.Context) {
 }
 
 func (l *loop) releaseDesks() {
-	l.closeAllDeskRequests(tgcStoppedText)
+	l.closeAllDeskRequests(endStopped)
 
 	for _, desk := range l.desks.sessions {
 		l.endHanded(desk)

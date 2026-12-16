@@ -36,6 +36,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 	}
 	options := Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: account, SaveState: save, State: state,
 		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -75,6 +76,7 @@ func TestGroupForTheRootFolderMakesAGroupWithATitle(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: account, SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: 0, BotUserName: botUserName, CommunityChannelID: 7,
@@ -116,6 +118,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -192,6 +195,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{

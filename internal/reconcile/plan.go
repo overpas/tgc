@@ -2,7 +2,9 @@ package reconcile
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/owned"
@@ -23,22 +25,33 @@ const (
 )
 
 type pendingPlan struct {
-	live      *liveSession
+	owner     requestOwner
+	topic     topicKey
+	target    answerTarget
 	requestID string
 	key       string
 	receipt   *bot.Receipt
 	number    int
+	modeTimer *time.Timer
 }
 
-func approvedNote(modeLabel string) string {
+func approvalNote(prefix, modeLabel string) string {
 	if modeLabel == "" {
-		return approvedPrefix
+		return prefix
 	}
 
-	return approvedPrefix + " Mode: " + modeLabel + "."
+	return prefix + " Mode: " + modeLabel + "."
 }
 
 func (l *loop) askPlan(live *liveSession, event owned.Event) {
+	target := liveTarget{requestAnswers: live.session}
+
+	l.sendPlan(live, live.key, target, event.Request.ID, event.Text)
+}
+
+func (l *loop) sendPlan(
+	owner requestOwner, topic topicKey, target answerTarget, requestID, text string,
+) *pendingPlan {
 	key, number := l.newButtonKey()
 
 	rows := [][]bot.Button{{
@@ -47,31 +60,47 @@ func (l *loop) askPlan(live *liveSession, event owned.Event) {
 	}}
 
 	receipt, err := l.sends.Send(bot.Outgoing{
-		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: planTitle + event.Text,
+		ChatID: topic.chatID, ThreadID: topic.threadID, Text: planTitle + text,
 		Format: bot.FormatMarkdown, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
 		l.reportf("Cannot send a plan: %v", err)
 
-		return
+		return nil
 	}
 
-	l.plans[key] = &pendingPlan{
-		live: live, requestID: event.Request.ID, key: key, receipt: receipt,
-		number: number,
+	asked := &pendingPlan{
+		owner: owner, topic: topic, target: target, requestID: requestID, key: key,
+		receipt: receipt, number: number, modeTimer: nil,
 	}
+	l.plans[key] = asked
+
+	return asked
 }
 
-func oldestPlan(plans map[string]*pendingPlan, live *liveSession) *pendingPlan {
-	var oldest *pendingPlan
+func oldestPlan(plans map[string]*pendingPlan, owner requestOwner) *pendingPlan {
+	found := plansOf(plans, owner)
+	if len(found) == 0 {
+		return nil
+	}
+
+	return found[0]
+}
+
+func plansOf(plans map[string]*pendingPlan, owner requestOwner) []*pendingPlan {
+	var found []*pendingPlan
 
 	for _, asked := range plans {
-		if asked.live == live && (oldest == nil || asked.number < oldest.number) {
-			oldest = asked
+		if asked.owner == owner {
+			found = append(found, asked)
 		}
 	}
 
-	return oldest
+	slices.SortFunc(found, func(first, second *pendingPlan) int {
+		return first.number - second.number
+	})
+
+	return found
 }
 
 func (l *loop) settlePlan(asked *pendingPlan, outcome string) {
@@ -87,7 +116,7 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 	key, choice, _ := strings.Cut(strings.TrimPrefix(callback.Data, planPrefix), ":")
 
 	asked, found := l.plans[key]
-	if !found || asked.live.key.chatID != callback.ChatID {
+	if !found || asked.topic.chatID != callback.ChatID {
 		l.answer(ctx, callback.ID, planClosed)
 
 		return
@@ -99,7 +128,7 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 	case approveData:
 		taken = l.approvePlan(asked)
 	default:
-		taken = l.revisePlan(asked, keepMessage, keptOutcome)
+		taken = l.revisePlan(asked, keepMessage, keptOutcome, true)
 	}
 
 	if !taken {
@@ -112,27 +141,39 @@ func (l *loop) tapPlan(ctx context.Context, callback bot.Callback) {
 }
 
 func (l *loop) approvePlan(asked *pendingPlan) bool {
-	label, err := asked.live.session.ApprovePlan(asked.requestID)
-	if err != nil {
-		l.settlePlan(asked, outcomeOf(err))
+	label, modeLater, err := asked.target.ApprovePlan(asked.requestID)
+
+	switch {
+	case err != nil:
+		l.settlePlan(asked, asked.target.PlanFailure(err))
+		asked.target.AfterAnswer(false)
 
 		return false
+	case modeLater:
+		delete(l.plans, asked.key)
+		l.awaitDeskMode(asked)
+		asked.target.AfterAnswer(false)
+
+		return true
 	}
 
-	l.settlePlan(asked, approvedNote(label))
+	l.settlePlan(asked, approvalNote(approvedPrefix, label))
+	asked.target.AfterAnswer(false)
 
 	return true
 }
 
-func (l *loop) revisePlan(asked *pendingPlan, message, outcome string) bool {
-	err := asked.live.session.RevisePlan(asked.requestID, message)
+func (l *loop) revisePlan(asked *pendingPlan, message, outcome string, stop bool) bool {
+	err := asked.target.RevisePlan(asked.requestID, message, stop)
 	if err != nil {
-		l.settlePlan(asked, outcomeOf(err))
+		l.settlePlan(asked, asked.target.PlanFailure(err))
+		asked.target.AfterAnswer(false)
 
 		return false
 	}
 
 	l.settlePlan(asked, outcome)
+	asked.target.AfterAnswer(stop)
 
 	return true
 }

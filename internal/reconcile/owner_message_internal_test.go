@@ -22,6 +22,7 @@ func TestAnOwnerMessageGoesToTheMainChatAsPlainText(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
