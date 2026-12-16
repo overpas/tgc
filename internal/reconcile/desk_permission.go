@@ -2,20 +2,13 @@ package reconcile
 
 import (
 	"context"
-	"maps"
 	"slices"
-	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/attached"
 )
 
-const (
-	answeredAtDeskText    = "Answered at the desk."
-	notAnsweredInTimeText = "Not answered here in time. Answer at the desk."
-)
-
-type deskRequest struct {
+type deskPermission struct {
 	key       string
 	order     int
 	requestID string
@@ -25,39 +18,23 @@ type deskRequest struct {
 	receipt   *bot.Receipt
 }
 
-func (l *loop) releaseRequest(requestID string) {
-	if l.options.DeskRelease == nil {
-		return
-	}
+func (l *loop) permissionsOf(deskKey string) []*deskPermission {
+	var found []*deskPermission
 
-	_ = l.options.DeskRelease(requestID)
-}
-
-func (l *loop) releaseUnseen(event attached.Event) {
-	if event.Kind == attached.EventRequest {
-		l.releaseRequest(event.RequestID)
-	}
-}
-
-func (l *loop) requestsOf(deskKey string) []*deskRequest {
-	var found []*deskRequest
-
-	for _, request := range l.desks.requests {
+	for _, request := range l.desks.permissions {
 		if request.deskKey == deskKey {
 			found = append(found, request)
 		}
 	}
 
-	slices.SortFunc(found, func(first, second *deskRequest) int { return first.order - second.order })
+	slices.SortFunc(found, func(first, second *deskPermission) int {
+		return first.order - second.order
+	})
 
 	return found
 }
 
-func (l *loop) hasOpenRequests(desk *deskSession) bool {
-	return len(l.requestsOf(desk.key)) > 0
-}
-
-func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
+func (l *loop) showDeskPermission(desk *deskSession, event attached.Event) {
 	desk.ensureTurn()
 
 	key, order := l.newButtonKey()
@@ -70,7 +47,7 @@ func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
 		return
 	}
 
-	l.desks.requests[key] = &deskRequest{
+	l.desks.permissions[key] = &deskPermission{
 		key: key, order: order, requestID: event.RequestID, deskKey: desk.key, topic: desk.topic,
 		inputKey: event.InputKey, receipt: receipt,
 	}
@@ -78,8 +55,8 @@ func (l *loop) deskAsks(desk *deskSession, event attached.Event) {
 	l.showDeskProgress(desk)
 }
 
-func (l *loop) tapDeskRequest(
-	ctx context.Context, callback bot.Callback, request *deskRequest, allow bool,
+func (l *loop) tapDeskPermission(
+	ctx context.Context, callback bot.Callback, request *deskPermission, allow bool,
 ) {
 	if l.options.DeskAllow == nil || l.options.DeskRefuse == nil {
 		l.answer(ctx, callback.ID, noLongerOpenText)
@@ -104,12 +81,12 @@ func (l *loop) tapDeskRequest(
 	}
 
 	l.answer(ctx, callback.ID, verdict)
-	l.closeDeskRequest(request, verdict, false)
+	l.closeDeskPermission(request, verdict, false)
 	l.settleDeskWait(request.deskKey, false)
 }
 
-func (l *loop) closeDeskRequest(request *deskRequest, outcome string, release bool) {
-	delete(l.desks.requests, request.key)
+func (l *loop) closeDeskPermission(request *deskPermission, outcome string, release bool) {
+	delete(l.desks.permissions, request.key)
 
 	l.noteRequest(request.receipt, outcome)
 
@@ -118,60 +95,15 @@ func (l *loop) closeDeskRequest(request *deskRequest, outcome string, release bo
 	}
 }
 
-func (l *loop) settleDeskWait(deskKey string, waitsAtDesk bool) {
-	desk := l.desks.sessions[deskKey]
-	if desk == nil || l.hasOpenRequests(desk) {
-		return
-	}
-
-	desk.waiting = waitsAtDesk
-	desk.changed = time.Now()
-
-	l.showDeskProgress(desk)
-}
-
-func (l *loop) closeDeskRequests(desk *deskSession, outcome string) {
-	for _, request := range l.requestsOf(desk.key) {
-		l.closeDeskRequest(request, outcome, true)
-	}
-}
-
-func (l *loop) closeAllDeskRequests(outcome string) {
-	for _, desk := range l.desks.sessions {
-		l.closeDeskRequests(desk, outcome)
-	}
-}
-
-func (l *loop) deskRequestEnded(desk *deskSession, requestID, outcome string, waitsAtDesk bool) {
-	for _, request := range l.requestsOf(desk.key) {
-		if request.requestID != requestID {
-			continue
-		}
-
-		l.closeDeskRequest(request, outcome, false)
-		l.settleDeskWait(desk.key, waitsAtDesk)
-
-		return
-	}
-}
-
-func (l *loop) deskFinished(desk *deskSession, inputKey string) {
-	for _, request := range l.requestsOf(desk.key) {
+func (l *loop) permissionFinished(desk *deskSession, inputKey string) bool {
+	for _, request := range l.permissionsOf(desk.key) {
 		if inputKey != "" && request.inputKey == inputKey {
-			l.closeDeskRequest(request, answeredAtDeskText, true)
+			l.closeDeskPermission(request, answeredAtDeskText, true)
 			l.settleDeskWait(desk.key, false)
 
-			return
+			return true
 		}
 	}
-}
 
-func (l *loop) discardDeskRequests(match func(topic topicKey) bool) {
-	for key, request := range maps.All(l.desks.requests) {
-		if match(request.topic) {
-			delete(l.desks.requests, key)
-
-			l.releaseRequest(request.requestID)
-		}
-	}
+	return false
 }

@@ -73,6 +73,7 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 			t.Parallel()
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New("http://127.0.0.1:0", "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -91,6 +92,7 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 
 			for _, step := range test.events {
 				events = append(events, attached.Event{
+					Questions: nil, Dialog: nil,
 					Kind: attached.EventNone, Key: deskKey, SessionID: step.conversation,
 					Folder: deskFolder, WorkFolder: step.workFolder, Name: "", ProcessID: 0, Text: "",
 					Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
@@ -118,6 +120,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 	const workFolder = "/work/app/.claude/worktrees/x"
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New("http://127.0.0.1:0", "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -138,6 +141,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 	})
 
 	current.followAtDesk(current.record(deskKey), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventNone, Key: deskKey, SessionID: "c1", Folder: deskFolder,
 		WorkFolder: workFolder, Name: "", ProcessID: 0, Text: "",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
@@ -173,6 +177,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	ended := time.Now().AddDate(0, 0, -1)
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -305,6 +310,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: nil, err: nil}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{

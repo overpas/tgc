@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -87,6 +88,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 			sessionID := "ended-answered-" + strconv.Itoa(index)
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -228,6 +230,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 			}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -318,6 +321,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -421,6 +425,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -528,10 +533,15 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	wantCalls := []string{
 		methodReopen + ":",
 		methodSendMessage + ":" + noticeOpen + runsInTgcText + noticeClose,
-		methodSendMessage + ":" + answer,
 	}
-	if len(texts) < len(wantCalls) || !reflect.DeepEqual(texts[:len(wantCalls)], wantCalls) {
-		t.Fatalf("calls = %q, want the reopen, the note, then the answer", texts)
+	progressAt := slices.IndexFunc(texts, func(text string) bool {
+		return strings.Contains(text, " · 0 steps · ")
+	})
+	answerAt := slices.Index(texts, methodSendMessage+":"+answer)
+
+	if len(texts) < len(wantCalls) || !reflect.DeepEqual(texts[:len(wantCalls)], wantCalls) ||
+		progressAt != len(wantCalls) || answerAt != progressAt+1 {
+		t.Fatalf("calls = %q, want the reopen, the note, the progress, then the answer", texts)
 	}
 }
 
@@ -578,6 +588,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{

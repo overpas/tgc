@@ -250,6 +250,9 @@ func serve(
 		DeskRefuse:    link.refuse,
 		FileRequests:  link.files,
 		DeskRelease:   link.release,
+		DeskAnswer:    link.answer,
+		DeskApprove:   link.approve,
+		DeskRevise:    link.revise,
 		OwnerMessages: ownerMessages,
 		SettingsFiles: prepared.dir,
 	})

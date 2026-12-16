@@ -23,6 +23,9 @@ const (
 	hookNotify       = "Notification"
 	hookPermission   = "PermissionRequest"
 	hookToolFinished = "PostToolUse"
+	hookCompact      = "PreCompact"
+	toolQuestion     = "AskUserQuestion"
+	toolPlan         = "ExitPlanMode"
 	permissionKind   = "permission_prompt"
 	clearReason      = "clear"
 	maxOpenNotes     = 64
@@ -100,7 +103,7 @@ func Discardable(data []byte) bool {
 }
 
 func handledEvents() []string {
-	return append(neededEvents(), hookToolFinished)
+	return append(neededEvents(), hookToolFinished, hookCompact)
 }
 
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
@@ -156,7 +159,7 @@ func (d *Driver) deskEvent(
 		WorkFolder: d.checkedFolder(cwd, sessionID), Name: found.title(), ProcessID: link.pid, Text: "",
 		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: found.placeholderName(), RequestID: "", InputKey: "",
-		Notice: Notice{Line: "", Detail: ""},
+		Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil,
 	}, found, true
 }
 
@@ -185,8 +188,11 @@ func (d *Driver) translate(
 	case hookToolFinished:
 		base.Kind = EventFinished
 		base.InputKey = inputKey(payload)
+		base.Dialog = dialogResult(payload)
 
 		return base, payload.Key("tool_name").Text() != ""
+	case hookCompact:
+		return compactionEvent(base), true
 	case hookPermission:
 		base.Kind = EventWaiting
 
@@ -216,7 +222,40 @@ func (d *Driver) translate(
 }
 
 func staysAtDesk(tool string) bool {
-	return tool == "AskUserQuestion" || tool == "ExitPlanMode"
+	return tool == toolQuestion || tool == toolPlan
+}
+
+func dialogResult(payload wire.Node) *DialogResult {
+	switch payload.Key("tool_name").Text() {
+	case toolQuestion:
+		given, _ := payload.Path("tool_input", "answers").Raw().(map[string]any)
+		if len(given) == 0 {
+			return nil
+		}
+
+		answers := make(map[string]string, len(given))
+
+		for question, answer := range given {
+			text, _ := answer.(string)
+			answers[question] = text
+		}
+
+		return &DialogResult{Kind: DialogQuestion, Answers: answers, ModeLabel: ""}
+	case toolPlan:
+		mode := owned.ModeLabel(payload.Key("permission_mode").Text())
+
+		return &DialogResult{Kind: DialogPlan, Answers: nil, ModeLabel: mode}
+	}
+
+	return nil
+}
+
+func compactionEvent(base Event) Event {
+	compaction := owned.CompactionStep()
+	base.Kind = EventCompaction
+	base.Step = Step{Tool: compaction.Tool, Detail: compaction.Detail}
+
+	return base
 }
 
 func toolStep(payload wire.Node) Step {

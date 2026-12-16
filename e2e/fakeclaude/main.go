@@ -13,6 +13,7 @@ import (
 const (
 	slowDelay    = 1500 * time.Millisecond
 	gapDelay     = 3200 * time.Millisecond
+	longGapDelay = 6400 * time.Millisecond
 	shortDelay   = 300 * time.Millisecond
 	leftoverWait = time.Minute
 	longLines    = 300
@@ -267,6 +268,10 @@ func (f *fake) turn(message map[string]any) bool {
 	f.inTurn = true
 	defer func() { f.inTurn = false }()
 
+	if strings.Contains(text, "compact") {
+		f.compact()
+	}
+
 	outcome := f.run(text)
 	if outcome.exit {
 		return true
@@ -330,6 +335,16 @@ func (f *fake) run(text string) outcome {
 	}
 
 	return outcome{result: result, failed: failed, interrupted: interrupted, exit: false}
+}
+
+func (f *fake) compact() {
+	f.emit(map[string]any{keyType: typeSystem, keySubtype: keyStatus, keyStatus: "compacting"})
+	time.Sleep(longGapDelay)
+	f.emit(map[string]any{keyType: typeSystem, keySubtype: keyStatus, keyStatus: nil})
+	f.emit(map[string]any{
+		keyType: typeSystem, keySubtype: "compact_boundary",
+		"compact_metadata": map[string]any{"trigger": "manual"},
+	})
 }
 
 func (f *fake) stepAndWait(wait time.Duration) {
@@ -488,7 +503,7 @@ func (f *fake) useTools() string {
 		keyType: typeToolUse, "id": "toolu_c", keyName: "Grep",
 		keyInput: map[string]any{"pattern": "hidden"},
 	})
-	time.Sleep(shortDelay)
+	time.Sleep(longGapDelay)
 
 	return "Built it"
 }

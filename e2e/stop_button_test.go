@@ -107,7 +107,9 @@ func TestStopButtonEndsTheTurnAndDropsTheWaitingMessages(t *testing.T) {
 		return strings.Contains(call.Text(), "Working") && len(call.Buttons()) > 0
 	})
 
-	bot.Say(group, 501, ownerID, "queued one")
+	bot.SayWithID(group, 501, ownerID, 31, "queued one")
+
+	bot.WaitReaction(t, 31, reactionEyes)
 
 	bot.Tap(group, 501, ownerID, 1, progress.Buttons()[0][0].Data)
 
@@ -118,6 +120,8 @@ func TestStopButtonEndsTheTurnAndDropsTheWaitingMessages(t *testing.T) {
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
 		return call.Text() == noticeOpen+"Stopped. 1 waiting message was not sent."+noticeClose
 	})
+
+	bot.WaitReaction(t, 31, reactionClear)
 
 	bot.Say(group, 501, ownerID, "hello")
 

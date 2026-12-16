@@ -122,6 +122,37 @@ settings of the user.
 - The notification event for a permission prompt fired 6 seconds after the request, in the
   terminal and in the desktop-style session, when the request was still open then.
 
+Measurements of 2026-12-15 with Claude Code 2.1.346, the same throwaway hook and the same two kinds
+of session, for questions with options and plans:
+
+- The waiting hook runs for a question and for a plan. The input of a question has the questions
+  and their options. The input of a plan has the plan text and the path of the plan file, or is
+  empty when Claude wrote no plan file.
+- An approval with the input and the answers, keyed by the text of each question, answers the
+  question: Claude gets the answers, the terminal closes its dialog, and the desktop-style host
+  gets a cancel of its request.
+- An approval with the input approves a plan. An approval with no input was ignored when the input
+  was empty. After the approval, the session goes back to the mode that it had before Plan; a mode
+  that the approval sets replaces it.
+- A refusal of a plan with a message keeps Claude in Plan, and Claude revises the plan. A bare
+  message reaches Claude as a tool error, and Claude did not follow it when it did the work. With
+  the wording that Claude Code gives a refusal at the desk, Claude followed it.
+- An answer to a question and an approval of a plan at the desk do not end the waiting hook. The
+  event for a finished tool fires: for a question its input has the answers; for a plan its input
+  is empty, its response has the plan, and the event has the mode after the approval.
+- A refusal at the plan dialog of the terminal with no text sends the termination signal to the
+  waiting hook and stops the turn.
+- The plan dialog of the terminal offers an approval with Auto, an approval with manual approval of
+  edits, and a change text.
+
+Measurements of 2026-12-16 with Claude Code 2.1.347 in the terminal, the same throwaway hook:
+
+- The hook input of a tool step of the main agent has no agent id.
+- Claude can send a question and a file read in one message. When the question comes first in the
+  message, the read starts while the question waits for an answer. When the read comes first, it
+  ends before the question starts. So a tool step of the main agent does not show that a waiting
+  question or plan has ended.
+
 ## Spike d: Claude Code under a background service
 
 - A LaunchAgent with the minimal environment of the system started a one-shot Claude Code run.

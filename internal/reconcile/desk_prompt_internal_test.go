@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -80,6 +81,7 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -110,6 +112,7 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 
 	for _, key := range []string{deskKey, keyOther} {
 		current.handleListed(t.Context(), attached.Event{
+			Questions: nil, Dialog: nil,
 			Kind: attached.EventListed, Key: key, SessionID: "s-" + key, Folder: deskFolder,
 			Name: key, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -200,6 +203,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				posts: nil, failOnPost: 0,
 			}
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -229,6 +233,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
+				Questions: nil, Dialog: nil,
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -262,7 +267,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 	}
 }
 
-func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
+func TestDeskMessageToAnIdleSessionGetsNoWaitingReaction(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -278,6 +283,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -307,6 +313,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -337,14 +344,12 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		return call.thread() == found.ThreadID && call.text() == noticeOpen+deskCommandText+noticeClose
 	})
 
-	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == noticeOpen+deskQueuedText+noticeClose {
-			t.Fatalf("note = %+v, want none for an idle session", call)
-		}
+	if reactions := fake.all("setMessageReaction"); len(reactions) != 0 {
+		t.Fatalf("reactions = %+v, want none for an idle session", reactions)
 	}
 }
 
-func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
+func TestDeskMessageThatWaitsGetsTheWaitingReactionAndNoNote(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -385,6 +390,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				posts: nil, failOnPost: 0,
 			}
 			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -414,6 +420,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
+				Questions: nil, Dialog: nil,
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: test.listedBusy, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -431,6 +438,7 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 
 			for _, kind := range test.events {
 				current.handleDeskEvent(t.Context(), attached.Event{
+					Questions: nil, Dialog: nil,
 					Kind: kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 					ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -460,22 +468,11 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				return call.thread() == found.ThreadID && call.text() == noticeOpen+deskCommandText+noticeClose
 			})
 
-			var note *telegramCall
+			reactions := fake.all("setMessageReaction")
 
-			for _, call := range fake.all(methodSendMessage) {
-				if call.text() == noticeOpen+deskQueuedText+noticeClose {
-					note = &call
-				}
-			}
-
-			if note == nil {
-				t.Fatalf("no waiting note was sent")
-			}
-
-			reply, _ := note.params["reply_parameters"].(map[string]any)
-
-			if reply["message_id"] != float64(11) || note.params["disable_notification"] != true {
-				t.Fatalf("note = %+v, want a silent reply to message 11", note)
+			if len(reactions) != 1 || reactions[0].params["message_id"] != float64(11) ||
+				fmt.Sprint(reactions[0].params["reaction"]) != "[map[emoji:👀 type:emoji]]" {
+				t.Fatalf("reactions = %+v, want the eyes on message 11 only", reactions)
 			}
 		})
 	}
@@ -497,6 +494,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -526,6 +524,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 	})
 
 	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -543,6 +542,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 
 	found := current.record(deskKey)
 	prompt := attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "  " + phoneText + "\n",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
@@ -550,6 +550,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		Notice: attached.Notice{Line: "", Detail: ""},
 	}
 	answer := attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -595,6 +596,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -624,6 +626,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -657,6 +660,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 	beforeStop := len(current.desks.sessions[deskKey].handed)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -685,6 +689,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -714,6 +719,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -757,6 +763,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -786,6 +793,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 	})
 
 	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -822,6 +830,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: phoneText, Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -849,6 +858,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -878,6 +888,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -896,6 +907,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 	found := current.record(deskKey)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
 		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 		ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -927,12 +939,17 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 
 	desk.openTurn()
 
-	desk.handed = []handedText{{text: phoneText, entered: false, forgetAtTurn: 0}}
+	desk.handed = []handedText{{
+		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+	}}
 
-	desk.markEntered(phoneText)
-	desk.forgetEnteredHanded()
+	desk.markEntered(phoneText, 0)
 
-	if !desk.takeHanded(phoneText) {
+	if desk.forgets(desk.handed[0]) {
+		t.Fatal("the stop of the earlier turn forgot the entered text of the next prompt")
+	}
+
+	if desk.echoIndex(phoneText) < 0 {
 		t.Fatal("the stop of the earlier turn dropped the entered text of the next prompt")
 	}
 }
@@ -945,15 +962,17 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 		busy: true, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 
-	desk.handed = []handedText{{text: phoneText, entered: false, forgetAtTurn: 0}}
+	desk.handed = []handedText{{
+		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+	}}
 
-	if desk.takeHanded(phoneText) {
+	if desk.echoIndex(phoneText) >= 0 {
 		t.Fatal("a desk prompt took a phone message that had not entered yet")
 	}
 
-	desk.markEntered(phoneText)
+	desk.markEntered(phoneText, 0)
 
-	if !desk.takeHanded(phoneText) {
+	if desk.echoIndex(phoneText) < 0 {
 		t.Fatal("the entered phone message was not taken by its prompt")
 	}
 }

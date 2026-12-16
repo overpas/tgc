@@ -1,4 +1,4 @@
-# 0020. A stand-in systemd and a hidden secret store for the e2e tests
+# 0024. A stand-in systemd and a hidden secret store for the e2e tests
 
 - Status: proposed
 - Date: 2026-12-15
@@ -8,9 +8,9 @@
 
 The e2e tests never touch the data or the services of the owner
 ([0005](0005-test-build-stand-ins.md), [0008](0008-standin-launchd.md)). On Linux, the background
-run of [0019](0019-linux-background-run-through-a-systemd-user-service.md) calls `systemctl` and
+run of [0023](0023-linux-background-run-through-a-systemd-user-service.md) calls `systemctl` and
 `notify-send`, and the setup refuses with no secret store
-([0018](0018-linux-secrets-in-the-secret-service.md)). The criteria need a process that the
+([0022](0022-linux-secrets-in-the-secret-service.md)). The criteria need a process that the
 service manager starts, starts again after a crash and stops, and a setup that finds no store.
 
 ## Decision

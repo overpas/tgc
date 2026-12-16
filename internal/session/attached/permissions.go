@@ -15,6 +15,7 @@ import (
 
 	"github.com/overpas/tgc/internal/ipc"
 	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/wire"
 )
 
 const (
@@ -26,6 +27,10 @@ const (
 	allowBehavior  = "allow"
 	denyBehavior   = "deny"
 	askConnectWait = 500 * time.Millisecond
+	emptyInput     = "{}"
+	refusalFrame   = "The user doesn't want to proceed with this tool use. The tool use was " +
+		"rejected (eg. if it was a file edit, the new_string was NOT written to the file). " +
+		"To tell you how to proceed, the user said:\n"
 )
 
 var errUnknownRequest = errors.New("the request is not open")
@@ -41,10 +46,13 @@ const (
 type verdict struct {
 	kind   verdictKind
 	reason string
+	input  json.RawMessage
+	stop   bool
 }
 
 type waitingRequest struct {
 	base   Event
+	input  json.RawMessage
 	answer chan verdict
 }
 
@@ -76,6 +84,20 @@ func (w *waitingRequests) take(requestID string) *waitingRequest {
 	return request
 }
 
+func (w *waitingRequests) takeKind(requestID string, kind EventKind) *waitingRequest {
+	w.mutex.Lock()
+	defer w.mutex.Unlock()
+
+	request := w.open[requestID]
+	if request == nil || request.base.Kind != kind {
+		return nil
+	}
+
+	delete(w.open, requestID)
+
+	return request
+}
+
 func (w *waitingRequests) takeAll() []*waitingRequest {
 	w.mutex.Lock()
 	defer w.mutex.Unlock()
@@ -92,37 +114,86 @@ func (w *waitingRequests) takeAll() []*waitingRequest {
 }
 
 func (d *Driver) Allow(requestID string) error {
-	return d.settle(requestID, verdict{kind: verdictAllow, reason: ""})
+	return give(d.requests.takeKind(requestID, EventPermission), func(*waitingRequest) verdict {
+		return verdict{kind: verdictAllow, reason: "", input: nil, stop: false}
+	})
 }
 
 func (d *Driver) Refuse(requestID, reason string) error {
-	return d.settle(requestID, verdict{kind: verdictRefuse, reason: reason})
+	return give(d.requests.takeKind(requestID, EventPermission), func(*waitingRequest) verdict {
+		return verdict{kind: verdictRefuse, reason: reason, input: nil, stop: false}
+	})
 }
 
 func (d *Driver) Release(requestID string) error {
-	return d.settle(requestID, verdict{kind: verdictNone, reason: ""})
+	return give(d.requests.take(requestID), func(*waitingRequest) verdict {
+		return verdict{kind: verdictNone, reason: "", input: nil, stop: false}
+	})
 }
 
-func (d *Driver) settle(requestID string, given verdict) error {
-	request := d.requests.take(requestID)
+func (d *Driver) Answer(requestID string, answers [][]string) error {
+	return give(d.requests.takeKind(requestID, EventQuestion), func(request *waitingRequest) verdict {
+		return verdict{
+			kind: verdictAllow, reason: "", input: answeredInput(request, answers), stop: false,
+		}
+	})
+}
+
+func (d *Driver) Approve(requestID string) error {
+	return give(d.requests.takeKind(requestID, EventPlan), func(request *waitingRequest) verdict {
+		return verdict{kind: verdictAllow, reason: "", input: request.input, stop: false}
+	})
+}
+
+func (d *Driver) Revise(requestID, text string, stop bool) error {
+	return give(d.requests.takeKind(requestID, EventPlan), func(*waitingRequest) verdict {
+		return verdict{kind: verdictRefuse, reason: refusalFrame + text, input: nil, stop: stop}
+	})
+}
+
+func give(request *waitingRequest, build func(request *waitingRequest) verdict) error {
 	if request == nil {
 		return errUnknownRequest
 	}
 
-	request.answer <- given
+	request.answer <- build(request)
 
 	return nil
 }
 
+func answeredInput(request *waitingRequest, answers [][]string) json.RawMessage {
+	var input any
+
+	err := json.Unmarshal(request.input, &input)
+	if err != nil {
+		return request.input
+	}
+
+	texts := make([]string, 0, len(request.base.Questions))
+
+	for _, question := range request.base.Questions {
+		texts = append(texts, question.Text)
+	}
+
+	data, err := json.Marshal(owned.AnsweredInput(input, texts, answers))
+	if err != nil {
+		return request.input
+	}
+
+	return data
+}
+
 func (d *Driver) releaseRequests() {
 	for _, request := range d.requests.takeAll() {
-		request.answer <- verdict{kind: verdictNone, reason: ""}
+		request.answer <- verdict{kind: verdictNone, reason: "", input: nil, stop: false}
 	}
 }
 
 type decisionBody struct {
-	Behavior string `json:"behavior"`
-	Message  string `json:"message,omitempty"`
+	Behavior     string          `json:"behavior"`
+	Message      string          `json:"message,omitempty"`
+	UpdatedInput json.RawMessage `json:"updatedInput,omitempty"`
+	Interrupt    bool            `json:"interrupt,omitempty"`
 }
 
 type permissionOutput struct {
@@ -135,9 +206,13 @@ type permissionAnswer struct {
 }
 
 func (v verdict) body() []byte {
-	decision := decisionBody{Behavior: allowBehavior, Message: ""}
+	decision := decisionBody{
+		Behavior: allowBehavior, Message: "", UpdatedInput: v.input, Interrupt: false,
+	}
 	if v.kind == verdictRefuse {
-		decision = decisionBody{Behavior: denyBehavior, Message: v.reason}
+		decision = decisionBody{
+			Behavior: denyBehavior, Message: v.reason, UpdatedInput: nil, Interrupt: v.stop,
+		}
 	}
 
 	data, err := json.Marshal(permissionAnswer{
@@ -150,30 +225,68 @@ func (v verdict) body() []byte {
 	return data
 }
 
-func (d *Driver) requestEvent(ctx context.Context, data []byte) (Event, bool) {
+func (d *Driver) waitingRequestOf(ctx context.Context, data []byte) (*waitingRequest, bool) {
 	wrapped, payload, valid := unwrap(data)
 	if !valid || payload.Key("hook_event_name").Text() != hookPermission {
-		return dropped()
+		return nil, false
 	}
 
 	tool := payload.Key("tool_name").Text()
-	if tool == "" || staysAtDesk(tool) {
-		return dropped()
+	if tool == "" {
+		return nil, false
 	}
 
 	base, _, ok := d.deskEvent(ctx, wrapped.PID, payload)
 	if !ok {
-		return dropped()
+		return nil, false
 	}
 
 	input := payload.Key("tool_input")
 
-	base.Kind = EventRequest
 	base.Step = Step{Tool: tool, Detail: ""}
 	base.InputKey = inputKey(payload)
+
+	base, shown := askEvent(base, tool, input)
+	if !shown {
+		return nil, false
+	}
+
+	return &waitingRequest{base: base, input: rawInput(input), answer: make(chan verdict, 1)}, true
+}
+
+func askEvent(base Event, tool string, input wire.Node) (Event, bool) {
+	switch tool {
+	case toolQuestion:
+		questions := owned.ParseQuestions(input)
+
+		base.Kind = EventQuestion
+		base.Questions = questions
+
+		return base, len(questions) > 0
+	case toolPlan:
+		base.Kind = EventPlan
+		base.Text = input.Key("plan").Text()
+
+		return base, true
+	}
+
+	base.Kind = EventPermission
 	base.Text = owned.Summarize(input, input.Key("description").Text())
 
 	return base, true
+}
+
+func rawInput(input wire.Node) json.RawMessage {
+	if !input.Exists() {
+		return json.RawMessage(emptyInput)
+	}
+
+	data, err := json.Marshal(input.Raw())
+	if err != nil {
+		return json.RawMessage(emptyInput)
+	}
+
+	return data
 }
 
 func (d *Driver) askHandler(emit func(Event)) http.Handler {
@@ -185,18 +298,17 @@ func (d *Driver) askHandler(emit func(Event)) http.Handler {
 			return
 		}
 
-		event, ok := d.requestEvent(request.Context(), data)
+		waiting, ok := d.waitingRequestOf(request.Context(), data)
 		if !ok {
 			writer.WriteHeader(http.StatusNoContent)
 
 			return
 		}
 
-		event.RequestID = rand.Text()[:idLength]
-		waiting := &waitingRequest{base: event, answer: make(chan verdict, 1)}
+		waiting.base.RequestID = rand.Text()[:idLength]
 
-		d.requests.add(event.RequestID, waiting)
-		emit(event)
+		d.requests.add(waiting.base.RequestID, waiting)
+		emit(waiting.base)
 
 		d.awaitAnswer(writer, request, waiting, emit)
 	})

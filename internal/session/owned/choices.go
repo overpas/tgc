@@ -164,7 +164,7 @@ func (s *Session) modeState() SettingState {
 		})
 	}
 
-	return SettingState{Current: modeLabel(s.catalog.mode), ModelLabel: "", Choices: choices}
+	return SettingState{Current: ModeLabel(s.catalog.mode), ModelLabel: "", Choices: choices}
 }
 
 func (s *Session) modelState() SettingState {
@@ -288,7 +288,7 @@ func (s *Session) changeMode(key string) (string, error) {
 		return "", err
 	}
 
-	return modeLabel(key), nil
+	return ModeLabel(key), nil
 }
 
 func (s *Session) changeModel(key string) (string, error) {
@@ -397,7 +397,7 @@ func buttonLabel(entry modelEntry) string {
 	return strings.ToUpper(entry.value[:1]) + entry.value[1:]
 }
 
-func modeLabel(mode string) string {
+func ModeLabel(mode string) string {
 	for _, entry := range modeList() {
 		if entry.key == mode {
 			return entry.label

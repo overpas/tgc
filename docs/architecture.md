@@ -68,7 +68,7 @@ flowchart TB
 
 On each system the background run, its log and its notice have one implementation behind the same
 functions: launchd on macOS, a systemd user unit on Linux
-([decision 0019](decisions/0019-linux-background-run-through-a-systemd-user-service.md)).
+([decision 0023](decisions/0023-linux-background-run-through-a-systemd-user-service.md)).
 
 ## The flows
 
@@ -93,7 +93,7 @@ functions: launchd on macOS, a systemd user unit on Linux
 
 - The sign-in of the account and the bot token stay in the keychain of the Mac
   ([decision 0002](decisions/0002-secrets-in-keychain.md)); on Linux they stay in the Secret Service
-  of the desktop ([decision 0018](decisions/0018-linux-secrets-in-the-secret-service.md)).
+  of the desktop ([decision 0022](decisions/0022-linux-secrets-in-the-secret-service.md)).
 - A release build carries the app id and the app hash of tgc scrambled in the executable, so a
   user needs no app id of their own. `TGC_API_ID` and `TGC_API_HASH` override it. A build from the
   source has none and needs both variables, as the README says.

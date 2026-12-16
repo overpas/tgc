@@ -43,7 +43,7 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 		return promptRoute{
 			kind: routeLive, session: session, refusal: "", refusesAll: false,
 			deliver: func(text string) bool {
-				l.handleFreeText(live, text)
+				l.handleFreeText(live, messageID, text)
 
 				return true
 			},
@@ -58,14 +58,14 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 			kind: routeNone, session: none, deliver: nil, refusal: notRunningText, refusesAll: false,
 		}
 	case found.Status == store.StatusEnded:
-		return l.endedRoute(ctx, *found)
+		return l.endedRoute(ctx, *found, messageID)
 	case found.Desk:
 		return l.deskRoute(ctx, *found, messageID)
 	case found.Status == store.StatusPaused:
 		return promptRoute{
 			kind: routePaused, session: *found, refusal: "", refusesAll: false,
 			deliver: func(text string) bool {
-				l.continueSession(ctx, *found, text)
+				l.continueSession(ctx, *found, messageID, text)
 
 				return true
 			},
@@ -77,7 +77,7 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 	}
 }
 
-func (l *loop) endedRoute(ctx context.Context, ended store.Session) promptRoute {
+func (l *loop) endedRoute(ctx context.Context, ended store.Session, messageID int64) promptRoute {
 	route := promptRoute{
 		kind: routeEnded, session: ended, deliver: nil, refusal: "", refusesAll: false,
 	}
@@ -94,7 +94,7 @@ func (l *loop) endedRoute(ctx context.Context, ended store.Session) promptRoute 
 	}
 
 	route.deliver = func(text string) bool {
-		l.restartSession(ctx, ended, text)
+		l.restartSession(ctx, ended, messageID, text)
 
 		return true
 	}

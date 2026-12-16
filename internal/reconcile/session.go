@@ -253,9 +253,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	default:
 		l.sendMarkdown(live.key, result.Text)
 
-		if dropped > 0 {
-			l.sendNotice(live.key, strings.TrimSpace(droppedText(dropped)))
-		}
+		l.sendDroppedNote(live.key, dropped)
 	}
 
 	l.endProgress(live, state)
@@ -263,7 +261,9 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	if len(live.queue) > 0 {
 		next := live.queue[0]
 		live.queue = live.queue[1:]
-		l.deliver(live, next)
+
+		l.unmarkWaitingMessage(live.key, next.messageID)
+		l.deliver(live, next.text)
 	}
 }
 
@@ -361,12 +361,23 @@ func (l *loop) stopProcess(live *liveSession) {
 func (l *loop) releaseLive(live *liveSession, outcome string) {
 	delete(l.live, live.key)
 
+	l.dropQueue(live)
+
 	l.closeRequests(live, outcome)
 	l.endProgress(live, bot.ProgressStopped)
 }
 
+func (l *loop) sendDroppedNote(key topicKey, count int) {
+	if count > 0 {
+		l.sendNotice(key, strings.TrimSpace(droppedText(count)))
+	}
+}
+
 func (l *loop) finishSession(live *liveSession, reason string) {
 	l.releaseLive(live, sessionEndedOutcome)
+
+	l.sendDroppedNote(live.key, live.dropped)
+
 	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason)
 }
 
@@ -418,24 +429,20 @@ func (l *loop) waitingRequests(live *liveSession) []waitingRequest {
 		}
 	}
 
-	for _, asked := range l.questions {
-		if asked.live == live {
-			waiting = append(waiting, waitingRequest{
-				id:      asked.requestID,
-				settle:  func(outcome string) { l.closeQuestion(asked, outcome, asked.index) },
-				discard: func() { delete(l.questions, asked.key) },
-			})
-		}
+	for _, asked := range questionsOf(l.questions, live) {
+		waiting = append(waiting, waitingRequest{
+			id:      asked.requestID,
+			settle:  func(outcome string) { l.closeQuestion(asked, outcome, asked.index) },
+			discard: func() { delete(l.questions, asked.key) },
+		})
 	}
 
-	for _, asked := range l.plans {
-		if asked.live == live {
-			waiting = append(waiting, waitingRequest{
-				id:      asked.requestID,
-				settle:  func(outcome string) { l.settlePlan(asked, outcome) },
-				discard: func() { delete(l.plans, asked.key) },
-			})
-		}
+	for _, asked := range plansOf(l.plans, live) {
+		waiting = append(waiting, waitingRequest{
+			id:      asked.requestID,
+			settle:  func(outcome string) { l.settlePlan(asked, outcome) },
+			discard: func() { delete(l.plans, asked.key) },
+		})
 	}
 
 	return waiting

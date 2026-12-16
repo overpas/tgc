@@ -1,4 +1,4 @@
-# 0018. Secrets on Linux in the Secret Service
+# 0022. Secrets on Linux in the Secret Service
 
 - Status: proposed
 - Date: 2026-12-15

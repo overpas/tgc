@@ -9,20 +9,20 @@
   each new behavior has a test with the stand-ins. Source: user (issue #23, constraints;
   [0005](../../decisions/0005-test-build-stand-ins.md)). Enforced by: the e2e tests on Linux in CI.
 - No secret of tgc is in a file on Linux. Source: user (decision board). Enforced by: see
-  [0018](../../decisions/0018-linux-secrets-in-the-secret-service.md).
+  [0022](../../decisions/0022-linux-secrets-in-the-secret-service.md).
 - The tgc folder on Linux is the one that the existing path code of the state gives (the config
   folder of the user). Why: the settings command of #24 writes there in parallel. Source: user
   (release coordination of the milestone). Enforced by: none.
 
 ## Approach
 
-- Secrets: [0018](../../decisions/0018-linux-secrets-in-the-secret-service.md). The secret
+- Secrets: [0022](../../decisions/0022-linux-secrets-in-the-secret-service.md). The secret
   package gets a Linux implementation and a check that the store answers; setup calls the check
   before the QR code.
 - Background run, log and notice:
-  [0019](../../decisions/0019-linux-background-run-through-a-systemd-user-service.md). The
+  [0023](../../decisions/0023-linux-background-run-through-a-systemd-user-service.md). The
   background package keeps its functions and gets one implementation per system.
-- Stand-ins and e2e tests on both systems: [0020](../../decisions/0020-standin-systemd.md).
+- Stand-ins and e2e tests on both systems: [0024](../../decisions/0024-standin-systemd.md).
 - Texts: each text that names the Mac, macOS, the keychain or System Settings gets a Linux form,
   chosen by the system at build time; the macOS form stays.
 - The Telegram device of the sign-in names the system of the build.
@@ -48,9 +48,9 @@ the texts of the Linux forms within the words of the business spec, and the orde
 
 ## Decisions
 
-- [0018. Secrets on Linux in the Secret Service](../../decisions/0018-linux-secrets-in-the-secret-service.md)
-- [0019. A background run on Linux through a systemd user service](../../decisions/0019-linux-background-run-through-a-systemd-user-service.md)
-- [0020. A stand-in systemd and a hidden secret store for the e2e tests](../../decisions/0020-standin-systemd.md)
+- [0022. Secrets on Linux in the Secret Service](../../decisions/0022-linux-secrets-in-the-secret-service.md)
+- [0023. A background run on Linux through a systemd user service](../../decisions/0023-linux-background-run-through-a-systemd-user-service.md)
+- [0024. A stand-in systemd and a hidden secret store for the e2e tests](../../decisions/0024-standin-systemd.md)
 
 ## Risks
 

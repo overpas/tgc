@@ -84,6 +84,7 @@ func TestDeskHooksSetupAddsOneHookForEachEventAndKeepsTheHooksOfOtherTools(t *te
 		"MessageDisplay": `"` + program + `" hook`, "Stop": `"` + program + `" hook`,
 		"SessionEnd": `"` + program + `" hook`, "Notification": `"` + program + `" hook`,
 		"PostToolUse": `"` + program + `" hook`, "PermissionRequest": `"` + program + `" hook ask`,
+		"PreCompact": `"` + program + `" hook`,
 	}
 
 	for event, command := range wanted {

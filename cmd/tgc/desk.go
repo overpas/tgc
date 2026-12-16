@@ -25,8 +25,21 @@ type deskLink struct {
 	allow    func(id string) error
 	refuse   func(id, reason string) error
 	release  func(id string) error
+	answer   func(id string, answers [][]string) error
+	approve  func(id string) error
+	revise   func(id, text string, stop bool) error
 	files    <-chan attached.FileRequest
 	stop     func()
+}
+
+func (l *deskLink) connectRequests(driver *attached.Driver) {
+	l.handOver = driver.Offer
+	l.allow = driver.Allow
+	l.refuse = driver.Refuse
+	l.release = driver.Release
+	l.answer = driver.Answer
+	l.approve = driver.Approve
+	l.revise = driver.Revise
 }
 
 func deskOn(home string) bool {
@@ -45,7 +58,7 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	driver := attached.New(prepared.home)
 	link := deskLink{
 		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, allow: nil, refuse: nil,
-		release: nil, files: nil,
+		release: nil, answer: nil, approve: nil, revise: nil, files: nil,
 		stop: func() {},
 	}
 
@@ -72,10 +85,7 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	)
 	if requests != nil {
 		link.files = requested
-		link.handOver = driver.Offer
-		link.allow = driver.Allow
-		link.refuse = driver.Refuse
-		link.release = driver.Release
+		link.connectRequests(driver)
 	}
 
 	if requests != nil && !approvalsOn(prepared.home) {

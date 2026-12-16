@@ -18,11 +18,13 @@ import (
 )
 
 const (
-	typeKey      = "type"
-	stopWait     = 5 * time.Second
-	planWait     = 2 * time.Second
-	eventBuffer  = 64
-	summaryLimit = 500
+	typeKey       = "type"
+	stopWait      = 5 * time.Second
+	planWait      = 2 * time.Second
+	eventBuffer   = 64
+	summaryLimit  = 500
+	compactTool   = "Compact"
+	compactDetail = "conversation"
 )
 
 type EventKind int
@@ -94,6 +96,7 @@ type Session struct {
 	planExits   []chan string
 	calls       int
 	interrupted bool
+	compacting  bool
 	catalog     catalog
 }
 
@@ -117,6 +120,7 @@ func newSession(
 		planExits:   nil,
 		calls:       0,
 		interrupted: false,
+		compacting:  false,
 		catalog:     catalog{models: nil, mode: "", prePlan: "", modelKey: "", effort: ""},
 	}
 
@@ -191,7 +195,7 @@ func (s *Session) ApprovePlan(requestID string) (string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	return modeLabel(s.catalog.prePlan), nil
+	return ModeLabel(s.catalog.prePlan), nil
 }
 
 func (s *Session) RevisePlan(requestID, text string) error {
@@ -208,15 +212,21 @@ func (s *Session) AnswerQuestion(requestID string, answers [][]string) error {
 		return fmt.Errorf("%w: %s", ErrUnknownRequest, requestID)
 	}
 
+	updated := AnsweredInput(found.input, found.questions, answers)
+
+	return s.respond(requestID, map[string]any{behaviorKey: "allow", "updatedInput": updated})
+}
+
+func AnsweredInput(input any, questions []string, answers [][]string) map[string]any {
 	updated := map[string]any{}
 
-	if input, isMap := found.input.(map[string]any); isMap {
-		maps.Copy(updated, input)
+	if fields, isMap := input.(map[string]any); isMap {
+		maps.Copy(updated, fields)
 	}
 
 	given := map[string]any{}
 
-	for index, text := range found.questions {
+	for index, text := range questions {
 		if index < len(answers) {
 			given[text] = strings.Join(answers[index], ", ")
 		}
@@ -224,7 +234,7 @@ func (s *Session) AnswerQuestion(requestID string, answers [][]string) error {
 
 	updated["answers"] = given
 
-	return s.respond(requestID, map[string]any{behaviorKey: "allow", "updatedInput": updated})
+	return updated
 }
 
 func (s *Session) Interrupt() error {
@@ -341,6 +351,8 @@ func (s *Session) handle(line []byte) {
 
 	switch node.Key(typeKey).Text() {
 	case "result":
+		s.compacting = false
+
 		event := resultEvent(node)
 
 		s.mutex.Lock()
@@ -369,13 +381,15 @@ func (s *Session) handle(line []byte) {
 		s.handleControlResponse(node)
 	case "system":
 		if node.Key(keySubtype).Text() == "status" {
+			s.noteCompaction(node.Key("status").Text() == "compacting")
+
 			if mode := node.Key("permissionMode").Text(); mode != "" {
 				s.mutex.Lock()
 				s.catalog.setMode(mode)
 
 				if mode != modePlan {
 					for _, exit := range s.planExits {
-						exit <- modeLabel(mode)
+						exit <- ModeLabel(mode)
 					}
 
 					s.planExits = nil
@@ -384,6 +398,22 @@ func (s *Session) handle(line []byte) {
 				s.mutex.Unlock()
 			}
 		}
+	}
+}
+
+func CompactionStep() Step {
+	return Step{Tool: compactTool, Detail: compactDetail}
+}
+
+func (s *Session) noteCompaction(compacting bool) {
+	started := compacting && !s.compacting
+	s.compacting = compacting
+
+	if started {
+		event := newEvent(EventStep)
+		event.Step = CompactionStep()
+
+		s.emit(event)
 	}
 }
 
@@ -403,7 +433,7 @@ func (s *Session) handleRequest(node wire.Node) {
 	switch tool {
 	case "AskUserQuestion":
 		event = newEvent(EventQuestion)
-		event.Questions = parseQuestions(input)
+		event.Questions = ParseQuestions(input)
 
 		for _, question := range event.Questions {
 			held.questions = append(held.questions, question.Text)
@@ -424,7 +454,7 @@ func (s *Session) handleRequest(node wire.Node) {
 	s.emit(event)
 }
 
-func parseQuestions(input wire.Node) []Question {
+func ParseQuestions(input wire.Node) []Question {
 	items := input.Key("questions").List()
 	questions := make([]Question, 0, len(items))
 

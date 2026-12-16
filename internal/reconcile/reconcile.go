@@ -24,6 +24,7 @@ const (
 	keyTokenLength  = 6
 	sweepPeriod     = time.Minute
 	listPeriod      = 5 * time.Second
+	modeWait        = 2 * time.Second
 )
 
 type projectAccount interface {
@@ -47,6 +48,9 @@ type Options struct {
 	DeskAllow     func(id string) error
 	DeskRefuse    func(id, reason string) error
 	DeskRelease   func(id string) error
+	DeskAnswer    func(id string, answers [][]string) error
+	DeskApprove   func(id string) error
+	DeskRevise    func(id, text string, stop bool) error
 	FileRequests  <-chan attached.FileRequest
 	OwnerMessages <-chan string
 	SettingsFiles SettingsFiles
@@ -57,6 +61,11 @@ type topicKey struct {
 	threadID int64
 }
 
+type queuedPrompt struct {
+	text      string
+	messageID int64
+}
+
 type liveSession struct {
 	key     topicKey
 	id      string
@@ -65,7 +74,7 @@ type liveSession struct {
 	named   bool
 	busy    bool
 	closing bool
-	queue   []string
+	queue   []queuedPrompt
 	turn    *turn
 	turns   int
 	dropped int
@@ -106,6 +115,7 @@ type loop struct {
 	downloads      sync.WaitGroup
 	files          fileTracker
 	albumWait      time.Duration
+	modeWait       time.Duration
 	sends          *bot.SendQueue
 	reporting      sync.Mutex
 	sending        sync.WaitGroup
@@ -142,6 +152,7 @@ func newLoop(options Options) *loop {
 		downloads:      sync.WaitGroup{},
 		files:          newFileTracker(),
 		albumWait:      albumWait,
+		modeWait:       modeWait,
 		sends:          nil,
 		reporting:      sync.Mutex{},
 		sending:        sync.WaitGroup{},

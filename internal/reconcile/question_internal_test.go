@@ -18,18 +18,19 @@ const (
 func TestQuestionTextShowsTheNumberTheOptionsAndTheAnsweredLines(t *testing.T) {
 	t.Parallel()
 
-	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{
-		{
-			Header: "Color", Text: "Which color?", Multi: false,
-			Options: []owned.Option{{Label: optionRed, Description: "Warm"}},
-		},
-		{
-			Header: "Fruit", Text: "Which fruits?", Multi: true,
-			Options: []owned.Option{
-				{Label: optionApple, Description: "Round"}, {Label: optionPlum, Description: ""},
+	asked := newPendingQuestion(
+		nil, topicKey{chatID: 0, threadID: 0}, nil, "7", 7, "r1", []owned.Question{
+			{
+				Header: "Color", Text: "Which color?", Multi: false,
+				Options: []owned.Option{{Label: optionRed, Description: "Warm"}},
 			},
-		},
-	})
+			{
+				Header: "Fruit", Text: "Which fruits?", Multi: true,
+				Options: []owned.Option{
+					{Label: optionApple, Description: "Round"}, {Label: optionPlum, Description: ""},
+				},
+			},
+		})
 
 	first := asked.text()
 
@@ -57,10 +58,11 @@ func TestQuestionTextShowsTheNumberTheOptionsAndTheAnsweredLines(t *testing.T) {
 func TestQuestionTextOfASingleQuestionHasNoNumber(t *testing.T) {
 	t.Parallel()
 
-	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{{
-		Header: "Color", Text: "Which color?", Multi: false,
-		Options: []owned.Option{{Label: optionRed, Description: "Warm"}},
-	}})
+	asked := newPendingQuestion(
+		nil, topicKey{chatID: 0, threadID: 0}, nil, "7", 7, "r1", []owned.Question{{
+			Header: "Color", Text: "Which color?", Multi: false,
+			Options: []owned.Option{{Label: optionRed, Description: "Warm"}},
+		}})
 
 	if got := asked.text(); !strings.HasPrefix(got, "Claude asks\n") {
 		t.Fatalf("text = %q, want the header with no number", got)
@@ -77,9 +79,10 @@ func TestQuestionTextCutsLongDescriptionsToFitOneMessage(t *testing.T) {
 		})
 	}
 
-	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{{
-		Header: "Choice", Text: "Which?", Multi: false, Options: options,
-	}})
+	asked := newPendingQuestion(
+		nil, topicKey{chatID: 0, threadID: 0}, nil, "7", 7, "r1", []owned.Question{{
+			Header: "Choice", Text: "Which?", Multi: false, Options: options,
+		}})
 
 	got := asked.text()
 
@@ -92,12 +95,13 @@ func TestQuestionTextCutsLongDescriptionsToFitOneMessage(t *testing.T) {
 func TestQuestionRowsMarkTheChosenOptionsAndAddDoneForMoreThanOneChoice(t *testing.T) {
 	t.Parallel()
 
-	asked := newPendingQuestion(nil, "7", 7, "r1", []owned.Question{{
-		Header: "Fruit", Text: "Which fruits?", Multi: true,
-		Options: []owned.Option{
-			{Label: optionApple, Description: ""}, {Label: optionPlum, Description: ""},
-		},
-	}})
+	asked := newPendingQuestion(
+		nil, topicKey{chatID: 0, threadID: 0}, nil, "7", 7, "r1", []owned.Question{{
+			Header: "Fruit", Text: "Which fruits?", Multi: true,
+			Options: []owned.Option{
+				{Label: optionApple, Description: ""}, {Label: optionPlum, Description: ""},
+			},
+		}})
 
 	asked.marked[1] = true
 
@@ -117,9 +121,9 @@ func TestOldestQuestionOfASessionStaysWhenANewerOneCloses(t *testing.T) {
 
 	first := new(liveSession)
 	other := new(liveSession)
-	older := newPendingQuestion(first, "3", 3, "r3", nil)
-	newer := newPendingQuestion(first, "5", 5, "r5", nil)
-	foreign := newPendingQuestion(other, "1", 1, "r1", nil)
+	older := newPendingQuestion(first, topicKey{chatID: 0, threadID: 0}, nil, "3", 3, "r3", nil)
+	newer := newPendingQuestion(first, topicKey{chatID: 0, threadID: 0}, nil, "5", 5, "r5", nil)
+	foreign := newPendingQuestion(other, topicKey{chatID: 0, threadID: 0}, nil, "1", 1, "r1", nil)
 	questions := map[string]*pendingQuestion{"3": older, "5": newer, "1": foreign}
 
 	before := oldestQuestion(questions, first)

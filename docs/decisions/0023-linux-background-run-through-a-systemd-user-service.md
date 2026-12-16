@@ -1,4 +1,4 @@
-# 0019. A background run on Linux through a systemd user service
+# 0023. A background run on Linux through a systemd user service
 
 - Status: proposed
 - Date: 2026-12-15
@@ -53,7 +53,7 @@ service.
   Enforced by: none.
 - After a crash, tgc starts again within 30 seconds; after a problem that only the owner can fix,
   it does not start again by itself. Source: user (business spec, criteria 9 and 12). Enforced by:
-  e2e tests with the stand-in systemd of [0020](0020-standin-systemd.md), run on Linux in CI.
+  e2e tests with the stand-in systemd of [0024](0024-standin-systemd.md), run on Linux in CI.
 
 ## Left to code
 

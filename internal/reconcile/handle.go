@@ -43,6 +43,7 @@ const (
 	refusePrefix         = "p:r:"
 	checkMark            = "✓ "
 	choiceClosedText     = "This choice is no longer open."
+	waitingReaction      = "👀"
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -200,24 +201,14 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(live, message.Text)
+		l.handleFreeText(live, message.ID, message.Text)
 	}
 }
 
-func (l *loop) handleFreeText(live *liveSession, text string) {
-	if asked := oldestQuestion(l.questions, live); asked != nil {
-		l.commitAnswer(asked, []string{text})
-
-		return
+func (l *loop) handleFreeText(live *liveSession, messageID int64, text string) {
+	if !l.answerWithText(live, text) {
+		l.prompt(live, messageID, text)
 	}
-
-	if asked := oldestPlan(l.plans, live); asked != nil {
-		l.revisePlan(asked, text, notApproved)
-
-		return
-	}
-
-	l.prompt(live, text)
 }
 
 func (l *loop) handleOutsideSession(
@@ -404,9 +395,9 @@ func verdictOf(allow bool) (string, string) {
 func (l *loop) answerRequest(
 	ctx context.Context, callback bot.Callback, requestKey string, allow bool,
 ) {
-	asked, isDesk := l.desks.requests[requestKey]
+	asked, isDesk := l.desks.permissions[requestKey]
 	if isDesk {
-		l.tapDeskRequest(ctx, callback, asked, allow)
+		l.tapDeskPermission(ctx, callback, asked, allow)
 
 		return
 	}
@@ -441,7 +432,7 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(live *liveSession, text string) {
+func (l *loop) prompt(live *liveSession, messageID int64, text string) {
 	if !live.named {
 		live.named = true
 
@@ -449,12 +440,45 @@ func (l *loop) prompt(live *liveSession, text string) {
 	}
 
 	if live.busy {
-		live.queue = append(live.queue, text)
+		live.queue = append(live.queue, queuedPrompt{text: text, messageID: messageID})
+
+		l.markWaitingMessage(live.key, messageID)
 
 		return
 	}
 
 	l.deliver(live, text)
+}
+
+func (l *loop) markWaitingMessage(topic topicKey, messageID int64) {
+	if messageID == 0 {
+		return
+	}
+
+	err := l.sends.SetReaction(topic.chatID, messageID, waitingReaction)
+	if err != nil {
+		l.reportf("Cannot mark a waiting message: %v", err)
+	}
+}
+
+func (l *loop) unmarkWaitingMessage(topic topicKey, messageID int64) {
+	if messageID == 0 {
+		return
+	}
+
+	err := l.sends.ClearReaction(topic.chatID, messageID)
+	if err != nil {
+		l.reportf("Cannot unmark a waiting message: %v", err)
+	}
+}
+
+func (l *loop) dropQueue(live *liveSession) {
+	for _, queued := range live.queue {
+		l.unmarkWaitingMessage(live.key, queued.messageID)
+	}
+
+	live.dropped += len(live.queue)
+	live.queue = nil
 }
 
 func (l *loop) renameTopic(live *liveSession, text string) {
@@ -500,6 +524,8 @@ func (l *loop) deliver(live *liveSession, text string) {
 	live.changed = time.Now()
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
+
+	l.showProgress(live.turn, live.key, bot.ProgressWorking)
 }
 
 func truncate(text string, limit int) string {
