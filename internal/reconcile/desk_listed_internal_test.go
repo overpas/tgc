@@ -432,8 +432,8 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{

@@ -57,6 +57,11 @@ type topicKey struct {
 	threadID int64
 }
 
+type queuedPrompt struct {
+	text      string
+	messageID int64
+}
+
 type liveSession struct {
 	key     topicKey
 	id      string
@@ -65,7 +70,7 @@ type liveSession struct {
 	named   bool
 	busy    bool
 	closing bool
-	queue   []string
+	queue   []queuedPrompt
 	turn    *turn
 	turns   int
 	dropped int

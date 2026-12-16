@@ -15,6 +15,7 @@ const (
 	EventRequest
 	EventRequestGone
 	EventRequestExpired
+	EventCompaction
 )
 
 type Step struct {

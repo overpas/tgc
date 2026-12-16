@@ -99,9 +99,9 @@ func TestCloseDuringTurnStopsProgressBeforeTheNote(t *testing.T) {
 		return strings.HasPrefix(call.Text(), noticeOpen+"Session started: https://t.me/c/")
 	})
 
-	bot.Say(group, 501, ownerID, "steps and pause")
+	bot.Say(group, 501, ownerID, "work until stopped")
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
 		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 

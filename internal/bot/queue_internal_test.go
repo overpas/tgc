@@ -29,6 +29,7 @@ const (
 	textProbe      = "probe the topic"
 	textFile       = "upload "
 	textCreate     = "create the topic "
+	textReact      = "react "
 	textTwo        = "two"
 	textProgress   = "progress"
 	textThreadGone = "Bad Request: message thread not found"
@@ -197,6 +198,20 @@ func (f *fakeSender) createTopic(_ context.Context, chatID int64, name string) (
 	return 500 + f.nextID, nil
 }
 
+func (f *fakeSender) react(_ context.Context, chatID, messageID int64, emoji string) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	index := len(f.calls)
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: 0, messageID: messageID, text: textReact + emoji, formatted: false,
+		silent: false, replyTo: 0, rows: nil,
+	})
+
+	return f.failures[index]
+}
+
 type updatingSender struct {
 	*fakeSender
 
@@ -248,6 +263,50 @@ func TestQueueSendsAtMostTwentyCallsPerMinuteForEachChat(t *testing.T) {
 
 	if got := len(sent.texts()); got != 28 || wait != 0 {
 		t.Fatalf("sent %d calls and waits %v, want all 28 sent", got, wait)
+	}
+}
+
+func TestQueueCountsReactionsInTheWindowOfTheChat(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	for index := range 15 {
+		_ = queue.SetReaction(1, int64(index+1), "👀")
+	}
+
+	for range 10 {
+		_ = queue.ClearReaction(1, 1)
+	}
+
+	wait, _ := queue.process(t.Context())
+
+	if got := len(sent.texts()); got != 20 || wait != time.Minute {
+		t.Fatalf("sent %d calls and waits %v, want 20 and a wait of 1m", got, wait)
+	}
+}
+
+func TestQueueSendsAReactionAgainAfterTooManyRequests(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+	sent.failures[0] = &tooManyError{wait: 2 * time.Second}
+
+	setErr := queue.SetReaction(1, 77, "👀")
+
+	first, _ := queue.process(t.Context())
+
+	timeSource.Advance(2 * time.Second)
+	queue.process(t.Context())
+
+	want := []string{textReact + "👀", textReact + "👀"}
+
+	if texts := sent.texts(); setErr != nil || first != 2*time.Second || !slices.Equal(texts, want) {
+		t.Fatalf("calls = %q, wait = %v, error = %v, want %q after the wait", texts, first, setErr, want)
 	}
 }
 

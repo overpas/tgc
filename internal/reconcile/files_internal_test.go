@@ -153,8 +153,8 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		t.Fatalf("second prompts = %q", got)
 	}
 
-	if len(firstLive.queue) != 1 || firstLive.queue[0] != "and then this" {
-		t.Fatalf("queued text = %q, want the text that came after the file", firstLive.queue)
+	if len(firstLive.queue) != 1 || firstLive.queue[0].text != "and then this" {
+		t.Fatalf("queued text = %+v, want the text that came after the file", firstLive.queue)
 	}
 }
 
@@ -616,7 +616,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 	}
 }
 
-func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
+func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingReaction(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -704,8 +704,8 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 		t.Fatalf("offers = %+v, want %q", got, want)
 	}
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.Contains(call.text(), deskQueuedText)
+	fake.waitFor(t, "setMessageReaction", func(call telegramCall) bool {
+		return call.params["message_id"] == float64(11)
 	})
 }
 

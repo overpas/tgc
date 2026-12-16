@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"strings"
@@ -262,7 +263,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 	}
 }
 
-func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
+func TestDeskMessageToAnIdleSessionGetsNoWaitingReaction(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -337,14 +338,12 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingNote(t *testing.T) {
 		return call.thread() == found.ThreadID && call.text() == noticeOpen+deskCommandText+noticeClose
 	})
 
-	for _, call := range fake.all(methodSendMessage) {
-		if call.text() == noticeOpen+deskQueuedText+noticeClose {
-			t.Fatalf("note = %+v, want none for an idle session", call)
-		}
+	if reactions := fake.all("setMessageReaction"); len(reactions) != 0 {
+		t.Fatalf("reactions = %+v, want none for an idle session", reactions)
 	}
 }
 
-func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
+func TestDeskMessageThatWaitsGetsTheWaitingReactionAndNoNote(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -460,22 +459,11 @@ func TestDeskMessageThatWaitsGetsTheSilentWaitingNote(t *testing.T) {
 				return call.thread() == found.ThreadID && call.text() == noticeOpen+deskCommandText+noticeClose
 			})
 
-			var note *telegramCall
+			reactions := fake.all("setMessageReaction")
 
-			for _, call := range fake.all(methodSendMessage) {
-				if call.text() == noticeOpen+deskQueuedText+noticeClose {
-					note = &call
-				}
-			}
-
-			if note == nil {
-				t.Fatalf("no waiting note was sent")
-			}
-
-			reply, _ := note.params["reply_parameters"].(map[string]any)
-
-			if reply["message_id"] != float64(11) || note.params["disable_notification"] != true {
-				t.Fatalf("note = %+v, want a silent reply to message 11", note)
+			if len(reactions) != 1 || reactions[0].params["message_id"] != float64(11) ||
+				fmt.Sprint(reactions[0].params["reaction"]) != "[map[emoji:👀 type:emoji]]" {
+				t.Fatalf("reactions = %+v, want the eyes on message 11 only", reactions)
 			}
 		})
 	}
@@ -927,12 +915,17 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 
 	desk.openTurn()
 
-	desk.handed = []handedText{{text: phoneText, entered: false, forgetAtTurn: 0}}
+	desk.handed = []handedText{{
+		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+	}}
 
-	desk.markEntered(phoneText)
-	desk.forgetEnteredHanded()
+	desk.markEntered(phoneText, 0)
 
-	if !desk.takeHanded(phoneText) {
+	if desk.forgets(desk.handed[0]) {
+		t.Fatal("the stop of the earlier turn forgot the entered text of the next prompt")
+	}
+
+	if desk.echoIndex(phoneText) < 0 {
 		t.Fatal("the stop of the earlier turn dropped the entered text of the next prompt")
 	}
 }
@@ -945,15 +938,17 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 		busy: true, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
 	}
 
-	desk.handed = []handedText{{text: phoneText, entered: false, forgetAtTurn: 0}}
+	desk.handed = []handedText{{
+		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+	}}
 
-	if desk.takeHanded(phoneText) {
+	if desk.echoIndex(phoneText) >= 0 {
 		t.Fatal("a desk prompt took a phone message that had not entered yet")
 	}
 
-	desk.markEntered(phoneText)
+	desk.markEntered(phoneText, 0)
 
-	if !desk.takeHanded(phoneText) {
+	if desk.echoIndex(phoneText) < 0 {
 		t.Fatal("the entered phone message was not taken by its prompt")
 	}
 }

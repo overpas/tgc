@@ -23,6 +23,7 @@ const (
 	hookNotify       = "Notification"
 	hookPermission   = "PermissionRequest"
 	hookToolFinished = "PostToolUse"
+	hookCompact      = "PreCompact"
 	permissionKind   = "permission_prompt"
 	clearReason      = "clear"
 	maxOpenNotes     = 64
@@ -100,7 +101,7 @@ func Discardable(data []byte) bool {
 }
 
 func handledEvents() []string {
-	return append(neededEvents(), hookToolFinished)
+	return append(neededEvents(), hookToolFinished, hookCompact)
 }
 
 func (d *Driver) Handle(ctx context.Context, data []byte) (Event, bool) {
@@ -187,6 +188,8 @@ func (d *Driver) translate(
 		base.InputKey = inputKey(payload)
 
 		return base, payload.Key("tool_name").Text() != ""
+	case hookCompact:
+		return compactionEvent(base), true
 	case hookPermission:
 		base.Kind = EventWaiting
 
@@ -217,6 +220,14 @@ func (d *Driver) translate(
 
 func staysAtDesk(tool string) bool {
 	return tool == "AskUserQuestion" || tool == "ExitPlanMode"
+}
+
+func compactionEvent(base Event) Event {
+	compaction := owned.CompactionStep()
+	base.Kind = EventCompaction
+	base.Step = Step{Tool: compaction.Tool, Detail: compaction.Detail}
+
+	return base
 }
 
 func toolStep(payload wire.Node) Step {

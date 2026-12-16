@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -269,6 +270,58 @@ func TestReopenAndRenameTopicCallTheirMethodsAndAcceptANotModifiedAnswer(t *test
 		paths[0] != "/bot123:tok/reopenForumTopic" || paths[1] != "/bot123:tok/editForumTopic" ||
 		bodies[1]["name"] != "Desk work" || bodies[1]["message_thread_id"] != float64(5) {
 		t.Fatalf("calls = %v, %v, %v, %v", paths, bodies, reopenErr, renameErr)
+	}
+}
+
+func TestReactSendsTheEmojiToSetAndAnEmptyListToClear(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	var paths []string
+
+	var bodies []map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		var body map[string]any
+
+		_ = json.Unmarshal(data, &body)
+
+		mutex.Lock()
+
+		paths = append(paths, req.URL.Path)
+		bodies = append(bodies, body)
+		mutex.Unlock()
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":true}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	setErr := client.react(t.Context(), -1001, 55, "👀")
+	clearErr := client.react(t.Context(), -1001, 55, "")
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if setErr != nil || clearErr != nil || len(paths) != 2 ||
+		paths[0] != "/bot123:tok/setMessageReaction" || paths[1] != "/bot123:tok/setMessageReaction" {
+		t.Fatalf("calls = %v, %v, %v", paths, setErr, clearErr)
+	}
+
+	wantSet := map[string]any{
+		"chat_id": float64(-1001), "message_id": float64(55),
+		"reaction": []any{map[string]any{"type": "emoji", "emoji": "👀"}},
+	}
+	wantCleared := map[string]any{
+		"chat_id": float64(-1001), "message_id": float64(55), "reaction": []any{},
+	}
+
+	if !reflect.DeepEqual(bodies[0], wantSet) || !reflect.DeepEqual(bodies[1], wantCleared) {
+		t.Fatalf("bodies = %v and %v, want %v and %v", bodies[0], bodies[1], wantSet, wantCleared)
 	}
 }
 

@@ -10,9 +10,10 @@ import (
 const (
 	endedCommandText   = "This session ended. Write a message here to continue it."
 	noConversationText = "This session cannot continue from Telegram. Open it at the desk."
-	runsInTgcText      = "This session now runs in tgc. To continue at the desk, open it there again."
-	staysEndedText     = " The session stays ended."
-	anotherTopicText   = "Cannot continue this session. Another topic holds it."
+	runsInTgcText      = "The session continues here, and your message went to it. " +
+		"To use it at the desk again, open it there."
+	staysEndedText   = " The session stays ended."
+	anotherTopicText = "Cannot continue this session. Another topic holds it."
 )
 
 func (l *loop) handleEndedMessage(
@@ -34,7 +35,9 @@ func (l *loop) handleEndedMessage(
 	}
 }
 
-func (l *loop) restartSession(ctx context.Context, ended store.Session, text string) {
+func (l *loop) restartSession(
+	ctx context.Context, ended store.Session, messageID int64, text string,
+) {
 	conversationID, prompted := ended.ID, ended.Prompted
 	if ended.Desk {
 		conversationID, prompted = ended.ConversationID, true
@@ -66,7 +69,7 @@ func (l *loop) restartSession(ctx context.Context, ended store.Session, text str
 		l.sendNotice(topic, runsInTgcText)
 	}
 
-	l.prompt(live, text)
+	l.prompt(live, messageID, text)
 }
 
 func (l *loop) takeFromDesk(deskID, conversationID string) {

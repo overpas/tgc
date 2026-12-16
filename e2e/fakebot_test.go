@@ -32,6 +32,10 @@ const (
 	mainChat       = ownerID
 	methodSend     = "sendMessage"
 	methodEdit     = "editMessageText"
+	methodReact    = "setMessageReaction"
+	keyReaction    = "reaction"
+	reactionEyes   = `[{"emoji":"👀","type":"emoji"}]`
+	reactionClear  = "[]"
 	modeHTML       = "HTML"
 	noticeOpen     = "⚙️ <i>"
 	noticeClose    = "</i>"
@@ -56,6 +60,15 @@ func (c fakeCall) Text() string {
 	text, _ := c.Params[keyText].(string)
 
 	return text
+}
+
+func (c fakeCall) Reaction() string {
+	reaction, err := json.Marshal(c.Params[keyReaction])
+	if err != nil {
+		return err.Error()
+	}
+
+	return string(reaction)
 }
 
 func (c fakeCall) ButtonData(text string) string {
@@ -358,6 +371,26 @@ func (f *fakeBotAPI) Calls(method string) []fakeCall {
 	return found
 }
 
+func (f *fakeBotAPI) WaitSendOrEdit(t *testing.T, match func(call fakeCall) bool) fakeCall {
+	t.Helper()
+
+	deadline := time.Now().Add(20 * time.Second)
+
+	for time.Now().Before(deadline) {
+		for _, call := range f.Sequence() {
+			if (call.Method == methodSend || call.Method == methodEdit) && match(call) {
+				return call
+			}
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	t.Fatalf("no send or edit call matched; calls so far: %+v", f.Sequence())
+
+	return fakeCall{Method: "", Params: nil}
+}
+
 func (f *fakeBotAPI) WaitCall(
 	t *testing.T, method string, match func(call fakeCall) bool,
 ) fakeCall {
@@ -378,6 +411,14 @@ func (f *fakeBotAPI) WaitCall(
 	t.Fatalf("no %s call matched; calls so far: %+v", method, f.Calls(method))
 
 	return fakeCall{Method: "", Params: nil}
+}
+
+func (f *fakeBotAPI) WaitReaction(t *testing.T, messageID int, reaction string) fakeCall {
+	t.Helper()
+
+	return f.WaitCall(t, methodReact, func(call fakeCall) bool {
+		return call.Params[keyMessageID] == float64(messageID) && call.Reaction() == reaction
+	})
 }
 
 func (f *fakeBotAPI) readParams(req *http.Request) map[string]any {

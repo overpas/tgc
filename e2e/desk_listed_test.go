@@ -154,8 +154,8 @@ func TestDeskSessionThatRunsAtStartGetsItsTopicWithTheFollowedNoteAndKeepsIt(t *
 
 	stepErr := step.Run()
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
 	data, readErr := root.ReadFile(accountPath)

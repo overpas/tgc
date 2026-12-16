@@ -109,7 +109,7 @@ func TestLongAnswerComesInPartsThatKeepCodeBlocks(t *testing.T) {
 
 	for _, call := range bot.Calls(methodSend) {
 		if call.Thread() == 501 && call.Params["parse_mode"] == modeHTML &&
-			!strings.HasPrefix(call.Text(), noticeOpen) {
+			!strings.HasPrefix(call.Text(), noticeOpen) && !strings.Contains(call.Text(), "Working") {
 			parts = append(parts, call)
 		}
 	}

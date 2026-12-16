@@ -99,6 +99,13 @@ func TestHandleTurnsHookPayloadsIntoEvents(t *testing.T) {
 			wantOK: false,
 		},
 		{
+			name: "compaction is a step",
+			payload: `{"hook_event_name":"PreCompact","session_id":"s1","cwd":"/work/app",` +
+				`"trigger":"auto"}`,
+			wantKind: EventCompaction, wantText: "",
+			wantStep: Step{Tool: "Compact", Detail: "conversation"}, wantOK: true,
+		},
+		{
 			name: "permission notification waits",
 			payload: `{"hook_event_name":"Notification","session_id":"s1","cwd":"/work/app",` +
 				`"notification_type":"permission_prompt"}`,

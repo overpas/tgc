@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"reflect"
@@ -176,7 +177,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 
 	live := current.live[topic]
 
-	current.prompt(live, "work until stopped")
+	current.prompt(live, 0, "work until stopped")
 
 	current.handleSessionEvent(sessionEvent{
 		live: live, event: owned.Event{
@@ -219,8 +220,8 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	found := current.record(hostKey)
@@ -566,8 +567,8 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 
 	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-	current.prompt(live, "first")
-	current.prompt(live, "second")
+	current.prompt(live, 21, "first")
+	current.prompt(live, 22, "second")
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -579,6 +580,10 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == deskThread && call.text() ==
 			noticeOpen+continuesAtDeskText+droppedText(1)+noticeClose
+	})
+
+	fake.waitFor(t, "setMessageReaction", func(call telegramCall) bool {
+		return call.params["message_id"] == float64(22) && fmt.Sprint(call.params["reaction"]) == "[]"
 	})
 }
 
