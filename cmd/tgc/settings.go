@@ -1,0 +1,64 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/overpas/tgc/internal/store"
+)
+
+const (
+	settingsUsage = "Use tgc settings to list the settings, " +
+		"or tgc settings <name> <value> to change one."
+	changeWords = 2
+)
+
+func settings(term terminal, args []string) error {
+	dir, err := store.Open()
+	if err != nil {
+		return fmt.Errorf("open the folder of tgc: %w", err)
+	}
+
+	switch len(args) {
+	case 0:
+		return listSettings(term, dir)
+	case changeWords:
+		return changeSetting(term, dir, args[0], args[1])
+	}
+
+	return notice(settingsUsage)
+}
+
+func listSettings(term terminal, dir store.Dir) error {
+	current, err := dir.LoadSettings()
+	if err != nil {
+		return settingNotice(err)
+	}
+
+	lines := current.Lines()
+	text := make([]string, 0, len(lines))
+
+	for _, line := range lines {
+		text = append(text, line.String())
+	}
+
+	return say(term, strings.Join(text, "\n"))
+}
+
+func changeSetting(term terminal, dir store.Dir, name, value string) error {
+	line, err := dir.ChangeSetting(name, value)
+	if err != nil {
+		return settingNotice(err)
+	}
+
+	return say(term, line.String())
+}
+
+func settingNotice(err error) error {
+	detail, isSetting := store.SettingMessage(err)
+	if isSetting {
+		return notice(detail)
+	}
+
+	return err
+}

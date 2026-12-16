@@ -205,5 +205,5 @@ func (l *loop) showList(reply topicKey, folder string) {
 		})
 	}
 
-	l.sendMarkdown(reply, listText(lines, time.Now(), l.options.Settings, folder == ""))
+	l.sendMarkdown(reply, listText(lines, time.Now(), l.settings.inUse, folder == ""))
 }

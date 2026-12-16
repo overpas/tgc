@@ -18,7 +18,8 @@ import (
 
 const (
 	helpText = "tgc starts agent sessions on your Mac.\n" +
-		"Send /new to see your recent projects. Tap one to start a session in its own topic."
+		"Send /new to see your recent projects. Tap one to start a session in its own topic.\n" +
+		"Send /settings to see or change the settings of tgc."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
 	notRunningText = "This session is not running. Send /new in the Main chat to " +
@@ -26,6 +27,7 @@ const (
 	pausedCommandText    = "This session is paused. Write a message here to continue it."
 	commandNew           = "new"
 	commandList          = "list"
+	commandSettings      = "settings"
 	noTextNote           = "The session sent no text."
 	newSessionTitle      = "New session"
 	topicNameLimit       = 40
@@ -43,6 +45,7 @@ const (
 	allowPrefix          = "p:a:"
 	refusePrefix         = "p:r:"
 	checkMark            = "✓ "
+	choiceClosedText     = "This choice is no longer open."
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -103,6 +106,18 @@ func (l *loop) admit(ctx context.Context, message bot.Message) {
 func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+
+	if isCommand {
+		l.endWaitOnCommand()
+	}
+
+	if message.ChatID == l.mainChat() && l.takeSettingsValue(message) {
+		return
+	}
+
+	if isCommand && command == commandSettings && l.handleSettingsCommand(message) {
+		return
+	}
 
 	if isCommand && (command == commandNew || command == commandList) &&
 		l.handleListOrNew(ctx, command, reply) {
@@ -211,7 +226,7 @@ func (l *loop) handleFreeText(live *liveSession, text string) {
 func (l *loop) handleOutsideSession(
 	ctx context.Context, message bot.Message, command string, isCommand bool,
 ) {
-	if !slices.Contains(l.groupChats(), message.ChatID) {
+	if !l.inGroupChat(message.ChatID) {
 		return
 	}
 
@@ -303,7 +318,7 @@ func folderHash(folder string) string {
 }
 
 func (l *loop) showFolders(reply topicKey) {
-	folders, err := owned.RecentFolders(l.options.Home, l.options.Settings.Folders)
+	folders, err := owned.RecentFolders(l.options.Home, l.settings.inUse.Folders)
 	if err != nil {
 		l.sendNotice(reply, "Cannot read the recent projects: "+err.Error())
 
@@ -343,6 +358,8 @@ func (l *loop) showFolders(reply topicKey) {
 }
 
 func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
+	l.endWaitOnForeignTap(callback)
+
 	switch {
 	case strings.HasPrefix(callback.Data, folderPrefix):
 		l.answer(ctx, callback.ID, "")
@@ -365,6 +382,8 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 		l.tapStop(ctx, callback)
 	case strings.HasPrefix(callback.Data, pickerPrefix):
 		l.tapPicker(ctx, callback)
+	case strings.HasPrefix(callback.Data, settingsPrefix):
+		l.tapSettings(ctx, callback)
 	default:
 		l.answer(ctx, callback.ID, "")
 	}
@@ -541,4 +560,12 @@ func resumeNote(reason, folder, sessionID string) string {
 
 func (l *loop) mainChat() int64 {
 	return l.state.OwnerID
+}
+
+func (l *loop) mainTopic() topicKey {
+	return topicKey{chatID: l.mainChat(), threadID: 0}
+}
+
+func (l *loop) inGroupChat(chatID int64) bool {
+	return slices.Contains(l.groupChats(), chatID)
 }

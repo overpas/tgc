@@ -17,6 +17,7 @@ import (
 
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -50,6 +51,25 @@ func (c telegramCall) name() string {
 	name, _ := c.params["name"].(string)
 
 	return name
+}
+
+func (c telegramCall) buttons() map[string]string {
+	markup, _ := c.params["reply_markup"].(map[string]any)
+	rows, _ := markup["inline_keyboard"].([]any)
+	buttons := map[string]string{}
+
+	for _, row := range rows {
+		cells, _ := row.([]any)
+
+		for _, cell := range cells {
+			button, _ := cell.(map[string]any)
+			label, _ := button["text"].(string)
+			data, _ := button["callback_data"].(string)
+			buttons[label] = data
+		}
+	}
+
+	return buttons
 }
 
 type fakeTelegram struct {
@@ -409,4 +429,16 @@ func (c *fakeContinuer) started() []continueCall {
 	defer c.mutex.Unlock()
 
 	return slices.Clone(c.calls)
+}
+
+var errNoSettingsFile = errors.New("no settings file")
+
+type absentSettingsFiles struct{}
+
+func (absentSettingsFiles) SettingsContent() (string, error) {
+	return "", errNoSettingsFile
+}
+
+func (absentSettingsFiles) ChangeSetting(string, string) (store.SettingLine, error) {
+	return store.SettingLine{Name: "", Value: ""}, errNoSettingsFile
 }

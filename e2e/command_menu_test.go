@@ -148,8 +148,8 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 	want := []string{"stop", "mode", "model", "effort", "close", "new", "list"}
 
 	if !reflect.DeepEqual(names, want) || general.Thread() != 0 ||
-		!reflect.DeepEqual(privateNames, []string{"new", "list"}) {
+		!reflect.DeepEqual(privateNames, []string{"new", "list", "settings"}) {
 		t.Fatalf("menus = %v and %v, want the commands of a topic, then new and list in a group,"+
-			" and new and list in a private chat", names, privateNames)
+			" and new, list and settings in a private chat", names, privateNames)
 	}
 }

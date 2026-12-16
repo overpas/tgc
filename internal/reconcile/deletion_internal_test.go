@@ -80,7 +80,7 @@ func TestFinishedDeletionOfATopicDeletesTheFilesOfItsSession(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.finishDeletion("ended-1", deskChat, nil)
@@ -125,7 +125,7 @@ func TestFinishedDeletionDeletesTheFilesOfADeskSessionThatMovedOn(t *testing.T) 
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.finishDeletion("local_k", deskChat, nil)
@@ -169,7 +169,7 @@ func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.files.remember("local_k", []string{first, second})

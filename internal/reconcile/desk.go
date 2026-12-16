@@ -677,7 +677,7 @@ func (l *loop) endDesk(desk *deskSession) {
 	if found != nil {
 		l.sendNotice(
 			desk.topic,
-			deskEndNoticeText+deletionSentence(*found, l.options.Settings)+writeToContinueText,
+			deskEndNoticeText+deletionSentence(*found, l.settings.inUse)+writeToContinueText,
 		)
 	}
 
