@@ -17,9 +17,6 @@ import (
 )
 
 const (
-	helpText = "tgc starts agent sessions on your Mac.\n" +
-		"Send /new to see your recent projects. Tap one to start a session in its own topic.\n" +
-		"Send /settings to see or change the settings of tgc."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
 	notRunningText = "This session is not running. Send /new in the Main chat to " +

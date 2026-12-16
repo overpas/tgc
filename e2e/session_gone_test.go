@@ -117,7 +117,7 @@ func TestDeletedProjectGroupIsMadeAgain(t *testing.T) {
 		t.Fatalf("account = %+v, %v, want a second forum group of the project", doc, err)
 	}
 
-	state, err := root.ReadFile("Library/Application Support/tgc/state.json")
+	state, err := root.ReadFile(tgcFolderPath + "/state.json")
 	if err != nil {
 		t.Fatal(err)
 	}

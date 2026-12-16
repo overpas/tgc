@@ -9,15 +9,9 @@ import (
 )
 
 const (
-	logFolder   = "Library/Logs/tgc"
-	logName     = "tgc.log"
 	keepDivisor = 2
 	logLimit    = 1 << 20
 )
-
-func LogPath(home string) string {
-	return filepath.Join(home, logFolder, logName)
-}
 
 func RemoveLog(home string) error {
 	err := os.RemoveAll(filepath.Dir(LogPath(home)))

@@ -39,7 +39,7 @@ func TestStopPausesSessionAndNextMessageContinuesIt(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)
@@ -180,7 +180,7 @@ func TestPausedSessionThatGotNoPromptIsStartedAgainWithItsID(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)
@@ -302,7 +302,7 @@ func TestHangUpPausesSessions(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)
@@ -391,7 +391,7 @@ func TestPausedSessionOpenAtDeskIsNotContinued(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)
@@ -519,7 +519,7 @@ func TestPausedSessionWithMissingFolderSaysWhyAndStaysPaused(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)
@@ -649,7 +649,7 @@ func TestCloseEndsAPausedSession(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)

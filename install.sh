@@ -9,15 +9,25 @@ main() {
     exit 1
   }
 
-  [ "$(uname -s)" = "Darwin" ] || fail "tgc runs only on macOS."
+  case "$(uname -s)" in
+    Darwin)
+      system=darwin
+      ;;
+    Linux)
+      system=linux
+      ;;
+    *)
+      fail "tgc runs only on macOS and Linux."
+      ;;
+  esac
 
   case "$(uname -m)" in
-    arm64)
+    arm64|aarch64)
       arch=arm64
       ;;
     x86_64)
       arch=amd64
-      if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = "1" ]; then
+      if [ "$system" = "darwin" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = "1" ]; then
         arch=arm64
       fi
       ;;
@@ -26,7 +36,7 @@ main() {
       ;;
   esac
 
-  name="tgc-darwin-$arch.tar.gz"
+  name="tgc-$system-$arch.tar.gz"
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
 
@@ -36,7 +46,12 @@ main() {
 
   line="$(grep -F "  $name" "$work/checksums.txt" || true)"
   [ -n "$line" ] || fail "checksums.txt has no line for $name. Nothing is installed."
-  (cd "$work" && echo "$line" | shasum -a 256 -c - >/dev/null 2>&1) ||
+  if [ "$system" = "linux" ] && command -v sha256sum >/dev/null 2>&1; then
+    sum_cmd="sha256sum -c -"
+  else
+    sum_cmd="shasum -a 256 -c -"
+  fi
+  (cd "$work" && echo "$line" | $sum_cmd >/dev/null 2>&1) ||
     fail "checksum mismatch for $name. Nothing is installed."
 
   tar -xzf "$work/$name" -C "$work" tgc || fail "cannot unpack $name."
@@ -54,10 +69,36 @@ main() {
       ;;
   esac
 
-  agent="$HOME/Library/LaunchAgents/com.github.overpas.tgc.plist"
   update=0
+  if [ "$system" = "darwin" ]; then
+    agent="$HOME/Library/LaunchAgents/com.github.overpas.tgc.plist"
+    profile="~/.zprofile"
+  else
+    agent="$HOME/.config/systemd/user/tgc.service"
+    case "${XDG_CONFIG_HOME:-}" in
+      /*) agent="$XDG_CONFIG_HOME/systemd/user/tgc.service" ;;
+    esac
+    if [ ! -f "$agent" ] && command -v systemctl >/dev/null 2>&1; then
+      for folder in $(systemctl --user show -p UnitPath 2>/dev/null | sed -n 's/^UnitPath=//p'); do
+        case "$folder" in
+          "$HOME"/*/systemd/user)
+            if [ -f "$folder/tgc.service" ]; then
+              agent="$folder/tgc.service"
+              break
+            fi
+            ;;
+        esac
+      done
+    fi
+    profile="~/.profile"
+  fi
   if [ -f "$agent" ]; then
-    program="$(plutil -extract ProgramArguments.0 raw -o - "$agent" 2>/dev/null || true)"
+    if [ "$system" = "darwin" ]; then
+      program="$(plutil -extract ProgramArguments.0 raw -o - "$agent" 2>/dev/null || true)"
+    else
+      program="$(sed -n 's/^ExecStart="\(.*\)"$/\1/p' "$agent" | head -n 1 |
+        sed -e 's/\\\(.\)/\1/g' -e 's/%%/%/g' -e 's/\$\$/$/g' || true)"
+    fi
     if [ "$program" = "$real_dir/tgc" ]; then
       update=1
     fi
@@ -77,16 +118,21 @@ main() {
   echo "Keep it there: the start at login uses that file."
 
   if [ "$update" = 1 ]; then
-    echo
-    echo "macOS can now ask for your login password up to two times, once for each keychain item,"
-    echo "so that the new tgc can read them. Click \"Always Allow\" each time."
-    "$dir/tgc" start </dev/null ||
-      fail "tgc is installed but does not run. If you clicked Deny or closed a prompt, run: $tgc_cmd start, and click Always Allow."
+    if [ "$system" = "darwin" ]; then
+      echo
+      echo "macOS can now ask for your login password up to two times, once for each keychain item,"
+      echo "so that the new tgc can read them. Click \"Always Allow\" each time."
+      "$dir/tgc" start </dev/null ||
+        fail "tgc is installed but does not run. If you clicked Deny or closed a prompt, run: $tgc_cmd start, and click Always Allow."
+    else
+      "$dir/tgc" start </dev/null ||
+        fail "tgc is installed but does not run. Run: $tgc_cmd start"
+    fi
   fi
 
   if [ "$on_path" = 0 ]; then
     echo
-    echo "$dir is not on your PATH. Add this line to ~/.zprofile:"
+    echo "$dir is not on your PATH. Add this line to $profile:"
     echo "  export PATH=\"$dir:\$PATH\""
     echo "Until you open a new terminal, use the full path: $dir/tgc"
   fi

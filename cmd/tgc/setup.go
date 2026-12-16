@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/session/attached"
@@ -33,8 +34,22 @@ const errNoTwoStep notice = "The account has no two-step password. " +
 	"Turn it on in the Telegram app (Settings, Privacy and Security, Two-Step Verification), " +
 	"then run tgc setup again."
 
+const errNoSecretStore notice = "tgc needs the secret store of a desktop, such as GNOME Keyring " +
+	"or KWallet, to keep the sign-in and the bot token. Start one, then run tgc setup again."
+
 func setup(ctx context.Context, term terminal) error {
-	options, err := accountOptions(term)
+	secrets := new(secret.Store)
+
+	err := secrets.Check()
+	if errors.Is(err, secret.ErrNoStore) {
+		return errNoSecretStore
+	}
+
+	if err != nil {
+		return fmt.Errorf("check the secret store: %w", err)
+	}
+
+	options, err := accountOptions(ctx, term)
 	if err != nil {
 		return err
 	}
@@ -49,9 +64,14 @@ func setup(ctx context.Context, term terminal) error {
 		return fmt.Errorf("find the home folder: %w", err)
 	}
 
+	err = background.CheckFolder(ctx, home)
+	if err != nil {
+		return fmt.Errorf("check the start at login: %w", err)
+	}
+
 	addOn, err := installAndStart(
 		ctx, term, dir, home, errTerminalSetup, options,
-		func() error { return signInAndProvision(ctx, term, dir, options) },
+		func() error { return signInAndProvision(ctx, term, secrets, dir, options) },
 	)
 	if err != nil {
 		return err
@@ -122,18 +142,25 @@ func installAddOn(ctx context.Context, term terminal, dir store.Dir) bool {
 }
 
 func signInAndProvision(
-	ctx context.Context, term terminal, dir store.Dir, options provision.Options,
+	ctx context.Context,
+	term terminal,
+	secrets *secret.Store,
+	dir store.Dir,
+	options provision.Options,
 ) error {
 	state, _, err := dir.LoadState()
 	if err != nil {
 		return fmt.Errorf("read the state: %w", err)
 	}
 
-	err = provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
-		return setupSteps(ctx, term, dir, state, account)
-	})
+	err = provision.Run(
+		ctx, secrets, options,
+		func(ctx context.Context, account provision.Account) error {
+			return setupSteps(ctx, term, secrets, dir, state, account)
+		},
+	)
 	if errors.Is(err, provision.ErrNoTwoStep) {
-		_ = secret.Delete(secret.AccountSession)
+		_ = secrets.Delete(secret.AccountSession)
 
 		return errNoTwoStep
 	}
@@ -177,6 +204,7 @@ func finishSetup(term terminal, dir store.Dir, addOn bool) error {
 func setupSteps(
 	ctx context.Context,
 	term terminal,
+	secrets *secret.Store,
 	dir store.Dir,
 	state store.State,
 	account provision.Account,
@@ -193,7 +221,7 @@ func setupSteps(
 
 	state.OwnerID = ownerID
 
-	err = ensureBot(ctx, dir, &state, account)
+	err = ensureBot(ctx, secrets, dir, &state, account)
 	if err != nil {
 		return err
 	}
@@ -257,9 +285,13 @@ func reportPicture(term terminal, target string, err error) {
 }
 
 func ensureBot(
-	ctx context.Context, dir store.Dir, state *store.State, account provision.Account,
+	ctx context.Context,
+	secrets *secret.Store,
+	dir store.Dir,
+	state *store.State,
+	account provision.Account,
 ) error {
-	_, found, err := readSecret(secret.BotToken)
+	_, found, err := readSecret(secrets, secret.BotToken)
 	if err != nil {
 		return err
 	}
@@ -273,7 +305,7 @@ func ensureBot(
 		return fmt.Errorf("get the bot: %w", err)
 	}
 
-	err = secret.Set(secret.BotToken, []byte(bot.Token))
+	err = secrets.Set(secret.BotToken, []byte(bot.Token))
 	if err != nil {
 		return fmt.Errorf("store the bot token: %w", err)
 	}

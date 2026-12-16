@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +20,7 @@ func TestStopUnloadsTgcWhenTheCheckOfLaunchctlFails(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -32,7 +31,7 @@ func TestStopUnloadsTgcWhenTheCheckOfLaunchctlFails(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -51,29 +50,30 @@ func TestStopUnloadsTgcWhenTheCheckOfLaunchctlFails(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
-		bootout.Args = []string{bootout.Path, verbBootout, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Path = binDir + "/" + serviceName
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -96,36 +96,37 @@ func TestStopUnloadsTgcWhenTheCheckOfLaunchctlFails(t *testing.T) {
 	stop.Path = binDir + "/tgc"
 	stop.Args = []string{stop.Path, verbStop}
 
-	stop.Env = append(slices.Clone(env), "FAKELAUNCHCTL_REFUSE=print")
+	stop.Env = append(slices.Clone(env), refuseEnv+"="+inspectVerb)
 
 	stopOutput, stopErr := stop.CombinedOutput()
 
-	code := 0
+	unloaded := false
 
 	for range 100 {
 		after := new(exec.Cmd)
-		after.Path = binDir + "/launchctl"
-		after.Args = []string{after.Path, verbPrint, target}
+		after.Path = binDir + "/" + serviceName
+		after.Args = []string{after.Path, inspectVerb, target}
 		after.Env = env
 
-		_, afterErr := after.CombinedOutput()
-		code = 0
+		afterOutput, afterErr := after.CombinedOutput()
+		code := 0
 
 		exit, isExit := errors.AsType[*exec.ExitError](afterErr)
 		if isExit {
 			code = exit.ExitCode()
 		}
 
-		if code == 113 {
+		unloaded = code == notLoadedExit && strings.Contains(string(afterOutput), notLoadedText)
+		if unloaded {
 			break
 		}
 
 		time.Sleep(100 * time.Millisecond)
 	}
 
-	got := []any{stopErr, code, strings.Contains(string(stopOutput), "tgc is stopped.")}
+	got := []any{stopErr, unloaded, strings.Contains(string(stopOutput), "tgc is stopped.")}
 
-	want := []any{nil, 113, true}
+	want := []any{nil, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nstop:\n%s", got, want, stopOutput)
 	}
@@ -137,7 +138,7 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -148,7 +149,7 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -167,29 +168,30 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
-		bootout.Args = []string{bootout.Path, verbBootout, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Path = binDir + "/" + serviceName
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -212,13 +214,13 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 	stop.Path = binDir + "/tgc"
 	stop.Args = []string{stop.Path, verbStop}
 
-	stop.Env = append(slices.Clone(env), "FAKELAUNCHCTL_REFUSE=bootout")
+	stop.Env = append(slices.Clone(env), refuseEnv+"="+stopVerb)
 
 	stopOutput, stopErr := stop.CombinedOutput()
 
 	after := new(exec.Cmd)
-	after.Path = binDir + "/launchctl"
-	after.Args = []string{after.Path, verbPrint, target}
+	after.Path = binDir + "/" + serviceName
+	after.Args = []string{after.Path, inspectVerb, target}
 	after.Env = env
 
 	afterOutput, afterErr := after.CombinedOutput()
@@ -230,8 +232,8 @@ func TestStopNamesSystemSettingsWhenLaunchctlRefusesTheUnload(t *testing.T) {
 	}
 
 	got := []any{
-		stopErr != nil, code, strings.Contains(string(afterOutput), "state = running"),
-		strings.Contains(string(stopOutput), "System Settings (General, Login Items & Extensions)"),
+		stopErr != nil, code, strings.Contains(string(afterOutput), runningText),
+		strings.Contains(string(stopOutput), turnOffWords),
 	}
 
 	want := []any{true, 0, true, true}

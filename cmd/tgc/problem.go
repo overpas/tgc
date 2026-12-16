@@ -5,6 +5,7 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -62,6 +63,12 @@ func ownerProblem(err error) (problem, bool) {
 		return problem{
 			reason:         "the settings file has a bad value: " + setting.Detail,
 			fix:            "Fix the settings file, then run tgc start",
+			terminalNotice: nil,
+		}, true
+	case errors.Is(err, secret.ErrStillLocked):
+		return problem{
+			reason:         "the secret store is locked",
+			fix:            "Unlock it, then run tgc start",
 			terminalNotice: nil,
 		}, true
 	case errors.Is(err, errNoAPIID):

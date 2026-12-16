@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +21,7 @@ func TestSignOutTakesTheAppIdFromTheAgentFile(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -33,7 +32,7 @@ func TestSignOutTakesTheAppIdFromTheAgentFile(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -52,29 +51,30 @@ func TestSignOutTakesTheAppIdFromTheAgentFile(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
-		bootout.Args = []string{bootout.Path, verbBootout, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Path = binDir + "/" + serviceName
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -94,8 +94,8 @@ func TestSignOutTakesTheAppIdFromTheAgentFile(t *testing.T) {
 	}
 
 	before := new(exec.Cmd)
-	before.Path = binDir + "/launchctl"
-	before.Args = []string{before.Path, verbPrint, target}
+	before.Path = binDir + "/" + serviceName
+	before.Args = []string{before.Path, inspectVerb, target}
 	before.Env = env
 
 	beforeOutput, beforeErr := before.CombinedOutput()
@@ -110,35 +110,38 @@ func TestSignOutTakesTheAppIdFromTheAgentFile(t *testing.T) {
 	signoutOutput, signoutErr := signout.CombinedOutput()
 
 	after := new(exec.Cmd)
-	after.Path = binDir + "/launchctl"
-	after.Args = []string{after.Path, verbPrint, target}
+	after.Path = binDir + "/" + serviceName
+	after.Args = []string{after.Path, inspectVerb, target}
 	after.Env = env
 
+	afterOutput, afterErr := after.CombinedOutput()
 	exitCode := 0
 
-	exit, isExit := errors.AsType[*exec.ExitError](after.Run())
+	exit, isExit := errors.AsType[*exec.ExitError](afterErr)
 	if isExit {
 		exitCode = exit.ExitCode()
 	}
 
+	unloaded := exitCode == notLoadedExit && strings.Contains(string(afterOutput), notLoadedText)
+
 	data, docErr := root.ReadFile(accountPath)
 	_, agentErr := root.Stat(agentPath)
-	_, tokenErr := root.Stat(botKeychainPath)
+	_, tokenErr := root.Stat(botStorePath)
 
 	var doc accountDoc
 
 	jsonErr := json.Unmarshal(data, &doc)
 
 	got := []any{
-		beforeErr, signoutErr, docErr, jsonErr, exitCode, doc.SignedIn,
-		strings.Contains(string(beforeOutput), "state = running"),
+		beforeErr, signoutErr, docErr, jsonErr, unloaded, doc.SignedIn,
+		strings.Contains(string(beforeOutput), runningText),
 		errors.Is(agentErr, os.ErrNotExist), errors.Is(tokenErr, os.ErrNotExist),
 		strings.Contains(string(signoutOutput), "Signed out."),
 		strings.Contains(string(signoutOutput), "tgc no longer starts at login"),
 		strings.Contains(string(signoutOutput), "Run tgc setup to sign in again."),
 	}
 
-	want := []any{nil, nil, nil, nil, 113, false, true, true, true, true, true, true}
+	want := []any{nil, nil, nil, nil, true, false, true, true, true, true, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nsignout:\n%s", got, want, signoutOutput)
 	}

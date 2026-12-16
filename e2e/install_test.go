@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -53,6 +54,13 @@ const fakeSysctl = `#!/bin/sh
 echo "$FAKE_SYSCTL"
 `
 
+const fakePlutil = `#!/bin/sh
+for last; do :; done
+sed -n '/<array>/,/<\/array>/s#.*<string>\(.*\)</string>.*#\1#p' "$last" | head -n 1
+`
+
+const plistAgentPath = "Library/LaunchAgents/com.github.overpas.tgc.plist"
+
 const fakeTgc = `#!/bin/sh
 echo "fake tgc"
 `
@@ -92,7 +100,7 @@ func TestInstallScriptInstallsTheMatchingBinary(t *testing.T) {
 		sysctl  string
 		arch    string
 	}{
-		{"arm64 host", unameArm64, "1", "arm64"},
+		{"arm64 host", unameArm64, "1", unameArm64},
 		{"intel host", unameX86_64, "0", "amd64"},
 		{"intel shell under Rosetta", unameX86_64, "1", "arm64"},
 	}
@@ -249,7 +257,7 @@ func TestInstallScriptRefusesAnUnsupportedHost(t *testing.T) {
 		machine string
 		want    string
 	}{
-		{"Linux", "Linux", unameX86_64, "only on macOS"},
+		{"FreeBSD", "FreeBSD", unameX86_64, "macOS and Linux"},
 		{"unknown architecture", "Darwin", "riscv64", "unknown CPU architecture"},
 	}
 
@@ -356,13 +364,21 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 			installDir := dest
 			logDir := t.TempDir()
 			logPath := filepath.Join(logDir, "tgc.log")
-			agentFile := filepath.Join(home, agentPath)
+			agentFile := filepath.Join(home, plistAgentPath)
 			script, readErr := os.ReadFile("../install.sh")
 
 			chmod := exec.CommandContext(t.Context(), "chmod")
 			chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"),
 				filepath.Join(dest, "tgc"), filepath.Join(fakes, "curl"),
 				filepath.Join(fakes, "uname"), filepath.Join(fakes, "sysctl"))
+
+			var plutilErr error
+
+			if runtime.GOOS != "darwin" {
+				chmod.Args = append(chmod.Args, filepath.Join(fakes, "plutil"))
+				plutilErr = os.WriteFile(filepath.Join(fakes, "plutil"), []byte(fakePlutil), 0o600)
+			}
+
 			tar := exec.CommandContext(t.Context(), "tar")
 			tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
 				"-C", stage, "tgc")
@@ -372,6 +388,7 @@ func TestInstallScriptUpdatesARunningTgc(t *testing.T) {
 
 			err := errors.Join(
 				readErr,
+				plutilErr,
 				os.MkdirAll(dest, 0o700),
 				os.MkdirAll(filepath.Dir(agentFile), 0o700),
 			)
@@ -472,13 +489,21 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 			dest := filepath.Join(t.TempDir(), "bin")
 			logDir := t.TempDir()
 			logPath := filepath.Join(logDir, "tgc.log")
-			agentFile := filepath.Join(home, agentPath)
+			agentFile := filepath.Join(home, plistAgentPath)
 			script, readErr := os.ReadFile("../install.sh")
 
 			chmod := exec.CommandContext(t.Context(), "chmod")
 			chmod.Args = append(chmod.Args, "700", filepath.Join(stage, "tgc"),
 				filepath.Join(fakes, "curl"), filepath.Join(fakes, "uname"),
 				filepath.Join(fakes, "sysctl"))
+
+			var plutilErr error
+
+			if runtime.GOOS != "darwin" {
+				chmod.Args = append(chmod.Args, filepath.Join(fakes, "plutil"))
+				plutilErr = os.WriteFile(filepath.Join(fakes, "plutil"), []byte(fakePlutil), 0o600)
+			}
+
 			tar := exec.CommandContext(t.Context(), "tar")
 			tar.Args = append(tar.Args, "-czf", filepath.Join(release, "tgc-darwin-arm64.tar.gz"),
 				"-C", stage, "tgc")
@@ -488,6 +513,7 @@ func TestInstallScriptRunsNoTgcOnAFirstInstall(t *testing.T) {
 
 			err := errors.Join(
 				readErr,
+				plutilErr,
 				os.MkdirAll(dest, 0o700),
 				os.MkdirAll(filepath.Dir(agentFile), 0o700),
 				os.WriteFile(filepath.Join(fakes, "curl"), []byte(fakeCurl), 0o600),

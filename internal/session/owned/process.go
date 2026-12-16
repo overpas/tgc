@@ -39,7 +39,7 @@ func ProcessOf(ctx context.Context, pid int) (Process, bool) {
 	waitCtx, cancel := context.WithTimeout(ctx, processWait)
 	defer cancel()
 
-	command := exec.CommandContext(waitCtx, "ps", "-ax", "-o", "pid=,ppid=,lstart=,args=")
+	command := exec.CommandContext(waitCtx, "ps", allProcesses, "-o", "pid=,ppid=,lstart=,args=")
 
 	command.Env = append(os.Environ(), "TZ=UTC", "LC_ALL=C")
 

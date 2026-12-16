@@ -37,7 +37,7 @@ func TestEndedTopicIsDeletedAfterKeepDays(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 		root.WriteFile(settingsPath, []byte("keep days: 1\n"), 0o600),
 	)
 	if err != nil {
@@ -188,7 +188,7 @@ func TestTopicDeletedByHandIsForgotten(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 		root.WriteFile(settingsPath, []byte("keep days: 1\n"), 0o600),
 	)
 	if err != nil {
@@ -336,7 +336,7 @@ func TestTopicDeletedByHandStopsItsRunningSession(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)
@@ -447,7 +447,7 @@ func TestPausedTopicDeletedByHandIsForgottenAtStart(t *testing.T) {
 		root.WriteFile(
 			".claude/projects/p/a.jsonl", []byte(strings.Replace(recordLine, "%s", project, 1)), 0o600,
 		),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 	)
 	if err != nil {
 		t.Fatalf("prepare failed: %v\n%s", err, built)

@@ -8,13 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/overpas/tgc/internal/standin"
-)
-
-const (
-	standinSwitch = "TGC_STANDIN_LAUNCHCTL"
 )
 
 func record(name, line string) error {
@@ -41,20 +36,6 @@ func record(name, line string) error {
 	}
 
 	return nil
-}
-
-func launchctl(ctx context.Context, args ...string) (result, error) {
-	program := os.Getenv(standinSwitch)
-	if program == "" {
-		answer := result{output: "", code: 0}
-		if len(args) > 0 && args[0] == "print" {
-			answer.code = notLoadedCode
-		}
-
-		return answer, record("launchctl-calls", strings.Join(args, " "))
-	}
-
-	return call(ctx, program, args...)
 }
 
 func Notify(_ context.Context, message string) error {

@@ -116,7 +116,7 @@ func TestSetupRefreshesTheAddOnOfAnEarlierSetupAndKeepsOneCopy(t *testing.T) {
 		module, _ = root.ReadFile(filepath.Join(versions, copies[0].Name(), "hooks/register.ts"))
 	}
 
-	addOn := filepath.Join(home, "Library/Application Support/tgc/addon")
+	addOn := filepath.Join(home, tgcFolderPath+"/addon")
 	want := []string{
 		"marketplace add " + addOn,
 		"install tgc@tgc-local --scope user",

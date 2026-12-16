@@ -46,7 +46,7 @@ func newFakeReleases(t *testing.T, tag string, binary []byte, corrupt bool) *fak
 		t.Fatalf("pack the new tgc: %v", err)
 	}
 
-	name := "tgc-darwin-" + runtime.GOARCH + ".tar.gz"
+	name := "tgc-" + runtime.GOOS + "-" + runtime.GOARCH + ".tar.gz"
 	sum := sha256.Sum256(archive.Bytes())
 
 	hash := hex.EncodeToString(sum[:])

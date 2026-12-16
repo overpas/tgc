@@ -102,11 +102,11 @@ func TestSetupContinuesFromStepsThatAreDone(t *testing.T) {
 		`"rights":[]}]}`
 
 	err = errors.Join(
-		root.MkdirAll(".tgc-standin/keychain", 0o750),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(".tgc-standin/secrets", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 		root.WriteFile(accountPath, []byte(account), 0o600),
-		root.WriteFile(botKeychainPath, []byte(botLogin), 0o600),
-		root.WriteFile("Library/Application Support/tgc/state.json", []byte(state), 0o600),
+		root.WriteFile(botStorePath, []byte(botLogin), 0o600),
+		root.WriteFile(tgcFolderPath+"/state.json", []byte(state), 0o600),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -199,10 +199,10 @@ func TestSetupKeepsTheServiceGroupWhenTelegramRefusesItsDeletion(t *testing.T) {
 		`{"kind":"bot","id":0,"userName":"tgc_aaaaaa_bot"}]}]}`
 
 	err = errors.Join(
-		root.MkdirAll(".tgc-standin/keychain", 0o750),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		root.MkdirAll(".tgc-standin/secrets", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 		root.WriteFile(accountPath, []byte(refusedAccount), 0o600),
-		root.WriteFile(botKeychainPath, []byte(botLogin), 0o600),
+		root.WriteFile(botStorePath, []byte(botLogin), 0o600),
 		root.WriteFile(statePath, []byte(state), 0o600),
 	)
 	if err != nil {

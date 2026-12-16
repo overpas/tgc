@@ -86,15 +86,20 @@ func TestRemoveReceivedFilesDeletesTheFolderOfReceivedFilesOfEachSessionOfTheSta
 func TestRemoveReceivedFilesReportsAStateThatCannotBeRead(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 
 	dir, err := store.Open()
 	if err != nil {
 		t.Fatalf("Open() = %v", err)
 	}
 
-	stateFolder := filepath.Join(home, "Library", "Application Support", "tgc")
+	config, mkErr := os.UserConfigDir()
+	stateFolder := filepath.Join(config, "tgc")
 
-	mkErr := os.MkdirAll(stateFolder, 0o700)
+	if mkErr == nil {
+		mkErr = os.MkdirAll(stateFolder, 0o700)
+	}
+
 	if mkErr == nil {
 		mkErr = os.WriteFile(filepath.Join(stateFolder, "state.json"), []byte("{not json"), 0o600)
 	}

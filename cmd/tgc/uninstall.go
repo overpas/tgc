@@ -11,6 +11,7 @@ import (
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/received"
+	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/session/attached"
 	"github.com/overpas/tgc/internal/store"
 )
@@ -25,14 +26,6 @@ const (
 )
 
 const (
-	removalList = "tgc removes this from the Mac:\n" +
-		"- the start at login\n" +
-		"- the hooks of tgc in the Claude Code settings\n" +
-		"- the add-on of tgc in Claude Code, with its copy in the plugin folder\n" +
-		"- the sign-in of tgc in Telegram\n" +
-		"- the sign-in and the bot token in the keychain\n" +
-		"- the files that Telegram sent to the sessions, in the project folders\n" +
-		"- the folder of tgc with the state, the settings and the log\n"
 	deleteQuestion = "Also delete them in Telegram with all their messages? " +
 		"Type delete to delete them, or press Return to keep them. "
 )
@@ -56,6 +49,8 @@ func (l leftover) none() bool {
 }
 
 func uninstall(ctx context.Context, term terminal) error {
+	secrets := new(secret.Store)
+
 	dir, err := store.Open()
 	if err != nil {
 		return fmt.Errorf("open the folder of tgc: %w", err)
@@ -76,7 +71,7 @@ func uninstall(ctx context.Context, term terminal) error {
 		return fmt.Errorf("read the state: %w", err)
 	}
 
-	found, err := inventory(ctx, term, home, stateFound)
+	found, err := inventory(ctx, term, secrets, home, stateFound)
 	if err != nil {
 		return err
 	}
@@ -97,7 +92,7 @@ func uninstall(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	keepStopped, err := uninstallAll(ctx, term, dir, home, items, found.signedIn, deleteThem)
+	keepStopped, err := uninstallAll(ctx, term, secrets, dir, home, items, found.signedIn, deleteThem)
 
 	_ = lock.Release()
 
@@ -116,19 +111,20 @@ func uninstall(ctx context.Context, term terminal) error {
 func uninstallAll(
 	ctx context.Context,
 	term terminal,
+	secrets *secret.Store,
 	dir store.Dir,
 	home string,
 	items []telegramItem,
 	signedIn, deleteThem bool,
 ) (bool, error) {
 	if signedIn {
-		keepStopped, endErr := endInTelegram(ctx, term, items, deleteThem)
+		keepStopped, endErr := endInTelegram(ctx, term, secrets, items, deleteThem)
 		if endErr != nil {
 			return keepStopped, endErr
 		}
 	}
 
-	return true, removeFromMac(ctx, term, home, dir)
+	return true, removeFromComputer(ctx, term, secrets, home, dir)
 }
 
 func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
@@ -145,13 +141,15 @@ func confirm(term terminal, items []telegramItem, signedIn bool) (bool, bool) {
 	return askDelete(term, items), true
 }
 
-func inventory(ctx context.Context, term terminal, home string, stateFound bool) (leftover, error) {
-	signedIn, token, err := storedSecrets()
+func inventory(
+	ctx context.Context, term terminal, secrets *secret.Store, home string, stateFound bool,
+) (leftover, error) {
+	signedIn, token, err := storedSecrets(secrets)
 	if err != nil {
 		return leftover{}, err
 	}
 
-	_, agent, err := background.Read(home)
+	_, agent, err := background.Read(ctx, home)
 	if err != nil {
 		return leftover{}, fmt.Errorf("read the start at login: %w", err)
 	}
@@ -243,9 +241,13 @@ func askDelete(term terminal, items []telegramItem) bool {
 }
 
 func endInTelegram(
-	ctx context.Context, term terminal, items []telegramItem, deleteThem bool,
+	ctx context.Context,
+	term terminal,
+	secrets *secret.Store,
+	items []telegramItem,
+	deleteThem bool,
 ) (bool, error) {
-	options, err := accountOptions(term)
+	options, err := accountOptions(ctx, term)
 	if err != nil {
 		return false, err
 	}
@@ -258,21 +260,24 @@ func endInTelegram(
 
 	signedOut := false
 
-	err = provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
-		if deleteThem {
-			done, failure = deleteItems(ctx, account, items)
-		}
+	err = provision.Run(
+		ctx, secrets, options,
+		func(ctx context.Context, account provision.Account) error {
+			if deleteThem {
+				done, failure = deleteItems(ctx, account, items)
+			}
 
-		if failure == nil {
-			var signOutErr error
+			if failure == nil {
+				var signOutErr error
 
-			signedOut, signOutErr = signOutAccount(ctx, account)
+				signedOut, signOutErr = signOutAccount(ctx, account)
 
-			return signOutErr
-		}
+				return signOutErr
+			}
 
-		return nil
-	})
+			return nil
+		},
+	)
 
 	telegramChanged := len(done) > 0 || signedOut
 
@@ -320,7 +325,9 @@ func listOf(names []string) string {
 	return strings.Join(names, ", ")
 }
 
-func removeFromMac(ctx context.Context, term terminal, home string, dir store.Dir) error {
+func removeFromComputer(
+	ctx context.Context, term terminal, secrets *secret.Store, home string, dir store.Dir,
+) error {
 	err := attached.Remove(home)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the hooks of tgc: %v\n", err)
@@ -333,12 +340,12 @@ func removeFromMac(ctx context.Context, term terminal, home string, dir store.Di
 		_, _ = fmt.Fprintf(term.stderr, "Cannot remove the add-on of tgc: %v\n", err)
 	}
 
-	err = deleteSecrets()
+	err = deleteSecrets(secrets)
 	if err != nil {
 		return err
 	}
 
-	err = removeStartAtLogin(home)
+	err = removeStartAtLogin(ctx, home)
 	if err != nil {
 		return err
 	}

@@ -1,3 +1,5 @@
+//go:build darwin
+
 package background
 
 import (
@@ -80,11 +82,11 @@ func TestInstallWritesAnAgentFileOnlyTheOwnerReads(t *testing.T) {
 	home := t.TempDir()
 	agent := Agent{Program: tgcPath, Environment: map[string]string{pathKey: binPath}}
 
-	installErr := Install(home, agent)
+	installErr := Install(t.Context(), home, agent)
 
 	info, statErr := os.Stat(plistPath(home))
 	logInfo, logErr := os.Stat(LogPath(home))
-	got, found, readErr := Read(home)
+	got, found, readErr := Read(t.Context(), home)
 
 	if installErr != nil || statErr != nil || logErr != nil || readErr != nil {
 		t.Fatalf("Install() = %v, %v, %v, %v", installErr, statErr, logErr, readErr)
@@ -103,12 +105,12 @@ func TestRemoveDeletesTheAgentFileAndNeedsNoFile(t *testing.T) {
 	t.Parallel()
 
 	home := t.TempDir()
-	installErr := Install(home, Agent{Program: tgcPath, Environment: map[string]string{}})
+	installErr := Install(t.Context(), home, Agent{Program: tgcPath, Environment: map[string]string{}})
 
-	firstErr := Remove(home)
-	secondErr := Remove(home)
+	firstErr := Remove(t.Context(), home)
+	secondErr := Remove(t.Context(), home)
 
-	_, found, readErr := Read(home)
+	_, found, readErr := Read(t.Context(), home)
 
 	if installErr != nil || firstErr != nil || secondErr != nil || readErr != nil || found {
 		t.Fatalf("Remove() = %v, %v, found %v, want no file and no error", firstErr, secondErr, found)

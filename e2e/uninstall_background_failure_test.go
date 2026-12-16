@@ -10,7 +10,6 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +21,7 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -33,7 +32,7 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
@@ -52,29 +51,30 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
-		bootout.Args = []string{bootout.Path, verbBootout, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Path = binDir + "/" + serviceName
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -94,8 +94,8 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 	}
 
 	first := new(exec.Cmd)
-	first.Path = binDir + "/launchctl"
-	first.Args = []string{first.Path, verbPrint, target}
+	first.Path = binDir + "/" + serviceName
+	first.Args = []string{first.Path, inspectVerb, target}
 	first.Env = env
 
 	firstOutput, firstErr := first.CombinedOutput()
@@ -114,20 +114,20 @@ func TestFailedUninstallBeforeAnyChangeStartsTgcInTheBackgroundAgain(t *testing.
 	uninstallOutput, uninstallErr := uninstall.CombinedOutput()
 	_, folderErr := root.Stat(tgcFolderPath)
 	mendErr := root.WriteFile(accountPath, valid, 0o600)
-	pidPattern := regexp.MustCompile(`pid = (\d+)`)
+	pidPattern := regexp.MustCompile(pidPattern)
 	firstPid := slices.Concat(pidPattern.FindStringSubmatch(string(firstOutput)), []string{"", "0"})[1]
 	newPid := ""
 
 	for range 60 {
 		probe := new(exec.Cmd)
-		probe.Path = binDir + "/launchctl"
-		probe.Args = []string{probe.Path, verbPrint, target}
+		probe.Path = binDir + "/" + serviceName
+		probe.Args = []string{probe.Path, inspectVerb, target}
 		probe.Env = env
 
 		output, _ := probe.CombinedOutput()
 
 		newPid = slices.Concat(pidPattern.FindStringSubmatch(string(output)), []string{"", ""})[1]
-		if strings.Contains(string(output), "state = running") && newPid != "" && newPid != firstPid {
+		if strings.Contains(string(output), runningText) && newPid != "" && newPid != firstPid {
 			break
 		}
 

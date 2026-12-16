@@ -6,11 +6,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +54,7 @@ func TestReleaseBuildRunsWithEmbeddedAppIdentity(t *testing.T) {
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
 		build.Args, "-overlay", overlayDir+"/overlay.json", "-o", binDir+"/", "../cmd/tgc",
-		"./fakeclaude", "./fakelaunchctl",
+		"./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -65,7 +65,7 @@ func TestReleaseBuildRunsWithEmbeddedAppIdentity(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(embeddedAccount), 0o600),
@@ -84,29 +84,30 @@ func TestReleaseBuildRunsWithEmbeddedAppIdentity(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, "TGC_API_ID=", "TGC_API_HASH=", "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
-		bootout.Args = []string{bootout.Path, verbBootout, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Path = binDir + "/" + serviceName
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -171,7 +172,7 @@ func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
 		build.Args, "-overlay", overlayDir+"/overlay.json", "-o", binDir+"/", "../cmd/tgc",
-		"./fakeclaude", "./fakelaunchctl",
+		"./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -182,7 +183,7 @@ func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr, absErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
 		os.Mkdir(project, 0o750),
 		root.MkdirAll(".tgc-standin", 0o750),
 		root.WriteFile(accountPath, []byte(overrideAccount), 0o600),
@@ -201,29 +202,30 @@ func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
 
 	t.Cleanup(bot.Close)
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + launchLabel
+	target := serviceTarget
 
 	env := append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash, "TGC_STANDIN_BOT_API="+bot.URL(),
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 
 	t.Cleanup(func() {
-		bootout := new(exec.Cmd)
-		bootout.Path = binDir + "/launchctl"
-		bootout.Args = []string{bootout.Path, verbBootout, target}
-		bootout.Env = env
+		stopService := new(exec.Cmd)
+		stopService.Path = binDir + "/" + serviceName
+		stopService.Args = []string{stopService.Path, stopVerb, target}
+		stopService.Env = env
 
-		_ = bootout.Run()
+		_ = stopService.Run()
 
 		for range 100 {
 			probe := new(exec.Cmd)
-			probe.Path = binDir + "/launchctl"
-			probe.Args = []string{probe.Path, verbPrint, target}
+			probe.Path = binDir + "/" + serviceName
+			probe.Args = []string{probe.Path, inspectVerb, target}
 			probe.Env = env
 
-			if probe.Run() != nil {
+			probeOutput, probeErr := probe.CombinedOutput()
+			if probeErr != nil || strings.Contains(string(probeOutput), notLoadedText) {
 				return
 			}
 
@@ -241,8 +243,8 @@ func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
 	agent, agentErr := root.ReadFile(agentPath)
 
 	if setupErr != nil || agentErr != nil ||
-		!strings.Contains(string(agent), "<key>TGC_API_ID</key>\n<string>12345</string>") ||
-		!strings.Contains(string(agent), "<key>TGC_API_HASH</key>\n<string>abcdef</string>") {
+		!strings.Contains(string(agent), fmt.Sprintf(agentVariableFmt, "TGC_API_ID", "12345")) ||
+		!strings.Contains(string(agent), fmt.Sprintf(agentVariableFmt, "TGC_API_HASH", "abcdef")) {
 		t.Fatalf("setup = %v, %v, want an agent file with both variables:\n%s\n%s",
 			setupErr, agentErr, agent, setupOutput)
 	}
@@ -258,8 +260,8 @@ func TestAppIdentityVariablesOverrideEmbeddedOnes(t *testing.T) {
 	rerunAgent, rerunAgentErr := root.ReadFile(agentPath)
 
 	if rerunErr != nil || rerunAgentErr != nil ||
-		!strings.Contains(string(rerunAgent), "<key>TGC_API_ID</key>\n<string>12345</string>") ||
-		!strings.Contains(string(rerunAgent), "<key>TGC_API_HASH</key>\n<string>abcdef</string>") {
+		!strings.Contains(string(rerunAgent), fmt.Sprintf(agentVariableFmt, "TGC_API_ID", "12345")) ||
+		!strings.Contains(string(rerunAgent), fmt.Sprintf(agentVariableFmt, "TGC_API_HASH", "abcdef")) {
 		t.Fatalf("rerun = %v, %v, want the override kept in the agent file:\n%s\n%s",
 			rerunErr, rerunAgentErr, rerunAgent, rerunOutput)
 	}

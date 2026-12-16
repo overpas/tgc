@@ -40,7 +40,7 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	settingsPath := filepath.Join("Library", "Application Support", "tgc", "settings")
+	settingsPath := tgcFolderPath + "/settings"
 
 	tests := []struct {
 		name     string

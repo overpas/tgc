@@ -103,10 +103,12 @@ func newTelegramAccount(
 	}
 }
 
-type keychainStorage struct{}
+type secretStorage struct {
+	store *secret.Store
+}
 
-func (keychainStorage) LoadSession(context.Context) ([]byte, error) {
-	data, found, err := secret.Get(secret.AccountSession)
+func (storage secretStorage) LoadSession(context.Context) ([]byte, error) {
+	data, found, err := storage.store.Get(secret.AccountSession)
 	if err != nil {
 		return nil, fmt.Errorf("load the account sign-in: %w", err)
 	}
@@ -118,8 +120,8 @@ func (keychainStorage) LoadSession(context.Context) ([]byte, error) {
 	return data, nil
 }
 
-func (keychainStorage) StoreSession(_ context.Context, data []byte) error {
-	err := secret.Set(secret.AccountSession, data)
+func (storage secretStorage) StoreSession(_ context.Context, data []byte) error {
+	err := storage.store.Set(secret.AccountSession, data)
 	if err != nil {
 		return fmt.Errorf("store the account sign-in: %w", err)
 	}
@@ -128,11 +130,14 @@ func (keychainStorage) StoreSession(_ context.Context, data []byte) error {
 }
 
 func Run(
-	ctx context.Context, options Options, work func(ctx context.Context, account Account) error,
+	ctx context.Context,
+	secrets *secret.Store,
+	options Options,
+	work func(ctx context.Context, account Account) error,
 ) error {
 	var clientOptions telegram.Options
 
-	clientOptions.SessionStorage = keychainStorage{}
+	clientOptions.SessionStorage = secretStorage{store: secrets}
 
 	return connect(ctx, options, clientOptions, work)
 }
@@ -149,7 +154,7 @@ func connect(
 	clientOptions.UpdateHandler = dispatcher
 	clientOptions.NoUpdates = options.NoUpdates
 	clientOptions.Device.DeviceModel = "tgc"
-	clientOptions.Device.SystemVersion = "macOS"
+	clientOptions.Device.SystemVersion = deviceSystem
 	clientOptions.Device.AppVersion = "tgc"
 
 	if options.AnswerWait > 0 {

@@ -3,46 +3,36 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/overpas/tgc/e2e/internal/fakeservice"
 )
 
 const (
-	usageExit      = 2
-	notLoadedExit  = 113
-	bootoutExit    = 3
-	refusedExit    = 1
-	refuseName     = "FAKELAUNCHCTL_REFUSE"
-	bootstrapExit  = 5
-	stateMode      = 0o700
-	fileMode       = 0o600
-	startPolls     = 100
-	pollWait       = 50 * time.Millisecond
-	slowExitName   = "FAKELAUNCHCTL_SLOW_EXIT"
-	minArgs        = 2
-	bootstrapArgs  = 3
-	supervisorVerb = "supervise"
-	supervisorFile = "supervisor.pid"
-	programFile    = "program.pid"
-	planFile       = "agent.plist"
-	plutilPath     = "/usr/bin/plutil"
-	bootoutSuffix  = ".bootout"
+	usageExit     = 2
+	notLoadedExit = 113
+	bootoutExit   = 3
+	refusedExit   = 1
+	refuseName    = "FAKELAUNCHCTL_REFUSE"
+	bootstrapExit = 5
+	slowExitName  = "FAKELAUNCHCTL_SLOW_EXIT"
+	minArgs       = 2
+	bootstrapArgs = 3
+	planFile      = "agent.plist"
+	plutilPath    = "/usr/bin/plutil"
+	bootoutSuffix = ".bootout"
 )
 
 var (
 	errLoaded    = errors.New("the service is loaded")
-	errStalled   = errors.New("the supervisor did not start")
 	errNoProgram = errors.New("the plist names no program")
 )
 
@@ -74,7 +64,7 @@ func execute(args []string) int {
 		return bootout(args[1])
 	case "print":
 		return printService(args[1])
-	case supervisorVerb:
+	case fakeservice.SupervisorVerb:
 		return supervise(args[1])
 	}
 
@@ -96,51 +86,6 @@ func labelOf(target string) string {
 	parts := strings.Split(target, "/")
 
 	return parts[len(parts)-1]
-}
-
-func readPid(dir, name string) int {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return 0
-	}
-
-	defer func() { _ = root.Close() }()
-
-	data, err := root.ReadFile(name)
-	if err != nil {
-		return 0
-	}
-
-	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
-	if err != nil {
-		return 0
-	}
-
-	return pid
-}
-
-func writePid(dir, name string, pid int) error {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return fmt.Errorf("open the state folder: %w", err)
-	}
-
-	defer func() { _ = root.Close() }()
-
-	err = root.WriteFile(name, []byte(strconv.Itoa(pid)), fileMode)
-	if err != nil {
-		return fmt.Errorf("write %s: %w", name, err)
-	}
-
-	return nil
-}
-
-func alive(pid int) bool {
-	return pid > 0 && syscall.Kill(pid, 0) == nil
-}
-
-func loaded(dir string) bool {
-	return alive(readPid(dir, supervisorFile))
 }
 
 func refuse(reason error) int {
@@ -172,11 +117,11 @@ func prepare(plistPath string) (string, error) {
 		return "", err
 	}
 
-	if loaded(dir) {
+	if fakeservice.Loaded(dir) {
 		return "", errLoaded
 	}
 
-	err = errors.Join(os.RemoveAll(dir), os.MkdirAll(dir, stateMode))
+	err = errors.Join(os.RemoveAll(dir), os.MkdirAll(dir, fakeservice.StateMode))
 	if err != nil {
 		return "", fmt.Errorf("make the state folder: %w", err)
 	}
@@ -188,7 +133,7 @@ func prepare(plistPath string) (string, error) {
 
 	defer func() { _ = root.Close() }()
 
-	err = root.WriteFile(planFile, data, fileMode)
+	err = root.WriteFile(planFile, data, fakeservice.FileMode)
 	if err != nil {
 		return "", fmt.Errorf("copy the agent file: %w", err)
 	}
@@ -202,38 +147,17 @@ func bootstrap(plistPath string) int {
 		return refuse(err)
 	}
 
-	self, err := os.Executable()
+	err = fakeservice.Spawn(dir, func() bool { return fakeservice.Loaded(dir) })
 	if err != nil {
 		return refuse(err)
 	}
 
-	command := new(exec.Cmd)
-	command.Path = self
-	command.Args = []string{self, supervisorVerb, dir}
-	command.SysProcAttr = new(syscall.SysProcAttr)
-	command.SysProcAttr.Setsid = true
-
-	err = command.Start()
-	if err != nil {
-		return refuse(err)
-	}
-
-	_ = command.Process.Release()
-
-	for range startPolls {
-		if loaded(dir) {
-			return 0
-		}
-
-		time.Sleep(pollWait)
-	}
-
-	return refuse(errStalled)
+	return 0
 }
 
 func bootout(target string) int {
 	dir, err := stateDir(labelOf(target))
-	if err != nil || !loaded(dir) {
+	if err != nil || !fakeservice.Loaded(dir) {
 		_, _ = fmt.Fprintln(os.Stderr, "Boot-out failed: 3: No such process")
 
 		return bootoutExit
@@ -241,9 +165,7 @@ func bootout(target string) int {
 
 	recordBootout(dir, labelOf(target))
 
-	pid := readPid(dir, supervisorFile)
-
-	err = syscall.Kill(pid, syscall.SIGTERM)
+	err = syscall.Kill(fakeservice.ReadPid(dir, fakeservice.SupervisorFile), syscall.SIGTERM)
 	if err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, "Boot-out failed:", err)
 
@@ -254,14 +176,7 @@ func bootout(target string) int {
 }
 
 func recordBootout(dir, label string) {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return
-	}
-
-	plan, err := root.ReadFile(planFile)
-	_ = root.Close()
-
+	plan, err := fakeservice.ReadFile(dir, planFile)
 	if err != nil {
 		return
 	}
@@ -271,39 +186,19 @@ func recordBootout(dir, label string) {
 		return
 	}
 
-	program, err := os.ReadFile(agent.Program)
-	if err != nil {
-		return
-	}
-
-	sum := sha256.Sum256(program)
-
-	parent, err := os.OpenRoot(filepath.Dir(dir))
-	if err != nil {
-		return
-	}
-
-	defer func() { _ = parent.Close() }()
-
-	log, err := parent.OpenFile(label+bootoutSuffix, os.O_CREATE|os.O_APPEND|os.O_WRONLY, fileMode)
-	if err != nil {
-		return
-	}
-
-	_, _ = fmt.Fprintln(log, hex.EncodeToString(sum[:]))
-	_ = log.Close()
+	fakeservice.RecordStop(dir, label+bootoutSuffix, agent.Program)
 }
 
 func printService(target string) int {
 	dir, err := stateDir(labelOf(target))
-	if err != nil || !loaded(dir) {
+	if err != nil || !fakeservice.Loaded(dir) {
 		_, _ = fmt.Fprintf(os.Stderr, "Could not find service %q in domain\n", labelOf(target))
 
 		return notLoadedExit
 	}
 
-	pid := readPid(dir, programFile)
-	if alive(pid) {
+	pid := fakeservice.ReadPid(dir, fakeservice.ProgramFile)
+	if fakeservice.Alive(pid) {
 		_, _ = fmt.Fprintf(os.Stdout, "%s = {\n\tstate = running\n\tpid = %d\n}\n", target, pid)
 	} else {
 		_, _ = fmt.Fprintf(os.Stdout, "%s = {\n\tstate = not running\n}\n", target)
@@ -312,83 +207,8 @@ func printService(target string) int {
 	return 0
 }
 
-func passed(name string) bool {
-	return name == "HOME" || strings.HasPrefix(name, "TGC_STANDIN_") ||
-		strings.HasPrefix(name, "FAKECLAUDE_")
-}
-
-func programEnvironment(agent service) []string {
-	var environment []string
-
-	for _, entry := range os.Environ() {
-		name, _, _ := strings.Cut(entry, "=")
-		if passed(name) {
-			environment = append(environment, entry)
-		}
-	}
-
-	for name, value := range agent.Environment {
-		environment = append(environment, name+"="+value)
-	}
-
-	return environment
-}
-
-type launch struct {
-	process *os.Process
-	exited  chan bool
-}
-
-func startProgram(agent service, dir string) (launch, error) {
-	logRoot, err := os.OpenRoot(filepath.Dir(agent.LogPath))
-	if err != nil {
-		return launch{}, fmt.Errorf("open the log folder: %w", err)
-	}
-
-	defer func() { _ = logRoot.Close() }()
-
-	log, err := logRoot.OpenFile(
-		filepath.Base(agent.LogPath), os.O_CREATE|os.O_APPEND|os.O_WRONLY, fileMode,
-	)
-	if err != nil {
-		return launch{}, fmt.Errorf("open the log: %w", err)
-	}
-
-	defer func() { _ = log.Close() }()
-
-	command := new(exec.Cmd)
-	command.Path = agent.Program
-	command.Args = []string{agent.Program}
-	command.Env = programEnvironment(agent)
-	command.Stdout = log
-	command.Stderr = log
-
-	err = command.Start()
-	if err != nil {
-		return launch{}, fmt.Errorf("start the program: %w", err)
-	}
-
-	err = writePid(dir, programFile, command.Process.Pid)
-	if err != nil {
-		return launch{}, err
-	}
-
-	exited := make(chan bool, 1)
-
-	go func() { exited <- command.Wait() == nil }()
-
-	return launch{process: command.Process, exited: exited}, nil
-}
-
 func supervise(dir string) int {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return 1
-	}
-
-	data, err := root.ReadFile(planFile)
-	_ = root.Close()
-
+	data, err := fakeservice.ReadFile(dir, planFile)
 	if err != nil {
 		return 1
 	}
@@ -398,50 +218,17 @@ func supervise(dir string) int {
 		return 1
 	}
 
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGTERM)
-
-	err = writePid(dir, supervisorFile, os.Getpid())
-	if err != nil {
-		return 1
-	}
-
-	defer removeState(dir)
-
-	return superviseLoop(agent, dir, stop)
-}
-
-func superviseLoop(agent service, dir string, stop chan os.Signal) int {
-	for {
-		running, err := startProgram(agent, dir)
-		if err != nil {
-			_, _ = fmt.Fprintln(os.Stderr, err)
-
-			return 1
-		}
-
-		select {
-		case <-stop:
-			slowExit()
-			terminate(running, time.Duration(agent.ExitTimeout)*time.Second)
-
-			return 0
-		case succeeded := <-running.exited:
-			removeProgramFile(dir)
-
-			if succeeded {
-				<-stop
-
-				return 0
-			}
-
-			select {
-			case <-stop:
-				return 0
-			case <-time.After(time.Duration(agent.Throttle) * time.Second):
-			}
-		}
-	}
+	return fakeservice.Supervise(dir, fakeservice.Settings{
+		Program:     agent.Program,
+		Environment: agent.Environment,
+		LogPath:     agent.LogPath,
+		RestartWait: time.Duration(agent.Throttle) * time.Second,
+		StopWait:    time.Duration(agent.ExitTimeout) * time.Second,
+	}, fakeservice.Policy{
+		SlowExitName: slowExitName,
+		OnCleanExit:  func(_ string, stopped <-chan os.Signal) { <-stopped },
+		Finish:       removeState,
+	})
 }
 
 func removeState(dir string) {
@@ -453,28 +240,6 @@ func removeState(dir string) {
 	defer func() { _ = parent.Close() }()
 
 	_ = parent.RemoveAll(filepath.Base(dir))
-}
-
-func removeProgramFile(dir string) {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return
-	}
-
-	defer func() { _ = root.Close() }()
-
-	_ = root.Remove(programFile)
-}
-
-func terminate(running launch, grace time.Duration) {
-	_ = running.process.Signal(syscall.SIGTERM)
-
-	select {
-	case <-running.exited:
-	case <-time.After(grace):
-		_ = running.process.Kill()
-		<-running.exited
-	}
 }
 
 type service struct {
@@ -525,11 +290,4 @@ func parseService(data []byte) (service, error) {
 		Label: label, Program: program, Environment: environment, LogPath: logPath,
 		Throttle: int(throttle), ExitTimeout: int(exitTimeout),
 	}, nil
-}
-
-func slowExit() {
-	delay, err := time.ParseDuration(os.Getenv(slowExitName))
-	if err == nil {
-		time.Sleep(delay)
-	}
 }

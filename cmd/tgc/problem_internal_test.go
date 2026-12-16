@@ -7,6 +7,7 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -44,6 +45,11 @@ func TestOwnerProblemNamesTheReasonAndTheFixOfEachOwnerProblem(t *testing.T) {
 			err:  fmt.Errorf("read the settings: %w", store.SettingError{Detail: "folders is bad"}),
 			want: "tgc stopped: the settings file has a bad value: folders is bad. " +
 				"Fix the settings file, then run tgc start.",
+		},
+		{
+			name: "locked secret store",
+			err:  fmt.Errorf("read the stored secrets: %w", secret.ErrStillLocked),
+			want: "tgc stopped: the secret store is locked. Unlock it, then run tgc start.",
 		},
 		{
 			name: "no app id",

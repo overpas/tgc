@@ -19,7 +19,7 @@ func TestUninstallWithDeleteRemovesAGroupThatSetupLeft(t *testing.T) {
 	binDir := t.TempDir()
 	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
 	build.Args = append(
-		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", "./fakelaunchctl",
+		build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude", fakeServiceDir,
 	)
 
 	built, buildErr := build.CombinedOutput()
@@ -41,12 +41,12 @@ func TestUninstallWithDeleteRemovesAGroupThatSetupLeft(t *testing.T) {
 	err := errors.Join(
 		buildErr, rootErr,
 		os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
-		os.Rename(binDir+"/fakelaunchctl", binDir+"/launchctl"),
-		root.MkdirAll(".tgc-standin/keychain", 0o750),
-		root.MkdirAll("Library/Application Support/tgc", 0o750),
+		os.Rename(binDir+"/"+fakeServiceName, binDir+"/"+serviceName),
+		root.MkdirAll(".tgc-standin/secrets", 0o750),
+		root.MkdirAll(tgcFolderPath, 0o750),
 		root.WriteFile(accountPath, []byte(account), 0o600),
-		root.WriteFile(botKeychainPath, []byte(botLogin), 0o600),
-		root.WriteFile(sessionKeychainPath, []byte("session"), 0o600),
+		root.WriteFile(botStorePath, []byte(botLogin), 0o600),
+		root.WriteFile(sessionStorePath, []byte("session"), 0o600),
 		root.WriteFile(statePath, []byte(state), 0o600),
 	)
 	if err != nil {
@@ -59,7 +59,7 @@ func TestUninstallWithDeleteRemovesAGroupThatSetupLeft(t *testing.T) {
 
 	uninstall.Env = append(
 		os.Environ(), "HOME="+home, appEnvID, appEnvHash,
-		"TGC_STANDIN_LAUNCHCTL="+binDir+"/launchctl", "PATH="+binDir+":"+os.Getenv("PATH"),
+		serviceSwitch+"="+binDir+"/"+serviceName, "PATH="+binDir+":"+os.Getenv("PATH"),
 		"FAKECLAUDE_LOG="+filepath.Join(home, "claude.log"),
 	)
 	uninstall.Stdin = strings.NewReader("yes\ndelete\n")

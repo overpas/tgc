@@ -85,8 +85,8 @@ func TestSignOutEndsTheSignInAndDeletesTheStoredItems(t *testing.T) {
 	runOutput, runErr := run.CombinedOutput()
 
 	data, docErr := root.ReadFile(accountPath)
-	_, tokenErr := root.Stat(botKeychainPath)
-	_, sessionErr := root.Stat(".tgc-standin/keychain/account-session")
+	_, tokenErr := root.Stat(botStorePath)
+	_, sessionErr := root.Stat(".tgc-standin/secrets/account-session")
 
 	var doc accountDoc
 
@@ -118,7 +118,7 @@ func TestSignOutEndsTheSignInAndDeletesTheStoredItems(t *testing.T) {
 	setupAgain, setupErr := second.CombinedOutput()
 
 	data, docErr = root.ReadFile(accountPath)
-	token, tokenReadErr := root.ReadFile(botKeychainPath)
+	token, tokenReadErr := root.ReadFile(botStorePath)
 
 	var after accountDoc
 
@@ -215,7 +215,7 @@ func TestSignOutWhileTgcRunsAsksToStopIt(t *testing.T) {
 
 	output, signoutErr := signout.CombinedOutput()
 
-	_, tokenErr := root.Stat(botKeychainPath)
+	_, tokenErr := root.Stat(botStorePath)
 
 	if signoutErr == nil || !strings.Contains(string(output), "Stop tgc first") || tokenErr != nil {
 		t.Fatalf("signout = %v, token %v, want an error that asks to stop tgc:\n%s",

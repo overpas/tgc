@@ -22,7 +22,7 @@ const (
 		"At the desk, type /reload-plugins or start the session again." + noticeClose
 	deskPromptText = "fix the bug"
 	deskTopicName  = "Desk work"
-	hookSocketPath = "Library/Application Support/tgc/hook.sock"
+	hookSocketPath = tgcFolderPath + "/hook.sock"
 )
 
 func TestDeskSessionShowsTheTurnOfAnInteractiveSessionInItsOwnTopic(t *testing.T) {

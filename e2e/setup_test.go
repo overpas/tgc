@@ -14,15 +14,15 @@ import (
 )
 
 const (
-	botLogin        = "123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-	setupVerb       = "setup"
-	accountPath     = ".tgc-standin/account.json"
-	botKeychainPath = ".tgc-standin/keychain/bot-token"
-	settingsPath    = "Library/Application Support/tgc/settings"
-	statePath       = "Library/Application Support/tgc/state.json"
-	botChatKind     = "bot"
-	completeLine    = "Setup is complete. tgc runs in the background and starts at each login."
-	twoStepOn       = `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` +
+	botLogin     = "123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	setupVerb    = "setup"
+	accountPath  = ".tgc-standin/account.json"
+	botStorePath = ".tgc-standin/secrets/bot-token"
+	settingsPath = tgcFolderPath + "/settings"
+	statePath    = tgcFolderPath + "/state.json"
+	botChatKind  = "bot"
+	completeLine = "Setup is complete. tgc runs in the background and starts at each login."
+	twoStepOn    = `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` +
 		botLogin + `"}`
 	twoStepOff = `{"twoStep":false,"ownerId":4242,"botToken":"` + botLogin + `"}`
 )
@@ -87,7 +87,7 @@ func TestSetupShowsQRCodeAndKeepsSecretsOut(t *testing.T) {
 		t.Fatalf("settings = %q, %v", settings, err)
 	}
 
-	token, err := root.ReadFile(botKeychainPath)
+	token, err := root.ReadFile(botStorePath)
 	if err != nil || string(token) != botLogin {
 		t.Fatalf("keychain token = %q, %v", token, err)
 	}
@@ -222,7 +222,7 @@ func TestSetupStopsWithoutTwoStepPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, tokenErr := root.Stat(botKeychainPath)
+	_, tokenErr := root.Stat(botStorePath)
 
 	if setupErr == nil || !strings.Contains(string(output), "two-step password") {
 		t.Fatalf("setup = %v, want an error that names the two-step password:\n%s", setupErr, output)

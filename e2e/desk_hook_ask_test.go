@@ -136,7 +136,7 @@ func TestDeskHookAskEndsAtOnceWithNoOutputForASessionThatIsNotADeskSession(t *te
 	listening := false
 
 	for range 500 {
-		_, statErr := root.Stat("Library/Application Support/tgc/prompt.sock")
+		_, statErr := root.Stat(tgcFolderPath + "/prompt.sock")
 		if statErr == nil {
 			listening = true
 

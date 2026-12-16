@@ -48,7 +48,7 @@ func update(ctx context.Context, term terminal) error {
 		return fmt.Errorf("find the home folder: %w", err)
 	}
 
-	agent, err := ownAgent(home)
+	agent, err := ownAgent(ctx, home)
 	if err != nil {
 		return err
 	}
@@ -91,8 +91,8 @@ func update(ctx context.Context, term terminal) error {
 	return replaceAndFinish(ctx, term, dir, home, plan)
 }
 
-func ownAgent(home string) (background.Agent, error) {
-	agent, err := checkAgent(home)
+func ownAgent(ctx context.Context, home string) (background.Agent, error) {
+	agent, err := checkAgent(ctx, home)
 	if err != nil {
 		return agent, err
 	}

@@ -1,4 +1,4 @@
-//go:build !standin
+//go:build darwin && !standin
 
 package background
 

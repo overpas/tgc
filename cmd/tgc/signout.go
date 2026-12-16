@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/overpas/tgc/internal/provision"
+	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -14,6 +15,8 @@ const errStopFirst notice = "tgc runs. Stop tgc first, then run tgc signout."
 const signOutAgainText = "Run tgc signout again."
 
 func signout(ctx context.Context, term terminal) error {
+	secrets := new(secret.Store)
+
 	dir, err := store.Open()
 	if err != nil {
 		return fmt.Errorf("open the folder of tgc: %w", err)
@@ -29,7 +32,7 @@ func signout(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	keepStopped, err := signoutSteps(ctx, term, home)
+	keepStopped, err := signoutSteps(ctx, term, secrets, home)
 
 	_ = lock.Release()
 
@@ -40,8 +43,10 @@ func signout(ctx context.Context, term terminal) error {
 	return settleBackground(ctx, term, home, wasLoaded, keepStopped, err, signOutAgainText)
 }
 
-func signoutSteps(ctx context.Context, term terminal, home string) (bool, error) {
-	signedIn, token, err := storedSecrets()
+func signoutSteps(
+	ctx context.Context, term terminal, secrets *secret.Store, home string,
+) (bool, error) {
+	signedIn, token, err := storedSecrets(secrets)
 	if err != nil {
 		return false, err
 	}
@@ -49,14 +54,14 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	var options provision.Options
 
 	if signedIn {
-		options, err = accountOptions(term)
+		options, err = accountOptions(ctx, term)
 		if err != nil {
 			return false, err
 		}
 	}
 
 	if !signedIn && !token {
-		err = removeStartAtLogin(home)
+		err = removeStartAtLogin(ctx, home)
 		if err != nil {
 			return false, err
 		}
@@ -65,39 +70,42 @@ func signoutSteps(ctx context.Context, term terminal, home string) (bool, error)
 	}
 
 	if signedIn {
-		keepStopped, endErr := endSignIn(ctx, options)
+		keepStopped, endErr := endSignIn(ctx, secrets, options)
 		if endErr != nil {
 			return keepStopped, endErr
 		}
 	}
 
-	err = deleteSecrets()
+	err = deleteSecrets(secrets)
 	if err != nil {
 		return true, err
 	}
 
-	err = removeStartAtLogin(home)
+	err = removeStartAtLogin(ctx, home)
 	if err != nil {
 		return true, err
 	}
 
-	return true, say(term, "Signed out. The sign-in and the bot token are deleted from this Mac. "+
-		"tgc no longer starts at login. The bot, the Community and the groups stay. "+
-		"Run tgc setup to sign in again.")
+	return true, say(term, signedOutText)
 }
 
-func endSignIn(ctx context.Context, options provision.Options) (bool, error) {
+func endSignIn(
+	ctx context.Context, secrets *secret.Store, options provision.Options,
+) (bool, error) {
 	options.NoUpdates = true
 
 	signedOut := false
 
-	err := provision.Run(ctx, options, func(ctx context.Context, account provision.Account) error {
-		var signOutErr error
+	err := provision.Run(
+		ctx, secrets, options,
+		func(ctx context.Context, account provision.Account) error {
+			var signOutErr error
 
-		signedOut, signOutErr = signOutAccount(ctx, account)
+			signedOut, signOutErr = signOutAccount(ctx, account)
 
-		return signOutErr
-	})
+			return signOutErr
+		},
+	)
 	if err != nil {
 		return signedOut, fmt.Errorf("sign out of Telegram: %w", err)
 	}

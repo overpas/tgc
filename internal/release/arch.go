@@ -11,17 +11,27 @@ const (
 	sysctlPath = "/usr/sbin/sysctl"
 	amd64Arch  = "amd64"
 	arm64Arch  = "arm64"
+	darwinOS   = "darwin"
 )
 
 func arch(ctx context.Context) string {
-	probe := ""
-
-	if runtime.GOARCH == amd64Arch {
+	return systemArch(runtime.GOOS, runtime.GOARCH, func() string {
 		output, _ := exec.CommandContext(ctx, sysctlPath, "-n", "hw.optional.arm64").Output()
-		probe = string(output)
+
+		return string(output)
+	})
+}
+
+func assetName(system, arch string) string {
+	return "tgc-" + system + "-" + arch + ".tar.gz"
+}
+
+func systemArch(goos, goarch string, armProbe func() string) string {
+	if goos != darwinOS || goarch != amd64Arch {
+		return goarch
 	}
 
-	return assetArch(runtime.GOARCH, probe)
+	return assetArch(goarch, armProbe())
 }
 
 func assetArch(goarch, armProbe string) string {

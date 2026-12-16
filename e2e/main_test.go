@@ -35,6 +35,12 @@ func TestMain(m *testing.M) {
 		err = os.Setenv("FAKECLAUDE_LOG", filepath.Join(binDir, "fakeclaude.log"))
 	}
 
+	for _, name := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"} {
+		if err == nil {
+			err = os.Unsetenv(name)
+		}
+	}
+
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "cannot set the environment:", err)
 

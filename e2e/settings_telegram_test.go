@@ -14,7 +14,7 @@ import (
 
 const (
 	settingsListText    = "Settings\nfolders: 10\nkeep-days: 14"
-	settingsFilePath    = "Library/Application Support/tgc/settings"
+	settingsFilePath    = tgcFolderPath + "/settings"
 	keepDaysBadText     = `keep-days must be a whole number from 1 to 365, or never, not "400"`
 	keepDaysValuesText  = "keep-days: 14\nTap a value or send a whole number from 1 to 365, or never."
 	recentProjectsTitle = "Recent projects:"
