@@ -251,6 +251,7 @@ func serve(
 		FileRequests:  link.files,
 		DeskRelease:   link.release,
 		OwnerMessages: ownerMessages,
+		SettingsFiles: prepared.dir,
 	})
 
 	stopChecking()

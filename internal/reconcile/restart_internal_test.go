@@ -109,8 +109,8 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil,
-				DeskRelease:   nil,
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -250,8 +250,8 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil,
-				DeskRelease:   nil,
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				DeskRelease: nil,
 			})
 
 			current.startContinued = continuer.start
@@ -340,7 +340,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.startContinued = continuer.start
@@ -360,7 +360,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 
 	t.Cleanup(started.Stop)
 
-	dueBefore := dueForDeletion(*current.record(sessionID), time.Now(), current.options.Settings)
+	dueBefore := dueForDeletion(*current.record(sessionID), time.Now(), current.settings.inUse)
 	topic := topicKey{chatID: deskChat, threadID: deskThread}
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -443,7 +443,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.startContinued = continuer.start
@@ -600,8 +600,8 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil,
-				DeskRelease:   nil,
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				DeskRelease: nil,
 			})
 
 			current.startContinued = continuer.start

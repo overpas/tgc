@@ -41,12 +41,12 @@ func deletionSentence(found store.Session, settings store.Settings) string {
 
 func (l *loop) endNote(reason string, found store.Session) string {
 	return resumeNote(
-		reason+deletionSentence(found, l.options.Settings), found.RunFolder(), found.ID,
+		reason+deletionSentence(found, l.settings.inUse), found.RunFolder(), found.ID,
 	)
 }
 
 func (l *loop) deleteDue() {
-	settings := l.options.Settings
+	settings := l.settings.inUse
 	now := time.Now()
 
 	for _, found := range slices.Clone(l.state.Sessions) {

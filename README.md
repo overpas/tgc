@@ -75,7 +75,7 @@ each session is a topic in that group.
 
 | Where | What you can do |
 |---|---|
-| Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. |
+| Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. |
 | A project group, each topic | `/new` starts a session in this project. `/list` shows the sessions of this project. |
 | A session topic | A message is a prompt. A photo, a file or an album is a prompt with the path of each file. A permission request shows buttons. |
 | The closed topic of an ended session | A message starts that session again. |
@@ -102,13 +102,14 @@ Files:
   GIF or WebP) up to 10 MB comes as a photo, each other file as a file.
 
 TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
-setting `keep days` changes this: see [Settings](#settings).
+setting `keep-days` changes this: see [Settings](#settings).
 
 ## Commands in the terminal
 
 | Command | Effect |
 |---|---|
 | `tgc setup` | Signs in to Telegram and makes the changes of [Install](#install). Run it again after an update with the install line: it adds what the new version needs and asks for no new QR scan. |
+| `tgc settings` | Shows the settings, or changes one: `tgc settings keep-days 30`. See [Settings](#settings). |
 | `tgc status` | Says if TGC runs, and the last problem if it stopped. It also names a newer version when TGC found one. |
 | `tgc update` | Installs the latest version, when there is a newer one. See [Update](#update). |
 | `tgc stop` | Stops TGC until `tgc start` or the next login. The sessions that TGC runs pause, and the next message in a topic continues its session. |
@@ -146,13 +147,22 @@ and click **Always Allow**.
 
 ## Settings
 
-The file `~/Library/Application Support/tgc/settings` (Linux: `~/.config/tgc/settings`) has one
-`name: value` on each line. Run `tgc start` after a change.
+Change a setting in one of two ways. A running TGC uses the new value within a few seconds, with no
+restart.
+
+- On the computer: `tgc settings` shows each setting, and `tgc settings keep-days 30` changes one.
+- In the Main chat: `/settings` shows the settings with a button for each one. Tap a setting, then
+  tap a value or send one as a message. `/settings keep-days 30` changes one at once.
+
+TGC refuses a bad value and shows what is allowed. The settings are in the file
+`~/Library/Application Support/tgc/settings` (Linux: `~/.config/tgc/settings`), with one
+`name: value` on each line. After you edit the file by hand, a running TGC uses it too, and tells
+you in the Main chat when a line is bad.
 
 | Name | Value | Default |
 |---|---|---|
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
-| `keep days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
+| `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
 
 <details>
 <summary>Use your own picture</summary>
