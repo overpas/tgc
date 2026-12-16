@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-func TestDeskPromptWhileClaudeWorksGetsTheWaitingNoteAndRunsInOrder(t *testing.T) {
+func TestDeskPromptWhileClaudeWorksGetsTheWaitingReactionAndRunsInOrder(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -143,13 +143,7 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingNoteAndRunsInOrder(t *testing.T
 
 	bot.SayWithID(group, deskThreadID, ownerID, phoneMessageID+1, "two")
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		reply, _ := call.Params["reply_parameters"].(map[string]any)
-
-		return call.Text() == noticeOpen+"Waits: Claude finishes the current turn first."+noticeClose &&
-			reply["message_id"] == float64(phoneMessageID+1) &&
-			call.Params["disable_notification"] == true
-	})
+	bot.WaitReaction(t, phoneMessageID+1, reactionEyes)
 
 	answer := new(exec.Cmd)
 	answer.Path = binDir + "/tgc"
@@ -167,6 +161,8 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingNoteAndRunsInOrder(t *testing.T
 
 	hookErr = errors.Join(hookErr, answer.Run(), submitted.Run())
 
+	bot.WaitReaction(t, phoneMessageID, reactionClear)
+
 	reportErr := mod.report(t.Context(), "s1", first.ID, true)
 	second, nextErr := mod.next(t.Context(), "s1")
 
@@ -175,6 +171,12 @@ func TestDeskPromptWhileClaudeWorksGetsTheWaitingNoteAndRunsInOrder(t *testing.T
 	var doc accountDoc
 
 	jsonErr := json.Unmarshal(data, &doc)
+
+	for _, call := range bot.Calls(methodSend) {
+		if strings.Contains(call.Text(), "Waits:") {
+			t.Fatalf("note = %q, want a reaction and no waiting note", call.Text())
+		}
+	}
 
 	if errors.Join(hookErr, reportErr, nextErr, readErr, jsonErr) != nil ||
 		first.Text != "one" || second.Text != "two" || len(doc.Posts) != 1 {

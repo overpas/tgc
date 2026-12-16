@@ -126,14 +126,16 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 		return call.Text() == noticeOpen+"Error: Boom"+noticeClose
 	})
 
+	working := 0
+
 	for _, call := range bot.Calls("sendMessage") {
-		if strings.Contains(call.Text(), "Working") {
-			t.Fatalf("turns with no tool sent the progress message %q", call.Text())
+		if strings.Contains(call.Text(), " · 0 steps · ") {
+			working++
 		}
 	}
 
-	if edits := bot.Calls("editMessageText"); len(edits) != 0 {
-		t.Fatalf("turns with no tool edited a message: %+v", edits)
+	if working != 4 {
+		t.Fatalf("sent %d progress messages at the prompt, want 4, one for each turn", working)
 	}
 
 	data, err := root.ReadFile("claude.log")

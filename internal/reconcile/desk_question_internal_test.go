@@ -40,9 +40,9 @@ const (
 	seedsOption     = "Seeds"
 	mildText        = "mild"
 	sharpText       = "sharp"
-	tapFirst        = "tap-1"
-	tapSecond       = "tap-2"
-	tapThird        = "tap-3"
+	deskTapFirst    = "tap-1"
+	deskTapSecond   = "tap-2"
+	deskTapThird    = "tap-3"
 	tapFourth       = "tap-4"
 )
 
@@ -70,7 +70,8 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -182,17 +183,17 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	prefix := strings.TrimSuffix(buttons[sweetOption], "0:0")
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[sweetOption],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[sweetOption],
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Claude asks · 2 of 2\n\nFlavor: Sweet")
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapSecond, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:0",
+		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:0",
 	})
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapThird, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:d",
+		ID: deskTapThird, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:d",
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return call.text() == askedBoth
@@ -239,7 +240,8 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -336,7 +338,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingProgress)
@@ -358,7 +360,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapSecond, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == planClosed
@@ -394,7 +396,8 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -489,7 +492,7 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
 	})
 
 	for len(current.desks.approved) > 0 {
@@ -534,7 +537,8 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -627,7 +631,7 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[keepButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[keepButton],
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -646,11 +650,7 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 		return strings.Contains(call.text(), "marker")
 	})
 
-	queued := false
-
-	for _, call := range fake.all(methodSendMessage) {
-		queued = queued || strings.Contains(call.text(), deskQueuedText)
-	}
+	queued := len(fake.all("setMessageReaction")) != 0
 
 	offers := port.taken()
 
@@ -685,7 +685,8 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -806,7 +807,8 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -934,13 +936,13 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	current.dropTopic(topicKey{chatID: deskChat, threadID: deskThread})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: questionButtons[sweetOption],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: questionButtons[sweetOption],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == questionClosed
 	})
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == planClosed
@@ -988,7 +990,8 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1081,7 +1084,7 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -1131,7 +1134,8 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1269,7 +1273,8 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1396,7 +1401,8 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1566,7 +1572,8 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				SettingsFiles: absentSettingsFiles{},
+				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1679,7 +1686,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
 				})
 			}
 
@@ -1774,7 +1781,8 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				SettingsFiles: absentSettingsFiles{},
+				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1891,7 +1899,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
 				})
 			}
 
@@ -1973,7 +1981,8 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				SettingsFiles: absentSettingsFiles{},
+				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -2073,7 +2082,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
 				})
 			}
 
@@ -2154,7 +2163,8 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				SettingsFiles: absentSettingsFiles{},
+				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -2254,7 +2264,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: tapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
 				})
 			}
 
@@ -2296,7 +2306,8 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	)
 
 	current := newLoop(Options{
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SettingsFiles: absentSettingsFiles{},
+		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,

@@ -17,6 +17,7 @@ import (
 
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -50,6 +51,25 @@ func (c telegramCall) name() string {
 	name, _ := c.params["name"].(string)
 
 	return name
+}
+
+func (c telegramCall) buttons() map[string]string {
+	markup, _ := c.params["reply_markup"].(map[string]any)
+	rows, _ := markup["inline_keyboard"].([]any)
+	buttons := map[string]string{}
+
+	for _, row := range rows {
+		cells, _ := row.([]any)
+
+		for _, cell := range cells {
+			button, _ := cell.(map[string]any)
+			label, _ := button["text"].(string)
+			data, _ := button["callback_data"].(string)
+			buttons[label] = data
+		}
+	}
+
+	return buttons
 }
 
 type fakeTelegram struct {
@@ -173,6 +193,26 @@ func (f *fakeTelegram) waitFor(
 	t.Fatalf("no %s call matched; calls: %+v", method, f.all(method))
 
 	return telegramCall{method: "", params: nil}
+}
+
+func (f *fakeTelegram) waitForSendOrEdit(
+	t *testing.T, match func(call telegramCall) bool,
+) {
+	t.Helper()
+
+	deadline := time.Now().Add(15 * time.Second)
+
+	for time.Now().Before(deadline) {
+		for _, method := range []string{methodSendMessage, methodEdit} {
+			if slices.ContainsFunc(f.all(method), match) {
+				return
+			}
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	t.Fatalf("no send or edit call matched; calls: %+v", f.all(methodSendMessage))
 }
 
 const editTopicMethod = "editForumTopic"
@@ -409,4 +449,16 @@ func (c *fakeContinuer) started() []continueCall {
 	defer c.mutex.Unlock()
 
 	return slices.Clone(c.calls)
+}
+
+var errNoSettingsFile = errors.New("no settings file")
+
+type absentSettingsFiles struct{}
+
+func (absentSettingsFiles) SettingsContent() (string, error) {
+	return "", errNoSettingsFile
+}
+
+func (absentSettingsFiles) ChangeSetting(string, string) (store.SettingLine, error) {
+	return store.SettingLine{Name: "", Value: ""}, errNoSettingsFile
 }

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,8 +19,9 @@ import (
 const (
 	textEndedCommand = "This session ended. Write a message here to continue it."
 	textOpenAtDesk   = "This session is open at the desk. Close it there first, then write here again."
-	textRunsInTgc    = "This session now runs in tgc. To continue at the desk, open it there again."
-	textEndTail      = "Or write here to continue it from Telegram."
+	textRunsInTgc    = "The session continues here, and your message went to it. " +
+		"To use it at the desk again, open it there."
+	textEndTail = "Or write here to continue it from Telegram."
 )
 
 func TestRestartStartsTheSessionAgainFromAMessageInItsClosedTopic(t *testing.T) {
@@ -389,13 +391,23 @@ func TestRestartStartsAnEndedDeskSessionUnderTgc(t *testing.T) {
 		return call.Text() == "You said: continue here" && call.Thread() == deskThreadID
 	})
 
+	sequence := bot.Sequence()
+	noteAt := slices.IndexFunc(sequence, func(call fakeCall) bool {
+		return call.Method == methodSend && call.Text() == noticeOpen+textRunsInTgc+noticeClose
+	})
+	progressAt := slices.IndexFunc(sequence[noteAt+1:], func(call fakeCall) bool {
+		return call.Method == methodSend && call.Thread() == deskThreadID &&
+			strings.Contains(call.Text(), " · 0 steps · ")
+	})
+
 	logData, logErr := root.ReadFile("claude.log")
 
-	if logErr != nil ||
+	if logErr != nil || progressAt < 0 ||
 		!strings.HasSuffix(note.Text(), "Write here to continue it from Telegram."+noticeClose) ||
 		!strings.Contains(string(logData), `"--resume","s1"`) {
-		t.Fatalf("note = %q, log = %v, want the desk note with the offer and a resume of s1:\n%s",
-			note.Text(), logErr, logData)
+		t.Fatalf("note = %q, log = %v, restart note at %d, progress at %d, want the desk note with the "+
+			"offer, the restart note before the progress and a resume of s1:\n%s",
+			note.Text(), logErr, noteAt, progressAt, logData)
 	}
 
 	bot.Say(mainChat, 0, ownerID, "/list")

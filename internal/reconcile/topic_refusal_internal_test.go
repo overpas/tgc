@@ -76,7 +76,7 @@ func TestARefusalOfATopicComesBeforeTheAnswersToAnEmptyMessageAndACommand(t *tes
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
 			current.deletions.inProgress["gone-1"] = true
@@ -154,7 +154,7 @@ func TestAFileThatArrivesAfterTheDeletionOfItsTopicLeavesNoFolderBehind(t *testi
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()

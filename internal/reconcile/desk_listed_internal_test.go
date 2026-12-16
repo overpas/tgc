@@ -54,7 +54,7 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -171,7 +171,7 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -280,7 +280,7 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -397,7 +397,7 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -447,8 +447,8 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
@@ -515,7 +515,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -606,7 +606,7 @@ func TestListedDeskSessionIsSkippedForAForgottenTopic(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -725,7 +725,7 @@ func TestListedDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgc
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -831,7 +831,7 @@ func TestListedDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testi
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -905,7 +905,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskHandOver: nil,
 		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		DeskSessions: func(context.Context) []attached.Event {
 			return []attached.Event{{
 				Questions: nil, Dialog: nil,
@@ -978,7 +978,7 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1065,7 +1065,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1178,7 +1178,7 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()

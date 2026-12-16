@@ -110,8 +110,8 @@ The uninstall:
 23. When tgc knows a bot, the Community or groups, uninstall names each of them and asks "Also
     delete them in Telegram with all their messages? Type delete to delete them, or press Return
     to keep them." Return or another answer keeps them.
-24. With `delete`, uninstall deletes each project group, the group "tgc", the Community and the
-    bot, before it ends the sign-in.
+24. With `delete`, uninstall deletes each project group, a setup group that setup left, if there is
+    one, the Community and the bot, before it ends the sign-in.
 25. Then uninstall stops tgc, removes its start at login, ends the sign-in of tgc in Telegram,
     deletes both keychain items and deletes the folder of tgc and the log. The last message says
     what stays: the tgc file itself, and the bot, the Community and the groups when the owner kept

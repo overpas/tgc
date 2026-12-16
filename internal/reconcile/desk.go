@@ -212,6 +212,8 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 		l.deskPrompt(ctx, desk, event.Text, event.Notice)
 	case attached.EventStep:
 		l.deskStep(desk, event.Step)
+	case attached.EventCompaction:
+		l.deskCompaction(desk, event.Step)
 	case attached.EventNote:
 		l.deskNote(desk, event.Text)
 	case attached.EventWaiting:
@@ -524,7 +526,11 @@ func (l *loop) deskPrompt(
 
 	l.closeDeskRequests(desk, endAtDesk)
 
-	posted := notice.Line == "" && text != "" && !desk.takeHanded(text)
+	posted := false
+
+	if notice.Line == "" && text != "" {
+		posted = !l.takeHanded(desk, text)
+	}
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
@@ -538,6 +544,8 @@ func (l *loop) deskPrompt(
 	desk.openTurn()
 	desk.waiting = false
 	desk.changed = time.Now()
+
+	l.showDeskProgress(desk)
 
 	l.markPrompted(desk.key)
 }
@@ -623,9 +631,16 @@ func (l *loop) deskStep(desk *deskSession, step attached.Step) {
 	desk.ensureTurn()
 
 	desk.waiting = false
-
 	desk.turn.addStep(step.Tool, step.Detail)
 	l.showDeskProgress(desk)
+}
+
+func (l *loop) deskCompaction(desk *deskSession, step attached.Step) {
+	if !desk.working() {
+		return
+	}
+
+	l.deskStep(desk, step)
 }
 
 func (l *loop) deskNote(desk *deskSession, text string) {
@@ -649,7 +664,7 @@ func (l *loop) deskWaits(desk *deskSession) {
 func (l *loop) deskAnswer(desk *deskSession, text string) {
 	l.closeDeskRequests(desk, endAtDesk)
 
-	desk.forgetEnteredHanded()
+	l.forgetEnteredHanded(desk)
 
 	if !desk.working() {
 		return
@@ -671,6 +686,8 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 }
 
 func (l *loop) endDesk(desk *deskSession) {
+	l.endHanded(desk)
+
 	l.closeDeskRequests(desk, endSession)
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
@@ -682,7 +699,7 @@ func (l *loop) endDesk(desk *deskSession) {
 	if found != nil {
 		l.sendNotice(
 			desk.topic,
-			deskEndNoticeText+deletionSentence(*found, l.options.Settings)+writeToContinueText,
+			deskEndNoticeText+deletionSentence(*found, l.settings.inUse)+writeToContinueText,
 		)
 	}
 
@@ -702,6 +719,7 @@ func (l *loop) releaseDesks() {
 	l.closeAllDeskRequests(endStopped)
 
 	for _, desk := range l.desks.sessions {
+		l.endHanded(desk)
 		l.endDeskTurn(desk, bot.ProgressNotFollowed)
 	}
 }

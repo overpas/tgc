@@ -247,6 +247,7 @@ func serve(
 		DeskApprove:   link.approve,
 		DeskRevise:    link.revise,
 		OwnerMessages: ownerMessages,
+		SettingsFiles: prepared.dir,
 	})
 
 	stopChecking()

@@ -336,12 +336,24 @@ func TestSignOutStartsTgcInTheBackgroundAgainWhenTheLockFileCannotBeOpened(t *te
 		t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
 	}
 
-	first := new(exec.Cmd)
-	first.Path = binDir + "/launchctl"
-	first.Args = []string{first.Path, verbPrint, target}
-	first.Env = env
+	runs := false
 
-	_, firstErr := first.CombinedOutput()
+	for range 100 {
+		status := new(exec.Cmd)
+		status.Path = binDir + "/tgc"
+		status.Args = []string{status.Path, verbStatus}
+		status.Env = env
+
+		statusOutput, _ := status.CombinedOutput()
+		if strings.Contains(string(statusOutput), "tgc runs in the background since") {
+			runs = true
+
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
 	breakErr := errors.Join(
 		root.Remove(tgcFolderPath+"/lock"), root.Mkdir(tgcFolderPath+"/lock", 0o750),
 	)
@@ -361,13 +373,13 @@ func TestSignOutStartsTgcInTheBackgroundAgainWhenTheLockFileCannotBeOpened(t *te
 	afterOutput, afterErr := after.CombinedOutput()
 
 	got := []any{
-		firstErr, breakErr, signoutErr != nil,
+		runs, breakErr, signoutErr != nil,
 		afterErr == nil && !strings.Contains(string(afterOutput), "Could not find"),
 		strings.Contains(string(signoutOutput), "tgc runs in the background again."),
 		strings.Contains(string(signoutOutput), "lock tgc"),
 	}
 
-	want := []any{nil, nil, true, true, true, true}
+	want := []any{true, nil, true, true, true, true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nsignout:\n%s", got, want, signoutOutput)
 	}

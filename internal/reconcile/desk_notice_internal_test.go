@@ -52,7 +52,7 @@ func TestDeskPromptOfTheAppAsTheFirstEventMakesATopicNamedByTheFolderUntilTheTyp
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -143,7 +143,7 @@ func TestDeskPromptOfTheAppAsTheFirstEventNamesTheTopicByTheNameOfClaudeCode(t *
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -223,7 +223,7 @@ func TestDeskTopicTakesItsNameFromTheCaptionOfAFilePromptAndNotFromTheFileLine(t
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -304,7 +304,7 @@ func TestDeskTopicTakesItsNameFromTheFirstFileNameOfAFilePromptWithoutACaption(t
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -385,7 +385,7 @@ func TestDeskPromptOfContextOnlyKeepsTheTurnSoThatTheTextAnswerShows(t *testing.
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -464,7 +464,7 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -505,8 +505,8 @@ func TestDeskPromptOfTheAppInARunningTurnIsASilentLineAndTheProgressGoesOn(t *te
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.thread() == deskThread && strings.Contains(call.text(), "Working · 1 step")
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Working · 1 step")
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{

@@ -4,6 +4,7 @@ package e2e_test
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,7 @@ const (
 	botKeychainPath = ".tgc-standin/keychain/bot-token"
 	settingsPath    = "Library/Application Support/tgc/settings"
 	statePath       = "Library/Application Support/tgc/state.json"
+	botChatKind     = "bot"
 	completeLine    = "Setup is complete. tgc runs in the background and starts at each login."
 	twoStepOn       = `{"twoStep":true,"twoStepPhrase":"hunter2","ownerId":4242,"botToken":"` +
 		botLogin + `"}`
@@ -91,7 +93,7 @@ func TestSetupShowsQRCodeAndKeepsSecretsOut(t *testing.T) {
 	}
 }
 
-func TestSetupMakesBotCommunityAndGroup(t *testing.T) {
+func TestSetupLeavesOnlyTheMainChatInTheCommunity(t *testing.T) {
 	t.Parallel()
 
 	binary := filepath.Join(t.TempDir(), "tgc")
@@ -145,28 +147,28 @@ func TestSetupMakesBotCommunityAndGroup(t *testing.T) {
 	}
 
 	if len(doc.Bots) != 1 || !strings.HasPrefix(doc.Bots[0].UserName, "tgc_") ||
-		len(doc.Groups) != 1 || len(doc.Communities) != 1 {
-		t.Fatalf("account = %+v, want one bot, one group and one Community", doc)
+		len(doc.Groups) != 0 || len(doc.Communities) != 1 {
+		t.Fatalf("account = %+v, want one bot, no group and one Community", doc)
 	}
 
-	wantGroups := []docGroup{{
-		ID: doc.Groups[0].ID, AccessHash: doc.Groups[0].AccessHash, Title: "tgc",
-		About: doc.Groups[0].About, Forum: false,
-		Members: []string{doc.Bots[0].UserName}, Admins: []string{}, Rights: []string{},
-	}}
-
-	if !reflect.DeepEqual(doc.Groups, wantGroups) {
-		t.Fatalf("groups = %+v, want the plain group tgc with the bot as a member", doc.Groups)
-	}
-
-	wantChats := []docChat{
-		{Kind: "group", ID: doc.Groups[0].ID, UserName: ""},
-		{Kind: "bot", ID: 0, UserName: doc.Bots[0].UserName},
-	}
+	wantChats := []docChat{{Kind: botChatKind, ID: 0, UserName: doc.Bots[0].UserName}}
 
 	if doc.Communities[0].Title != "Claude Code" ||
 		!reflect.DeepEqual(doc.Communities[0].Chats, wantChats) {
-		t.Fatalf("communities = %+v, want the group first, then the Main chat", doc.Communities)
+		t.Fatalf("communities = %+v, want the Main chat only", doc.Communities)
+	}
+
+	state, err := root.ReadFile(statePath)
+
+	var saved struct {
+		Group struct {
+			ChannelID int64 `json:"channelId"`
+		} `json:"group"`
+	}
+
+	stateErr := errors.Join(err, json.Unmarshal(state, &saved))
+	if stateErr != nil || saved.Group.ChannelID != 0 {
+		t.Fatalf("state = %s, %v, want no setup group", state, stateErr)
 	}
 }
 
@@ -293,9 +295,9 @@ func TestSecondSetupMakesNothingNew(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(doc.Bots) != 1 || len(doc.Groups) != 1 || len(doc.Communities) != 1 ||
-		len(doc.Communities[0].Chats) != 2 {
-		t.Fatalf("after two setups: %+v, want one bot, one group and one Community", doc)
+	if len(doc.Bots) != 1 || len(doc.Groups) != 0 || len(doc.Communities) != 1 ||
+		len(doc.Communities[0].Chats) != 1 {
+		t.Fatalf("after two setups: %+v, want one bot, no group and one Community", doc)
 	}
 
 	if !strings.Contains(string(secondOutput), completeLine) {

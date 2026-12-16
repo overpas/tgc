@@ -53,11 +53,17 @@ type Options struct {
 	DeskRevise    func(id, text string, stop bool) error
 	FileRequests  <-chan attached.FileRequest
 	OwnerMessages <-chan string
+	SettingsFiles SettingsFiles
 }
 
 type topicKey struct {
 	chatID   int64
 	threadID int64
+}
+
+type queuedPrompt struct {
+	text      string
+	messageID int64
 }
 
 type liveSession struct {
@@ -68,7 +74,7 @@ type liveSession struct {
 	named   bool
 	busy    bool
 	closing bool
-	queue   []string
+	queue   []queuedPrompt
 	turn    *turn
 	turns   int
 	dropped int
@@ -113,6 +119,7 @@ type loop struct {
 	sends          *bot.SendQueue
 	reporting      sync.Mutex
 	sending        sync.WaitGroup
+	settings       settingsState
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -149,6 +156,7 @@ func newLoop(options Options) *loop {
 		sends:          nil,
 		reporting:      sync.Mutex{},
 		sending:        sync.WaitGroup{},
+		settings:       newSettingsState(options.Settings),
 	}
 }
 
@@ -195,6 +203,7 @@ func Run(ctx context.Context, options Options) error {
 			current.sendMainPlain(text)
 		case <-lister.C:
 			current.listDesks(ctx)
+			current.reloadSettings()
 		case <-ticker.C:
 			current.sweepDesks(ctx)
 			current.deleteDue()
@@ -309,6 +318,7 @@ func (l *loop) setCommands(ctx context.Context) {
 	err := l.options.Bot.SetCommands(ctx, "all_private_chats", [][2]string{
 		{commandNew, "Start a session in a recent project"},
 		{commandList, "List the sessions with their state"},
+		{commandSettings, "See or change the settings of tgc"},
 	})
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)

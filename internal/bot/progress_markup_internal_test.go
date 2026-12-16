@@ -31,6 +31,13 @@ func TestProgressTextShowsTheTurnInEachState(t *testing.T) {
 		want    string
 	}{
 		{
+			"working with no step", ProgressWorking, nil, "", 0, "<b>Working · 0 steps · 0:00</b>",
+		},
+		{
+			"done with no step shows only the header", ProgressDone, nil, "", 7 * time.Second,
+			"<b>Done · 0 steps · 0:07</b>",
+		},
+		{
 			"working with one step", ProgressWorking,
 			[]Step{{Tool: toolRead, Detail: fileA}},
 			"", 3 * time.Second,

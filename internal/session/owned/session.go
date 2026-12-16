@@ -18,11 +18,13 @@ import (
 )
 
 const (
-	typeKey      = "type"
-	stopWait     = 5 * time.Second
-	planWait     = 2 * time.Second
-	eventBuffer  = 64
-	summaryLimit = 500
+	typeKey       = "type"
+	stopWait      = 5 * time.Second
+	planWait      = 2 * time.Second
+	eventBuffer   = 64
+	summaryLimit  = 500
+	compactTool   = "Compact"
+	compactDetail = "conversation"
 )
 
 type EventKind int
@@ -94,6 +96,7 @@ type Session struct {
 	planExits   []chan string
 	calls       int
 	interrupted bool
+	compacting  bool
 	catalog     catalog
 }
 
@@ -117,6 +120,7 @@ func newSession(
 		planExits:   nil,
 		calls:       0,
 		interrupted: false,
+		compacting:  false,
 		catalog:     catalog{models: nil, mode: "", prePlan: "", modelKey: "", effort: ""},
 	}
 
@@ -347,6 +351,8 @@ func (s *Session) handle(line []byte) {
 
 	switch node.Key(typeKey).Text() {
 	case "result":
+		s.compacting = false
+
 		event := resultEvent(node)
 
 		s.mutex.Lock()
@@ -375,6 +381,8 @@ func (s *Session) handle(line []byte) {
 		s.handleControlResponse(node)
 	case "system":
 		if node.Key(keySubtype).Text() == "status" {
+			s.noteCompaction(node.Key("status").Text() == "compacting")
+
 			if mode := node.Key("permissionMode").Text(); mode != "" {
 				s.mutex.Lock()
 				s.catalog.setMode(mode)
@@ -390,6 +398,22 @@ func (s *Session) handle(line []byte) {
 				s.mutex.Unlock()
 			}
 		}
+	}
+}
+
+func CompactionStep() Step {
+	return Step{Tool: compactTool, Detail: compactDetail}
+}
+
+func (s *Session) noteCompaction(compacting bool) {
+	started := compacting && !s.compacting
+	s.compacting = compacting
+
+	if started {
+		event := newEvent(EventStep)
+		event.Step = CompactionStep()
+
+		s.emit(event)
 	}
 }
 

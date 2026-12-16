@@ -18,7 +18,8 @@ import (
 
 const (
 	helpText = "tgc starts agent sessions on your Mac.\n" +
-		"Send /new to see your recent projects. Tap one to start a session in its own topic."
+		"Send /new to see your recent projects. Tap one to start a session in its own topic.\n" +
+		"Send /settings to see or change the settings of tgc."
 	noProjectsText = "No recent project found. Start an agent session in a folder " +
 		"at the desk first, then send /new again."
 	notRunningText = "This session is not running. Send /new in the Main chat to " +
@@ -26,6 +27,7 @@ const (
 	pausedCommandText    = "This session is paused. Write a message here to continue it."
 	commandNew           = "new"
 	commandList          = "list"
+	commandSettings      = "settings"
 	noTextNote           = "The session sent no text."
 	newSessionTitle      = "New session"
 	topicNameLimit       = 40
@@ -43,6 +45,8 @@ const (
 	allowPrefix          = "p:a:"
 	refusePrefix         = "p:r:"
 	checkMark            = "✓ "
+	choiceClosedText     = "This choice is no longer open."
+	waitingReaction      = "👀"
 )
 
 func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
@@ -104,6 +108,18 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	command, isCommand := bot.Command(message.Text)
 	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
+	if isCommand {
+		l.endWaitOnCommand()
+	}
+
+	if message.ChatID == l.mainChat() && l.takeSettingsValue(message) {
+		return
+	}
+
+	if isCommand && command == commandSettings && l.handleSettingsCommand(message) {
+		return
+	}
+
 	if isCommand && (command == commandNew || command == commandList) &&
 		l.handleListOrNew(ctx, command, reply) {
 		return
@@ -130,8 +146,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 }
 
 func (l *loop) listsAllProjects(chatID int64) bool {
-	return chatID == l.mainChat() ||
-		l.state.Group.ChannelID != 0 && chatID == provision.BotChatID(l.state.Group.ChannelID)
+	return chatID == l.mainChat()
 }
 
 func (l *loop) handleListOrNew(ctx context.Context, command string, reply topicKey) bool {
@@ -189,20 +204,20 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(live, message.Text)
+		l.handleFreeText(live, message.ID, message.Text)
 	}
 }
 
-func (l *loop) handleFreeText(live *liveSession, text string) {
+func (l *loop) handleFreeText(live *liveSession, messageID int64, text string) {
 	if !l.answerWithText(live, text) {
-		l.prompt(live, text)
+		l.prompt(live, messageID, text)
 	}
 }
 
 func (l *loop) handleOutsideSession(
 	ctx context.Context, message bot.Message, command string, isCommand bool,
 ) {
-	if !slices.Contains(l.groupChats(), message.ChatID) {
+	if !l.inGroupChat(message.ChatID) {
 		return
 	}
 
@@ -279,13 +294,9 @@ func onlyTopicText(command string) string {
 }
 
 func (l *loop) groupChats() []int64 {
-	chats := make([]int64, 0, len(l.state.Projects)+1)
+	chats := make([]int64, 0, len(l.state.Projects))
 	for _, project := range l.state.Projects {
 		chats = append(chats, provision.BotChatID(project.Group.ChannelID))
-	}
-
-	if l.state.Group.ChannelID != 0 {
-		chats = append(chats, provision.BotChatID(l.state.Group.ChannelID))
 	}
 
 	return chats
@@ -298,7 +309,7 @@ func folderHash(folder string) string {
 }
 
 func (l *loop) showFolders(reply topicKey) {
-	folders, err := owned.RecentFolders(l.options.Home, l.options.Settings.Folders)
+	folders, err := owned.RecentFolders(l.options.Home, l.settings.inUse.Folders)
 	if err != nil {
 		l.sendNotice(reply, "Cannot read the recent projects: "+err.Error())
 
@@ -338,6 +349,8 @@ func (l *loop) showFolders(reply topicKey) {
 }
 
 func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
+	l.endWaitOnForeignTap(callback)
+
 	switch {
 	case strings.HasPrefix(callback.Data, folderPrefix):
 		l.answer(ctx, callback.ID, "")
@@ -360,6 +373,8 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 		l.tapStop(ctx, callback)
 	case strings.HasPrefix(callback.Data, pickerPrefix):
 		l.tapPicker(ctx, callback)
+	case strings.HasPrefix(callback.Data, settingsPrefix):
+		l.tapSettings(ctx, callback)
 	default:
 		l.answer(ctx, callback.ID, "")
 	}
@@ -420,7 +435,7 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(live *liveSession, text string) {
+func (l *loop) prompt(live *liveSession, messageID int64, text string) {
 	if !live.named {
 		live.named = true
 
@@ -428,12 +443,45 @@ func (l *loop) prompt(live *liveSession, text string) {
 	}
 
 	if live.busy {
-		live.queue = append(live.queue, text)
+		live.queue = append(live.queue, queuedPrompt{text: text, messageID: messageID})
+
+		l.markWaitingMessage(live.key, messageID)
 
 		return
 	}
 
 	l.deliver(live, text)
+}
+
+func (l *loop) markWaitingMessage(topic topicKey, messageID int64) {
+	if messageID == 0 {
+		return
+	}
+
+	err := l.sends.SetReaction(topic.chatID, messageID, waitingReaction)
+	if err != nil {
+		l.reportf("Cannot mark a waiting message: %v", err)
+	}
+}
+
+func (l *loop) unmarkWaitingMessage(topic topicKey, messageID int64) {
+	if messageID == 0 {
+		return
+	}
+
+	err := l.sends.ClearReaction(topic.chatID, messageID)
+	if err != nil {
+		l.reportf("Cannot unmark a waiting message: %v", err)
+	}
+}
+
+func (l *loop) dropQueue(live *liveSession) {
+	for _, queued := range live.queue {
+		l.unmarkWaitingMessage(live.key, queued.messageID)
+	}
+
+	live.dropped += len(live.queue)
+	live.queue = nil
 }
 
 func (l *loop) renameTopic(live *liveSession, text string) {
@@ -479,6 +527,8 @@ func (l *loop) deliver(live *liveSession, text string) {
 	live.changed = time.Now()
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
+
+	l.showProgress(live.turn, live.key, bot.ProgressWorking)
 }
 
 func truncate(text string, limit int) string {
@@ -536,4 +586,12 @@ func resumeNote(reason, folder, sessionID string) string {
 
 func (l *loop) mainChat() int64 {
 	return l.state.OwnerID
+}
+
+func (l *loop) mainTopic() topicKey {
+	return topicKey{chatID: l.mainChat(), threadID: 0}
+}
+
+func (l *loop) inGroupChat(chatID int64) bool {
+	return slices.Contains(l.groupChats(), chatID)
 }

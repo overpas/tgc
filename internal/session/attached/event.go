@@ -17,6 +17,7 @@ const (
 	EventPermission
 	EventRequestGone
 	EventRequestExpired
+	EventCompaction
 	EventQuestion
 	EventPlan
 )

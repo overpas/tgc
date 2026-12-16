@@ -137,8 +137,8 @@ func TestDeskApprovalsAllowFromThePhoneGivesTheApprovalToClaudeCode(t *testing.T
 
 	stepErr := step.Run()
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
 	ask := new(exec.Cmd)
@@ -295,8 +295,8 @@ func TestDeskApprovalsRefuseFromThePhoneGivesTheRefusalToClaudeCode(t *testing.T
 
 	stepErr := step.Run()
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
 	ask := new(exec.Cmd)
@@ -453,8 +453,8 @@ func TestDeskApprovalsEndWithNoDecisionWhenTheTerminalAnswersFirst(t *testing.T)
 
 	stepErr := step.Run()
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
 	ask := new(exec.Cmd)
@@ -613,8 +613,8 @@ func TestDeskApprovalsEndWithNoDecisionWhenTheDesktopAppFinishedTheTool(t *testi
 
 	stepErr := step.Run()
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
 	ask := new(exec.Cmd)
@@ -779,8 +779,8 @@ func TestDeskApprovalsEndWithNoDecisionWhenTgcStops(t *testing.T) {
 
 	stepErr := step.Run()
 
-	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
+	bot.WaitSendOrEdit(t, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
 	})
 
 	ask := new(exec.Cmd)

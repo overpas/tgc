@@ -107,6 +107,10 @@ func TestProgressMessageShowsStepsAndNote(t *testing.T) {
 
 	_, silent := first.Params["disable_notification"]
 
+	step := bot.WaitSendOrEdit(t, func(call fakeCall) bool {
+		return strings.Contains(call.Text(), "Working · 1 step")
+	})
+
 	firstID := 100
 
 	for _, call := range bot.Calls(methodSend) {
@@ -122,9 +126,10 @@ func TestProgressMessageShowsStepsAndNote(t *testing.T) {
 	})
 
 	if !silent || first.Params["parse_mode"] != modeHTML ||
-		!strings.Contains(first.Text(), "<b>Working · 1 step · 0:0") ||
-		!strings.Contains(first.Text(), "<code>Read main.go</code>") {
-		t.Fatalf("first progress call = %q, want a silent message with the first step", first.Text())
+		!strings.Contains(step.Text(), "<b>Working · 1 step · 0:0") ||
+		!strings.Contains(step.Text(), "<code>Read main.go</code>") {
+		t.Fatalf("first progress call = %q, step call = %q, want a silent message, then the first step",
+			first.Text(), step.Text())
 	}
 
 	if change.Params[keyMessageID] != float64(firstID) ||

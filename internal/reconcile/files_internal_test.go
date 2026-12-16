@@ -80,7 +80,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -154,8 +154,8 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		t.Fatalf("second prompts = %q", got)
 	}
 
-	if len(firstLive.queue) != 1 || firstLive.queue[0] != "and then this" {
-		t.Fatalf("queued text = %q, want the text that came after the file", firstLive.queue)
+	if len(firstLive.queue) != 1 || firstLive.queue[0].text != "and then this" {
+		t.Fatalf("queued text = %+v, want the text that came after the file", firstLive.queue)
 	}
 }
 
@@ -226,8 +226,8 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil,
-				DeskRelease:   nil,
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -301,7 +301,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.albumWait = 30 * time.Millisecond
@@ -389,7 +389,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -487,8 +487,8 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil,
-				DeskRelease:   nil,
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				DeskRelease: nil,
 			})
 
 			current.openQueue()
@@ -574,8 +574,8 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil,
-				DeskRelease:   nil,
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				DeskRelease: nil,
 			})
 
 			current.startContinued = continuer.start
@@ -622,7 +622,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 	}
 }
 
-func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
+func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingReaction(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
@@ -652,7 +652,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -712,8 +712,8 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingNote(t *testing.T) {
 		t.Fatalf("offers = %+v, want %q", got, want)
 	}
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.Contains(call.text(), deskQueuedText)
+	fake.waitFor(t, "setMessageReaction", func(call telegramCall) bool {
+		return call.params["message_id"] == float64(11)
 	})
 }
 
@@ -748,7 +748,7 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
