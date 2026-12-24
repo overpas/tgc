@@ -1,0 +1,46 @@
+name: Issue loop
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  ISSUE: ${{ github.event.issue.number }}
+
+jobs:
+  handle:
+    name: Approve the issue on /handle
+    if: >-
+      github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' && github.event.comment.user.login == github.repository_owner &&
+      contains(github.event.comment.body, '/handle')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set agent:ready
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMENT_BODY" =~ ^[[:space:]]*/handle[[:space:]]*$ ]] || exit 0
+          gh api --silent --method POST "repos/$GH_REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes
+          gh issue edit "$ISSUE" --add-label agent:ready --remove-label agent:needs-decision,needs-review
+
+  review:
+    name: Ask the owner to review the issue
+    if: >-
+      github.event_name == 'issues' &&
+      ((github.event.action == 'opened' && github.event.issue.user.login != github.repository_owner) ||
+      (github.event.action == 'edited' && github.event.sender.login != github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'agent:ready')))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set needs-review
+        run: gh issue edit "$ISSUE" --add-label needs-review --remove-label agent:ready
