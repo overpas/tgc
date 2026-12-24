@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -374,12 +376,50 @@ func TestStopPausesTheSessionsAndStartRunsTgcAgain(t *testing.T) {
 
 	twiceOutput, twiceErr := stopTwice.CombinedOutput()
 
+	const (
+		snapshot = "run-before-start.json"
+		wrapper  = "capture-service-load"
+	)
+
+	err = root.WriteFile(wrapper, []byte(`#!/bin/sh
+case "$1 ${2:-}" in
+	bootstrap\ *|--user\ start) cp "$TGC_TEST_RUN_FILE" "$TGC_TEST_RUN_SNAPSHOT" || exit 1 ;;
+esac
+exec "$TGC_TEST_SERVICE" "$@"
+`), 0o600)
+	if err != nil {
+		t.Fatalf("write service wrapper: %v", err)
+	}
+
+	err = root.Chmod(wrapper, 0o700)
+	if err != nil {
+		t.Fatalf("make service wrapper executable: %v", err)
+	}
+
 	start := new(exec.Cmd)
 	start.Path = binDir + "/tgc"
 	start.Args = []string{start.Path, verbStart}
-	start.Env = env
+	start.Env = slices.Clone(env)
+	start.Env = append(
+		start.Env, serviceSwitch+"="+filepath.Join(home, wrapper),
+		"TGC_TEST_SERVICE="+binDir+"/"+serviceName,
+		"TGC_TEST_RUN_FILE="+filepath.Join(home, tgcFolderPath, "run.json"),
+		"TGC_TEST_RUN_SNAPSHOT="+filepath.Join(home, snapshot),
+	)
 
 	startOutput, startErr := start.CombinedOutput()
+
+	data, readErr := root.ReadFile(snapshot)
+
+	var pending struct {
+		StartedAt time.Time `json:"startedAt"`
+	}
+
+	err = errors.Join(startErr, readErr, json.Unmarshal(data, &pending))
+	if err != nil || !pending.StartedAt.IsZero() {
+		t.Fatalf("start = %v: %s, run before service load = %s, want no start time",
+			err, startOutput, data)
+	}
 
 	bot.Say(group, 501, ownerID, "back again")
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/secret"
@@ -55,12 +56,37 @@ func start(ctx context.Context, term terminal) error {
 		return err
 	}
 
+	err = clearRunStart(dir)
+	if err != nil {
+		return err
+	}
+
 	err = loadRun(ctx, home)
 	if err != nil {
 		return err
 	}
 
 	return say(term, "tgc runs in the background. Log: "+background.LogPath(home))
+}
+
+func clearRunStart(dir store.Dir) error {
+	record, err := dir.LoadRun()
+	if err != nil {
+		return fmt.Errorf("read the last run: %w", err)
+	}
+
+	if record.StartedAt.IsZero() {
+		return nil
+	}
+
+	record.StartedAt = time.Time{}
+
+	err = dir.SaveRun(record)
+	if err != nil {
+		return fmt.Errorf("clear the last start time: %w", err)
+	}
+
+	return nil
 }
 
 func checkAgent(ctx context.Context, home string) (background.Agent, error) {
