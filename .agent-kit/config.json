@@ -24,17 +24,24 @@
     {
       "id": "unit-tests",
       "command": [
+        "python3",
+        "scripts/one-at-a-time.py",
+        "go-tests",
         "go",
         "test",
         "-race",
         "./..."
       ],
       "level": "L2: Project tests",
-      "when": "code changed"
+      "when": "code changed",
+      "timeout": 10800
     },
     {
       "id": "addon-check",
       "command": [
+        "python3",
+        "scripts/one-at-a-time.py",
+        "go-tests",
         "go",
         "test",
         "-count=1",
@@ -47,11 +54,15 @@
         "lint",
         "mod-tidy",
         "unit-tests"
-      ]
+      ],
+      "timeout": 10800
     },
     {
       "id": "e2e-tests",
       "command": [
+        "python3",
+        "scripts/one-at-a-time.py",
+        "go-tests",
         "go",
         "test",
         "-count=1",
@@ -64,7 +75,8 @@
         "lint",
         "mod-tidy",
         "unit-tests"
-      ]
+      ],
+      "timeout": 10800
     },
     {
       "id": "kit-tests",
