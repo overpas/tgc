@@ -87,7 +87,7 @@ class WorkflowTest(unittest.TestCase):
             r"(?m)^      - uses: actions/checkout@v4\n        with:\n          ref: \$\{\{ github\.base_ref \}\}$",
         )
 
-    def test_a_docs_only_run_reports_each_matrix_check(self):
+    def test_skipped_go_jobs_still_report_each_matrix_check(self):
         text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
 
         jobs = re.split(r"(?m)^  (?=[a-z0-9-]+:$)", text.split("\njobs:\n")[1])
@@ -97,7 +97,7 @@ class WorkflowTest(unittest.TestCase):
             if name:
                 systems = re.search(r"(?m)^        os: \[(.*)\]$", job).group(1).split(", ")
                 matrix_checks += [name.group(1) + system + name.group(2) for system in systems]
-        stand_in = next(job for job in jobs if job.startswith("docs-only:"))
+        stand_in = next(job for job in jobs if job.startswith("go-skipped:"))
 
         self.assertTrue(matrix_checks)
         self.assertEqual(re.findall(r'(?m)^          - "(.*)"$', stand_in), matrix_checks)

@@ -7,7 +7,18 @@ import subprocess
 import sys
 
 
-DOC = re.compile(r"(docs/.+|\.github/ISSUE_TEMPLATE/[^/]+|[^/]+)\.md")
+GO = "go"
+SETUP = "setup"
+KIT = "kit"
+ALL = frozenset({GO, SETUP, KIT})
+DOC = re.compile(r"\.github/ISSUE_TEMPLATE/.+|(docs/.+|(?!(AGENTS|CLAUDE)\.md$)[^/]+)\.md")
+RULES = (
+    (DOC, frozenset()),
+    (re.compile(r"(AGENTS|CLAUDE)\.md|\.claude/(skills|agents)/.+"), frozenset({KIT})),
+    (re.compile(r"\.claude/.+|\.agent-kit/.+|scripts/(?!ci/).+"), frozenset({SETUP, KIT})),
+    (re.compile(r"\.github/(pull_request_template\.md|workflows/(pr-title|release)\.yml)"), frozenset({SETUP})),
+    (re.compile(r"(cmd|e2e|internal|mod)/.+|go\.(mod|sum)|install\.sh|\.golangci\.yml"), frozenset({GO})),
+)
 NAMES_DOCS_ONLY_AS_FIXTURES = ("scripts/tests/test_impact_analysis.py",)
 
 
@@ -17,33 +28,37 @@ def changed_files(repo: str, base: str) -> list[str]:
     return [name for name in output.split("\0") if name]
 
 
+def jobs_by_place(name: str) -> frozenset[str]:
+    return next((jobs for pattern, jobs in RULES if pattern.fullmatch(name)), ALL)
+
+
 def readers(repo: str, name: str) -> list[str]:
-    excluded = [f":!{path}" for path in ("*.md", *NAMES_DOCS_ONLY_AS_FIXTURES)]
-    command = ["git", "-C", repo, "grep", "-lF", "-e", name, "HEAD", "--", *excluded]
+    places = [":!*.md", *(f":!{path}" for path in NAMES_DOCS_ONLY_AS_FIXTURES)] if DOC.fullmatch(name) else ["*.go"]
+    command = ["git", "-C", repo, "grep", "-lF", "-e", name, "HEAD", "--", *places]
     result = subprocess.run(command, capture_output=True, text=True)
     if result.returncode > 1:
         raise RuntimeError(result.stderr)
     return [line.removeprefix("HEAD:") for line in result.stdout.splitlines()]
 
 
-def reason_to_check(repo: str, name: str) -> str | None:
-    if not DOC.fullmatch(name):
-        return f"{name} is not a doc"
-    used_by = readers(repo, name)
-    return f"{name} is named in {', '.join(used_by)}" if used_by else None
+def jobs_for(repo: str, name: str) -> frozenset[str]:
+    return jobs_by_place(name).union(*(jobs_by_place(reader) for reader in readers(repo, name)))
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Print code=false when each changed file is a doc that no code names.")
+    parser = argparse.ArgumentParser(description="Print which groups of CI jobs the changed files can affect.")
     parser.add_argument("--repo", default=".")
     parser.add_argument("--base", required=True)
     args = parser.parse_args(argv)
 
     names = changed_files(args.repo, args.base)
-    reasons = [reason for name in names if (reason := reason_to_check(args.repo, name))]
-    for reason in reasons:
-        print(reason, file=sys.stderr)
-    print(f"code={'true' if reasons or not names else 'false'}")
+    needed = frozenset() if names else ALL
+    for name in names:
+        jobs = jobs_for(args.repo, name)
+        print(f"{name}: {', '.join(sorted(jobs)) or 'no jobs'}", file=sys.stderr)
+        needed |= jobs
+    for job in sorted(ALL):
+        print(f"{job}={'true' if job in needed else 'false'}")
     return 0
 
 
