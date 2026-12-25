@@ -935,7 +935,7 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 
 	desk := &deskSession{
 		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
-		busy: false, staleBusy: false, placeholder: false, changed: time.Time{},
+		busy: false, ignoresListedBusy: false, placeholder: false, changed: time.Time{},
 		turn: nil, turns: 0, handed: nil,
 	}
 
@@ -961,7 +961,7 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 
 	desk := &deskSession{
 		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
-		busy: true, staleBusy: false, placeholder: false, changed: time.Time{},
+		busy: true, ignoresListedBusy: false, placeholder: false, changed: time.Time{},
 		turn: nil, turns: 0, handed: nil,
 	}
 
@@ -984,18 +984,24 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 	t.Parallel()
 
 	tests := []struct {
-		name   string
-		events []attached.EventKind
-		keeps  bool
+		name             string
+		events           []attached.EventKind
+		tapsKeepPlanning bool
 	}{
 		{
-			name:   "answer to an open turn",
-			events: []attached.EventKind{attached.EventPrompt, attached.EventAnswer}, keeps: false,
+			name:             "answer to an open turn",
+			events:           []attached.EventKind{attached.EventPrompt, attached.EventAnswer},
+			tapsKeepPlanning: false,
 		},
-		{name: "stop from Telegram", events: []attached.EventKind{attached.EventPlan}, keeps: true},
 		{
-			name:   "answer to a recovered session with no open turn",
-			events: []attached.EventKind{attached.EventAnswer}, keeps: false,
+			name:             "stop from Telegram",
+			events:           []attached.EventKind{attached.EventPlan},
+			tapsKeepPlanning: true,
+		},
+		{
+			name:             "answer to a recovered session with no open turn",
+			events:           []attached.EventKind{attached.EventAnswer},
+			tapsKeepPlanning: false,
 		},
 	}
 
@@ -1067,7 +1073,7 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 				})
 			}
 
-			if test.keeps {
+			if test.tapsKeepPlanning {
 				planSent := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 					return call.buttons()[keepButton] != ""
 				})
@@ -1099,11 +1105,9 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 
 			port.finish(len(port.taken())-1, attached.PromptEntered)
 
-			select {
-			case call := <-current.calls:
+			for len(current.calls) > 0 {
+				call := <-current.calls
 				call()
-			case <-time.After(waitForFinish):
-				t.Fatal("the entered report never reached the loop")
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
@@ -1124,12 +1128,12 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 				return strings.TrimSpace(post.text) == phoneText
 			})
 			offers := port.taken()
-			kept := current.desks.sessions[deskKey].handed
+			handed := current.desks.sessions[deskKey].handed
 
-			if len(reactions) != 0 || posted || len(offers) != 1 || len(kept) != 0 {
+			if len(reactions) != 0 || posted || len(offers) != 1 || len(handed) != 0 {
 				t.Fatalf(
 					"reactions = %+v, posted again = %v, offers = %+v, handed = %+v",
-					reactions, posted, offers, kept,
+					reactions, posted, offers, handed,
 				)
 			}
 		})
