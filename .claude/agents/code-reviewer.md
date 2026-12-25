@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews a finished feature factory branch for intent, project conventions, bugs and vulnerabilities, cheating and redundancy, and returns findings with severity high, medium or low. Started by the feature-build workflow.
+description: Reviews a finished feature factory branch for intent, project conventions, bugs and vulnerabilities, cheating and redundancy, and returns findings with severity high, medium or low. Started by the build workflow.
 model: opus
 effort: high
 permissionMode: dontAsk
@@ -31,7 +31,8 @@ are the minimum: report any other problem of the change too, with the standpoint
 
 1. **Intent.** Each acceptance criterion of the business spec, each screen and state of the design,
    each decision of the technical design and the ADRs, and each slice of the plan has code and a
-   test that proves it. A missing or partial item is high.
+   test that proves it. Each item of the "Proof" section of the plan has evidence in the code, the
+   tests or the commits. A missing or partial item is high.
 2. **Conventions.** The change obeys AGENTS.md and the code-conventions references. A violation of a
    firm rule is at least medium. Judge a soft rule, such as one with "prefer", by its effect.
    For each added or changed markdown line, apply the "Docs" rules of AGENTS.md: a restatement of

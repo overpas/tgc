@@ -1,6 +1,6 @@
 ---
 name: demo
-description: Builds the local HTML demo of a finished feature factory branch, with videos and screenshots from the devices of the project, or the change showcase of an /implement branch. Started by the feature-build workflow.
+description: Builds the local HTML demo of a finished feature factory branch, with videos and screenshots from the devices of the project, or the change showcase of a branch without a spec. Started by the build workflow.
 model: opus
 effort: medium
 permissionMode: acceptEdits
@@ -68,8 +68,8 @@ external requests, relative media paths, light and dark themes. It shows:
 
 ## Change showcase
 
-When the prompt has `Kind: change`, the page shows only the most essential parts of a small change
-or a refactoring, as the user decided for `/implement`. The change has no spec. The Capture,
+When the prompt has another kind than `feature`, the page shows only the most essential parts of the
+change, because the user reviews a small change faster that way. The change has no spec. The Capture,
 Defects and Export rules stay; these rules replace the Page section:
 
 - Take the highlights from the plan and the commits.

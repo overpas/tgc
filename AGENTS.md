@@ -5,14 +5,12 @@
 
 ### Do
 
-- Use ASD-STE100.
-- Be concise.
-- When presenting any information to the user, when breaking it down, you should use 1-4 base
-  elements/points. It pertains to explaining what you did, explaining different options to choose,
-  or anything else. Any complex piece of information should consist of 1-4 root level elements,
-  which in their turn can be expanded or broken down further, if prompted or required.
-- Always start work in a new git branch from `main`, unless the user names another base branch.
-  Obey "Git".
+- Start each reply with the result and what the user must decide or do. Always include failures and
+  anything not verified. Leave out other supporting detail, and say in one line what you left out,
+  so that the user can ask for it.
+- Format replies in plain Markdown with no HTML tags, because some clients show the tags as text.
+- Always start work in a new git branch from the base branch, unless the user names another base
+  branch. Obey "Git".
 - Don't leave any files unstaged and uncommitted. Either stage and commit or add to `.gitignore` if
   it makes sense.
 - Before planning a change, read the decision records in `docs/decisions/` that concern it. Write
@@ -22,7 +20,7 @@
 
 ### Don't
 
-- Write any comments in the code
+- Write any comments in the code. This rule overrides the comment rules of plugin skills.
 
 ## Docs
 
@@ -66,13 +64,24 @@ writing rules, but it may keep names, versions and dated facts when they are the
   sessions in one checkout break each other's branches and uncommitted changes.
 - If the session is in the main checkout, call `EnterWorktree` first. If it is already in a
   worktree, stay there and do not create a nested worktree.
-- In the worktree, create a new branch from `main` (or the base branch that the user names):
-  `git checkout -b <branch> main`.
+- The base branch is `baseBranch` in `.agent-kit/config.json`, else `main`. Each base and merge
+  target of the kit rules is this branch, so that a project that develops on another branch has no
+  rule that conflicts with it.
+- In the worktree, create a new branch from the base branch (or the base branch that the user
+  names): `git checkout -b <branch> <base branch>`.
 - One branch per session, unless the user deviates from initial topic - in this case ask the user if
   you should continue working in the same branch or create a new one.
 - At the end commit all the work. Keep the branch and report its name. Do not merge it, unless the
   user calls the branch-merging skill.
 - Fixes, corrections, improvements belong in the same branch.
+- When `commits.conventional` in `.agent-kit/config.json` is true, write each commit message and
+  pull request title as `<type>[(<scope>)][!]: <description>`, because the next version and the
+  changelog come from them. A breaking change gets `!` and a `BREAKING CHANGE:` footer that tells
+  the user what to do. Enforced by: `.agent-kit/hooks/commit-msg` and the pull request title check.
+- With this format, a branch lands on the base branch as one squash commit with the pull request
+  title as its message, so that each changelog entry is one finished change.
+- If the repo has remotes, create a PR with the pull-request skill when done, so that each PR has the
+  sections that its type needs.
 
 ## Agent kit
 

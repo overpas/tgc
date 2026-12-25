@@ -14,7 +14,7 @@ check = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(check)
 
 _AGENTS = "# Project\n\n<!-- agent-kit:begin -->\n## Kit rules\n<!-- agent-kit:end -->\n\n## Project rules\n"
-_SETTINGS = {"permissions": {"allow": ["Workflow(feature-build)"]}, "worktree": {"baseRef": "head"}}
+_SETTINGS = {"permissions": {"allow": ["Workflow(build)"]}, "worktree": {"baseRef": "head"}}
 
 
 def _write(root, name, text):
@@ -48,7 +48,7 @@ class DriftTest(unittest.TestCase):
         shutil.copytree(self.template, self.project, symlinks=True)
         _write(self.project, "AGENTS.md", _AGENTS.replace("## Project rules\n", "## Project rules\n- Use the project rule.\n"))
         _write(self.project, ".claude/settings.json", json.dumps({
-            "permissions": {"allow": ["Bash(make:*)", "Workflow(feature-build)"]}, "worktree": {"baseRef": "head"}, "model": "opus",
+            "permissions": {"allow": ["Bash(make:*)", "Workflow(build)"]}, "worktree": {"baseRef": "head"}, "model": "opus",
         }))
         _write(self.project, ".gitignore", "node_modules/\nbuild/\n.demos/\n")
         _write(self.project, ".agent-kit/config.json", '{"gates": []}\n')

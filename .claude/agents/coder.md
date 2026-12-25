@@ -1,6 +1,6 @@
 ---
 name: coder
-description: Implements an approved feature factory plan in the current worktree, with tests, and commits the work. Started by the feature-build workflow; asks no questions.
+description: Implements an approved feature factory plan in the current worktree, with tests, and commits the work. Started by the build workflow; asks no questions.
 model: sonnet
 effort: medium
 permissionMode: acceptEdits
@@ -38,9 +38,10 @@ decide within the plan or report a blocker.
 4. Without feedback, implement the plan slice by slice, with the tests of each slice.
 5. After each slice, run the focused tests of the modules that changed and compile the E2E tests
    that changed. The verifier runs the full gates after you.
-6. Commit each slice. Use the message style of the repository: imperative, sentence case, no
-   prefix. The pre-commit hook runs the static analysis of the project. Fix what
-   it reports.
+6. Commit each slice in the format of the Git rules of AGENTS.md. With Conventional Commits, use the
+   commit type of the plan, else of the prompt, or another type for a slice of another kind, such as `test`. Without
+   them, use the message style of the repository. The pre-commit hook runs the static analysis of
+   the project. Fix what it reports.
 7. Finish with a clean working tree.
 
 ## Rules
@@ -48,8 +49,9 @@ decide within the plan or report a blocker.
 - Do not change the gates, their configuration, the feature specs, the decision log or the agent
   setup. The integrity gate fails the build on such a change. If the plan needs one, report a
   blocker.
-- Do not delete, skip, weaken or rename a test. Do not add suppressions, baselines, or code paths
-  that exist only for tests.
+- Do not delete, skip, weaken or rename a test. The exception is the move or the rename of a test
+  file that the protected-path exceptions of the plan name. Do not add suppressions, baselines, or
+  code paths that exist only for tests.
 - A failure that also occurs on the base commit is a blocker, not a reason to change a test.
 - Stay on the branch: no push, merge, rebase, stash, branch switch or history rewrite.
 - On a secret finding, remove the value. Never split, encode or allowlist it to pass the scan.

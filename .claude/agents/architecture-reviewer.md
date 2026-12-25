@@ -1,6 +1,6 @@
 ---
 name: architecture-reviewer
-description: Reviews the code style and architecture of a finished feature factory branch - placement, naming, clarity and unused code - and returns findings with severity high, medium or low. Started by the feature-build workflow.
+description: Reviews the code style and architecture of a finished feature factory branch - placement, naming, clarity and unused code - and returns findings with severity high, medium or low. Started by the build workflow.
 model: opus
 effort: high
 permissionMode: dontAsk
