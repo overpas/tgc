@@ -63,17 +63,25 @@ func announce(
 	}
 
 	saved.Latest = latest
+	saveReleaseCheck(term, checks, saved)
 
 	newer, err := release.Newer(latest, current)
-	if err == nil && newer && saved.Notified != latest {
-		select {
-		case ownerMessages <- availableText(latest) + updateRunText:
-			saved.Notified = latest
-		case <-ctx.Done():
-		}
+	if err != nil || !newer || saved.Notified == latest {
+		return
 	}
 
-	err = checks.SaveReleaseCheck(saved)
+	select {
+	case ownerMessages <- availableText(latest) + updateRunText:
+	case <-ctx.Done():
+		return
+	}
+
+	saved.Notified = latest
+	saveReleaseCheck(term, checks, saved)
+}
+
+func saveReleaseCheck(term terminal, checks releaseChecks, check store.ReleaseCheck) {
+	err := checks.SaveReleaseCheck(check)
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stdout, "Cannot save the version that was found: %v\n", err)
 	}
