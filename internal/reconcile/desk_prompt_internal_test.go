@@ -935,7 +935,8 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 
 	desk := &deskSession{
 		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
-		busy: false, staleBusy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
+		busy: false, staleBusy: false, placeholder: false, changed: time.Time{},
+		turn: nil, turns: 0, handed: nil,
 	}
 
 	desk.openTurn()
@@ -960,7 +961,8 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 
 	desk := &deskSession{
 		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
-		busy: true, staleBusy: false, placeholder: false, changed: time.Time{}, turn: nil, turns: 0, handed: nil,
+		busy: true, staleBusy: false, placeholder: false, changed: time.Time{},
+		turn: nil, turns: 0, handed: nil,
 	}
 
 	desk.handed = []handedText{{
@@ -1095,7 +1097,7 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 				Notice: attached.Notice{Line: "", Detail: ""},
 			})
 
-			port.finish(0, attached.PromptEntered)
+			port.finish(len(port.taken())-1, attached.PromptEntered)
 
 			select {
 			case call := <-current.calls:
