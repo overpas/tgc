@@ -669,7 +669,7 @@ func (l *loop) deskAnswer(desk *deskSession, text string) {
 
 	l.forgetEnteredHanded(desk)
 
-	if !desk.working() {
+	if !desk.working() && !desk.ignoresListedBusy {
 		desk.ignoresListedBusy = true
 
 		return
