@@ -47,7 +47,8 @@ Facts:
   Enforced by: a unit test that scans the workflow files, for the dry run; none for a failed run
   (workflow order).
 - Only the job that publishes the release can write to the repository. Why: the build runs code of
-  other parties. Source: agent kit. Enforced by: a unit test that scans the workflow files.
+  other parties. Source: external: GitHub Actions security guidance. Enforced by: a unit test that
+  scans the workflow files.
 - The text of a pull request title and of the "Version" field reaches the scripts only through
   environment variables, never inside a shell line. Why: a title is input from any contributor.
   Source: external: GitHub Actions security guidance. Enforced by: a unit test that scans the
