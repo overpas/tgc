@@ -21,6 +21,7 @@ class ChangesTest(unittest.TestCase):
             ("root doc", {"guide.md": "new"}, [], set()),
             ("nested docs", {"docs/a/one.md": "new", "docs/é two.md": "new"}, [], set()),
             ("issue template", {".github/ISSUE_TEMPLATE/ask.md": "new"}, [], set()),
+            ("pull request template", {".github/PULL_REQUEST_TEMPLATE/ask.md": "new"}, [], {"setup"}),
             ("deleted doc", {}, ["docs/plain.md"], set()),
             ("agent guidelines", {"AGENTS.md": "new"}, [], {"kit"}),
             ("skill", {".claude/skills/x/SKILL.md": "new"}, [], {"kit"}),

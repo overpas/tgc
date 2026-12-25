@@ -1,19 +1,18 @@
 ---
 name: impact-analysis
-description: Assess how much functionality and architecture a change could break if it is merged, and publish the impact report as an artifact. Use when the user calls /impact-analysis or asks for the impact of a branch or a commit range outside the feature-build workflow.
+description: Assess how much functionality and architecture a change could break if it is merged, and publish the impact report as an artifact. Use when the user calls /impact-analysis or asks for the impact of a branch or a commit range outside the build workflow.
 argument-hint: "[<base>] [<head>]"
 ---
 
 # Impact analysis
 
-The feature-build workflow ends with this analysis. This skill runs it on any range of commits.
+The build workflow ends with this analysis. This skill runs it on any range of commits.
 
 ## 1. Range
 
 - Head: the second argument, else `HEAD`.
-- Base: the first argument, else the merge base of the head with `main` or `develop`, whichever
-  merge base is the newer commit. When the user names a branch as the base, use its merge base with
-  the head. A two-dot diff against a branch tip that moved also counts the reverse of its new
+- Base: the first argument, else the merge base of the head with the base branch of the Git rules
+  of AGENTS.md. When the user names a branch as the base, use its merge base with the head. A two-dot diff against a branch tip that moved also counts the reverse of its new
   commits.
 - Slug: the head branch name in lowercase words joined by hyphens, else the short head commit.
 

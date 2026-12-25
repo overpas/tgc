@@ -82,6 +82,7 @@ class SetupTest(unittest.TestCase):
             [
                 ".agent-kit/config.json: no gates",
                 ".agent-kit/config.json: no module rules for the impact analysis",
+                ".agent-kit/config.json: no decision on Conventional Commits",
                 ".agent-kit/demo.md: placeholders left",
                 ".claude/skills/code-conventions/SKILL.md: placeholders left",
                 "AGENTS.md: placeholders left",
@@ -98,6 +99,80 @@ class SetupTest(unittest.TestCase):
         self.assertEqual(4, facts["suffixes"][".src"])
         self.assertEqual({"src/test": 1, "web": 1}, facts["testDirs"])
         self.assertEqual({"state": "none"}, facts["hook"])
+
+    def test_scan_json_gives_the_base_branch_and_the_default_branch_of_the_remote(self):
+        self.assertEqual((None, None), self.scan_branches())
+
+        _write(self.root, setup.CONFIG, json.dumps({"baseBranch": "main", "gates": []}))
+        _git(self.root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/develop")
+
+        self.assertEqual(("main", "develop"), self.scan_branches())
+
+    def scan_branches(self):
+        facts = json.loads(self.run_main("scan", "--json")[1])
+        return facts["baseBranch"], facts["defaultBranch"]
+
+    def test_apply_writes_the_base_branch_and_rejects_a_bad_name(self):
+        self.assertEqual((0, ""), self.run_main("apply", self.plan({"baseBranch": "develop"})))
+        self.assertEqual("develop", json.loads((self.root / setup.CONFIG).read_text(encoding="utf-8"))["baseBranch"])
+
+        for name in ("", "bad name", "a..b", 1):
+            code, output = self.run_main("apply", self.plan({"baseBranch": name}))
+            self.assertEqual(2, code, name)
+            self.assertIn("is not a branch name", output)
+        self.assertEqual("develop", json.loads((self.root / setup.CONFIG).read_text(encoding="utf-8"))["baseBranch"])
+
+    def test_scan_json_tells_a_github_remote(self):
+        self.assertFalse(json.loads(self.run_main("scan", "--json")[1])["github"])
+
+        _git(self.root, "remote", "add", "origin", "https://example.com/github.com-mirror/app.git")
+        self.assertFalse(json.loads(self.run_main("scan", "--json")[1])["github"])
+        for url in ("git@github.com:owner/app.git", "https://github.com/owner/app.git", "ssh://git@github.com/owner/app.git"):
+            _git(self.root, "remote", "set-url", "origin", url)
+            self.assertTrue(json.loads(self.run_main("scan", "--json")[1])["github"], url)
+
+    def test_the_decision_on_the_commit_format_closes_its_open_item(self):
+        for plan, expected in (
+            ({"commits": {"conventional": False}}, []),
+            ({"commits": {"conventional": True}}, [".agent-kit/config.json: no place for the changelog"]),
+            ({"commits": {"conventional": True}, "release": {"changelog": "file", "prepare": ["tools/version"]}}, []),
+        ):
+            with self.subTest(plan=plan):
+                self.assertEqual((0, ""), self.run_main("apply", self.plan(plan)))
+
+                config = json.loads((self.root / setup.CONFIG).read_text(encoding="utf-8"))
+                self.assertEqual(plan, {key: config[key] for key in plan})
+                self.assertEqual(expected, setup.commit_problems(config))
+
+    def test_apply_rejects_bad_commit_and_release_values(self):
+        for plan in (
+            {"commits": {"conventional": "yes"}},
+            {"commits": {}},
+            {"release": {"changelog": "wiki"}},
+            {"release": {"changelog": "file", "prepare": "tools/version"}},
+            {"release": {"changelog": "file", "extra": 1}},
+        ):
+            with self.subTest(plan=plan):
+                self.assertEqual(2, self.run_main("apply", self.plan(plan))[0])
+
+    def test_reports_a_commit_message_hook_that_does_not_call_the_kit(self):
+        _write(self.root, ".hooks/pre-commit", "#!/bin/sh\n.agent-kit/hooks/pre-commit\n")
+        _git(self.root, "config", "core.hooksPath", ".hooks")
+        self.assertEqual([], setup.hook_problems(self.root))
+
+        self.run_main("apply", self.plan({"commits": {"conventional": True}}))
+
+        self.assertEqual(["commit-msg hook: .hooks/commit-msg does not call .agent-kit/hooks/commit-msg"], setup.hook_problems(self.root))
+        _write(self.root, ".hooks/commit-msg", "#!/bin/sh\n.agent-kit/hooks/commit-msg \"$1\"\n")
+        self.assertEqual([], setup.hook_problems(self.root))
+
+    def test_apply_does_not_hide_a_commit_message_hook_of_the_project(self):
+        _write(self.root, ".git/hooks/commit-msg", "#!/bin/sh\nother\n")
+
+        code, output = self.run_main("apply", self.plan({}))
+
+        self.assertEqual((0, "pre-commit hook: not installed\n"), (code, output))
+        self.assertEqual("", setup.git(self.root, "config", "--get", "core.hooksPath"))
 
     def test_apply_orders_the_gates_by_level_and_adds_the_kit_tests(self):
         plan = self.plan({
@@ -205,8 +280,30 @@ class SetupTest(unittest.TestCase):
             self.assertEqual(2, code, modules)
             self.assertIn(message, output)
 
+    def test_apply_copies_the_missing_github_templates_and_keeps_those_of_the_project(self):
+        names = ["ISSUE_TEMPLATE/config.yml", "ISSUE_TEMPLATE/fix.md", "PULL_REQUEST_TEMPLATE/fix.md", "pull_request_template.md"]
+        for name in [*names, "release.yml"]:
+            _write(self.root, f"{setup.GITHUB_REFERENCES}/{name}", "kit\n")
+        _write(self.root, ".github/ISSUE_TEMPLATE/fix.md", "project\n")
+        self.assertEqual([names[0], *names[2:]], self.missing_templates())
+
+        self.assertEqual((0, ""), self.run_main("apply", self.plan({"githubTemplates": False})))
+        self.assertEqual([names[0], *names[2:]], self.missing_templates())
+
+        self.assertEqual((0, ""), self.run_main("apply", self.plan({"githubTemplates": True})))
+        self.assertEqual([], self.missing_templates())
+        self.assertEqual("project\n", (self.root / ".github/ISSUE_TEMPLATE/fix.md").read_text(encoding="utf-8"))
+        self.assertEqual("kit\n", (self.root / ".github/PULL_REQUEST_TEMPLATE/fix.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.root / ".github/release.yml").exists())
+
+        code, output = self.run_main("apply", self.plan({"githubTemplates": "yes"}))
+        self.assertEqual((2, "plan: githubTemplates must be true or false\n"), (code, output))
+
+    def missing_templates(self):
+        return json.loads(self.run_main("scan", "--json")[1])["missingTemplates"]
+
     def test_a_done_project_scans_quietly(self):
-        self.run_main("apply", self.plan({"levels": {"static": [{"id": "lint", "command": ["true"]}]}, "modules": {"folders": ["src/*"]}}))
+        self.run_main("apply", self.plan({"levels": {"static": [{"id": "lint", "command": ["true"]}]}, "modules": {"folders": ["src/*"]}, "commits": {"conventional": False}}))
         _write(self.root, setup.DEMO, "# Demo\n\n- None.\n")
         _write(self.root, setup.CONVENTIONS, "# Conventions\n\n- Keep it small.\n")
 

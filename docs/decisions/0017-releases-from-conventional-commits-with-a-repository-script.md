@@ -12,6 +12,9 @@ message on `main`; a check refuses a title that is not in the format; the notes 
 GitHub release; no `CHANGELOG.md` and no local hook. The owner did not take part in the technical
 planning, so this record is an assumption.
 
+With the move to the release script of the agent kit, the owner replaced "no local hook": the kit
+hook also checks each local commit message. The other points of the board stay.
+
 Facts:
 
 - A tag or a release that a workflow makes with the built-in `GITHUB_TOKEN` starts no other
@@ -25,13 +28,15 @@ Facts:
 
 ## Decision
 
-- A Python script in `scripts/release/` checks a pull request title, and computes the next version
-  and the release notes from the squash commits on `main` since the last stable tag.
+- The versioning script of the agent kit checks a pull request title and each local commit message,
+  and computes the next version and the release notes from the squash commits on `main` since the
+  last stable tag. It replaces a script of this repository with the same rules, so that the rules
+  live in one place for each project that uses the kit.
 - A separate pull request workflow runs the title check when a pull request opens, changes or gets
   a new title. Its job has a stable name, so that the ruleset of `main` can require it.
-- The release workflow starts only from Run workflow on `main`. One run computes the version,
-  builds and checks the archives as today, and makes the tag only in its last step, when it
-  publishes the release with `gh release create --target`.
+- The release workflow starts only from Run workflow on `main`, and stops when CI is not green on
+  the commit. One run computes the version, builds and checks the archives, and makes the tag only
+  in its last step, when it publishes the release with `gh release create --target`.
 
 ## Invariants
 
@@ -39,7 +44,11 @@ Facts:
   `tgc update` never installs an older version. Source: user (issue #13, board version-override and
   test-builds). Enforced by: unit tests of the release script.
 - A failed or dry run leaves no tag and no release. Source: user (board, release-preview).
-  Enforced by: none (workflow order).
+  Enforced by: a unit test that scans the workflow files, for the dry run; none for a failed run
+  (workflow order).
+- Only the job that publishes the release can write to the repository. Why: the build runs code of
+  other parties. Source: external: GitHub Actions security guidance. Enforced by: a unit test that
+  scans the workflow files.
 - The text of a pull request title and of the "Version" field reaches the scripts only through
   environment variables, never inside a shell line. Why: a title is input from any contributor.
   Source: external: GitHub Actions security guidance. Enforced by: a unit test that scans the
@@ -63,7 +72,8 @@ split of the work into steps.
 
 ## Consequences
 
-- The release rules live in one tested script of the repository, with no new dependency.
+- The release rules live in one tested script that the agent kit owns, with no new dependency. A
+  change to the rules goes to the kit first.
 - The tag-push trigger goes away: test builds also come from Run workflow.
 - The repository settings (squash merge only, title and description as the squash message, a ruleset
   that requires a pull request and the title check) change after the merge, by hand with `gh`.

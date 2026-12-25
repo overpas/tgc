@@ -1,19 +1,28 @@
 export const meta = {
-  name: 'feature-build',
-  description: 'Implement, verify, review and demo an approved feature factory or /implement plan without human input',
-  whenToUse: 'Started by /feature-factory or /implement after the plan. Run again with the same args to continue a stopped build.',
+  name: 'build',
+  description: 'Implement, verify and review a plan of the feature factory or of a task skill without human input, and demo it when its kind asks for this',
+  whenToUse: 'Started by /feature-factory, /implement, /fix, /refactor, /perf or /test after the plan. Run again with the same args to continue a stopped build.',
   phases: [
     { title: 'Implementation', detail: 'coder (sonnet, medium) implements the plan or fixes the last failure' },
     { title: 'Verification', detail: 'verifier runs the mandatory gates; a failure goes back to Implementation' },
-    { title: 'Code review', detail: 'code-reviewer and architecture-reviewer (opus, high); a high or medium finding or too many low ones go back to Implementation' },
-    { title: 'Demo', detail: 'demo records the devices and writes the local HTML presentation, or the change showcase of /implement; a defect goes back to Implementation' },
-    { title: 'Impact analysis', detail: 'impact-analyst (opus, medium) judges what the change could break and writes the impact report; its failure does not fail the build' },
+    { title: 'Code review', detail: 'code-reviewer and architecture-reviewer (opus, high), or only the code-reviewer for perf and test; a high or medium finding or too many low ones go back to Implementation' },
+    { title: 'Demo', detail: 'demo records the devices and writes the local HTML presentation, or the change showcase of a task without a spec; a defect goes back to Implementation; not for perf and test' },
+    { title: 'Impact analysis', detail: 'impact-analyst (opus, medium) judges what the change could break and writes the impact report; its failure does not fail the build; not for perf and test' },
   ],
 }
 
 const ID = /^[a-z0-9][a-z0-9-]*$/
 const UI_MODES = ['added', 'changed', 'none']
-const KINDS = ['feature', 'change']
+const FULL = { reviewers: ['code-reviewer', 'architecture-reviewer'], showcase: true }
+const LIGHT = { reviewers: ['code-reviewer'], showcase: false }
+const KINDS = {
+  feature: { ...FULL, title: 'Feature', type: 'feat' },
+  change: { ...FULL, title: 'Change', type: 'feat' },
+  fix: { ...FULL, title: 'Fix', type: 'fix' },
+  refactor: { ...FULL, title: 'Refactoring', type: 'refactor' },
+  perf: { ...LIGHT, title: 'Performance change', type: 'perf' },
+  test: { ...LIGHT, title: 'Test change', type: 'test' },
+}
 const DEFAULT_LIMITS = { attempts: 5, stall: 3, demos: 3, lowsPerKloc: 0.5 }
 const REVIEWERS = [
   { agentType: 'code-reviewer', prefix: 'C', label: 'review', standpoints: ['intent', 'conventions', 'bugs', 'cheating', 'redundancy', 'nitpicks', 'other'] },
@@ -137,8 +146,9 @@ const NO_IMPACT = { path: null, overall: null, blast: null, impact: null, depend
 const input = args ?? {}
 const problems = []
 const kind = input.kind ?? 'feature'
-if (!KINDS.includes(kind)) problems.push(`kind must be one of ${KINDS.join(', ')}`)
-for (const key of ['slug', 'branch', 'baseSha', 'plan', ...(kind === 'change' ? [] : ['featureDir'])]) {
+if (!Object.keys(KINDS).includes(kind)) problems.push(`kind must be one of ${Object.keys(KINDS).join(', ')}`)
+const specified = kind === 'feature'
+for (const key of ['slug', 'branch', 'baseSha', 'plan', ...(specified ? ['featureDir'] : [])]) {
   if (typeof input[key] !== 'string' || !input[key].trim()) problems.push(`${key} is missing`)
 }
 if (typeof input.slug === 'string' && !/^[a-z0-9][a-z0-9-]*$/.test(input.slug)) problems.push('slug must be lowercase words joined by hyphens')
@@ -164,15 +174,16 @@ if (!Number.isFinite(limits.lowsPerKloc) || limits.lowsPerKloc < 0) problems.pus
 if (problems.length) return { status: 'error', problems }
 
 const artifacts = input.artifacts ?? {}
-const title = kind === 'change' ? 'Change' : 'Feature'
-const references = kind === 'change' ? [] : [
+const { title, type, showcase } = KINDS[kind]
+const reviewers = REVIEWERS.filter(reviewer => KINDS[kind].reviewers.includes(reviewer.agentType))
+const references = !specified ? [] : [
   `Business spec: ${artifacts.businessSpec ?? `${input.featureDir}/business-spec.md`}`,
   `Technical design: ${artifacts.techDesign ?? 'none'}`,
   `Decision records: ${(artifacts.decisions ?? []).join(', ') || 'none'}`,
   `Design artifacts: ${(artifacts.design ?? []).join(', ') || 'none'}`,
 ]
 const context = [
-  `${title}: ${input.slug}, branch ${input.branch}. Base commit: ${input.baseSha}.`,
+  `${title}: ${input.slug}, branch ${input.branch}. Base commit: ${input.baseSha}. Commit type: ${type}.`,
   ...references,
   `Mandatory gates: ${gates.join(', ')}`,
   '',
@@ -309,11 +320,11 @@ async function buildUntilReviewed() {
       `Review git diff ${input.baseSha}..HEAD.`,
     ].filter(Boolean)
     const reviewTask = `${context}\n\n${sections.join('\n\n')}`
-    const reviews = await parallel(REVIEWERS.map(reviewer => () =>
+    const reviews = await parallel(reviewers.map(reviewer => () =>
       agent(reviewTask, { agentType: reviewer.agentType, phase: 'Code review', label: `${reviewer.label} r${round}`, schema: reviewSchema(reviewer.standpoints) })))
-    const dead = REVIEWERS.filter((reviewer, index) => !reviews[index])
+    const dead = reviewers.filter((reviewer, index) => !reviews[index])
     if (dead.length) return stop('agent-died', `the ${dead.map(reviewer => reviewer.agentType).join(' and the ')} of round ${round} returned no result`)
-    REVIEWERS.forEach((reviewer, index) => record(reviewer, reviews[index].findings))
+    reviewers.forEach((reviewer, index) => record(reviewer, reviews[index].findings))
     open = ledger.filter(entry => entry.lastRound === round)
     notes = reviews.flatMap(review => review.notes)
     const count = severity => open.filter(finding => finding.severity === severity).length
@@ -359,6 +370,21 @@ function demoTask() {
   ].join('\n')
 }
 
+function passed(reports) {
+  return {
+    status: 'passed',
+    slug: input.slug,
+    branch: input.branch,
+    head: lastVerification.head,
+    rounds: round,
+    gates: lastVerification.gates.map(gate => ({ id: gate.id, status: gate.status })),
+    findings: open,
+    notes,
+    history,
+    ...reports,
+  }
+}
+
 function impactTask() {
   return [
     `${title}: ${input.slug}. Kind: ${kind}. Slug: ${input.slug}. Base: ${input.baseSha}. Head: ${lastVerification.head}.`,
@@ -372,6 +398,7 @@ function impactTask() {
 for (let left = limits.demos; left > 0; left--) {
   const failure = await buildUntilReviewed()
   if (failure) return failure
+  if (!showcase) return passed({ demo: null, impact: null })
 
   demo = await agent(demoTask(), { agentType: 'demo', phase: 'Demo', label: `demo r${round}`, schema: DEMO })
   if (!demo && defects) return stop('agent-died', `the demo of round ${round} returned no result, so these defects are not checked:\n${defects}`)
@@ -379,19 +406,10 @@ for (let left = limits.demos; left > 0; left--) {
   history.push({ step: 'demo', round, defects: found.length })
   if (!found.length) {
     const impact = await agent(impactTask(), { agentType: 'impact-analyst', phase: 'Impact analysis', label: `impact r${round}`, schema: IMPACT })
-    return {
-      status: 'passed',
-      slug: input.slug,
-      branch: input.branch,
-      head: lastVerification.head,
-      rounds: round,
-      gates: lastVerification.gates.map(gate => ({ id: gate.id, status: gate.status })),
-      findings: open,
-      notes,
-      history,
+    return passed({
       demo: demo ?? { path: null, media: [], highlights: [], defects: [], problems: ['the demo agent returned no result'] },
       impact: impact ?? NO_IMPACT,
-    }
+    })
   }
   log(`demo r${round}: ${found.length} defects`)
   defects = defectsText(found)

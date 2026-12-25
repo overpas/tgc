@@ -6,9 +6,17 @@ import unittest
 _ROOT = Path(__file__).resolve().parents[2]
 _WORKFLOWS = _ROOT / ".github/workflows"
 _TEMPLATE = _ROOT / ".github/pull_request_template.md"
+_TYPE_TEMPLATES = _ROOT / ".github/PULL_REQUEST_TEMPLATE"
+_TYPES = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "revert")
 _UNTRUSTED = re.compile(r"\$\{\{(?:(?!\}\}).)*\b(github\.event\.pull_request|(github\.event\.)?inputs(\.version\b|\[))")
 _ENV_ENTRY = re.compile(r"\s*[A-Za-z_][A-Za-z0-9_]*: \$\{\{.*\}\}\s*")
 _ENV_OPENER = re.compile(r"(\s*-)?\s*env:")
+
+
+def _release_jobs():
+    text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8").split("\njobs:\n")[1]
+    parts = re.split(r"(?m)^  ([a-z-]+):\n", text)[1:]
+    return dict(zip(parts[::2], parts[1::2]))
 
 
 class WorkflowTest(unittest.TestCase):
@@ -56,23 +64,29 @@ class WorkflowTest(unittest.TestCase):
         self.assertNotIn("--generate-notes", text)
 
     def test_a_dry_run_publishes_nothing(self):
+        jobs = _release_jobs()
+
+        self.assertIn("plan", jobs)
+        self.assertNotIn("gh release", jobs["plan"])
+        later = {name: job for name, job in jobs.items() if name != "plan"}
+        self.assertTrue(later)
+        for name, job in later.items():
+            with self.subTest(job=name):
+                self.assertRegex(job, r"(?m)^    if: \$\{\{ !inputs\.dry_run \}\}$")
+
+    def test_only_the_publish_job_can_write(self):
         text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")
 
-        steps = re.split(r"(?m)^      - ", text)[1:]
-        names = [step.splitlines()[0] for step in steps]
-        self.assertIn("name: Show the plan", names)
-        later = steps[names.index("name: Show the plan") + 1 :]
-        self.assertTrue(later)
-        for step in later:
-            with self.subTest(step=step.splitlines()[0]):
-                self.assertRegex(step, r"(?m)^        if: \$\{\{ !inputs\.dry_run \}\}$")
+        self.assertRegex(text, r"(?m)^permissions:\n  contents: read$")
+        self.assertEqual([name for name, job in _release_jobs().items() if "contents: write" in job], ["publish"])
 
     def test_the_release_keeps_its_guards(self):
-        text = (_WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        jobs = _release_jobs()
 
-        self.assertIn('"$GITHUB_REF" != "refs/heads/main"', text)
-        self.assertIn("--prerelease --latest=false", text)
-        self.assertIn('--target "$GITHUB_SHA"', text)
+        self.assertIn('--branch "$GITHUB_REF_NAME"', jobs["plan"])
+        self.assertIn('--workflow ci.yml --commit "$GITHUB_SHA"', jobs["plan"])
+        self.assertIn("--prerelease --latest=false", jobs["publish"])
+        self.assertIn('--target "$GITHUB_SHA"', jobs["publish"])
 
     def test_the_title_check_has_a_stable_job_name(self):
         text = (_WORKFLOWS / "pr-title.yml").read_text(encoding="utf-8")
@@ -105,15 +119,22 @@ class WorkflowTest(unittest.TestCase):
 
 class PullRequestTemplateTest(unittest.TestCase):
     def test_no_line_starts_with_the_breaking_change_marker(self):
-        for line in _TEMPLATE.read_text(encoding="utf-8").splitlines():
-            self.assertFalse(line.startswith("BREAKING CHANGE:"), line)
+        for path in (_TEMPLATE, *sorted(_TYPE_TEMPLATES.glob("*.md"))):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                with self.subTest(template=path.name):
+                    self.assertFalse(line.startswith("BREAKING CHANGE:"), line)
 
     def test_names_the_title_format(self):
         text = _TEMPLATE.read_text(encoding="utf-8")
 
         self.assertIn("<type>[(<scope>)][!]: <description>", text)
-        for kind in ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore", "revert"):
+        for kind in _TYPES:
             self.assertIn(kind, text)
+
+    def test_each_type_has_a_template_with_the_gates(self):
+        for kind in _TYPES:
+            with self.subTest(type=kind):
+                self.assertIn("- [ ] Gates: ", (_TYPE_TEMPLATES / f"{kind}.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

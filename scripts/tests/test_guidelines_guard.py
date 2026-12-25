@@ -74,7 +74,7 @@ class EditToolTests(unittest.TestCase):
                 ".claude/agents/coder.md",
                 ".claude/skills/new/SKILL.md",
                 ".claude/hooks/guidelines-guard.py",
-                ".claude/workflows/feature-build.js",
+                ".claude/workflows/build.js",
                 ".claude/settings.json",
                 ".claude/settings.local.json",
                 ".agents/skills/x/SKILL.md",

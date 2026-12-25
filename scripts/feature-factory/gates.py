@@ -25,6 +25,7 @@ KIT_PROTECTED = (
     "docs/decisions/**",
     "scripts/feature-factory/**",
     "scripts/impact-analysis/**",
+    "scripts/versioning/**",
     "scripts/docs-lint.py",
 )
 SPEC_FILES = ("business-spec.md", "tech-design.md")

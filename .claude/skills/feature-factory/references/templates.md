@@ -69,6 +69,10 @@ Path: the plan file of plan mode or the scratchpad directory, never inside the r
 
 1. <Observable increment>. Test: <file and expected failure>. Code: <files>. Check: `<focused command>`.
 
+## Proof
+
+- <What shows that the change is done: the test, or the command with its expected output.>
+
 ## Assumptions
 
 - Assumed: <decision taken without the user>
@@ -200,7 +204,9 @@ Path: `docs/decisions/NNNN-<title>.md`.
   in a row or of reviews with the same high or medium finding that stops the run, demos, and the open
   low findings per 1000 added code lines that the review accepts (rounded up, at least 1). The number
   of review rounds has no limit.
-- `kind` is optional: `feature` (the default) or `change`. `/implement` sends `change`, without
-  `featureDir` and `artifacts`.
+- `kind` is optional: `feature` (the default), `change`, `fix`, `refactor`, `perf` or `test`. It gives
+  the commit type, the reviewers, and whether the build has a demo and an impact report. Each kind
+  except `feature` comes without `featureDir` and `artifacts`. Enforced by:
+  `scripts/tests/test_build.py`.
 - `feedback` is optional: the defects of a finished build to fix. The build starts with them instead
   of with the plan.

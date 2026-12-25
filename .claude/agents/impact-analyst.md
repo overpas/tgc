@@ -1,6 +1,6 @@
 ---
 name: impact-analyst
-description: Judges how much functionality and architecture a change could break if it is merged, and writes the impact report - blast radius, impact by module and file, new dependencies and anomalies. Started by the feature-build workflow and the impact-analysis skill.
+description: Judges how much functionality and architecture a change could break if it is merged, and writes the impact report - blast radius, impact by module and file, new dependencies and anomalies. Started by the build workflow and the impact-analysis skill.
 model: opus
 effort: medium
 permissionMode: acceptEdits

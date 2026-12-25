@@ -399,6 +399,52 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("http://", html.replace("http://www.w3.org", ""))
         self.assertNotIn("https://", html)
 
+    def summary(self, judged):
+        code, _, err = _render(self.dir, judged)
+        self.assertEqual((0, ""), (code, err))
+        return (self.dir / "summary.md").read_text()
+
+    def collect(self, **changes):
+        (self.dir / "collected.json").write_text(json.dumps(dict(_COLLECTED, **changes)))
+
+    def test_the_summary_gives_the_impact_section_of_a_pull_request(self):
+        text = self.summary(_JUDGED)
+
+        self.assertTrue(text.startswith("## Impact\n\n**Medium** overall, for commit `bbbbbbbb`.\n\n"), text)
+        self.assertEqual(
+            [
+                "- A defect can break: A sample change.",
+                "- Blast radius: Low (3 of 3 modules, 5 code files, +49 -6 lines)",
+                "- Impact: Low. Most affected: `core/big`, `core/mid`, `core/low`",
+                "- New dependencies: Medium (`g` 1)",
+                "- Anomalies:",
+                "  - T (`core/big/Two.src`)",
+                "- Scored by path rules only, not judged: 2 files",
+            ],
+            text.splitlines()[4:],
+        )
+
+    def test_the_summary_says_when_there_is_nothing_to_report(self):
+        self.collect(dependencies=[], modules=[], changed_modules=[])
+
+        text = self.summary({"files": {f["path"]: {"level": "IV", "kind": "change"} for f in _COLLECTED["files"]}})
+
+        self.assertIn("- Blast radius: Low (modules not defined, 5 code files, +49 -6 lines)\n", text)
+        self.assertIn("- New dependencies: none\n", text)
+        self.assertIn("- Anomalies: none\n", text)
+        self.assertNotIn("A defect can break", text)
+        self.assertNotIn("not judged", text)
+
+    def test_the_text_of_the_analyst_stays_on_one_line_and_is_no_breaking_change_footer(self):
+        text = self.summary(dict(
+            _JUDGED,
+            summary="One.\n\nBREAKING CHANGE: two.",
+            anomalies=[{"title": "First\nThis reverts", "text": "x"}],
+        ))
+
+        self.assertIn("- A defect can break: One. BREAKING CHANGE two.\n", text)
+        self.assertIn("  - First This reverts\n", text)
+
     def test_levels_are_printed(self):
         _, out, _ = _render(self.dir, _JUDGED)
 

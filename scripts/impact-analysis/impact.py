@@ -16,6 +16,9 @@ HERE = Path(__file__).resolve().parent
 CONFIG = ".agent-kit/config.json"
 TEMPLATE = HERE / "report.html"
 PLACEHOLDER = "__IMPACT_DATA__"
+SUMMARY = "summary.md"
+BREAKING_FOOTER = re.compile(r"(BREAKING[ -]CHANGE):")
+SUMMARY_GROUPS = 3
 LEVELS = ["Low", "Medium", "High"]
 GUIDELINES = re.compile(r"^(\.claude|\.claude-plugin|\.agents|\.skills|\.codex|\.agent-kit)/|^(AGENTS|CLAUDE)\.md$")
 
@@ -447,6 +450,38 @@ def build_report(settings: dict, collected: dict, judged: dict) -> dict:
     }
 
 
+def one_line(text: str) -> str:
+    return BREAKING_FOOTER.sub(r"\1", " ".join(text.split()))
+
+
+def counted(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
+def summary_text(report: dict) -> str:
+    blast, impact, dependencies = report["blast"], report["impact"], report["dependencies"]
+    modules, lines = blast["modules"], blast["lines"]
+    size = f"{modules['value']} of {counted(modules['total'], 'module')}" if modules["defined"] else "modules not defined"
+    size += f", {counted(blast['files']['value'], 'code file')}, +{lines['added']} -{lines['deleted']} lines"
+    affected = ", ".join(f"`{group['name']}`" for group in report["groups"][:SUMMARY_GROUPS])
+    new = ", ".join(f"`{item['name']}` {item['version']}".strip() for item in dependencies["items"])
+    anomalies = [
+        f"  - {one_line(anomaly['title'])}" + (f" (`{anomaly['file']}`)" if anomaly.get("file") else "")
+        for anomaly in report["anomalies"]
+    ]
+    text = one_line(report["meta"]["summary"])
+    points = [
+        *([f"- A defect can break: {text}"] if text else []),
+        f"- Blast radius: {blast['level']} ({size})",
+        f"- Impact: {impact['level']}" + (f". Most affected: {affected}" if affected else ""),
+        f"- New dependencies: {dependencies['level']} ({new})" if new else "- New dependencies: none",
+        *(["- Anomalies:", *anomalies] if anomalies else ["- Anomalies: none"]),
+        *([f"- Scored by path rules only, not judged: {counted(report['unjudged'], 'file')}"] if report["unjudged"] else []),
+    ]
+    head = f"**{report['overall']}** overall, for commit `{report['meta']['head'][:8]}`."
+    return "\n".join(["## Impact", "", head, "", *points]) + "\n"
+
+
 def render(directory: Path) -> dict:
     settings = load_settings()
     collected = read_json(directory / "collected.json")
@@ -457,6 +492,7 @@ def render(directory: Path) -> dict:
     (directory / "data.json").write_text(payload)
     embedded = payload.replace("<", "\\u003c")
     (directory / "index.html").write_text(TEMPLATE.read_text().replace(PLACEHOLDER, embedded))
+    (directory / SUMMARY).write_text(summary_text(report))
     return {
         "overall": report["overall"], "blast": report["blast"]["level"],
         "impact": report["impact"]["level"], "dependencies": report["dependencies"]["level"],

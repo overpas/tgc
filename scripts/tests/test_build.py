@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 
-_WORKFLOW = Path(__file__).resolve().parents[2] / ".claude/workflows/feature-build.js"
+_WORKFLOW = Path(__file__).resolve().parents[2] / ".claude/workflows/build.js"
 _BASE = "4fef0451"
 _HARNESS = """
 import { readFileSync } from 'node:fs'
@@ -127,7 +127,7 @@ def _run(args, responses):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is missing")
-class FeatureBuildTests(unittest.TestCase):
+class BuildTests(unittest.TestCase):
 
     def test_clean_run_implements_verifies_reviews_and_demos(self):
 
@@ -543,6 +543,37 @@ class FeatureBuildTests(unittest.TestCase):
             self.assertNotIn("Business spec", _prompts(calls, agent_type)[0])
         self.assertIn("Kind: change.", _prompts(calls, "demo")[0])
 
+    def test_each_kind_starts_its_agents_and_names_its_commit_type(self):
+        full = ["coder", "verifier", "code-reviewer", "architecture-reviewer", "demo", "impact-analyst"]
+        light = ["coder", "verifier", "code-reviewer"]
+        for kind, commit_type, agents in (
+            ("feature", "feat", full),
+            ("change", "feat", full),
+            ("fix", "fix", full),
+            ("refactor", "refactor", full),
+            ("perf", "perf", light),
+            ("test", "test", light),
+        ):
+            with self.subTest(kind=kind):
+                result, calls = _run(_args(kind=kind), _build(1))
+
+                self.assertEqual("passed", result["status"])
+                self.assertEqual(agents, [call["agentType"] for call in calls])
+                self.assertIn(f"Commit type: {commit_type}.", calls[0]["prompt"])
+
+    def test_a_light_build_reports_no_demo_and_no_impact(self):
+
+        result, calls = _run(_args(kind="perf"), _build(1))
+
+        self.assertEqual((None, None, "feedface"), (result["demo"], result["impact"], result["head"]))
+
+    def test_a_light_build_sends_a_review_finding_back_to_the_coder(self):
+
+        result, calls = _run(_args(kind="test"), _build(2, code=[_review("medium"), _review()]))
+
+        self.assertEqual(("passed", 2), (result["status"], result["rounds"]))
+        self.assertIn("medium problem", _prompts(calls, "coder")[1])
+
     def test_feature_is_the_default_kind_and_needs_a_feature_dir(self):
         args = _args()
         del args["featureDir"]
@@ -555,7 +586,7 @@ class FeatureBuildTests(unittest.TestCase):
 
         result, calls = _run(_args(kind="hotfix"), {})
 
-        self.assertEqual((["kind must be one of feature, change"], []), (result["problems"], calls))
+        self.assertEqual((["kind must be one of feature, change, fix, refactor, perf, test"], []), (result["problems"], calls))
 
 
 if __name__ == "__main__":
