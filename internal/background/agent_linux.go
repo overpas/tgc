@@ -19,7 +19,6 @@ import (
 
 const (
 	unitName     = "tgc.service"
-	unitDirMode  = 0o755
 	stopWaitSecs = int(exitWait / time.Second)
 )
 
@@ -101,7 +100,7 @@ func Install(ctx context.Context, home string, agent Agent) error {
 		return err
 	}
 
-	err = os.MkdirAll(filepath.Dir(path), unitDirMode)
+	err = os.MkdirAll(filepath.Dir(path), privateDirMode)
 	if err != nil {
 		return fmt.Errorf("make the folder of the unit file: %w", err)
 	}

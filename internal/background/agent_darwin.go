@@ -20,7 +20,6 @@ import (
 const (
 	label        = "com.github.overpas.tgc"
 	launchAgents = "Library/LaunchAgents"
-	agentDirMode = 0o755
 	plistHead    = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" ` +
 		`"http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -77,7 +76,7 @@ func CheckFolder(context.Context, string) error {
 }
 
 func Install(_ context.Context, home string, agent Agent) error {
-	err := os.MkdirAll(filepath.Dir(plistPath(home)), agentDirMode)
+	err := os.MkdirAll(filepath.Dir(plistPath(home)), privateDirMode)
 	if err != nil {
 		return fmt.Errorf("make the folder of the agent file: %w", err)
 	}
