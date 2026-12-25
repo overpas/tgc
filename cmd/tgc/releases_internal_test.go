@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"io"
+	"slices"
 	"testing"
 
 	"github.com/overpas/tgc/internal/store"
@@ -22,6 +23,44 @@ func (m *memoryChecks) SaveReleaseCheck(check store.ReleaseCheck) error {
 	m.check = check
 
 	return nil
+}
+
+type savedCheck struct {
+	check     store.ReleaseCheck
+	textsSent int
+}
+
+type orderedChecks struct {
+	texts chan string
+	saves []savedCheck
+}
+
+func (o *orderedChecks) LoadReleaseCheck() (store.ReleaseCheck, error) {
+	return store.ReleaseCheck{Latest: "", Notified: ""}, nil
+}
+
+func (o *orderedChecks) SaveReleaseCheck(check store.ReleaseCheck) error {
+	o.saves = append(o.saves, savedCheck{check: check, textsSent: len(o.texts)})
+
+	return nil
+}
+
+func TestAnnounceSavesTheVersionBeforeItSendsTheText(t *testing.T) {
+	t.Parallel()
+
+	term := terminal{stdin: nil, reader: nil, stdout: io.Discard, stderr: io.Discard}
+	texts := make(chan string, 1)
+	checks := &orderedChecks{texts: texts, saves: nil}
+
+	announce(t.Context(), term, checks, "0.1.0", foundVersion, texts)
+
+	want := []savedCheck{
+		{check: store.ReleaseCheck{Latest: foundVersion, Notified: ""}, textsSent: 0},
+		{check: store.ReleaseCheck{Latest: foundVersion, Notified: foundVersion}, textsSent: 1},
+	}
+	if !slices.Equal(checks.saves, want) {
+		t.Fatalf("saves = %+v, want %+v", checks.saves, want)
+	}
 }
 
 func TestAnnounceKeepsAVersionUnsentWhenTheLoopNeverReads(t *testing.T) {
