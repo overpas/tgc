@@ -96,6 +96,15 @@ writing rules, but it may keep names, versions and dated facts when they are the
   allow the edit for one turn.
 <!-- agent-kit:end -->
 
+## Found work
+
+- To keep each finding traceable and the current task small, an agent that finds work outside its
+  task searches the open issues, creates an issue from the template if there is none, and continues.
+  It does not offer the work in chat or as a new session. A defect that the branch causes is part of
+  the task. Source: user.
+- The repository is public, so an issue holds no private text and no secrets. A vulnerability goes
+  to the user, not to an issue.
+
 ## Setup
 
 - Go, at the version that `go.mod` names.
