@@ -193,5 +193,12 @@
       "tidy",
       "-diff"
     ]
-  ]
+  ],
+  "baseBranch": "main",
+  "commits": {
+    "conventional": true
+  },
+  "release": {
+    "changelog": "github"
+  }
 }

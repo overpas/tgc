@@ -17,23 +17,24 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and publish
-    runs-on: macos-15
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
     steps:
-      - name: Require the main branch
-        run: |
-          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
-            echo "::error::A release runs on the main branch only."
-            exit 1
-          fi
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -48,9 +49,20 @@ jobs:
           if [[ "$TEST_BUILD" == "true" ]]; then
             args+=(--test-build)
           fi
-          python3 scripts/release/conventional.py plan --repo "$GITHUB_WORKSPACE" \
-            --repo-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+          python3 scripts/versioning/versioning.py plan --branch "$GITHUB_REF_NAME" \
             --github-output "$GITHUB_OUTPUT" --notes "${RUNNER_TEMP}/notes.md" ${args[@]+"${args[@]}"}
+      - name: Add the install commands to the notes
+        env:
+          PLAN_TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          set -euo pipefail
+          releases="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases"
+          {
+            printf '\nInstall:\n\n```bash\n%s\n```\n' \
+              "curl -fsSL ${releases}/latest/download/install.sh | bash"
+            printf '\nInstall exactly this version:\n\n```bash\n%s\n```\n' \
+              "curl -fsSL ${releases}/download/${PLAN_TAG}/install.sh | bash"
+          } >> "${RUNNER_TEMP}/notes.md"
       - name: Show the plan
         env:
           PLAN_TAG: ${{ steps.plan.outputs.tag }}
@@ -60,15 +72,37 @@ jobs:
             echo
             cat "${RUNNER_TEMP}/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Require a green CI run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          conclusion="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 \
+            --json conclusion --jq '.[0].conclusion // "missing"')"
+          if [[ "$conclusion" != "success" ]]; then
+            echo "::error::The CI run of $GITHUB_SHA is not green: ${conclusion:-not finished}."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes.md
+          if-no-files-found: error
+
+  build:
+    name: Build
+    needs: plan
+    if: ${{ !inputs.dry_run }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        if: ${{ !inputs.dry_run }}
         with:
           go-version-file: go.mod
           cache: false
       - name: Build the archives
-        if: ${{ !inputs.dry_run }}
         env:
-          BUILD_VERSION: ${{ steps.plan.outputs.build_version }}
+          BUILD_VERSION: ${{ needs.plan.outputs.version }}
           TGC_API_ID: ${{ secrets.TGC_API_ID }}
           TGC_API_HASH: ${{ secrets.TGC_API_HASH }}
         run: |
@@ -106,9 +140,8 @@ jobs:
           done
           (cd dist && shasum -a 256 tgc-darwin-*.tar.gz tgc-linux-*.tar.gz > checksums.txt)
       - name: Stamp the installer with the tag
-        if: ${{ !inputs.dry_run }}
         env:
-          PLAN_TAG: ${{ steps.plan.outputs.tag }}
+          PLAN_TAG: ${{ needs.plan.outputs.tag }}
         run: |
           set -euo pipefail
           sed "s#releases/latest/download#releases/download/${PLAN_TAG}#" install.sh > dist/install.sh
@@ -117,12 +150,34 @@ jobs:
             echo "The installer still points at latest." >&2
             exit 1
           fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [plan, build]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/files
       - name: Publish the release
-        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
-          PLAN_TAG: ${{ steps.plan.outputs.tag }}
-          PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+          GH_REPO: ${{ github.repository }}
+          PLAN_TAG: ${{ needs.plan.outputs.tag }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
         run: |
           set -euo pipefail
           if [[ "$PRERELEASE" == "true" ]]; then
@@ -131,4 +186,4 @@ jobs:
             channel=(--latest)
           fi
           gh release create "$PLAN_TAG" --target "$GITHUB_SHA" --title "$PLAN_TAG" "${channel[@]}" \
-            --notes-file "${RUNNER_TEMP}/notes.md" dist/*
+            --notes-file "${RUNNER_TEMP}/notes/notes.md" "${RUNNER_TEMP}"/files/*

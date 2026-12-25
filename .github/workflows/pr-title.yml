@@ -18,4 +18,9 @@ jobs:
       - name: Check the title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: python3 scripts/release/conventional.py check-title
+        run: |
+          if [[ ! -f scripts/versioning/versioning.py ]]; then
+            echo "::notice::The base branch has no title check yet."
+            exit 0
+          fi
+          python3 scripts/versioning/versioning.py check-title
