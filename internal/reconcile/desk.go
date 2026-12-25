@@ -44,6 +44,7 @@ type deskSession struct {
 	seenName    string
 	waiting     bool
 	busy        bool
+	staleBusy   bool
 	placeholder bool
 	changed     time.Time
 	turn        *turn
@@ -90,8 +91,9 @@ func (d *deskTracker) listed(key string) bool {
 func newDeskSession(found store.Session) *deskSession {
 	return &deskSession{
 		key: found.ID, topic: topicKey{chatID: found.ChatID, threadID: found.ThreadID},
-		seenName: "", waiting: false, busy: false, placeholder: false, changed: time.Now(),
-		turn: nil, turns: 0, handed: nil,
+		seenName: "", waiting: false, busy: false, staleBusy: false, placeholder: false,
+		changed: time.Now(),
+		turn:    nil, turns: 0, handed: nil,
 	}
 }
 
@@ -181,7 +183,8 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
 		if desk.turn == nil {
-			desk.busy = event.Busy
+			desk.staleBusy = desk.staleBusy && event.Busy
+			desk.busy = event.Busy && !desk.staleBusy
 		}
 
 		return
@@ -667,6 +670,8 @@ func (l *loop) deskAnswer(desk *deskSession, text string) {
 	l.forgetEnteredHanded(desk)
 
 	if !desk.working() {
+		desk.staleBusy = true
+
 		return
 	}
 
@@ -681,6 +686,7 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 	current := desk.turn
 	desk.turn = nil
 	desk.busy = false
+	desk.staleBusy = true
 
 	l.settleProgress(desk.key, desk.topic, current, state)
 }
