@@ -9,15 +9,46 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 env:
   GOLANGCI_LINT_VERSION: v2.16.0
 
 jobs:
+  changes:
+    name: Find the changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: changes
+        run: python3 scripts/ci/changes.py --base HEAD^1 >> "$GITHUB_OUTPUT"
+
+  docs-only:
+    name: ${{ matrix.check }}
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        check:
+          - "L1: Static analysis (ubuntu-latest)"
+          - "L1: Static analysis (macos-latest)"
+          - "L2: Unit tests (ubuntu-latest)"
+          - "L2: Unit tests (macos-latest)"
+          - "L2: E2E tests (ubuntu-latest)"
+          - "L2: E2E tests (macos-latest)"
+    steps:
+      - run: echo "Only docs changed."
+
   static:
     name: "L1: Static analysis (${{ matrix.os }})"
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -39,6 +70,8 @@ jobs:
 
   unit:
     name: "L2: Unit tests (${{ matrix.os }})"
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -89,6 +122,8 @@ jobs:
 
   kit:
     name: "L3: Setup tests"
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
