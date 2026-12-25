@@ -1,0 +1,104 @@
+import importlib.util
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+_ROOT = Path(__file__).resolve().parents[2]
+_SCRIPT = _ROOT / "scripts/ci/changes.py"
+_SPEC = importlib.util.spec_from_file_location("changes", _SCRIPT)
+changes = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(changes)
+_GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+
+
+class ChangesTest(unittest.TestCase):
+    def test_a_change_needs_only_the_jobs_that_use_its_files(self):
+        cases = [
+            ("root doc", {"guide.md": "new"}, [], set()),
+            ("nested docs", {"docs/a/one.md": "new", "docs/é two.md": "new"}, [], set()),
+            ("issue template", {".github/ISSUE_TEMPLATE/ask.md": "new"}, [], set()),
+            ("deleted doc", {}, ["docs/plain.md"], set()),
+            ("agent guidelines", {"AGENTS.md": "new"}, [], {"kit"}),
+            ("skill", {".claude/skills/x/SKILL.md": "new"}, [], {"kit"}),
+            ("hook", {".claude/hooks/x.py": "new"}, [], {"kit", "setup"}),
+            ("script", {"scripts/release/x.py": "new"}, [], {"kit", "setup"}),
+            ("release workflow", {".github/workflows/release.yml": "new"}, [], {"setup"}),
+            ("Go code", {"cmd/main.go": "new"}, [], {"go"}),
+            ("installer", {"install.sh": "new"}, [], {"go"}),
+            ("doc in a code folder", {"mod/files/help.md": "new"}, [], {"go"}),
+            ("doc that a Go test reads", {"docs/sample.md": "new"}, [], {"go"}),
+            ("deleted doc that a Go test reads", {}, ["docs/sample.md"], {"go"}),
+            ("skill that a Go test reads", {".claude/skills/read/SKILL.md": "new"}, [], {"go", "kit"}),
+            ("doc that a script reads", {"docs/notes.md": "new"}, [], {"kit", "setup"}),
+            ("doc and script", {"guide.md": "new", "scripts/x.py": "new"}, [], {"kit", "setup"}),
+            ("Go code moved to the docs", {"docs/main.md": "package main\n"}, ["cmd/main.go"], {"go"}),
+            ("CI workflow", {".github/workflows/ci.yml": "new"}, [], {"go", "kit", "setup"}),
+            ("CI script", {"scripts/ci/x.py": "new"}, [], {"go", "kit", "setup"}),
+            ("data file in the docs folder", {"docs/record.jsonl": "new"}, [], {"go", "kit", "setup"}),
+            ("unknown file", {"Makefile": "new"}, [], {"go", "kit", "setup"}),
+            ("no change", {}, [], {"go", "kit", "setup"}),
+        ]
+        for name, written, deleted, want in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                for folder in ("docs", "cmd", "scripts"):
+                    (root / folder).mkdir()
+                (root / "cmd/main.go").write_text("package main\n", encoding="utf-8")
+                (root / "cmd/main_test.go").write_text(
+                    'const sample = "../docs/sample.md"\nconst skill = "../.claude/skills/read/SKILL.md"\n', encoding="utf-8"
+                )
+                (root / "scripts/read.py").write_text('NOTES = "docs/notes.md"\n', encoding="utf-8")
+                (root / "docs/sample.md").write_text("sample\n", encoding="utf-8")
+                (root / "docs/plain.md").write_text("plain\n", encoding="utf-8")
+                subprocess.run([*_GIT, "init", "-q"], cwd=root, check=True)
+                subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+                subprocess.run([*_GIT, "commit", "-qm", "base"], cwd=root, check=True)
+                for path, text in written.items():
+                    (root / path).parent.mkdir(parents=True, exist_ok=True)
+                    (root / path).write_text(text, encoding="utf-8")
+                for path in deleted:
+                    (root / path).unlink()
+                subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+                subprocess.run([*_GIT, "commit", "-qm", "change", "--allow-empty"], cwd=root, check=True)
+
+                result = subprocess.run(
+                    [sys.executable, str(_SCRIPT), "--repo", directory, "--base", "HEAD^1"], capture_output=True, text=True
+                )
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(
+                    result.stdout.splitlines(),
+                    [f"{job}={'true' if job in want else 'false'}" for job in ("go", "kit", "setup")],
+                    result.stderr,
+                )
+
+    def test_each_file_that_a_setup_test_reads_needs_the_setup_tests(self):
+        read = set()
+        for path in (_ROOT / "scripts/tests").glob("test_*.py"):
+            read.update(re.findall(r'(?:_ROOT|parents\[2\]) / "([^"]+)"', path.read_text(encoding="utf-8")))
+        listed = subprocess.run(["git", "ls-files", "-z", "--", *read], cwd=_ROOT, check=True, capture_output=True, text=True)
+        names = [name for name in listed.stdout.split("\0") if name]
+
+        self.assertTrue(names)
+        for name in names:
+            with self.subTest(name):
+                self.assertIn("setup", changes.jobs_by_place(name))
+
+    def test_an_unknown_base_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run([*_GIT, "init", "-q"], cwd=directory, check=True)
+
+            result = subprocess.run(
+                [sys.executable, str(_SCRIPT), "--repo", directory, "--base", "HEAD^1"], capture_output=True, text=True
+            )
+
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()
