@@ -75,9 +75,7 @@ func (d *Driver) requestHandler(
 			return
 		}
 
-		writer.Header().Set("Content-Type", "application/json")
-
-		_ = json.NewEncoder(writer).Encode(nextAnswer{ID: prompt.id, Text: prompt.text})
+		writeAnswer(writer, nextAnswer{ID: prompt.id, Text: prompt.text})
 	})
 
 	mux.HandleFunc(resultRoute, func(writer http.ResponseWriter, request *http.Request) {
@@ -104,9 +102,7 @@ func (d *Driver) requestHandler(
 
 		switch outcome {
 		case fileAnswered:
-			writer.Header().Set("Content-Type", "application/json")
-
-			_ = json.NewEncoder(writer).Encode(sendFileAnswer{Text: text})
+			writeAnswer(writer, sendFileAnswer{Text: text})
 		case fileStopping:
 			writer.WriteHeader(http.StatusServiceUnavailable)
 		case fileCallerGone:
@@ -154,6 +150,19 @@ func decodeBody(writer http.ResponseWriter, request *http.Request, target any) b
 	err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxRequestBody)).Decode(target)
 
 	return err == nil
+}
+
+func writeAnswer(writer http.ResponseWriter, answer any) {
+	data, err := json.Marshal(answer)
+	if err != nil {
+		http.Error(writer, "encode the answer", http.StatusInternalServerError)
+
+		return
+	}
+
+	writer.Header().Set("Content-Type", "application/json")
+
+	_, _ = writer.Write(data)
 }
 
 type RequestServer struct {
