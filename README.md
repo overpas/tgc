@@ -83,12 +83,20 @@ each session is a topic in that group.
 The sessions are of two kinds, and the commands in a topic depend on the kind.
 
 - **A session that TGC runs** (from `/new`, or started again from a closed topic): `/stop`,
-  `/mode`, `/model`, `/effort` and `/close` work in its topic. A question or a plan of Claude shows
-  buttons. When the session ends, the topic gets the command that continues it in the terminal.
+  `/mode`, `/model`, `/effort`, `/desk` and `/close` work in its topic. A question or a plan of
+  Claude shows buttons. When the session ends, the topic gets the command that continues it in the
+  terminal.
 - **A session at the desk** (the terminal or the desktop app): the topic takes text and files, but
   no commands. A message that you send while Claude works waits for the end of the turn. A
   permission request takes the first answer, from the phone or from the desk. A question or a plan
   of Claude waits at the desk.
+
+`/desk` opens the session in a window on the computer, with all its conversation, and the topic
+follows it as a session at the desk. While Claude works on a turn, the window opens after it. After
+`/close`, the button "Open at desk" below the end note does the same. `/desk` also works in the
+topic of a paused or an ended session. The setting `open-at-desk` chooses a terminal or the Claude
+desktop app. On Linux, the terminal needs a default terminal of the desktop (`xdg-terminal-exec` or
+`x-terminal-emulator`).
 
 A line that starts with ⚙️ in italic is from TGC itself, not from Claude: for example in the place
 of a prompt that the desktop app sends for you ("Create PR", a CI event), or when a background task
@@ -163,6 +171,7 @@ you in the Main chat when a line is bad.
 |---|---|---|
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
 | `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
+| `open-at-desk` | Where `/desk` opens a session: `terminal` or `desktop-app`. | `terminal` |
 
 <details>
 <summary>Use your own picture</summary>

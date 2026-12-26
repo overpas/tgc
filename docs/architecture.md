@@ -76,7 +76,8 @@ functions: launchd on macOS, a systemd user unit on Linux
   starts a Claude Code process in that folder. The bot creates the topic, and the account creates
   the group first if the project has none. The driver has full control: prompts, stop, mode,
   model, permissions and questions. `/close` ends the process and gives the command that continues
-  the session in the terminal.
+  the session in the terminal. `/desk` ends the process and opens the session in a window on the
+  computer ([decision 0025](decisions/0025-a-window-at-the-desk.md)).
 - **A desk session.** tgc reads the live-session records of Claude Code and gives each live
   session with a conversation its topic. The hooks report prompts, tool use, replies and requests.
   A permission request shows buttons in the topic, and the first answer wins, from the phone or
