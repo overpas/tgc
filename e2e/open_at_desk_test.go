@@ -221,6 +221,11 @@ func TestOpenAtDeskButtonOfTheEndNoteOpensAWindowAndGoesAway(t *testing.T) {
 		t.Fatalf("setup failed: %v\n%s", err, setupOutput)
 	}
 
+	err = root.WriteFile(settingsFilePath, []byte("open-at-desk: desktop-app\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	bot := newFakeBotAPI()
 	defer bot.Close()
 
@@ -260,6 +265,14 @@ func TestOpenAtDeskButtonOfTheEndNoteOpensAWindowAndGoesAway(t *testing.T) {
 		return call.Text() == textHello && call.Thread() == 501
 	})
 
+	logData, logErr := root.ReadFile("claude.log")
+	sessionID := regexp.MustCompile(`"--session-id","([0-9a-f-]{36})"`).
+		FindStringSubmatch(string(logData))
+
+	if logErr != nil || len(sessionID) != 2 {
+		t.Fatalf("log = %v, want the id of the started session:\n%s", logErr, logData)
+	}
+
 	bot.Say(group, 501, ownerID, "/close")
 
 	note := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
@@ -271,9 +284,12 @@ func TestOpenAtDeskButtonOfTheEndNoteOpensAWindowAndGoesAway(t *testing.T) {
 		return call.Params[keyMessageID] == float64(77) && len(call.Buttons()) == 0
 	})
 
+	wantWindow := "desktop-app " + binDir + "/claude --desktop --resume " + sessionID[1] + " " +
+		project + "\n"
+
 	windows, err := root.ReadFile(deskWindowsPath)
-	if err != nil || !strings.HasSuffix(string(windows), " "+project+"\n") {
-		t.Fatalf("windows = %q, %v, want a window in the project", windows, err)
+	if err != nil || string(windows) != wantWindow {
+		t.Fatalf("windows = %q, %v, want %q", windows, err, wantWindow)
 	}
 }
 

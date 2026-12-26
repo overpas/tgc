@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -64,9 +63,17 @@ func TestCommandOfTheWindowGetsNoVariableOfTgc(t *testing.T) {
 
 	command := newCommand(t.Context(), shellPath)
 
-	if len(command.Env) == 0 || slices.ContainsFunc(command.Env, func(entry string) bool {
-		return strings.HasPrefix(entry, secretPrefix)
-	}) {
-		t.Fatalf("environment = %q, want the variables of the parent without those of tgc", command.Env)
+	var secrets []string
+
+	for _, entry := range command.Env {
+		name, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(name, secretPrefix) {
+			secrets = append(secrets, name)
+		}
+	}
+
+	if len(command.Env) == 0 || len(secrets) > 0 {
+		t.Fatalf("environment has %d entries, of tgc %q, want those of the parent without tgc",
+			len(command.Env), secrets)
 	}
 }
