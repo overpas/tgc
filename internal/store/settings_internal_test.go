@@ -377,7 +377,7 @@ func TestOpenAtDeskTakesTerminalOrDesktopAppAndRefusesAnotherValue(t *testing.T)
 	err := errors.Join(beforeErr, changeErr, afterErr, contentErr)
 	message, _ := SettingMessage(refusedErr)
 
-	if err != nil || before.Value("open-at-desk") != "terminal" || !after.DesktopApp ||
+	if err != nil || before.Value("open-at-desk") != "terminal" || !after.OpensDesktopApp ||
 		message != `open-at-desk must be terminal or desktop-app, not "window"` ||
 		content != "open-at-desk: desktop-app\n" {
 		t.Fatalf("default %q, after %+v, refusal %q, file %q, %v", before.Value("open-at-desk"),

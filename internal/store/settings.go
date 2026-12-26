@@ -51,10 +51,10 @@ func SettingMessage(err error) (string, bool) {
 }
 
 type Settings struct {
-	Folders     int
-	KeepDays    int
-	KeepForever bool
-	DesktopApp  bool
+	Folders         int
+	KeepDays        int
+	KeepForever     bool
+	OpensDesktopApp bool
 }
 
 func (s Settings) DeletionDay(ended time.Time) (time.Time, bool) {
@@ -175,12 +175,12 @@ func openAtDeskSetting() setting {
 				)}
 			}
 
-			target.DesktopApp = value == openInDesktopApp
+			target.OpensDesktopApp = value == openInDesktopApp
 
 			return nil
 		},
 		current: func(s Settings) string {
-			if s.DesktopApp {
+			if s.OpensDesktopApp {
 				return openInDesktopApp
 			}
 
@@ -210,7 +210,7 @@ func emptySetting() setting {
 }
 
 func defaultSettings() Settings {
-	settings := Settings{Folders: 0, KeepDays: 0, KeepForever: false, DesktopApp: false}
+	settings := Settings{Folders: 0, KeepDays: 0, KeepForever: false, OpensDesktopApp: false}
 
 	for _, entry := range settingTable() {
 		_ = entry.apply(&settings, entry.fallback)

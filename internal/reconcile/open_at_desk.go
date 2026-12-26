@@ -196,7 +196,7 @@ func (l *loop) startOpening(ctx context.Context, opening *deskOpening) {
 	l.openings.running[opening] = true
 	l.openings.topics[opening.topic] = opening
 
-	desktopApp := l.settings.inUse.DesktopApp
+	desktopApp := l.settings.inUse.OpensDesktopApp
 	open := l.openWindow
 
 	l.openings.openers.Go(func() {
