@@ -343,6 +343,9 @@ func (l *loop) finishFiles(ctx context.Context, topic topicKey, work *fileTopic)
 	}
 
 	l.files.admitting[topic]--
+	if l.files.admitting[topic] == 0 {
+		delete(l.files.admitting, topic)
+	}
 
 	live := l.live[topic]
 	if live != nil {
