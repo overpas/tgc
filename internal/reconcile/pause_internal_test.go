@@ -35,7 +35,8 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, OpensDesktopApp: false},
+		Home:     "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
@@ -49,7 +50,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
-		dropped: 0,
+		dropped: 0, openAtTurnEnd: nil,
 	}
 	current.live[live.key] = live
 
@@ -84,7 +85,8 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: &out,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, OpensDesktopApp: false},
+		Home:     "", Out: &out,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
@@ -128,7 +130,8 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, OpensDesktopApp: false},
+		Home:     "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
@@ -162,7 +165,8 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, OpensDesktopApp: false},
+		Home:     "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,

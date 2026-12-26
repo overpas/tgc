@@ -51,7 +51,8 @@ func (l *loop) deleteDue() {
 
 	for _, found := range slices.Clone(l.state.Sessions) {
 		if !dueForDeletion(found, now, settings) || l.deletions.inProgress[found.ID] ||
-			now.Before(l.deletions.retryAt[found.ID]) {
+			now.Before(l.deletions.retryAt[found.ID]) ||
+			l.openings.holds(topicKey{chatID: found.ChatID, threadID: found.ThreadID}) {
 			continue
 		}
 

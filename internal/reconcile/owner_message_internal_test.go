@@ -30,8 +30,9 @@ func TestAnOwnerMessageGoesToTheMainChatAsPlainText(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: nil, DeskSessions: nil, DeskHandOver: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: nil, DeskSessions: nil, DeskHandOver: nil,
 		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil, OwnerMessages: nil,
 		SettingsFiles: absentSettingsFiles{},
 	})

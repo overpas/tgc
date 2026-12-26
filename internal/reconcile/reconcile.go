@@ -78,6 +78,8 @@ type liveSession struct {
 	turn    *turn
 	turns   int
 	dropped int
+
+	openAtTurnEnd func()
 }
 
 type pendingRequest struct {
@@ -111,6 +113,8 @@ type loop struct {
 	stopped        stoppedProcesses
 	quit           chan struct{}
 	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
+	openWindow     func(ctx context.Context, desktopApp bool, folder, conversationID string) error
+	openings       openingTracker
 	forwarders     sync.WaitGroup
 	downloads      sync.WaitGroup
 	files          fileTracker
@@ -148,6 +152,8 @@ func newLoop(options Options) *loop {
 		stopped:        newStoppedProcesses(),
 		quit:           make(chan struct{}),
 		startContinued: continueOwned,
+		openWindow:     openDeskWindow,
+		openings:       newOpeningTracker(),
 		forwarders:     sync.WaitGroup{},
 		downloads:      sync.WaitGroup{},
 		files:          newFileTracker(),
@@ -293,8 +299,10 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	l.releaseDesks()
 
 	l.files.stop()
+	l.openings.cancelAll()
 
 	close(l.quit)
+	l.openings.openers.Wait()
 	l.forwarders.Wait()
 	l.downloads.Wait()
 

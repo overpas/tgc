@@ -40,8 +40,9 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 			CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
@@ -138,8 +139,9 @@ func TestDeskMessageLosesItsEyesWhenTheDeskSessionEnds(t *testing.T) {
 			CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
@@ -214,8 +216,9 @@ func TestDeskMessageLosesItsEyesWhenTgcStops(t *testing.T) {
 			CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
@@ -301,8 +304,9 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
@@ -381,8 +385,9 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
@@ -413,7 +418,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 	current.prompt(live, 21, "first")
 	current.prompt(live, 22, "second")
 
-	current.finishSession(live, sessionEndedReason)
+	current.closeSession(live, sessionEndedReason, nil)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == deskThread &&

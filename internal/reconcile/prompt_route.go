@@ -50,6 +50,12 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 		}
 	}
 
+	if l.openings.holds(topic) {
+		return promptRoute{
+			kind: routeNone, session: none, deliver: nil, refusal: openingText, refusesAll: false,
+		}
+	}
+
 	found := l.recordAt(topic)
 
 	switch {

@@ -31,7 +31,7 @@ func TestNewAndListGetNoAnswerInAGroupThatAnEarlierSetupLeft(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 900, AccessHash: 9, BotAdded: true},
 			MainLinked: true, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},

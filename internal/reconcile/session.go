@@ -77,8 +77,11 @@ func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSess
 		turn:    nil,
 		turns:   0,
 		dropped: 0,
+
+		openAtTurnEnd: nil,
 	}
 	l.live[key] = live
+	l.openings.take(key)
 
 	l.forwarders.Go(func() { l.forward(live) })
 
@@ -219,7 +222,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 	case owned.EventCancel:
 		l.cancelRequest(live, item.event.Request.ID)
 	case owned.EventEnded:
-		l.closeSession(live, "Session stopped.")
+		l.closeSession(live, "Session stopped.", nil)
 	case owned.EventText:
 		if live.turn != nil {
 			live.turn.addText(item.event.Text)
@@ -267,6 +270,8 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 		l.unmarkWaitingMessage(live.key, next.messageID)
 		l.deliver(live, next.text)
 	}
+
+	l.openWaiting(live)
 }
 
 func (l *loop) sendMarkdown(reply topicKey, text string) {
@@ -344,9 +349,11 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	}
 }
 
-func (l *loop) closeSession(live *liveSession, reason string) {
+func (l *loop) closeSession(live *liveSession, reason string, rows [][]bot.Button) {
 	l.stopProcess(live)
-	l.finishSession(live, reason)
+	l.releaseLive(live, sessionEndedOutcome)
+	l.sendDroppedNote(live.key, live.dropped)
+	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason, rows)
 }
 
 func (l *loop) stopProcess(live *liveSession) {
@@ -375,20 +382,16 @@ func (l *loop) sendDroppedNote(key topicKey, count int) {
 	}
 }
 
-func (l *loop) finishSession(live *liveSession, reason string) {
-	l.releaseLive(live, sessionEndedOutcome)
-
-	l.sendDroppedNote(live.key, live.dropped)
-
-	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason)
-}
-
-func (l *loop) endRecorded(chatID, threadID int64, sessionID, reason string) {
+func (l *loop) endRecorded(
+	chatID, threadID int64, sessionID, reason string, rows [][]bot.Button,
+) {
 	l.setStatus(sessionID, store.StatusEnded)
 
 	found := l.record(sessionID)
 	if found != nil {
-		l.sendNotice(topicKey{chatID: chatID, threadID: threadID}, l.endNote(reason, *found))
+		l.sendNoticeRows(
+			topicKey{chatID: chatID, threadID: threadID}, l.endNote(reason, *found), rows,
+		)
 	}
 
 	l.closeTopic(chatID, threadID)
@@ -513,6 +516,9 @@ func (l *loop) dropChat(chatID int64) {
 	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
 		return desk.topic.chatID == chatID
 	})
+	maps.DeleteFunc(l.openings.topics, func(topic topicKey, _ *deskOpening) bool {
+		return topic.chatID == chatID
+	})
 
 	l.forgetChat(chatID)
 }
@@ -526,6 +532,7 @@ func (l *loop) dropTopic(key topicKey) {
 	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
 		return desk.topic == key
 	})
+	delete(l.openings.topics, key)
 
 	live := l.live[key]
 

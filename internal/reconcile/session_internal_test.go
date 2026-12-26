@@ -40,7 +40,8 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	options := Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: account, SaveState: save, State: state,
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, OpensDesktopApp: false},
+		Home:     "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
@@ -85,7 +86,8 @@ func TestGroupForTheRootFolderMakesAGroupWithATitle(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, OpensDesktopApp: false},
+		Home:     "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
@@ -134,8 +136,9 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
@@ -159,7 +162,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
-		dropped: 0,
+		dropped: 0, openAtTurnEnd: nil,
 	}
 
 	current.renameTopic(live, "Fix the build")
@@ -211,8 +214,9 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
+		Home:     "",
+		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
@@ -236,7 +240,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
-		dropped: 0,
+		dropped: 0, openAtTurnEnd: nil,
 	}
 
 	current.renameTopic(live, "Fix the build")
@@ -305,8 +309,10 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false,
+				},
+				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
