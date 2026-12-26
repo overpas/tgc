@@ -1,9 +1,13 @@
+import importlib.util
 from pathlib import Path
 import re
 import unittest
 
 
 _ROOT = Path(__file__).resolve().parents[2]
+_SPEC = importlib.util.spec_from_file_location("changes", _ROOT / "scripts/ci/changes.py")
+changes = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(changes)
 _WORKFLOWS = _ROOT / ".github/workflows"
 _TEMPLATE = _ROOT / ".github/pull_request_template.md"
 _TYPE_TEMPLATES = _ROOT / ".github/PULL_REQUEST_TEMPLATE"
@@ -101,20 +105,47 @@ class WorkflowTest(unittest.TestCase):
             r"(?m)^      - uses: actions/checkout@v4\n        with:\n          ref: \$\{\{ github\.base_ref \}\}$",
         )
 
-    def test_skipped_go_jobs_still_report_each_matrix_check(self):
+    def test_each_matrix_check_has_the_name_that_its_stand_in_reports(self):
         text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
 
-        jobs = re.split(r"(?m)^  (?=[a-z0-9-]+:$)", text.split("\njobs:\n")[1])
-        matrix_checks = []
-        for job in jobs:
-            name = re.search(r'(?m)^    name: "(.*)\$\{\{ matrix\.os \}\}(.*)"$', job)
-            if name:
-                systems = re.search(r"(?m)^        os: \[(.*)\]$", job).group(1).split(", ")
-                matrix_checks += [name.group(1) + system + name.group(2) for system in systems]
-        stand_in = next(job for job in jobs if job.startswith("go-skipped:"))
+        names = dict(re.findall(r'(?m)^  ([a-z0-9]+):\n    name: "(.*\$\{\{ matrix\.os \}\}.*)"$', text))
 
-        self.assertTrue(matrix_checks)
-        self.assertEqual(re.findall(r'(?m)^          - "(.*)"$', stand_in), matrix_checks)
+        self.assertEqual({job: name.replace("${{ matrix.os }}", "{}") for job, name in names.items()}, changes.MATRIX_CHECKS)
+        for job in names:
+            with self.subTest(job):
+                self.assertIn(f"        os: ${{{{ fromJSON(needs.changes.outputs.{job}) }}}}\n", text)
+
+    def test_each_check_records_its_own_pass_in_its_last_step(self):
+        text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        parts = re.split(r"(?m)^  ([a-z0-9-]+):\n", text.split("\njobs:\n")[1])[1:]
+        jobs = dict(zip(parts[::2], parts[1::2]))
+        records = {
+            "static": ("static-${{ matrix.os }}", "go_key"),
+            "unit": ("unit-${{ matrix.os }}", "go_key"),
+            "e2e": ("e2e-${{ matrix.os }}", "go_key"),
+            "addon": ("addon", "go_key"),
+            "kit": ("kit", "kit_key"),
+        }
+
+        self.assertEqual(set(jobs) - {"changes", "stand-in"}, set(records))
+        for job, (check, key) in records.items():
+            with self.subTest(job):
+                self.assertEqual(
+                    jobs[job].rstrip().split("\n      - ")[-1],
+                    "uses: ./.github/actions/record-pass\n        with:\n"
+                    f"          check: {check}\n          key: ${{{{ needs.changes.outputs.{key} }}}}",
+                )
+
+    def test_passes_are_reused_only_in_the_first_attempt_on_a_pull_request_of_this_repository(self):
+        text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+
+        self.assertIn(
+            "      - name: List the checks that an earlier run passed\n"
+            "        if: github.event_name == 'pull_request'"
+            " && github.event.pull_request.head.repo.full_name == github.repository"
+            " && github.run_attempt == '1'\n",
+            text,
+        )
 
 
 class PullRequestTemplateTest(unittest.TestCase):

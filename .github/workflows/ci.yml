@@ -19,43 +19,56 @@ jobs:
   changes:
     name: Find the changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      go: ${{ steps.changes.outputs.go }}
+      static: ${{ steps.changes.outputs.static }}
+      unit: ${{ steps.changes.outputs.unit }}
+      e2e: ${{ steps.changes.outputs.e2e }}
+      stand_ins: ${{ steps.changes.outputs.stand_ins }}
+      addon: ${{ steps.changes.outputs.addon }}
       setup: ${{ steps.changes.outputs.setup }}
       kit: ${{ steps.changes.outputs.kit }}
+      go_key: ${{ steps.changes.outputs.go_key }}
+      kit_key: ${{ steps.changes.outputs.kit_key }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - name: List the checks that an earlier run passed
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=passed-&per_page=100" \
+            --jq '.actions_caches[].key' > "$RUNNER_TEMP/passed.txt" \
+            || echo "::warning::The list of passed checks is not available, so each needed job runs."
       - id: changes
-        run: python3 scripts/ci/changes.py --base HEAD^1 >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/changes.py --base HEAD^1 --passed "$RUNNER_TEMP/passed.txt" | tee -a "$GITHUB_OUTPUT"
 
-  go-skipped:
+  stand-in:
     name: ${{ matrix.check }}
     needs: changes
-    if: needs.changes.outputs.go == 'false'
+    if: needs.changes.outputs.stand_ins != '[]'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        check:
-          - "L1: Static analysis (ubuntu-latest)"
-          - "L1: Static analysis (macos-latest)"
-          - "L2: Unit tests (ubuntu-latest)"
-          - "L2: Unit tests (macos-latest)"
-          - "L2: E2E tests (ubuntu-latest)"
-          - "L2: E2E tests (macos-latest)"
+        check: ${{ fromJSON(needs.changes.outputs.stand_ins) }}
     steps:
-      - run: echo "No file that the Go jobs use changed."
+      - run: echo "No file that this check uses changed since it passed on this pull request or on the base branch."
 
   static:
     name: "L1: Static analysis (${{ matrix.os }})"
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: needs.changes.outputs.static != '[]'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.static) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -67,31 +80,42 @@ jobs:
         run: golangci-lint run ./...
       - name: Check go.mod and go.sum
         run: go mod tidy -diff
+      - uses: ./.github/actions/record-pass
+        with:
+          check: static-${{ matrix.os }}
+          key: ${{ needs.changes.outputs.go_key }}
 
   unit:
     name: "L2: Unit tests (${{ matrix.os }})"
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: needs.changes.outputs.unit != '[]'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.unit) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - run: go test -race ./...
+      - uses: ./.github/actions/record-pass
+        with:
+          check: unit-${{ matrix.os }}
+          key: ${{ needs.changes.outputs.go_key }}
 
   e2e:
     name: "L2: E2E tests (${{ matrix.os }})"
-    needs: [static, unit]
+    needs: [changes, static, unit]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && needs.changes.outputs.e2e != '[]'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(needs.changes.outputs.e2e) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -103,10 +127,17 @@ jobs:
       - name: E2E tests
         timeout-minutes: 35
         run: go test -count=1 -timeout=30m -tags=e2e ./e2e/...
+      - uses: ./.github/actions/record-pass
+        with:
+          check: e2e-${{ matrix.os }}
+          key: ${{ needs.changes.outputs.go_key }}
 
   addon:
     name: "L2: Add-on check"
-    needs: [static, unit]
+    needs: [changes, static, unit]
+    if: >-
+      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && needs.changes.outputs.addon == 'true'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -119,6 +150,10 @@ jobs:
       - name: Install Claude Code
         run: npm install --global @anthropic-ai/claude-code
       - run: go test -count=1 -tags=addon ./mod/...
+      - uses: ./.github/actions/record-pass
+        with:
+          check: addon
+          key: ${{ needs.changes.outputs.go_key }}
 
   kit:
     name: "L3: Setup tests"
@@ -133,3 +168,7 @@ jobs:
       - name: Setup tests
         if: needs.changes.outputs.setup == 'true'
         run: python3 -m unittest discover -s scripts/tests
+      - uses: ./.github/actions/record-pass
+        with:
+          check: kit
+          key: ${{ needs.changes.outputs.kit_key }}

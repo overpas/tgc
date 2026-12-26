@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -19,6 +22,12 @@ RULES = (
     (re.compile(r"\.github/(pull_request_template\.md|PULL_REQUEST_TEMPLATE/.+|workflows/(pr-title|release)\.yml)"), frozenset({SETUP})),
     (re.compile(r"(cmd|e2e|internal|mod)/.+|go\.(mod|sum)|install\.sh|\.golangci\.yml"), frozenset({GO})),
 )
+SYSTEMS = ("ubuntu-latest", "macos-latest")
+MATRIX_CHECKS = {
+    "static": "L1: Static analysis ({})",
+    "unit": "L2: Unit tests ({})",
+    "e2e": "L2: E2E tests ({})",
+}
 NAMES_DOCS_ONLY_AS_FIXTURES = ("scripts/tests/test_impact_analysis.py",)
 
 
@@ -45,10 +54,48 @@ def jobs_for(repo: str, name: str) -> frozenset[str]:
     return jobs_by_place(name).union(*(jobs_by_place(reader) for reader in readers(repo, name)))
 
 
+def fingerprint(repo: str, groups: frozenset[str]) -> str:
+    if not groups:
+        return ""
+    command = ["git", "-C", repo, "ls-tree", "-r", "-z", "--full-tree", "HEAD"]
+    output = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+    entries = [entry for entry in output.split("\0") if entry and jobs_for(repo, entry.split("\t", 1)[1]) & groups]
+    return hashlib.sha256("\0".join([*sorted(groups), *entries]).encode()).hexdigest()
+
+
+def passed_checks(path: str | None) -> frozenset[str]:
+    if path is None or not Path(path).is_file():
+        return frozenset()
+    return frozenset(Path(path).read_text(encoding="utf-8").split())
+
+
+def outputs_for(repo: str, needed: frozenset[str], passed: frozenset[str]) -> dict[str, str]:
+    go_key = fingerprint(repo, needed & {GO})
+    kit_groups = needed & {SETUP, KIT}
+    kit_key = fingerprint(repo, kit_groups)
+    if f"passed-kit-{kit_key}" in passed:
+        kit_groups = frozenset()
+
+    outputs = {}
+    stand_ins = []
+    for check, name in MATRIX_CHECKS.items():
+        systems = [system for system in SYSTEMS if go_key and f"passed-{check}-{system}-{go_key}" not in passed]
+        outputs[check] = json.dumps(systems)
+        stand_ins += [name.format(system) for system in SYSTEMS if system not in systems]
+    outputs["stand_ins"] = json.dumps(stand_ins)
+    outputs["addon"] = json.dumps(bool(go_key) and f"passed-addon-{go_key}" not in passed)
+    outputs["setup"] = json.dumps(SETUP in kit_groups)
+    outputs["kit"] = json.dumps(KIT in kit_groups)
+    outputs["go_key"] = go_key
+    outputs["kit_key"] = kit_key
+    return outputs
+
+
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Print which groups of CI jobs the changed files can affect.")
+    parser = argparse.ArgumentParser(description="Print which CI jobs the changed files need and no earlier run passed.")
     parser.add_argument("--repo", default=".")
     parser.add_argument("--base", required=True)
+    parser.add_argument("--passed")
     args = parser.parse_args(argv)
 
     names = changed_files(args.repo, args.base)
@@ -57,8 +104,8 @@ def main(argv: list[str]) -> int:
         jobs = jobs_for(args.repo, name)
         print(f"{name}: {', '.join(sorted(jobs)) or 'no jobs'}", file=sys.stderr)
         needed |= jobs
-    for job in sorted(ALL):
-        print(f"{job}={'true' if job in needed else 'false'}")
+    for name, value in outputs_for(args.repo, needed, passed_checks(args.passed)).items():
+        print(f"{name}={value}")
     return 0
 
 
