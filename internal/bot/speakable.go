@@ -13,7 +13,7 @@ const (
 
 var (
 	markupTag    = regexp.MustCompile(`<[^>]*>`)
-	quoteMarkers = regexp.MustCompile(`^(\s{0,3}>\s?)+`)
+	quoteMarkers = regexp.MustCompile(`^(\s*>\s?)+`)
 )
 
 func SpeakableText(markdown string) (string, bool) {
@@ -39,12 +39,10 @@ func withoutSilentParts(markdown string) string {
 
 	for index := 0; index < len(lines); {
 		plain := quoteMarkers.ReplaceAllString(lines[index], "")
-		rest := append([]string{plain}, lines[index+1:]...)
+		rest := lines[index:]
 
 		if plain != lines[index] {
-			for next, line := range rest {
-				rest[next] = quoteMarkers.ReplaceAllString(line, "")
-			}
+			rest = quotedLines(rest)
 		}
 
 		used := silentLines(rest)
@@ -60,6 +58,20 @@ func withoutSilentParts(markdown string) string {
 	}
 
 	return strings.Join(kept, "\n")
+}
+
+func quotedLines(lines []string) []string {
+	var quoted []string
+
+	for _, line := range lines {
+		if !quoteMarkers.MatchString(line) {
+			break
+		}
+
+		quoted = append(quoted, quoteMarkers.ReplaceAllString(line, ""))
+	}
+
+	return quoted
 }
 
 func silentLines(lines []string) int {

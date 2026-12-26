@@ -40,6 +40,16 @@ func TestSpeakableTextLeavesOutCodeTablesAndMarks(t *testing.T) {
 			want:     "Look:\nDone.",
 		},
 		{
+			name:     "code fence in a quote that is indented under a list item",
+			markdown: "10. a\n    > ```\n    > x\n    > ```\n11. b\n\nEnd.",
+			want:     "10. a\n11. b\nEnd.",
+		},
+		{
+			name:     "code fence that the end of its quote closes",
+			markdown: "> ```\n> code\n\nAfter the quote.",
+			want:     "After the quote.",
+		},
+		{
 			name: "quoted code fence inside a code block",
 			markdown: "Use this note:\n\n```md\n> Run it:\n> ```sh\n> npm i\n> ```\n```\n\n" +
 				"Then commit it. All tests pass.",
