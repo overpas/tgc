@@ -59,7 +59,8 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 		},
 		{
 			name: "list after the change", args: []string{settingsVerb},
-			wantOut: foldersKeepThirty, wantFail: false, wantFile: keepThirty,
+			wantOut: foldersKeepThirty + "voice-answers: off\n", wantFail: false,
+			wantFile: keepThirty,
 		},
 		{
 			name: "bad value", args: []string{settingsVerb, keepDaysName, "400"},
