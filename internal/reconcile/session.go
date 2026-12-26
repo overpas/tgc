@@ -251,7 +251,10 @@ func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.E
 
 		state = bot.ProgressStopped
 	default:
-		l.sendAnswer(ctx, live.key, live.turn, result.Text)
+		if !live.turn.onlyCompacted() || strings.TrimSpace(result.Text) != "" {
+			l.sendAnswer(ctx, live.key, live.turn, result.Text)
+		}
+
 		l.sendDroppedNote(live.key, dropped)
 	}
 

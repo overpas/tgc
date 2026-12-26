@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/session/owned"
 )
 
 type turn struct {
@@ -35,6 +36,10 @@ func (t *turn) addStep(tool, detail string) {
 	}
 
 	t.steps = append(t.steps, bot.Step{Tool: tool, Detail: detail})
+}
+
+func (t *turn) onlyCompacted() bool {
+	return t != nil && len(t.steps) == 1 && t.steps[0] == bot.Step(owned.CompactionStep())
 }
 
 func (t *turn) markup(state bot.ProgressState) string {
