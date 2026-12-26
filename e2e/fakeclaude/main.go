@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -72,6 +73,10 @@ type fake struct {
 	blockDefault bool
 
 	initialized bool
+
+	givenTools  bool
+	servesTools bool
+	toolCalls   int
 }
 
 func main() {
@@ -125,6 +130,9 @@ func main() {
 
 		blockDefault: false,
 		initialized:  false,
+		givenTools:   false,
+		servesTools:  false,
+		toolCalls:    0,
 	}
 
 	go instance.read(bufio.NewReader(os.Stdin))
@@ -136,6 +144,14 @@ func (f *fake) start() int {
 	resuming := false
 
 	for index, arg := range os.Args {
+		if arg == "--mcp-config" {
+			f.givenTools = true
+		}
+
+		if arg == "--model" && index+1 < len(os.Args) {
+			f.model = os.Args[index+1]
+		}
+
 		if (arg == "--session-id" || arg == "--resume") && index+1 < len(os.Args) {
 			f.sessionID = os.Args[index+1]
 			resuming = arg == "--resume"
@@ -275,12 +291,19 @@ func (f *fake) turn(message map[string]any) bool {
 		return false
 	}
 
-	outcome := f.run(text)
-	if outcome.exit {
+	var reply outcome
+
+	if f.servesTools {
+		reply = f.assist(text)
+	} else {
+		reply = f.run(text)
+	}
+
+	if reply.exit {
 		return true
 	}
 
-	f.finish(outcome.result, outcome.failed, outcome.interrupted)
+	f.finish(reply.result, reply.failed, reply.interrupted)
 
 	return false
 }
@@ -338,6 +361,94 @@ func (f *fake) run(text string) outcome {
 	}
 
 	return outcome{result: result, failed: failed, interrupted: interrupted, exit: false}
+}
+
+func (f *fake) assist(text string) outcome {
+	f.request("initialize", map[string]any{"protocolVersion": "2025-11-25"})
+	f.request("tools/list", map[string]any{})
+
+	result := "You said: " + text
+
+	switch {
+	case strings.Contains(text, "start a session"):
+		var projects []map[string]any
+
+		_ = json.Unmarshal([]byte(f.callTool("list_projects", map[string]any{})), &projects)
+
+		if len(projects) > 0 {
+			_, task, _ := strings.Cut(text, " and ")
+			result = f.callTool("start_session", map[string]any{
+				"project": projects[0]["project"], "task": task,
+			})
+		}
+	case strings.Contains(text, "stop the session"):
+		var sessions []map[string]any
+
+		_ = json.Unmarshal([]byte(f.callTool("list_sessions", map[string]any{})), &sessions)
+
+		for _, session := range sessions {
+			if session["state"] != "Ended" {
+				result = f.callTool("stop_session", map[string]any{"session": session["session"]})
+
+				break
+			}
+		}
+	}
+
+	return outcome{result: result, failed: false, interrupted: false, exit: false}
+}
+
+func (f *fake) callTool(name string, arguments map[string]any) string {
+	answer := f.request("tools/call", map[string]any{keyName: name, "arguments": arguments})
+
+	content, _ := answer["content"].([]any)
+	if len(content) == 0 {
+		return noAnswer
+	}
+
+	first, _ := content[0].(map[string]any)
+	text, _ := first[keyText].(string)
+
+	return text
+}
+
+func (f *fake) request(method string, params map[string]any) map[string]any {
+	f.toolCalls++
+	requestID := fmt.Sprintf("mcp-%d", f.toolCalls)
+
+	f.emit(map[string]any{
+		keyType: typeControl, keyRequestID: requestID,
+		"request": map[string]any{
+			keySubtype: "mcp_message", "server_name": "tgc",
+			keyMessage: map[string]any{
+				"jsonrpc": "2.0", "id": f.toolCalls, "method": method, "params": params,
+			},
+		},
+	})
+
+	for {
+		message, more := f.next()
+		if !more {
+			return nil
+		}
+
+		if message[keyType] == typeControl {
+			f.control(message, "")
+
+			continue
+		}
+
+		response, _ := message[keyResponse].(map[string]any)
+		if message[keyType] != typeResponse || response[keyRequestID] != requestID {
+			continue
+		}
+
+		body, _ := response[keyResponse].(map[string]any)
+		answer, _ := body["mcp_response"].(map[string]any)
+		result, _ := answer["result"].(map[string]any)
+
+		return result
+	}
 }
 
 func (f *fake) compact() {
@@ -663,6 +774,8 @@ func (f *fake) control(message map[string]any, waiting string) bool {
 	switch subtype {
 	case "initialize":
 		f.initialized = true
+		servers, _ := request["sdkMcpServers"].([]any)
+		f.servesTools = f.givenTools && slices.Contains(servers, any("tgc"))
 
 		f.record(map[string]any{keyEvent: "in", keyType: "initialize"})
 		f.respond(requestID, f.startAnswer())

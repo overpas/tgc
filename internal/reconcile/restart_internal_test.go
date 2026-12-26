@@ -111,7 +111,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
 
@@ -253,7 +253,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
 
@@ -344,7 +344,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.startContinued = continuer.start
@@ -448,7 +448,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.startContinued = continuer.start
@@ -479,7 +479,8 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	current.handleSessionEvent(sessionEvent{
 		live: current.live[topic], event: owned.Event{
-			Kind: owned.EventResult, Text: answer, Failed: false, Stopped: false,
+			Arguments: nil,
+			Kind:      owned.EventResult, Text: answer, Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
 			Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
 		},
@@ -611,7 +612,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
 

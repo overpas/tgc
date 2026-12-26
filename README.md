@@ -75,7 +75,7 @@ each session is a topic in that group.
 
 | Where | What you can do |
 |---|---|
-| Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. |
+| Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. A message in plain words goes to the [assistant](#the-assistant), and `/model` changes its model. |
 | A project group, each topic | `/new` starts a session in this project. `/list` shows the sessions of this project. |
 | A session topic | A message is a prompt. A photo, a file or an album is a prompt with the path of each file. A permission request shows buttons. |
 | The closed topic of an ended session | A message starts that session again. |
@@ -103,6 +103,22 @@ Files:
 
 TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
 setting `keep-days` changes this: see [Settings](#settings).
+
+### The assistant
+
+Write in the Main chat what you want, for example "start a session in api and fix the login test"
+or "stop the session that runs the tests". The assistant is a Claude Code process that starts,
+lists and stops sessions, and does nothing else: it cannot read files, run commands or open web
+pages. It starts with the Haiku model at your first message, and it remembers the conversation
+until TGC stops.
+
+Its limits:
+
+- It does not get the conversations of your sessions, and it cannot send a message to a running
+  session or answer its questions. A session at the desk can be closed only at the desk.
+- It takes text only: no files and no voice messages.
+- It reads no Claude Code settings. If you sign in to Claude only through a settings file, for
+  example with a key helper, the assistant does not work.
 
 ## Commands in the terminal
 

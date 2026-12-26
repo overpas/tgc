@@ -431,17 +431,17 @@ type fakeContinuer struct {
 
 func (c *fakeContinuer) start(
 	_ context.Context, folder, sessionID string, prompted bool,
-) continued {
+) startedSession {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
 	c.calls = append(c.calls, continueCall{folder: folder, sessionID: sessionID, prompted: prompted})
 
 	if c.err != nil {
-		return continued{session: nil, err: c.err}
+		return startedSession{session: nil, err: c.err}
 	}
 
-	return continued{session: c.session, err: nil}
+	return startedSession{session: c.session, err: nil}
 }
 
 func (c *fakeContinuer) started() []continueCall {
@@ -461,4 +461,88 @@ func (absentSettingsFiles) SettingsContent() (string, error) {
 
 func (absentSettingsFiles) ChangeSetting(string, string) (store.SettingLine, error) {
 	return store.SettingLine{Name: "", Value: ""}, errNoSettingsFile
+}
+
+type toolAnswer struct {
+	id     string
+	text   string
+	failed bool
+}
+
+type fakeAssistant struct {
+	mutex     sync.Mutex
+	pid       int
+	events    chan owned.Event
+	closed    sync.Once
+	sent      []string
+	answers   []toolAnswer
+	refused   []string
+	stops     int
+	sendFails bool
+	model     string
+}
+
+func (a *fakeAssistant) ProcessID() int {
+	return a.pid
+}
+
+func (a *fakeAssistant) Events() <-chan owned.Event {
+	return a.events
+}
+
+func (a *fakeAssistant) Send(text string) error {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	if a.sendFails {
+		return errNetwork
+	}
+
+	a.sent = append(a.sent, text)
+
+	return nil
+}
+
+func (a *fakeAssistant) Stop() {
+	a.mutex.Lock()
+	a.stops++
+	a.mutex.Unlock()
+
+	a.closed.Do(func() { close(a.events) })
+}
+
+func (a *fakeAssistant) Refuse(requestID, _ string) error {
+	a.refused = append(a.refused, requestID)
+
+	return nil
+}
+
+func (a *fakeAssistant) AnswerTool(requestID, text string, failed bool) error {
+	a.answers = append(a.answers, toolAnswer{id: requestID, text: text, failed: failed})
+
+	return nil
+}
+
+func (a *fakeAssistant) Setting(owned.Setting) (owned.SettingState, error) {
+	return owned.SettingState{
+		Current: "Haiku 5.5", ModelLabel: "",
+		Choices: []owned.Choice{{Key: sonnetModel, Label: "Sonnet", Line: "", Current: false}},
+	}, nil
+}
+
+func (a *fakeAssistant) Match(_ owned.Setting, name string) (string, bool) {
+	return name, name == sonnetModel
+}
+
+func (a *fakeAssistant) Change(_ owned.Setting, key string) (string, error) {
+	a.model = key
+
+	return key, nil
+}
+
+func (a *fakeAssistant) sentTexts() []string {
+	a.mutex.Lock()
+	defer a.mutex.Unlock()
+
+	return append([]string(nil), a.sent...)
 }
