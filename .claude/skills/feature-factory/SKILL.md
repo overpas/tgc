@@ -134,4 +134,4 @@ When the workflow notification arrives:
   with the same `args` and `feedback` that names each defect, its evidence and the required change.
   It repeats implementation, verification, review and demo on the branch. A request that
   changes the spec is not a defect: go back to step 1 for it.
-- Make sure that `git status` is clean. Keep the branch and do not merge it.
+- Make sure that `git status` is clean. Keep the branch, as the Git rules of AGENTS.md tell.

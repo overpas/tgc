@@ -71,8 +71,10 @@ writing rules, but it may keep names, versions and dated facts when they are the
   names): `git checkout -b <branch> <base branch>`.
 - One branch per session, unless the user deviates from initial topic - in this case ask the user if
   you should continue working in the same branch or create a new one.
-- At the end commit all the work. Keep the branch and report its name. Do not merge it, unless the
-  user calls the branch-merging skill.
+- At the end commit all the work. Keep the branch and report its name. The user decides when a
+  branch lands, so merge only when the user asks, in any words or with the merge-branch skill. The
+  request covers only the branch or pull request that it is about. Merge an open pull request on its
+  host after its required checks pass. Merge locally only when there is none.
 - Fixes, corrections, improvements belong in the same branch.
 - When `commits.conventional` in `.agent-kit/config.json` is true, write each commit message and
   pull request title as `<type>[(<scope>)][!]: <description>`, because the next version and the
