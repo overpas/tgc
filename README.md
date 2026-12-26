@@ -3,8 +3,8 @@
 [![CI](https://github.com/overpas/tgc/actions/workflows/ci.yml/badge.svg)](https://github.com/overpas/tgc/actions/workflows/ci.yml)
 
 Work with Claude Code on your Mac or Linux computer from Telegram on your phone: follow each
-session, send prompts, voice messages and files, answer permission requests and questions, get files from Claude
-and start new sessions.
+session, send prompts, voice messages and files, answer permission requests and questions, get files
+from Claude and start new sessions.
 
 TGC uses the Telegram API and is not an official Telegram app.
 
