@@ -17,7 +17,7 @@ const (
 )
 
 func (l *loop) handleEndedMessage(
-	message bot.Message, route promptRoute, command string, isCommand bool,
+	ctx context.Context, message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
@@ -26,6 +26,8 @@ func (l *loop) handleEndedMessage(
 		l.refuse(topic, route)
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
+	case isCommand && command == commandDesk:
+		l.openAtDesk(ctx, topic)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
 	case route.deliver == nil:
@@ -38,10 +40,7 @@ func (l *loop) handleEndedMessage(
 func (l *loop) restartSession(
 	ctx context.Context, ended store.Session, messageID int64, text string,
 ) {
-	conversationID, prompted := ended.ID, ended.Prompted
-	if ended.Desk {
-		conversationID, prompted = ended.ConversationID, true
-	}
+	conversationID, prompted := conversationOf(ended)
 
 	topic := topicKey{chatID: ended.ChatID, threadID: ended.ThreadID}
 

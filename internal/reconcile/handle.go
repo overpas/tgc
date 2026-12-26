@@ -139,7 +139,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 		return
 	}
 
-	l.handleTopicMessage(live, message, command, isCommand)
+	l.handleTopicMessage(ctx, live, message, command, isCommand)
 }
 
 func (l *loop) listsAllProjects(chatID int64) bool {
@@ -187,7 +187,7 @@ func (l *loop) projectFolder(chatID int64) (string, bool) {
 }
 
 func (l *loop) handleTopicMessage(
-	live *liveSession, message bot.Message, command string, isCommand bool,
+	ctx context.Context, live *liveSession, message bot.Message, command string, isCommand bool,
 ) {
 	setting, isPicker := settingOf(command)
 
@@ -198,6 +198,8 @@ func (l *loop) handleTopicMessage(
 		l.closeSession(live, sessionEndedReason)
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
+	case isCommand && command == commandDesk:
+		l.openAtDesk(ctx, live.key)
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
@@ -231,18 +233,18 @@ func (l *loop) handleOutsideSession(
 
 	switch route.kind {
 	case routeEnded:
-		l.handleEndedMessage(message, route, command, isCommand)
+		l.handleEndedMessage(ctx, message, route, command, isCommand)
 	case routeDesk:
 		l.handleDeskMessage(message, route)
 	case routePaused:
-		l.handlePausedMessage(message, route, command, isCommand)
+		l.handlePausedMessage(ctx, message, route, command, isCommand)
 	case routeNone, routeLive:
 		l.refuse(topic, route)
 	}
 }
 
 func (l *loop) handlePausedMessage(
-	message bot.Message, route promptRoute, command string, isCommand bool,
+	ctx context.Context, message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
@@ -251,6 +253,8 @@ func (l *loop) handlePausedMessage(
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
 		l.endRecorded(route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason)
+	case isCommand && command == commandDesk:
+		l.openAtDesk(ctx, topic)
 	case isCommand:
 		l.sendNotice(topic, pausedCommandText)
 	default:
@@ -272,6 +276,7 @@ func topicCommands() [][2]string {
 		{commandMode, "Change the mode of this session"},
 		{commandModel, "Change the model of this session"},
 		{commandEffort, "Change the effort of this session"},
+		{commandDesk, "Open this session at the desk"},
 		{commandClose, "End the session of this topic"},
 	}
 }

@@ -1,0 +1,459 @@
+package reconcile
+
+import (
+	"context"
+	"io"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/session/attached"
+	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/store"
+)
+
+const (
+	deskCommand  = "/" + commandDesk
+	openedID     = "open-at-desk-id"
+	openedConvID = "open-at-desk-conversation"
+)
+
+type openedWindow struct {
+	desktopApp     bool
+	folder         string
+	conversationID string
+	stopped        int
+}
+
+type fakeOpener struct {
+	mutex   sync.Mutex
+	opened  []openedWindow
+	session *fakeSession
+	err     error
+}
+
+func (o *fakeOpener) open(_ context.Context, desktopApp bool, folder, conversationID string) error {
+	stopped := 0
+	if o.session != nil {
+		stopped = o.session.stopped()
+	}
+
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
+
+	o.opened = append(o.opened, openedWindow{
+		desktopApp: desktopApp, folder: folder, conversationID: conversationID, stopped: stopped,
+	})
+
+	return o.err
+}
+
+func (o *fakeOpener) windows() []openedWindow {
+	o.mutex.Lock()
+	defer o.mutex.Unlock()
+
+	return append([]openedWindow(nil), o.opened...)
+}
+
+func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.T) {
+	t.Parallel()
+
+	ended := time.Now().AddDate(0, 0, -1)
+
+	tests := []struct {
+		name     string
+		status   store.SessionStatus
+		live     bool
+		desk     bool
+		worktree bool
+		id       string
+		after    store.SessionStatus
+	}{
+		{"idle session of tgc", store.StatusOpen, true, false, false, openedID, store.StatusPaused},
+		{"worktree folder", store.StatusOpen, true, false, true, openedID, store.StatusPaused},
+		{"paused session", store.StatusPaused, false, false, false, openedID, store.StatusPaused},
+		{"ended session of tgc", store.StatusEnded, false, false, false, openedID, store.StatusEnded},
+		{"ended desk session", store.StatusEnded, false, true, false, openedConvID, store.StatusEnded},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			record := store.Session{
+				ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
+				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
+				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: test.desk,
+				ConversationID: "", WorkFolder: "",
+			}
+
+			if test.desk {
+				record.ID, record.Prompted, record.ConversationID = deskKey, false, openedConvID
+			}
+
+			if test.worktree {
+				folder = t.TempDir()
+				record.WorkFolder = folder
+			}
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						endedProject: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: []store.Session{record},
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, DesktopApp: true},
+				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+			})
+			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
+			current.openWindow = opener.open
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			topic := topicKey{chatID: deskChat, threadID: deskThread}
+			stops := 0
+
+			if test.live {
+				opener.session = &fakeSession{
+					mutex: sync.Mutex{}, id: openedID, pid: 4400, events: make(chan owned.Event),
+					closed: sync.Once{}, sent: nil, stops: 0,
+				}
+				current.adopt(topic, opener.session, true)
+
+				stops = 1
+			}
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
+				Caption: "", AlbumID: "", Attachments: nil,
+			})
+
+			(<-current.calls)()
+
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.thread() == deskThread &&
+					call.text() == noticeOpen+openingAtDeskText+noticeClose
+			})
+
+			found := current.record(test.id)
+			got := []any{
+				opener.windows(), len(current.live), found.Status, found.ProcessID, found.Desk,
+				len(fake.all(methodClose)),
+			}
+			want := []any{
+				[]openedWindow{{
+					desktopApp: true, folder: folder, conversationID: test.id, stopped: stops,
+				}},
+				0, test.after, 0, false, 0,
+			}
+
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("results = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	ended := time.Now().AddDate(0, 0, -1)
+
+	tests := []struct {
+		name     string
+		status   store.SessionStatus
+		live     bool
+		desk     bool
+		prompted bool
+		convID   string
+		gone     bool
+		holder   bool
+		recorded bool
+		answer   string
+	}{
+		{
+			"open at the desk", store.StatusOpen, false, true, true, openedConvID, false, false, false,
+			noticeOpen + alreadyAtDeskText + noticeClose,
+		},
+		{
+			"no prompt yet", store.StatusPaused, false, false, false, "", false, false, false,
+			noticeOpen + noPromptText + noticeClose,
+		},
+		{
+			"live with no prompt", store.StatusOpen, true, false, false, "", false, false, false,
+			noticeOpen + noPromptText + noticeClose,
+		},
+		{
+			"folder gone", store.StatusPaused, false, false, true, "", true, false, false,
+			noticeOpen + cannotOpenText + ". The folder %s no longer exists." + noticeClose,
+		},
+		{
+			"folder of a live session gone", store.StatusOpen, true, false, true, "", true, false, false,
+			noticeOpen + cannotOpenText + ". The folder %s no longer exists." + noticeClose,
+		},
+		{
+			"no conversation id", store.StatusEnded, false, true, false, "", false, false, false,
+			noticeOpen + unknownConversationText + noticeClose,
+		},
+		{
+			"another topic holds it", store.StatusEnded, false, true, false, openedConvID, false, true,
+			false, noticeOpen + anotherTopicText + " https://t.me/c/77/88" + staysEndedText + noticeClose,
+		},
+		{
+			"in the live-session records", store.StatusPaused, false, false, true, "", false, false, true,
+			noticeOpen + alreadyAtDeskText + noticeClose,
+		},
+	}
+
+	for index, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			sessionID := openedID + strconv.Itoa(index)
+			home := t.TempDir()
+			folder := t.TempDir()
+
+			if test.gone {
+				folder = filepath.Join(folder, "gone")
+			}
+
+			sessions := []store.Session{{
+				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
+				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
+				ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted, Desk: test.desk,
+				ConversationID: test.convID, WorkFolder: "",
+			}}
+
+			if test.holder {
+				sessions = append(sessions, store.Session{
+					ID: openedConvID, Folder: folder, ChatID: -1000000000077, ThreadID: 88,
+					TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
+					ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
+					WorkFolder: "",
+				})
+			}
+
+			recordedID := "unrelated"
+			if test.recorded {
+				recordedID = sessionID
+			}
+
+			pid := strconv.Itoa(os.Getpid())
+
+			err := os.MkdirAll(filepath.Join(home, ".claude", "sessions"), 0o750)
+			if err == nil {
+				err = os.WriteFile(filepath.Join(home, ".claude", "sessions", pid+".json"),
+					[]byte(`{"sessionId":"`+recordedID+`","pid":`+pid+`}`), 0o600)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						endedProject: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: sessions,
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, DesktopApp: false},
+				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+			})
+			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
+			current.openWindow = opener.open
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: sessionID, pid: 4401, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+
+			t.Cleanup(session.Stop)
+
+			if test.live {
+				current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
+			}
+
+			if test.desk && test.status == store.StatusOpen {
+				current.desks.sessions[sessionID] = newDeskSession(*current.record(sessionID))
+			}
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
+				Caption: "", AlbumID: "", Attachments: nil,
+			})
+
+			want := test.answer
+			if test.gone {
+				want = noticeOpen + cannotOpenText + ". The folder " + folder +
+					" no longer exists." + noticeClose
+			}
+
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.text() == want
+			})
+
+			found := current.record(sessionID)
+			got := []any{
+				len(current.openings.running), session.stopped(), len(current.live), found.Status,
+				found.ID,
+			}
+			live := map[bool]int{true: 1}[test.live]
+
+			if wanted := []any{0, 0, live, test.status, sessionID}; !reflect.DeepEqual(got, wanted) {
+				t.Fatalf("results = %v, want %v", got, wanted)
+			}
+		})
+	}
+}
+
+func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	ended := time.Now().AddDate(0, 0, -1)
+	folder := t.TempDir()
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
+				endedProject: {
+					Group: store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true}, Linked: true,
+				},
+			},
+			Sessions: []store.Session{{
+				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
+				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
+				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
+				ConversationID: openedConvID, WorkFolder: "",
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, DesktopApp: false},
+		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+	})
+	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
+	current.openWindow = opener.open
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
+		Caption: "", AlbumID: "", Attachments: nil,
+	})
+
+	(<-current.calls)()
+
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
+		WorkFolder: "", InputKey: "", Kind: attached.EventListed, Key: openedConvID,
+		SessionID: openedConvID, Folder: folder, Name: deskName, ProcessID: 4242, Text: "",
+		Step: attached.Step{Tool: "", Detail: ""}, Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	(<-current.calls)()
+
+	found := current.record(openedConvID)
+	got := []any{
+		len(current.state.Sessions), found.ThreadID, found.Status, found.Desk,
+		current.desks.sessions[openedConvID] != nil,
+	}
+
+	if want := []any{1, deskThread, store.StatusOpen, true, true}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("results = %v, want %v: the same topic follows the desk session", got, want)
+	}
+
+	fake.waitFor(t, methodReopen, func(call telegramCall) bool { return call.thread() == deskThread })
+
+	if created := fake.all(methodCreateTopic); len(created) != 0 {
+		t.Fatalf("created topics = %v, want none", created)
+	}
+}

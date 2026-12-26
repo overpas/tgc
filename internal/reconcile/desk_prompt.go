@@ -26,12 +26,15 @@ type handedText struct {
 func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 	text := strings.TrimSpace(message.Text)
+	command, isCommand := bot.Command(text)
 
 	switch {
 	case route.refusesAll:
 		l.refuse(topic, route)
 	case text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
+	case isCommand && command == commandDesk:
+		l.sendNotice(topic, alreadyAtDeskText)
 	case strings.HasPrefix(text, "/"):
 		l.sendNotice(topic, deskCommandText)
 	case route.deliver == nil:
