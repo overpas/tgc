@@ -61,9 +61,13 @@ func (l *loop) sendNotice(target topicKey, text string) {
 }
 
 func (l *loop) sendNoticeReceipt(target topicKey, text string) *bot.Receipt {
+	return l.sendNoticeRows(target, text, nil)
+}
+
+func (l *loop) sendNoticeRows(target topicKey, text string, rows [][]bot.Button) *bot.Receipt {
 	return l.sendOutgoing(bot.Outgoing{
 		ChatID: target.chatID, ThreadID: target.threadID, Text: text,
-		Format: bot.FormatNotice, Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
+		Format: bot.FormatNotice, Urgent: false, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 }
 
@@ -195,11 +199,11 @@ func (l *loop) handleTopicMessage(
 	case message.Text == "":
 		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
-		l.closeSession(live, sessionEndedReason)
+		l.closeByOwner(live)
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
 	case isCommand && command == commandDesk:
-		l.openAtDesk(ctx, live.key)
+		l.openAtDesk(ctx, live.key, 0)
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
@@ -252,9 +256,12 @@ func (l *loop) handlePausedMessage(
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
-		l.endRecorded(route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason)
+		l.endRecorded(
+			route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason,
+			l.deskRows(route.session.ID, topic),
+		)
 	case isCommand && command == commandDesk:
-		l.openAtDesk(ctx, topic)
+		l.openAtDesk(ctx, topic, 0)
 	case isCommand:
 		l.sendNotice(topic, pausedCommandText)
 	default:
@@ -377,6 +384,8 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 		l.tapPicker(ctx, callback)
 	case strings.HasPrefix(callback.Data, settingsPrefix):
 		l.tapSettings(ctx, callback)
+	case strings.HasPrefix(callback.Data, deskPrefix):
+		l.tapDesk(ctx, callback)
 	default:
 		l.answer(ctx, callback.ID, "")
 	}

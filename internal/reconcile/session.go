@@ -377,20 +377,37 @@ func (l *loop) sendDroppedNote(key topicKey, count int) {
 	}
 }
 
-func (l *loop) finishSession(live *liveSession, reason string) {
+func (l *loop) closeByOwner(live *liveSession) {
+	l.stopProcess(live)
+	l.releaseEnded(live)
+	l.endRecorded(
+		live.key.chatID, live.key.threadID, live.id, sessionEndedReason,
+		l.deskRows(live.id, live.key),
+	)
+}
+
+func (l *loop) releaseEnded(live *liveSession) {
 	l.releaseLive(live, sessionEndedOutcome)
 
 	l.sendDroppedNote(live.key, live.dropped)
-
-	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason)
 }
 
-func (l *loop) endRecorded(chatID, threadID int64, sessionID, reason string) {
+func (l *loop) finishSession(live *liveSession, reason string) {
+	l.releaseEnded(live)
+
+	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason, nil)
+}
+
+func (l *loop) endRecorded(
+	chatID, threadID int64, sessionID, reason string, rows [][]bot.Button,
+) {
 	l.setStatus(sessionID, store.StatusEnded)
 
 	found := l.record(sessionID)
 	if found != nil {
-		l.sendNotice(topicKey{chatID: chatID, threadID: threadID}, l.endNote(reason, *found))
+		l.sendNoticeRows(
+			topicKey{chatID: chatID, threadID: threadID}, l.endNote(reason, *found), rows,
+		)
 	}
 
 	l.closeTopic(chatID, threadID)

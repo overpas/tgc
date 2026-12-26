@@ -94,7 +94,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 					Notice: attached.Notice{Line: "", Detail: ""},
 				})
 			} else {
-				current.endRecorded(deskChat, deskThread, deskKey, "Session ended.")
+				current.endRecorded(deskChat, deskThread, deskKey, "Session ended.", nil)
 			}
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

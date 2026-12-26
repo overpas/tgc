@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -1004,6 +1005,226 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 
 			if got := len(opener.windows()); got != test.opened {
 				t.Fatalf("opened windows = %d, want %d", got, test.opened)
+			}
+		})
+	}
+}
+
+func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *testing.T) {
+	t.Parallel()
+
+	const byOwner = "by the owner"
+
+	tests := []struct {
+		name     string
+		status   store.SessionStatus
+		prompted bool
+		ending   string
+		buttons  map[string]string
+	}{
+		{
+			"close of a running session", store.StatusOpen, true, byOwner,
+			map[string]string{deskButton: deskPrefix + "501"},
+		},
+		{
+			"close of a paused session", store.StatusPaused, true, byOwner,
+			map[string]string{deskButton: deskPrefix + "501"},
+		},
+		{"close with no prompt", store.StatusPaused, false, byOwner, map[string]string{}},
+		{"the session stopped by itself", store.StatusOpen, true, "crash", map[string]string{}},
+		{"the desk takes over with its key taken", store.StatusOpen, true, "taken", map[string]string{}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						endedProject: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: []store.Session{
+						{
+							ID: openedID, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
+							TopicName: endedTopicName, Status: test.status, StartedAt: time.Time{},
+							EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted,
+							Desk: false, ConversationID: "", WorkFolder: "",
+						},
+						{
+							ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: 999,
+							TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: time.Time{},
+							EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+							Desk: true, ConversationID: "", WorkFolder: "",
+						},
+					},
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, DesktopApp: false},
+				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+			})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: openedID, pid: 4404, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+
+			t.Cleanup(session.Stop)
+
+			topic := topicKey{chatID: deskChat, threadID: deskThread}
+
+			var live *liveSession
+			if test.status == store.StatusOpen {
+				live = current.adopt(topic, session, true)
+			}
+
+			switch test.ending {
+			case byOwner:
+				current.handleMessage(t.Context(), bot.Message{
+					ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose,
+					Caption: "", AlbumID: "", Attachments: nil,
+				})
+			case "crash":
+				current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+					Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
+					Request: owned.Request{ID: "", Tool: "", Summary: ""},
+					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+				}})
+			case "taken":
+				current.handOverToDesk(live, attached.Event{
+					Questions: nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
+					WorkFolder: "", InputKey: "", Kind: attached.EventListed, Key: deskKey,
+					SessionID: openedID, Folder: deskFolder, Name: deskName, ProcessID: 4242, Text: "",
+					Step: attached.Step{Tool: "", Detail: ""}, Notice: attached.Notice{Line: "", Detail: ""},
+				})
+			}
+
+			note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return strings.Contains(call.text(), "This topic will be deleted on")
+			})
+
+			if got := note.buttons(); !reflect.DeepEqual(got, test.buttons) {
+				t.Fatalf("buttons of %q = %v, want %v", note.text(), got, test.buttons)
+			}
+		})
+	}
+}
+
+func TestTapOfTheDeskButtonOpensOnlyAnEndedSessionAndRemovesTheButtonAfterSuccess(t *testing.T) {
+	t.Parallel()
+
+	ended := time.Now().AddDate(0, 0, -1)
+
+	tests := []struct {
+		name    string
+		status  store.SessionStatus
+		data    string
+		err     error
+		answer  string
+		opened  int
+		removed int
+	}{
+		{"ended session", store.StatusEnded, deskPrefix + "501", nil, "", 1, 1},
+		{"opening fails", store.StatusEnded, deskPrefix + "501", errCannotContinue, "", 1, 0},
+		{"not ended", store.StatusPaused, deskPrefix + "501", nil, notEndedText, 0, 0},
+		{"unknown topic", store.StatusEnded, deskPrefix + "777", nil, unknownTopicText, 0, 0},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{},
+					Sessions: []store.Session{{
+						ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
+						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
+						ConversationID: "", WorkFolder: "",
+					}},
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, DesktopApp: false},
+				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+			})
+			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: test.err}
+			current.openWindow = opener.open
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.handleCallback(t.Context(), bot.Callback{
+				ID: "tap", ChatID: deskChat, ThreadID: deskThread, MessageID: 55, Data: test.data,
+			})
+
+			if test.opened > 0 {
+				(<-current.calls)()
+			}
+
+			current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
+
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.text() == noticeOpen+sentinelText+noticeClose
+			})
+
+			answer, _ := fake.all("answerCallbackQuery")[0].params["text"].(string)
+			got := []any{answer, len(opener.windows()), len(fake.all("editMessageReplyMarkup"))}
+
+			if want := []any{test.answer, test.opened, test.removed}; !reflect.DeepEqual(got, want) {
+				t.Fatalf("results = %v, want %v", got, want)
 			}
 		})
 	}
