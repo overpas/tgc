@@ -479,7 +479,8 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	current.handleSessionEvent(sessionEvent{
 		live: current.live[topic], event: owned.Event{
-			Kind: owned.EventResult, Text: answer, Failed: false, Stopped: false,
+			Arguments: nil,
+			Kind:      owned.EventResult, Text: answer, Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
 			Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
 		},

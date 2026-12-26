@@ -184,7 +184,8 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 
 	current.handleSessionEvent(sessionEvent{
 		live: live, event: owned.Event{
-			Kind: owned.EventStep, Text: "", Failed: false, Stopped: false,
+			Arguments: nil,
+			Kind:      owned.EventStep, Text: "", Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
 			Step:    owned.Step{Tool: toolBash, Detail: testDetail}, Questions: nil,
 		},
@@ -212,7 +213,8 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 
 	current.handleSessionEvent(sessionEvent{
 		live: live, event: owned.Event{
-			Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
+			Arguments: nil,
+			Kind:      owned.EventEnded, Text: "", Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
 			Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
 		},
@@ -266,7 +268,8 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 		{
 			"permission request",
 			owned.Event{
-				Kind: owned.EventPermission, Text: "", Failed: false, Stopped: false,
+				Arguments: nil,
+				Kind:      owned.EventPermission, Text: "", Failed: false, Stopped: false,
 				Request: owned.Request{ID: "r1", Tool: toolBash, Summary: testDetail},
 				Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
 			},
@@ -275,7 +278,8 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 		{
 			"question",
 			owned.Event{
-				Kind: owned.EventQuestion, Text: "", Failed: false, Stopped: false,
+				Arguments: nil,
+				Kind:      owned.EventQuestion, Text: "", Failed: false, Stopped: false,
 				Request: owned.Request{ID: "r2", Tool: "", Summary: ""},
 				Step:    owned.Step{Tool: "", Detail: ""},
 				Questions: []owned.Question{{
@@ -288,7 +292,8 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 		{
 			"plan for approval",
 			owned.Event{
-				Kind: owned.EventPlan, Text: "the plan", Failed: false, Stopped: false,
+				Arguments: nil,
+				Kind:      owned.EventPlan, Text: "the plan", Failed: false, Stopped: false,
 				Request: owned.Request{ID: "r3", Tool: "", Summary: ""},
 				Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
 			},

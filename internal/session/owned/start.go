@@ -17,11 +17,26 @@ const (
 )
 
 func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
-	return launch(ctx, folder, false, sessionID)
+	return launch(ctx, folder, sessionID, identityArgs(false, sessionID), noAssistant())
 }
 
 func Continue(ctx context.Context, folder, sessionID string, prompted bool) (*Session, error) {
-	return launch(ctx, folder, prompted, sessionID)
+	return launch(ctx, folder, sessionID, identityArgs(prompted, sessionID), noAssistant())
+}
+
+func StartAssistant(
+	ctx context.Context, folder, sessionID string, spec AssistantSpec,
+) (*Session, error) {
+	args, err := assistantArgs(sessionID, spec)
+	if err != nil {
+		return nil, err
+	}
+
+	return launch(ctx, folder, sessionID, args, spec)
+}
+
+func noAssistant() AssistantSpec {
+	return AssistantSpec{Instructions: "", Tools: nil}
 }
 
 func identityArgs(resume bool, sessionID string) []string {
@@ -48,7 +63,9 @@ func ClaudeCommand(ctx context.Context, args ...string) *exec.Cmd {
 	return command
 }
 
-func launch(ctx context.Context, folder string, resume bool, sessionID string) (*Session, error) {
+func launch(
+	ctx context.Context, folder, sessionID string, args []string, spec AssistantSpec,
+) (*Session, error) {
 	err := CheckClaude()
 	if err != nil {
 		return nil, err
@@ -61,7 +78,7 @@ func launch(ctx context.Context, folder string, resume bool, sessionID string) (
 		"--verbose",
 		"--permission-prompt-tool", "stdio",
 	)
-	cmd.Args = append(cmd.Args, identityArgs(resume, sessionID)...)
+	cmd.Args = append(cmd.Args, args...)
 	cmd.Dir = folder
 	cmd.SysProcAttr = new(syscall.SysProcAttr)
 	cmd.SysProcAttr.Setpgid = true
@@ -85,6 +102,10 @@ func launch(ctx context.Context, folder string, resume bool, sessionID string) (
 
 	session := newSession(sessionID, folder, stdin, stdout, cmd.Wait, kill)
 	session.pid = cmd.Process.Pid
+
+	if len(spec.Tools) > 0 {
+		session.serveTools(spec.Tools)
+	}
 
 	err = session.initialize()
 	if err != nil {

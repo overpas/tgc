@@ -229,6 +229,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 			live.turn.addStep(item.event.Step.Tool, item.event.Step.Detail)
 			l.showProgress(live.turn, live.key, bot.ProgressWorking)
 		}
+	case owned.EventToolCall:
 	}
 }
 
