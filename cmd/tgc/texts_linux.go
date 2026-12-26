@@ -17,8 +17,8 @@ const (
 	updateRunText     = " Run tgc update on this computer."
 	voiceOfferInstall = "A yes installs no program, names the missing ones " +
 		"and downloads the speech model"
-	voiceInstallHint = "On Debian and Ubuntu the packages are whisper.cpp, ffmpeg and " +
-		"espeak-ng; on Fedora whisper-cpp, ffmpeg and espeak-ng."
+	voiceInstallHint = "The program whisper-cli is part of whisper.cpp, version 1.7.6 or later: " +
+		"https://github.com/ggml-org/whisper.cpp"
 )
 
 func updateSecretNotice(terminal) error {

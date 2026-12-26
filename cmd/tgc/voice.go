@@ -125,8 +125,7 @@ func voiceOn(ctx context.Context, term terminal, engine speechEngine) error {
 
 	missing := engine.MissingPrograms()
 	if len(missing.Answers) > 0 {
-		lines = append(lines, "Voice answers also need: "+strings.Join(missing.Answers, ", ")+". "+
-			voiceInstallHint)
+		lines = append(lines, "Voice answers also need: "+strings.Join(missing.Answers, ", ")+".")
 	}
 
 	return say(term, strings.Join(lines, "\n"))

@@ -106,22 +106,11 @@ setting `keep-days` changes this: see [Settings](#settings).
 
 ## Voice messages
 
-Speak a prompt into a session topic. The computer turns the recording into words with
-[whisper.cpp](https://github.com/ggerganov/whisper.cpp), in the language that you speak, the topic
-shows the words as `Heard: ...`, and the session gets them as your prompt. With the setting
-`voice-answers` on, the answer to a voice message comes as text and then as a voice message.
+To use voice messages as prompts:
 
-`tgc setup` asks once if you want them. Turn them on or off later with `tgc voice on` and
-`tgc voice off`. The speech model takes about 490 MB. What each system needs:
-
-- **macOS:** `whisper.cpp`. With Homebrew, `tgc voice on` installs it. Voice answers need nothing
-  more.
-- **Linux:** `whisper.cpp` and `ffmpeg`, and `espeak-ng` for voice answers. TGC installs no program:
-  install them with your package manager, then run `tgc voice on`. On Debian and Ubuntu the
-  packages are `whisper.cpp`, `ffmpeg` and `espeak-ng`; on Fedora `whisper-cpp`, `ffmpeg` and
-  `espeak-ng`.
-
-The recording becomes words on your computer and goes to no company other than Telegram.
+- **macOS:** install [Homebrew](https://brew.sh), then run `tgc voice on`.
+- **Linux:** install [whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.7.6 or later, `ffmpeg`
+  and `espeak-ng`, then run `tgc voice on`.
 
 ## Commands in the terminal
 
@@ -129,7 +118,7 @@ The recording becomes words on your computer and goes to no company other than T
 |---|---|
 | `tgc setup` | Signs in to Telegram and makes the changes of [Install](#install). Run it again after an update with the install line: it adds what the new version needs and asks for no new QR scan. |
 | `tgc settings` | Shows the settings, or changes one: `tgc settings keep-days 30`. See [Settings](#settings). |
-| `tgc voice` | Shows if [voice messages](#voice-messages) are on and what is missing. `tgc voice on` turns them on, `tgc voice off` turns them off and deletes the speech model. |
+| `tgc voice` | Shows if [voice messages](#voice-messages) are on and what is missing. `tgc voice on` turns them on and downloads a speech model of about 490 MB. `tgc voice off` turns them off and deletes the model. |
 | `tgc status` | Says if TGC runs, and the last problem if it stopped. It also names a newer version when TGC found one. |
 | `tgc update` | Installs the latest version, when there is a newer one. See [Update](#update). |
 | `tgc stop` | Stops TGC until `tgc start` or the next login. The sessions that TGC runs pause, and the next message in a topic continues its session. |
@@ -183,7 +172,7 @@ you in the Main chat when a line is bad.
 |---|---|---|
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
 | `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
-| `voice-answers` | `on` or `off`: a voice answer to each [voice message](#voice-messages). | off |
+| `voice-answers` | `on` or `off`: the answer to a [voice message](#voice-messages) comes as a voice message too, after the text. | off |
 
 <details>
 <summary>Use your own picture</summary>
