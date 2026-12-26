@@ -11,23 +11,19 @@ const (
 	wideUnits   = 3
 )
 
-var markupTag = regexp.MustCompile(`<[^>]*>`)
+var (
+	markupTag         = regexp.MustCompile(`<[^>]*>`)
+	quoteMarkers      = regexp.MustCompile(`^(\s{0,3}>\s?)+`)
+	leadingListMarker = regexp.MustCompile(`^\s*([-*+]|\d{1,9}[.)])\s+`)
+)
 
 func SpeakableText(markdown string) (string, bool) {
 	var lines []string
 
-	for _, found := range parseBlocks(markdown) {
-		if strings.HasPrefix(found.open, "<pre>") || strings.HasPrefix(found.open, "<pre><code") {
-			continue
-		}
-
+	for _, found := range parseBlocks(withoutSilentParts(markdown)) {
 		for _, line := range found.lines {
-			if line == ruleText {
-				continue
-			}
-
 			plain := unescape(markupTag.ReplaceAllString(line, ""))
-			plain = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(plain), "•"))
+			plain = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(plain), bulletMarker))
 
 			if strings.ContainsFunc(plain, isWordRune) {
 				lines = append(lines, plain)
@@ -36,6 +32,46 @@ func SpeakableText(markdown string) (string, bool) {
 	}
 
 	return cutSpoken([]rune(strings.Join(lines, "\n")))
+}
+
+func withoutSilentParts(markdown string) string {
+	lines := strings.Split(strings.ReplaceAll(markdown, "\r\n", "\n"), "\n")
+	for index, line := range lines {
+		lines[index] = quoteMarkers.ReplaceAllString(line, "")
+	}
+
+	kept := make([]string, 0, len(lines))
+
+	for index := 0; index < len(lines); {
+		used := silentLines(lines[index:])
+		if used == 0 {
+			kept = append(kept, lines[index])
+			index++
+
+			continue
+		}
+
+		kept = append(kept, "")
+		index += used
+	}
+
+	return strings.Join(kept, "\n")
+}
+
+func silentLines(lines []string) int {
+	unmarked := append([]string{leadingListMarker.ReplaceAllString(lines[0], "")}, lines[1:]...)
+
+	if _, used, fenced := parseFence(unmarked); fenced {
+		return used
+	}
+
+	for _, parse := range []blockParser{parseTable, parseRule} {
+		if _, used, found := parse(lines); found {
+			return used
+		}
+	}
+
+	return 0
 }
 
 func cutSpoken(text []rune) (string, bool) {
@@ -88,8 +124,21 @@ func endsSentence(text []rune, index int) bool {
 	case '\n', '。', '！', '？':
 		return true
 	case '.', '!', '?':
-		return index+1 == len(text) || unicode.IsSpace(text[index+1])
+		return (index+1 == len(text) || unicode.IsSpace(text[index+1])) && !endsListNumber(text, index)
 	}
 
 	return false
+}
+
+func endsListNumber(text []rune, index int) bool {
+	if text[index] != '.' {
+		return false
+	}
+
+	start := index
+	for start > 0 && unicode.IsDigit(text[start-1]) {
+		start--
+	}
+
+	return start < index && (start == 0 || text[start-1] == '\n')
 }

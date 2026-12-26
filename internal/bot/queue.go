@@ -532,7 +532,7 @@ func (q *SendQueue) SendFile(
 
 	file := outgoingFile{path: path, caption: caption, kind: kind}
 
-	return q.sendFile(chatID, threadID, file, deadline, done)
+	return q.enqueueFile(chatID, threadID, file, deadline, done)
 }
 
 func (q *SendQueue) SendVoice(
@@ -540,7 +540,7 @@ func (q *SendQueue) SendVoice(
 ) error {
 	file := outgoingFile{path: path, caption: caption, kind: fileVoice}
 
-	return q.sendFile(chatID, threadID, file, deadline, done)
+	return q.enqueueFile(chatID, threadID, file, deadline, done)
 }
 
 func (q *SendQueue) Update(
@@ -615,7 +615,7 @@ func (q *SendQueue) Run(ctx context.Context) {
 	}
 }
 
-func (q *SendQueue) sendFile(
+func (q *SendQueue) enqueueFile(
 	chatID, threadID int64, file outgoingFile, deadline time.Time, done func(error),
 ) error {
 	queued := newItem(chatID, threadID, nil, levelMessage)

@@ -28,6 +28,17 @@ func TestSpeakableTextLeavesOutCodeTablesAndMarks(t *testing.T) {
 			markdown: "Before.\n\n```go\nx := 1\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nAfter.",
 			want:     "Before.\nAfter.",
 		},
+		{
+			name: "code fence and table inside a list",
+			markdown: "1. Run the install:\n   ```bash\n   npm install --save foo\n   ```\n" +
+				"2. Then test it:\n\n   | a | b |\n   |---|---|\n   | 1 | 2 |\n- ```sh\n  ls\n  ```\n3. Done.",
+			want: "1. Run the install:\n2. Then test it:\n3. Done.",
+		},
+		{
+			name:     "code fence inside a quote",
+			markdown: "> Look:\n> ```\n> x := 1\n> ```\n> Done.",
+			want:     "Look:\nDone.",
+		},
 		{name: "nothing to speak", markdown: "```\ncode\n```\n\n---", want: ""},
 		{name: "no text", markdown: "", want: ""},
 	}
@@ -65,6 +76,11 @@ func TestALongAnswerIsSpokenUpToTheLastWholeSentence(t *testing.T) {
 			name:     "no sentence end",
 			markdown: strings.Repeat("word ", 500),
 			want:     strings.TrimSpace(strings.Repeat("word ", 360)),
+		},
+		{
+			name:     "a numbered list",
+			markdown: strings.Repeat("1. This step has words and ends here.\n", 60),
+			want:     strings.TrimSpace(strings.Repeat("1. This step has words and ends here.\n", 47)),
 		},
 		{
 			name:     "a wide letter counts as three",
