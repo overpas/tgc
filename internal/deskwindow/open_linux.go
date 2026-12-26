@@ -28,16 +28,23 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 		return errNoSystemdRun
 	}
 
-	environment, err := withDisplay(childEnvironment(os.Environ()), shownEnvironment(limited))
+	lifetime := context.WithoutCancel(ctx)
+	if target == DesktopApp {
+		lifetime = limited
+	}
+
+	run := newCommand(lifetime, runner)
+
+	var err error
+
+	run.Env, err = withDisplay(run.Env, shownEnvironment(limited))
 	if err != nil {
 		return err
 	}
 
 	if target == DesktopApp {
-		run := newCommand(limited, runner)
 		run.Args = append(run.Args, scopedArgs(desktopProgram(command))...)
 		run.Dir = folder
-		run.Env = environment
 
 		return runToEnd(limited, run)
 	}
@@ -48,9 +55,7 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 			return programErr
 		}
 
-		run := newCommand(context.WithoutCancel(ctx), runner)
 		run.Args = append(run.Args, scopedArgs(program)...)
-		run.Env = environment
 
 		return startWindow(run)
 	})

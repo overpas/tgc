@@ -2,8 +2,6 @@ package owned
 
 import (
 	"errors"
-	"fmt"
-	"os/exec"
 	"regexp"
 )
 
@@ -16,9 +14,9 @@ func WindowCommand(sessionID string, desktopApp bool) ([]string, error) {
 		return nil, errSessionID
 	}
 
-	path, err := exec.LookPath(program)
+	path, err := findClaude()
 	if err != nil {
-		return nil, fmt.Errorf("find claude on the PATH: %w", err)
+		return nil, err
 	}
 
 	if desktopApp {

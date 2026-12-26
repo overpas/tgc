@@ -60,6 +60,13 @@ func (t *openingTracker) holds(topic topicKey) bool {
 	return opening != nil && time.Now().Before(opening.until)
 }
 
+func (t *openingTracker) take(topic topicKey) bool {
+	_, found := t.topics[topic]
+	delete(t.topics, topic)
+
+	return found
+}
+
 func (t *openingTracker) cancelAll() {
 	for opening := range t.running {
 		opening.cancel()

@@ -81,6 +81,7 @@ func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSess
 		openAtTurnEnd: nil,
 	}
 	l.live[key] = live
+	l.openings.take(key)
 
 	l.forwarders.Go(func() { l.forward(live) })
 

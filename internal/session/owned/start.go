@@ -34,12 +34,18 @@ func identityArgs(resume bool, sessionID string) []string {
 }
 
 func CheckClaude() error {
-	_, err := exec.LookPath(program)
+	_, err := findClaude()
+
+	return err
+}
+
+func findClaude() (string, error) {
+	path, err := exec.LookPath(program)
 	if err != nil {
-		return fmt.Errorf("find claude on the PATH: %w", err)
+		return "", fmt.Errorf("find claude on the PATH: %w", err)
 	}
 
-	return nil
+	return path, nil
 }
 
 func ClaudeCommand(ctx context.Context, args ...string) *exec.Cmd {

@@ -2,6 +2,8 @@ package reconcile
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
 	"os"
@@ -746,8 +748,89 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
-	if got := started.texts(); !reflect.DeepEqual(got, []string{goOnText}) {
-		t.Fatalf("texts of the session = %q, want the message", got)
+	got := []any{started.texts(), len(current.openings.topics)}
+	if want := []any{[]string{goOnText}, 0}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("texts of the session and openings = %v, want %v", got, want)
+	}
+}
+
+func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	ended := time.Now().AddDate(0, 0, -1)
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
+				endedProject: {
+					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+					Linked: true,
+				},
+			},
+			Sessions: []store.Session{{
+				ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+				TopicName: endedTopicName, Status: store.StatusPaused, StartedAt: ended, EndedAt: ended,
+				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
+				ConversationID: "", WorkFolder: "",
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, DesktopApp: false},
+		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+	})
+	cancelled := make(chan error, 1)
+	current.openWindow = func(ctx context.Context, _ bool, _, _ string) error {
+		<-ctx.Done()
+
+		cancelled <- ctx.Err()
+
+		return fmt.Errorf("open the window: %w", ctx.Err())
+	}
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	current.sending.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		current.sending.Wait()
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
+		Caption: "", AlbumID: "", Attachments: nil,
+	})
+
+	done := make(chan struct{})
+
+	go func() {
+		current.shutdown(t.Context(), stop)
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("shutdown() waits for an opening that nothing cancels")
+	}
+
+	err := <-cancelled
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("context of the opener = %v, want it cancelled", err)
 	}
 }
 

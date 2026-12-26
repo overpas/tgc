@@ -14,9 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/overpas/tgc/internal/wire"
-
 	"github.com/overpas/tgc/internal/shellword"
+	"github.com/overpas/tgc/internal/wire"
 )
 
 const (

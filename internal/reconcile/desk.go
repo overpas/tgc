@@ -498,9 +498,8 @@ func (l *loop) followAtDesk(found *store.Session, event attached.Event) *deskSes
 	l.saveState()
 
 	desk := newDeskSession(*found)
-	if l.openings.topics[desk.topic] != nil {
+	if l.openings.take(desk.topic) {
 		desk.seenName = cleanTopicName(event.Name)
-		delete(l.openings.topics, desk.topic)
 	}
 
 	desk.busy = event.Busy
