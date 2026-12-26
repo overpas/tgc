@@ -51,7 +51,7 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 	}{
 		{
 			name: "list in an empty home", args: []string{settingsVerb},
-			wantOut: "folders: 10\nkeep-days: 14\n", wantFail: false, wantFile: "",
+			wantOut: "folders: 10\nkeep-days: 14\nvoice-answers: off\n", wantFail: false, wantFile: "",
 		},
 		{
 			name: "change keep-days", args: []string{settingsVerb, keepDaysName, "30"},
@@ -68,7 +68,7 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 		},
 		{
 			name: "unknown name", args: []string{settingsVerb, "nope", "1"},
-			wantOut: "folders, keep-days", wantFail: true, wantFile: keepThirty,
+			wantOut: "folders, keep-days, voice-answers", wantFail: true, wantFile: keepThirty,
 		},
 		{
 			name: "one word after the verb", args: []string{settingsVerb, keepDaysName},

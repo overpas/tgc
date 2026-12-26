@@ -24,7 +24,7 @@ const (
 	keepDaysName        = "keep-days"
 	otherChatID         = 777
 	stopCommandText     = "/stop"
-	settingsListText    = "Settings\nfolders: 10\nkeep-days: 14"
+	settingsListText    = "Settings\nfolders: 10\nkeep-days: 14\nvoice-answers: off"
 	keepDaysValues      = "keep-days: 14\nTap a value or send a whole number from 1 to 365, or never."
 	keepDaysBadText     = `keep-days must be a whole number from 1 to 365, or never, not "400"`
 	keepDaysChanged     = "keep-days: 45."
@@ -100,7 +100,7 @@ func TestReloadAppliesAChangedFileAndKeepsTheValuesOfABadOne(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -178,7 +178,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -206,7 +206,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 		return call.text() == settingsListText
 	})
 
-	if got := shown.buttons(); len(got) != 2 || got["folders"] == "" || got[keepDaysName] == "" {
+	if got := shown.buttons(); len(got) != 3 || got["folders"] == "" || got[keepDaysName] == "" {
 		t.Fatalf("list buttons = %v, want one button for each setting", got)
 	}
 
@@ -273,7 +273,7 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -356,7 +356,7 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -480,7 +480,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -561,7 +561,8 @@ func TestSettingsCommandWithWordsChangesAtOnceOrShowsTheValues(t *testing.T) {
 		},
 		{
 			name: "unknown name", text: "/settings nope 1", wantNotice: `unknown setting "nope". ` +
-				"The settings are folders, keep-days", wantValues: "", wantWait: "", wantChanges: nil,
+				"The settings are folders, keep-days, voice-answers",
+			wantValues: "", wantWait: "", wantChanges: nil,
 		},
 		{
 			name: "too many words", text: "/settings keep-days 1 2", wantNotice: settingsUsageText,
@@ -595,7 +596,7 @@ func TestSettingsCommandWithWordsChangesAtOnceOrShowsTheValues(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -672,7 +673,7 @@ func TestSettingsCommandInAProjectGroupSendsTheOwnerToTheMainChat(t *testing.T) 
 			},
 			Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -724,7 +725,7 @@ func TestTheCommandMenuOfThePrivateChatHoldsSettings(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
@@ -773,7 +774,7 @@ func TestTheFirstReloadAppliesAFileThatDiffersFromTheStartingSettings(t *testing
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
@@ -807,7 +808,7 @@ func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,

@@ -362,3 +362,42 @@ func TestSettingsValueGivesTheCurrentValueOfOneSetting(t *testing.T) {
 		t.Fatalf("values = %q, want never, 5 and empty", got)
 	}
 }
+
+func TestTheVoiceAnswersSettingIsOffUntilTheOwnerTurnsItOn(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		content string
+		want    bool
+	}{
+		{"no line", "", false},
+		{"on", "voice-answers: on\n", true},
+		{"off", "voice-answers: off\n", false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			settings, err := ReadSettings(test.content)
+
+			if err != nil || settings.VoiceAnswers != test.want {
+				t.Fatalf("voice answers = %v, %v, want %v", settings.VoiceAnswers, err, test.want)
+			}
+		})
+	}
+}
+
+func TestAWrongVoiceAnswersValueSaysWhichValuesThereAre(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	_, err := dir.ChangeSetting("voice-answers", "yes")
+
+	got, _ := SettingMessage(err)
+	if got != `voice-answers must be on or off, not "yes"` {
+		t.Fatalf("message = %q", got)
+	}
+}
