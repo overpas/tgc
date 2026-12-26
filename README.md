@@ -95,8 +95,8 @@ The sessions are of two kinds, and the commands in a topic depend on the kind.
 follows it as a session at the desk. While Claude works on a turn, the window opens after it. After
 `/close`, the button "Open at desk" below the end note does the same. `/desk` also works in the
 topic of a paused or an ended session. The setting `open-at-desk` chooses a terminal or the Claude
-desktop app. On Linux, the terminal needs a default terminal of the desktop (`xdg-terminal-exec` or
-`x-terminal-emulator`).
+desktop app. On Linux, `terminal` works only when the desktop has a default terminal
+(`xdg-terminal-exec` or `x-terminal-emulator`).
 
 A line that starts with ⚙️ in italic is from TGC itself, not from Claude: for example in the place
 of a prompt that the desktop app sends for you ("Create PR", a CI event), or when a background task
