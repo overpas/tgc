@@ -169,7 +169,7 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int
 
 func (l *loop) openWaiting(live *liveSession) {
 	open := live.openAtTurnEnd
-	if open == nil || live.busy || len(live.queue) > 0 {
+	if open == nil || live.busy || len(live.queue) > 0 || l.files.holds(live.key) {
 		return
 	}
 

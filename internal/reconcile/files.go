@@ -37,11 +37,21 @@ type fileTopic struct {
 
 type fileTracker struct {
 	topics       map[topicKey]*fileTopic
+	admitting    map[topicKey]int
 	topicFolders map[string][]string
 }
 
 func newFileTracker() fileTracker {
-	return fileTracker{topics: map[topicKey]*fileTopic{}, topicFolders: map[string][]string{}}
+	return fileTracker{
+		topics: map[topicKey]*fileTopic{}, admitting: map[topicKey]int{},
+		topicFolders: map[string][]string{},
+	}
+}
+
+func (t *fileTracker) holds(topic topicKey) bool {
+	_, onItsWay := t.topics[topic]
+
+	return onItsWay || t.admitting[topic] > 0
 }
 
 func (t *fileTracker) remember(sessionID string, paths []string) {
@@ -326,8 +336,17 @@ func (l *loop) deliverFiles(
 func (l *loop) finishFiles(ctx context.Context, topic topicKey, work *fileTopic) {
 	delete(l.files.topics, topic)
 
+	l.files.admitting[topic]++
+
 	for _, message := range work.later {
 		l.admit(ctx, message)
+	}
+
+	l.files.admitting[topic]--
+
+	live := l.live[topic]
+	if live != nil {
+		l.openWaiting(live)
 	}
 }
 

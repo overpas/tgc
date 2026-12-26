@@ -1453,3 +1453,176 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 		t.Fatalf("deletions = %v, want none while the topic is opening", current.deletions.inProgress)
 	}
 }
+
+func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) {
+	t.Parallel()
+
+	const (
+		arrives = "the file arrives"
+		fails   = "the download fails"
+		text    = "a text behind the file"
+		voice   = "a voice message and a text behind the failed file"
+		waiting = "and then this"
+		broken  = "broken-1"
+	)
+
+	voiceBehind := bot.Message{
+		ID: 14, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "", AlbumID: "",
+		Attachments: []bot.Attachment{{
+			Kind: bot.AttachmentVoice, FileID: "voice-1", Name: "", MIME: "", Size: 1,
+		}},
+	}
+	textBehind := bot.Message{
+		ID: 15, ChatID: deskChat, ThreadID: deskThread, Text: waiting,
+		Caption: "", AlbumID: "", Attachments: nil,
+	}
+
+	tests := []struct {
+		name    string
+		fileID  string
+		behind  []bot.Message
+		answers int
+		prompts []string
+	}{
+		{arrives, "file-1", nil, 1, []string{goOnText, fileLinePrefix}},
+		{fails, broken, nil, 0, []string{goOnText}},
+		{text, "file-1", []bot.Message{textBehind}, 2, []string{goOnText, fileLinePrefix, waiting}},
+		{voice, broken, []bot.Message{voiceBehind, textBehind}, 1, []string{goOnText, waiting}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						endedProject: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: []store.Session{{
+						ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
+						EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: true,
+						Desk: false, ConversationID: "", WorkFolder: "",
+					}},
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, DesktopApp: false},
+				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+			})
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: session, err: nil}
+			current.openWindow = opener.open
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			current.sending.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				current.sending.Wait()
+			})
+
+			t.Cleanup(session.Stop)
+
+			topic := topicKey{chatID: deskChat, threadID: deskThread}
+			live := current.adopt(topic, session, true)
+			messages := []bot.Message{
+				{
+					ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
+					Caption: "", AlbumID: "", Attachments: nil,
+				},
+				{
+					ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
+					Caption: "", AlbumID: "", Attachments: nil,
+				},
+				{
+					ID: 13, ChatID: deskChat, ThreadID: deskThread, Text: "",
+					Caption: "", AlbumID: "", Attachments: []bot.Attachment{{
+						Kind: bot.AttachmentDocument, FileID: test.fileID, Name: attachmentName,
+						MIME: "", Size: 1,
+					}},
+				},
+			}
+
+			for _, message := range append(messages, test.behind...) {
+				current.handleMessage(t.Context(), message)
+			}
+
+			current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+				Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
+				Request: owned.Request{ID: "", Tool: "", Summary: ""},
+				Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+			}})
+
+			early := []int{len(current.openings.running)}
+
+			for len(current.files.topics) > 0 {
+				select {
+				case call := <-current.calls:
+					call()
+				case <-time.After(waitForFinish):
+					t.Fatal("the download never ended")
+				}
+			}
+
+			for range test.answers {
+				early = append(early, len(current.openings.running))
+
+				current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+					Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
+					Request: owned.Request{ID: "", Tool: "", Summary: ""},
+					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+				}})
+			}
+
+			if len(current.openings.running) != 1 {
+				t.Fatalf("running openings = %d, want 1", len(current.openings.running))
+			}
+
+			(<-current.calls)()
+
+			if test.fileID == broken {
+				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+					return call.text() == noticeOpen+"The file a.txt did not reach the session: "+
+						"telegram answered 400: Bad Request: wrong file_id."+noticeClose
+				})
+			}
+
+			prompts := session.texts()
+			for index, prompt := range prompts {
+				if strings.HasPrefix(prompt, fileLinePrefix) {
+					prompts[index] = fileLinePrefix
+				}
+			}
+
+			got := []any{early, prompts, len(opener.windows())}
+			want := []any{make([]int, test.answers+1), test.prompts, 1}
+
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("results = %q, want %q", got, want)
+			}
+		})
+	}
+}
