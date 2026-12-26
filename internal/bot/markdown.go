@@ -10,6 +10,7 @@ import (
 const (
 	listIndentWidth = 2
 	ruleText        = "────────────────"
+	bulletMarker    = "•"
 	emphasisBold    = 2
 	emphasisBoth    = 3
 	indentUnit      = "  "
@@ -133,6 +134,10 @@ func parseFence(lines []string) (block, int, bool) {
 	}
 
 	fence := match[1]
+	if fence[0] == '`' && strings.Count(lines[0], "`") > len(fence) {
+		return blank(), 0, false
+	}
+
 	body := make([]string, 0)
 	used := oneLine
 
@@ -213,7 +218,7 @@ func parseList(lines []string) (block, int, bool) {
 		if match := listPattern.FindStringSubmatch(line); match != nil {
 			marker := match[2]
 			if strings.ContainsAny(marker, "-*+") {
-				marker = "•"
+				marker = bulletMarker
 			}
 
 			found.lines = append(

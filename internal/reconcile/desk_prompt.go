@@ -21,6 +21,7 @@ type handedText struct {
 	marked       bool
 	entered      bool
 	forgetAtTurn int
+	origin       speechOrigin
 }
 
 func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
@@ -37,20 +38,19 @@ func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		if !l.answerWithText(l.desks.sessions[route.session.ID], text) {
-			route.deliver(text)
-		}
+		route.deliver(plainPrompt(text))
 	}
 }
 
 func (l *loop) promptDesk(
-	ctx context.Context, desk *deskSession, messageID int64, text string,
+	ctx context.Context, desk *deskSession, messageID int64, prompt sessionPrompt,
 ) bool {
-	key := desk.key
+	key, text := desk.key, prompt.text
 	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 
 	desk.handed = append(desk.handed, handedText{
 		text: text, messageID: messageID, marked: false, entered: false, forgetAtTurn: 0,
+		origin: prompt.origin,
 	})
 
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
@@ -83,10 +83,12 @@ func (l *loop) unmarkHanded(desk *deskSession, handed handedText) {
 	}
 }
 
-func (l *loop) takeHanded(desk *deskSession, text string) bool {
+func (l *loop) takeHanded(desk *deskSession, text string) (handedText, bool) {
 	index := desk.echoIndex(text)
 	if index < 0 {
-		return false
+		var none handedText
+
+		return none, false
 	}
 
 	taken := desk.handed[index]
@@ -94,7 +96,7 @@ func (l *loop) takeHanded(desk *deskSession, text string) bool {
 
 	l.unmarkHanded(desk, taken)
 
-	return true
+	return taken, true
 }
 
 func (l *loop) dropHanded(desk *deskSession, text string, messageID int64) {

@@ -22,6 +22,7 @@ const (
 	socketFile       = "hook.sock"
 	promptSocketFile = "prompt.sock"
 	addOnFolder      = "addon"
+	voiceFolder      = "voice"
 	dirMode          = 0o700
 	fileMode         = 0o600
 	maxPictureMiB    = 10
@@ -192,6 +193,10 @@ func (d Dir) PromptSocketPath() string {
 
 func (d Dir) AddOnPath() string {
 	return filepath.Join(d.path, addOnFolder)
+}
+
+func (d Dir) VoicePath() string {
+	return filepath.Join(d.path, voiceFolder)
 }
 
 func (d Dir) LoadState() (State, bool, error) {

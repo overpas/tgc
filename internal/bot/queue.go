@@ -525,13 +525,22 @@ func reactionItem(chatID, messageID int64, emoji string) *item {
 func (q *SendQueue) SendFile(
 	chatID, threadID int64, path, caption string, asPhoto bool, deadline time.Time, done func(error),
 ) error {
-	queued := newItem(chatID, threadID, nil, levelMessage)
-	queued.kind = kindFile
-	queued.finished = done
-	queued.file = &outgoingFile{path: path, caption: caption, asPhoto: asPhoto}
-	queued.deadline = deadline
+	kind := fileDocument
+	if asPhoto {
+		kind = filePhoto
+	}
 
-	return q.enqueue(queued)
+	file := outgoingFile{path: path, caption: caption, kind: kind}
+
+	return q.enqueueFile(chatID, threadID, file, deadline, done)
+}
+
+func (q *SendQueue) SendVoice(
+	chatID, threadID int64, path, caption string, deadline time.Time, done func(error),
+) error {
+	file := outgoingFile{path: path, caption: caption, kind: fileVoice}
+
+	return q.enqueueFile(chatID, threadID, file, deadline, done)
 }
 
 func (q *SendQueue) Update(
@@ -604,6 +613,18 @@ func (q *SendQueue) Run(ctx context.Context) {
 			return
 		}
 	}
+}
+
+func (q *SendQueue) enqueueFile(
+	chatID, threadID int64, file outgoingFile, deadline time.Time, done func(error),
+) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.kind = kindFile
+	queued.finished = done
+	queued.file = &file
+	queued.deadline = deadline
+
+	return q.enqueue(queued)
 }
 
 func (q *SendQueue) enqueue(queued *item) error {

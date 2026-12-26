@@ -244,7 +244,7 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	case "getFile":
 		fileID, _ := params[keyFileID].(string)
 		result = map[string]any{keyFileID: fileID, "file_path": "files/" + fileID}
-	case "sendPhoto", "sendDocument":
+	case "sendPhoto", "sendDocument", "sendVoice":
 		f.nextMessage++
 		result = map[string]any{keyMessageID: f.nextMessage}
 	}

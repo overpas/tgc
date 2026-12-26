@@ -81,10 +81,11 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -133,10 +134,11 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -196,10 +198,11 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 				ConversationID: conversationID, WorkFolder: workFolder,
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -337,10 +340,14 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 						},
 					},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: test.forever},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: test.forever,
+					VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 

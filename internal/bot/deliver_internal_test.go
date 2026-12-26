@@ -438,7 +438,7 @@ func TestUploadSendsAMultipartPhotoWithAThreadAndACaptionCutToTheLimit(t *testin
 
 	messageID, err := New(server.URL, "123:tok", 7, nil).upload(
 		t.Context(), -1001, 5,
-		outgoingFile{path: file, caption: strings.Repeat("é", 1100), asPhoto: true},
+		outgoingFile{path: file, caption: strings.Repeat("é", 1100), kind: filePhoto},
 	)
 
 	mutex.Lock()
@@ -485,7 +485,7 @@ func TestUploadSendsADocumentAgainWhenTelegramRefusesThePhoto(t *testing.T) {
 	writeErr := os.WriteFile(file, []byte("png bytes"), 0o600)
 
 	messageID, err := New(server.URL, "123:tok", 7, nil).upload(
-		t.Context(), -1001, 0, outgoingFile{path: file, caption: "", asPhoto: true},
+		t.Context(), -1001, 0, outgoingFile{path: file, caption: "", kind: filePhoto},
 	)
 
 	mutex.Lock()
@@ -533,7 +533,7 @@ func TestUploadCutsTheCaptionByUTF16UnitsNotByCharacters(t *testing.T) {
 
 	_, err := New(server.URL, "123:tok", 7, nil).upload(
 		t.Context(), -1001, 0,
-		outgoingFile{path: file, caption: strings.Repeat("😀", 600), asPhoto: false},
+		outgoingFile{path: file, caption: strings.Repeat("😀", 600), kind: fileDocument},
 	)
 
 	mutex.Lock()
@@ -542,5 +542,59 @@ func TestUploadCutsTheCaptionByUTF16UnitsNotByCharacters(t *testing.T) {
 	if writeErr != nil || err != nil || utf16Units(caption) != 1024 {
 		t.Fatalf("upload() = %v (write %v), caption of %d units, want 1024",
 			err, writeErr, utf16Units(caption))
+	}
+}
+
+func TestUploadSendsAVoiceMessageWithItsCaption(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	path, content := "", ""
+	fields := map[string]string{}
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		reader, readerErr := req.MultipartReader()
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		path = req.URL.Path
+
+		for readerErr == nil {
+			part, partErr := reader.NextPart()
+			if partErr != nil {
+				break
+			}
+
+			data, _ := io.ReadAll(part)
+
+			if part.FileName() != "" {
+				content = part.FormName() + ":" + part.FileName() + ":" + string(data)
+			} else {
+				fields[part.FormName()] = string(data)
+			}
+		}
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":{"message_id":34}}`)
+	}))
+	defer server.Close()
+
+	file := filepath.Join(t.TempDir(), "voice.ogg")
+
+	writeErr := os.WriteFile(file, []byte("opus"), 0o600)
+
+	messageID, err := New(server.URL, "123:tok", 7, nil).upload(
+		t.Context(), -1001, 5,
+		outgoingFile{path: file, caption: "The rest is in the text.", kind: fileVoice},
+	)
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	if writeErr != nil || err != nil || messageID != 34 || path != "/bot123:tok/sendVoice" ||
+		content != "voice:voice.ogg:opus" || fields["message_thread_id"] != "5" ||
+		fields["caption"] != "The rest is in the text." {
+		t.Fatalf("upload() = %d, %v to %q, %v, %q", messageID, err, path, fields, content)
 	}
 }

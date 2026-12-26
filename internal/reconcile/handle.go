@@ -201,13 +201,13 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
-		l.handleFreeText(live, message.ID, message.Text)
+		l.handleFreeText(live, message.ID, plainPrompt(message.Text))
 	}
 }
 
-func (l *loop) handleFreeText(live *liveSession, messageID int64, text string) {
-	if !l.answerWithText(live, text) {
-		l.prompt(live, messageID, text)
+func (l *loop) handleFreeText(live *liveSession, messageID int64, prompt sessionPrompt) {
+	if !l.answerWithText(live, prompt.text) {
+		l.prompt(live, messageID, prompt)
 	}
 }
 
@@ -254,7 +254,7 @@ func (l *loop) handlePausedMessage(
 	case isCommand:
 		l.sendNotice(topic, pausedCommandText)
 	default:
-		route.deliver(message.Text)
+		route.deliver(plainPrompt(message.Text))
 	}
 }
 
@@ -432,22 +432,22 @@ func (l *loop) answerRequest(
 	l.settleRequest(request, verdict)
 }
 
-func (l *loop) prompt(live *liveSession, messageID int64, text string) {
+func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) {
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(live, text)
+		l.renameTopic(live, prompt.title)
 	}
 
 	if live.busy {
-		live.queue = append(live.queue, queuedPrompt{text: text, messageID: messageID})
+		live.queue = append(live.queue, queuedPrompt{prompt: prompt, messageID: messageID})
 
 		l.markWaitingMessage(live.key, messageID)
 
 		return
 	}
 
-	l.deliver(live, text)
+	l.deliver(live, prompt)
 }
 
 func (l *loop) markWaitingMessage(topic topicKey, messageID int64) {
@@ -510,8 +510,8 @@ func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
 	}
 }
 
-func (l *loop) deliver(live *liveSession, text string) {
-	err := live.session.Send(text)
+func (l *loop) deliver(live *liveSession, prompt sessionPrompt) {
+	err := live.session.Send(prompt.text)
 	if err != nil {
 		l.sendNotice(live.key, "Cannot reach the session: "+err.Error())
 
@@ -524,6 +524,7 @@ func (l *loop) deliver(live *liveSession, text string) {
 	live.changed = time.Now()
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
+	live.turn.origin = prompt.origin
 
 	l.showProgress(live.turn, live.key, bot.ProgressWorking)
 }

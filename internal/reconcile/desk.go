@@ -222,7 +222,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventWaiting:
 		l.deskWaits(desk)
 	case attached.EventAnswer:
-		l.deskAnswer(desk, event.Text)
+		l.deskAnswer(ctx, desk, event.Text)
 	case attached.EventEnd:
 		l.endDesk(desk)
 	case attached.EventFinished:
@@ -529,10 +529,15 @@ func (l *loop) deskPrompt(
 
 	l.closeDeskRequests(desk, endAtDesk)
 
+	var taken handedText
+
 	posted := false
 
 	if notice.Line == "" && text != "" {
-		posted = !l.takeHanded(desk, text)
+		var handed bool
+
+		taken, handed = l.takeHanded(desk, text)
+		posted = !handed
 	}
 
 	l.endDeskTurn(desk, bot.ProgressStopped)
@@ -545,6 +550,7 @@ func (l *loop) deskPrompt(
 	}
 
 	desk.openTurn()
+	desk.turn.origin = taken.origin
 	desk.waiting = false
 	desk.changed = time.Now()
 
@@ -664,7 +670,7 @@ func (l *loop) deskWaits(desk *deskSession) {
 	l.showDeskProgress(desk)
 }
 
-func (l *loop) deskAnswer(desk *deskSession, text string) {
+func (l *loop) deskAnswer(ctx context.Context, desk *deskSession, text string) {
 	l.closeDeskRequests(desk, endAtDesk)
 
 	l.forgetEnteredHanded(desk)
@@ -678,7 +684,8 @@ func (l *loop) deskAnswer(desk *deskSession, text string) {
 	desk.waiting = false
 	desk.changed = time.Now()
 
-	l.sendMarkdown(desk.topic, text)
+	l.sendAnswer(ctx, desk.topic, desk.turn, text)
+
 	l.endDeskTurn(desk, bot.ProgressDone)
 }
 

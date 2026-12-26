@@ -51,10 +51,11 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 				Desk: true, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -137,10 +138,11 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 				},
 			},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -180,9 +182,9 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 
 	live := current.live[topic]
 
-	current.prompt(live, 0, "work until stopped")
+	current.prompt(live, 0, plainPrompt("work until stopped"))
 
-	current.handleSessionEvent(sessionEvent{
+	current.handleSessionEvent(t.Context(), sessionEvent{
 		live: live, event: owned.Event{
 			Kind: owned.EventStep, Text: "", Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
@@ -210,7 +212,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		return strings.HasPrefix(call.text(), "<b>Stopped")
 	})
 
-	current.handleSessionEvent(sessionEvent{
+	current.handleSessionEvent(t.Context(), sessionEvent{
 		live: live, event: owned.Event{
 			Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
@@ -279,7 +281,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 				Request: owned.Request{ID: "r2", Tool: "", Summary: ""},
 				Step:    owned.Step{Tool: "", Detail: ""},
 				Questions: []owned.Question{{
-					Header: "Pick", Text: "Which one?", Multi: false,
+					Header: pickHeader, Text: "Which one?", Multi: false,
 					Options: []owned.Option{{Label: "One", Description: "First"}},
 				}},
 			},
@@ -332,10 +334,11 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 						Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -361,7 +364,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 
 			live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-			current.handleSessionEvent(sessionEvent{live: live, event: test.event})
+			current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: test.event})
 
 			if !test.waiting(current) {
 				t.Fatal("the session never asked")
@@ -451,10 +454,11 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 						Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -548,10 +552,11 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -577,8 +582,8 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 
 	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-	current.prompt(live, 21, "first")
-	current.prompt(live, 22, "second")
+	current.prompt(live, 21, plainPrompt("first"))
+	current.prompt(live, 22, plainPrompt("second"))
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
@@ -634,10 +639,11 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -731,10 +737,11 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 				},
 			},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -845,10 +852,11 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: func(id string) error {
 					released <- id
@@ -972,10 +980,11 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 				},
 			},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false}, Home: "",
-		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 

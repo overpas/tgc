@@ -3,8 +3,8 @@
 [![CI](https://github.com/overpas/tgc/actions/workflows/ci.yml/badge.svg)](https://github.com/overpas/tgc/actions/workflows/ci.yml)
 
 Work with Claude Code on your Mac or Linux computer from Telegram on your phone: follow each
-session, send prompts and files, answer permission requests and questions, get files from Claude
-and start new sessions.
+session, send prompts, voice messages and files, answer permission requests and questions, get files
+from Claude and start new sessions.
 
 TGC uses the Telegram API and is not an official Telegram app.
 
@@ -77,7 +77,7 @@ each session is a topic in that group.
 |---|---|
 | Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. |
 | A project group, each topic | `/new` starts a session in this project. `/list` shows the sessions of this project. |
-| A session topic | A message is a prompt. A photo, a file or an album is a prompt with the path of each file. A permission request shows buttons. |
+| A session topic | A message is a prompt. A [voice message](#voice-messages) is a prompt, once you turn voice messages on. A photo, a file or an album is a prompt with the path of each file. A permission request shows buttons. |
 | The closed topic of an ended session | A message starts that session again. |
 
 The sessions are of two kinds, and the commands in a topic depend on the kind.
@@ -104,18 +104,38 @@ Files:
 TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
 setting `keep-days` changes this: see [Settings](#settings).
 
+## Voice messages
+
+Speak a prompt into a session topic. The computer turns the recording into words with
+[whisper.cpp](https://github.com/ggerganov/whisper.cpp), in the language that you speak, the topic
+shows the words as `Heard: ...`, and the session gets them as your prompt. With the setting
+`voice-answers` on, the answer to a voice message comes as text and then as a voice message.
+
+`tgc setup` asks once if you want them. Turn them on or off later with `tgc voice on` and
+`tgc voice off`. The speech model takes about 490 MB. What each system needs:
+
+- **macOS:** `whisper.cpp`. With Homebrew, `tgc voice on` installs it. Voice answers need nothing
+  more.
+- **Linux:** `whisper.cpp` and `ffmpeg`, and `espeak-ng` for voice answers. TGC installs no program:
+  install them with your package manager, then run `tgc voice on`. On Debian and Ubuntu the
+  packages are `whisper.cpp`, `ffmpeg` and `espeak-ng`; on Fedora `whisper-cpp`, `ffmpeg` and
+  `espeak-ng`.
+
+The recording becomes words on your computer and goes to no company other than Telegram.
+
 ## Commands in the terminal
 
 | Command | Effect |
 |---|---|
 | `tgc setup` | Signs in to Telegram and makes the changes of [Install](#install). Run it again after an update with the install line: it adds what the new version needs and asks for no new QR scan. |
 | `tgc settings` | Shows the settings, or changes one: `tgc settings keep-days 30`. See [Settings](#settings). |
+| `tgc voice` | Shows if [voice messages](#voice-messages) are on and what is missing. `tgc voice on` turns them on, `tgc voice off` turns them off and deletes the speech model. |
 | `tgc status` | Says if TGC runs, and the last problem if it stopped. It also names a newer version when TGC found one. |
 | `tgc update` | Installs the latest version, when there is a newer one. See [Update](#update). |
 | `tgc stop` | Stops TGC until `tgc start` or the next login. The sessions that TGC runs pause, and the next message in a topic continues its session. |
 | `tgc start` | Starts TGC in the background, or starts it again. |
 | `tgc signout` | Stops TGC, removes the start at login and ends the sign-in. The chats stay. |
-| `tgc uninstall` | Removes all that setup added to the computer after you type `yes`. Then it deletes the bot, the Community and the groups only if you type `delete`. The `tgc` file stays: delete it yourself. |
+| `tgc uninstall` | Removes all that setup added to the computer after you type `yes`, the speech model included. Then it deletes the bot, the Community and the groups only if you type `delete`. The `tgc` file stays, and so do the speech programs: delete them yourself. |
 | `tgc version` | Shows the version. |
 
 ## Update
@@ -163,6 +183,7 @@ you in the Main chat when a line is bad.
 |---|---|---|
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
 | `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
+| `voice-answers` | `on` or `off`: a voice answer to each [voice message](#voice-messages). | off |
 
 <details>
 <summary>Use your own picture</summary>
@@ -188,7 +209,8 @@ that the bot or the Community already has: remove that picture in Telegram first
 - A session at the desk shows nothing for the time when TGC did not run.
 - A file from Telegram can be 20 MB at most, and a file from Claude 50 MB at most: the limits of
   the Bot API.
-- Voice messages do not reach the session yet: they are an open [roadmap](docs/roadmap.md) feature.
+- Voice messages reach session topics only, not the Main chat or the General topic. A voice answer
+  speaks about the first two minutes of a long answer and leaves out code and tables.
 - The build is not signed with an Apple Developer ID, so macOS lets only the version that saved the
   Telegram sign-in read it. That is why macOS asks for your password after each update: see
   [Update](#update).

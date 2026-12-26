@@ -29,8 +29,10 @@ const (
 	notModifiedAnswer = "message is not modified"
 	methodPhoto       = "sendPhoto"
 	methodDocument    = "sendDocument"
+	methodVoice       = "sendVoice"
 	fieldPhoto        = "photo"
 	fieldDocument     = "document"
+	fieldVoice        = "voice"
 	captionLimit      = 1024
 	photoRefusal      = "photo"
 	uploadTimeout     = 10 * time.Minute
@@ -190,10 +192,30 @@ func refusedWith(err error, phrase string) bool {
 		strings.Contains(strings.ToLower(failure.description), phrase)
 }
 
+type fileKind int
+
+const (
+	filePhoto fileKind = iota
+	fileDocument
+	fileVoice
+)
+
+func (k fileKind) target() (string, string) {
+	switch k {
+	case filePhoto:
+		return methodPhoto, fieldPhoto
+	case fileVoice:
+		return methodVoice, fieldVoice
+	case fileDocument:
+	}
+
+	return methodDocument, fieldDocument
+}
+
 type outgoingFile struct {
 	path    string
 	caption string
-	asPhoto bool
+	kind    fileKind
 }
 
 func (c *Client) upload(
@@ -204,9 +226,10 @@ func (c *Client) upload(
 		return 0, fmt.Errorf("read the file: %w", err)
 	}
 
-	result, err := c.sendFile(ctx, chatID, threadID, file, data, file.asPhoto)
-	if file.asPhoto && refusedWith(err, photoRefusal) {
-		result, err = c.sendFile(ctx, chatID, threadID, file, data, false)
+	result, err := c.sendFile(ctx, chatID, threadID, file, data)
+	if file.kind == filePhoto && refusedWith(err, photoRefusal) {
+		file.kind = fileDocument
+		result, err = c.sendFile(ctx, chatID, threadID, file, data)
 	}
 
 	if err != nil {
@@ -217,12 +240,9 @@ func (c *Client) upload(
 }
 
 func (c *Client) sendFile(
-	ctx context.Context, chatID, threadID int64, file outgoingFile, content []byte, asPhoto bool,
+	ctx context.Context, chatID, threadID int64, file outgoingFile, content []byte,
 ) (int64, error) {
-	method, field := methodDocument, fieldDocument
-	if asPhoto {
-		method, field = methodPhoto, fieldPhoto
-	}
+	method, field := file.kind.target()
 
 	var body bytes.Buffer
 

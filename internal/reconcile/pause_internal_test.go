@@ -35,12 +35,13 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
-		DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, VoiceAnswers: false},
+		Home:     "", Out: nil, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)
@@ -84,12 +85,13 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: &out,
-		DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, VoiceAnswers: false},
+		Home:     "", Out: &out, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)
@@ -128,12 +130,13 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
-		DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, VoiceAnswers: false},
+		Home:     "", Out: nil, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)
@@ -162,12 +165,13 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, Home: "", Out: nil,
-		DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, VoiceAnswers: false},
+		Home:     "", Out: nil, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)
