@@ -19,7 +19,7 @@ const (
 type promptRoute struct {
 	kind       routeKind
 	session    store.Session
-	deliver    func(text string) bool
+	deliver    func(prompt sessionPrompt) bool
 	refusal    string
 	refusesAll bool
 }
@@ -42,8 +42,8 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 
 		return promptRoute{
 			kind: routeLive, session: session, refusal: "", refusesAll: false,
-			deliver: func(text string) bool {
-				l.handleFreeText(live, messageID, text)
+			deliver: func(prompt sessionPrompt) bool {
+				l.handleFreeText(live, messageID, prompt)
 
 				return true
 			},
@@ -64,8 +64,8 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 	case found.Status == store.StatusPaused:
 		return promptRoute{
 			kind: routePaused, session: *found, refusal: "", refusesAll: false,
-			deliver: func(text string) bool {
-				l.continueSession(ctx, *found, messageID, text)
+			deliver: func(prompt sessionPrompt) bool {
+				l.continueSession(ctx, *found, messageID, prompt)
 
 				return true
 			},
@@ -93,8 +93,8 @@ func (l *loop) endedRoute(ctx context.Context, ended store.Session, messageID in
 		return route
 	}
 
-	route.deliver = func(text string) bool {
-		l.restartSession(ctx, ended, messageID, text)
+	route.deliver = func(prompt sessionPrompt) bool {
+		l.restartSession(ctx, ended, messageID, prompt)
 
 		return true
 	}
@@ -120,7 +120,9 @@ func (l *loop) deskRoute(ctx context.Context, found store.Session, messageID int
 		return route
 	}
 
-	route.deliver = func(text string) bool { return l.promptDesk(ctx, desk, messageID, text) }
+	route.deliver = func(prompt sessionPrompt) bool {
+		return l.promptDesk(ctx, desk, messageID, prompt)
+	}
 
 	return route
 }

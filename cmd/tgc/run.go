@@ -13,6 +13,7 @@ import (
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/reconcile"
 	"github.com/overpas/tgc/internal/secret"
+	"github.com/overpas/tgc/internal/speech"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -234,7 +235,14 @@ func serve(
 
 	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, ownerMessages) })
 
-	err := reconcile.Run(ctx, reconcile.Options{
+	voice := speech.New(prepared.dir.VoicePath())
+
+	err := voice.Clean()
+	if err != nil {
+		term.notify(err.Error())
+	}
+
+	err = reconcile.Run(ctx, reconcile.Options{
 		Bot:           bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
 		Account:       account,
 		SaveState:     prepared.dir.SaveState,
@@ -255,6 +263,7 @@ func serve(
 		DeskRevise:    link.revise,
 		OwnerMessages: ownerMessages,
 		SettingsFiles: prepared.dir,
+		Speech:        voice,
 	})
 
 	stopChecking()

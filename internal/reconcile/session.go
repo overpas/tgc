@@ -201,7 +201,7 @@ func (l *loop) saveProject(folder string, project store.Project) error {
 	return nil
 }
 
-func (l *loop) handleSessionEvent(item sessionEvent) {
+func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 	live := item.live
 	if live.closing {
 		return
@@ -209,7 +209,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 
 	switch item.event.Kind {
 	case owned.EventResult:
-		l.finishTurn(live, item.event)
+		l.finishTurn(ctx, live, item.event)
 	case owned.EventPermission:
 		l.askPermission(live, item.event.Request)
 	case owned.EventQuestion:
@@ -232,7 +232,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 	}
 }
 
-func (l *loop) finishTurn(live *liveSession, result owned.Event) {
+func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.Event) {
 	live.busy = false
 	live.changed = time.Now()
 
@@ -253,6 +253,10 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 	default:
 		l.sendMarkdown(live.key, result.Text)
 
+		if live.turn != nil {
+			l.speakAnswer(ctx, live.key, live.turn.language, result.Text)
+		}
+
 		l.sendDroppedNote(live.key, dropped)
 	}
 
@@ -263,7 +267,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 		live.queue = live.queue[1:]
 
 		l.unmarkWaitingMessage(live.key, next.messageID)
-		l.deliver(live, next.text)
+		l.deliver(live, next.prompt)
 	}
 }
 

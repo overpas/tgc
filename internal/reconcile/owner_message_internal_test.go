@@ -34,6 +34,7 @@ func TestAnOwnerMessageGoesToTheMainChatAsPlainText(t *testing.T) {
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: nil, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil, OwnerMessages: nil,
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 	})
 

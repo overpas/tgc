@@ -111,6 +111,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
@@ -253,6 +254,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
@@ -344,6 +346,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -448,6 +451,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -477,7 +481,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		Caption: "", AlbumID: "", Attachments: nil,
 	})
 
-	current.handleSessionEvent(sessionEvent{
+	current.handleSessionEvent(t.Context(), sessionEvent{
 		live: current.live[topic], event: owned.Event{
 			Kind: owned.EventResult, Text: answer, Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
@@ -611,6 +615,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})

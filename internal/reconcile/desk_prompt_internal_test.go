@@ -95,6 +95,7 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -217,6 +218,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				DeskHandOver: port.offer,
 				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -297,6 +299,7 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingReaction(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -404,6 +407,7 @@ func TestDeskMessageThatWaitsGetsTheWaitingReactionAndNoNote(t *testing.T) {
 				DeskHandOver: port.offer,
 				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -508,6 +512,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -610,6 +615,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -703,6 +709,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -777,6 +784,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -872,6 +880,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -943,6 +952,7 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 
 	desk.handed = []handedText{{
 		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+		language: "",
 	}}
 
 	desk.markEntered(phoneText, 0)
@@ -967,6 +977,7 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 
 	desk.handed = []handedText{{
 		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
+		language: "",
 	}}
 
 	if desk.echoIndex(phoneText) >= 0 {
@@ -1045,6 +1056,7 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 				DeskHandOver: port.offer,
 				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -1178,6 +1190,7 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -1270,6 +1283,7 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 

@@ -70,6 +70,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -240,6 +241,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -396,6 +398,7 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -537,6 +540,7 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -685,6 +689,7 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -807,6 +812,7 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -990,6 +996,7 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -1134,6 +1141,7 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -1273,6 +1281,7 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -1401,6 +1410,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
@@ -1572,6 +1582,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				Speech:        nil,
 				SettingsFiles: absentSettingsFiles{},
 				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
@@ -1781,6 +1792,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				Speech:        nil,
 				SettingsFiles: absentSettingsFiles{},
 				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
@@ -1981,6 +1993,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				Speech:        nil,
 				SettingsFiles: absentSettingsFiles{},
 				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
@@ -2163,6 +2176,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				Speech:        nil,
 				SettingsFiles: absentSettingsFiles{},
 				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
@@ -2306,6 +2320,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	)
 
 	current := newLoop(Options{
+		Speech:        nil,
 		SettingsFiles: absentSettingsFiles{},
 		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },

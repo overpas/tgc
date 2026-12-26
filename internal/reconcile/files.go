@@ -23,7 +23,6 @@ const (
 	downloadLimitName = "20 MB"
 	fileLinePrefix    = "[File from Telegram: "
 	fileLineSuffix    = "]"
-	voiceText         = "Voice messages do not reach the session yet."
 )
 
 type fileTopic struct {
@@ -149,6 +148,12 @@ func (l *loop) armAlbum(ctx context.Context, topic topicKey, work *fileTopic) {
 func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic) {
 	work.collecting = false
 
+	if isVoiceMessage(work.group) {
+		l.processVoice(ctx, topic, work)
+
+		return
+	}
+
 	items := planFiles(work.group)
 
 	refusal := refusalOf(items)
@@ -219,12 +224,6 @@ func nameOfFile(attachment bot.Attachment, messageID int64) string {
 }
 
 func refusalOf(items []fileItem) string {
-	if slices.ContainsFunc(items, func(item fileItem) bool {
-		return item.attachment.Kind == bot.AttachmentVoice
-	}) {
-		return voiceText
-	}
-
 	for _, item := range items {
 		if item.attachment.Size > downloadLimit {
 			return tooLargeText(item.name)
@@ -314,7 +313,7 @@ func (l *loop) deliverFiles(
 
 	caption := strings.Join(captions, "\n")
 
-	if !route.deliver(filePrompt(caption, paths)) {
+	if !route.deliver(plainPrompt(filePrompt(caption, paths))) {
 		received.Discard(paths)
 
 		return

@@ -41,6 +41,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)
@@ -90,6 +91,7 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)
@@ -134,6 +136,7 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)
@@ -168,6 +171,7 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	}
 	current := newLoop(options)

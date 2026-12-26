@@ -54,6 +54,7 @@ type Options struct {
 	FileRequests  <-chan attached.FileRequest
 	OwnerMessages <-chan string
 	SettingsFiles SettingsFiles
+	Speech        speechParts
 }
 
 type topicKey struct {
@@ -62,7 +63,7 @@ type topicKey struct {
 }
 
 type queuedPrompt struct {
-	text      string
+	prompt    sessionPrompt
 	messageID int64
 }
 
@@ -192,7 +193,7 @@ func Run(ctx context.Context, options Options) error {
 				current.handleUpdate(ctx, update)
 			}
 		case event := <-current.inbox:
-			current.handleSessionEvent(event)
+			current.handleSessionEvent(ctx, event)
 		case event := <-options.DeskEvents:
 			current.handleDeskEvent(ctx, event)
 		case call := <-current.calls:

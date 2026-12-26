@@ -45,6 +45,7 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -143,6 +144,7 @@ func TestDeskMessageLosesItsEyesWhenTheDeskSessionEnds(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -219,6 +221,7 @@ func TestDeskMessageLosesItsEyesWhenTgcStops(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -305,6 +308,7 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -330,9 +334,9 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 
 	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-	current.prompt(live, 21, "first")
-	current.prompt(live, 22, "second")
-	current.prompt(live, 23, "third")
+	current.prompt(live, 21, plainPrompt("first"))
+	current.prompt(live, 22, plainPrompt("second"))
+	current.prompt(live, 23, plainPrompt("third"))
 
 	current.pauseSession(live)
 
@@ -385,6 +389,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -410,8 +415,8 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 
 	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-	current.prompt(live, 21, "first")
-	current.prompt(live, 22, "second")
+	current.prompt(live, 21, plainPrompt("first"))
+	current.prompt(live, 22, plainPrompt("second"))
 
 	current.finishSession(live, sessionEndedReason)
 

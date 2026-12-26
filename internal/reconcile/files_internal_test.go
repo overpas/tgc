@@ -80,6 +80,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -106,7 +107,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		}},
 	})
 	current.handleMessage(t.Context(), bot.Message{
-		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: "and then this",
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: laterText,
 		Caption: "", AlbumID: "", Attachments: nil,
 	})
 	current.handleMessage(t.Context(), bot.Message{
@@ -154,7 +155,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		t.Fatalf("second prompts = %q", got)
 	}
 
-	if len(firstLive.queue) != 1 || firstLive.queue[0].text != "and then this" {
+	if len(firstLive.queue) != 1 || firstLive.queue[0].prompt.text != laterText {
 		t.Fatalf("queued text = %+v, want the text that came after the file", firstLive.queue)
 	}
 }
@@ -171,9 +172,9 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 		{
 			name: "voice message", text: "",
 			attachments: []bot.Attachment{{
-				Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: "audio/ogg", Size: 9,
+				Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 			}},
-			want: "Voice messages do not reach the session yet.",
+			want: "Voice messages are not turned on. Run tgc voice on, on the computer.",
 		},
 		{
 			name: "file over 20 MB", text: "",
@@ -226,6 +227,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
@@ -301,6 +303,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -389,6 +392,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -487,6 +491,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
@@ -574,6 +579,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
+				Speech:        nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: nil,
 			})
@@ -652,6 +658,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingReaction(t *testing.T
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -748,6 +755,7 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
+		Speech:        nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
