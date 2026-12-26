@@ -926,7 +926,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
 	}})
 
-	(<-current.calls)()
+	current.openings.openers.Wait()
 
 	current.sendNotice(topic, sentinelText)
 
@@ -1087,9 +1087,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 				}})
 			}
 
-			if test.opened > 0 {
-				(<-current.calls)()
-			}
+			current.openings.openers.Wait()
 
 			if got := len(opener.windows()); got != test.opened {
 				t.Fatalf("opened windows = %d, want %d", got, test.opened)
@@ -1601,7 +1599,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 				t.Fatalf("running openings = %d, want 1", len(current.openings.running))
 			}
 
-			(<-current.calls)()
+			current.openings.openers.Wait()
 
 			if test.fileID == broken {
 				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
