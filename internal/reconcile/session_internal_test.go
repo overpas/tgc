@@ -309,7 +309,7 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, AssistantFolder: "",
 			})
 
 			current.openQueue()
@@ -343,7 +343,7 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 			current.finishTurn(live, owned.Event{
 				Kind: owned.EventResult, Request: owned.Request{ID: "", Tool: "", Summary: ""},
 				Questions: nil, Step: owned.Step{Tool: "", Detail: ""}, Text: "", Failed: false,
-				Stopped: false,
+				Stopped: false, Arguments: nil,
 			})
 			current.sendNotice(topic, "after the turn")
 
