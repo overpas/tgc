@@ -140,3 +140,31 @@ func TestAModelThatIsThereIsNotDownloadedAgain(t *testing.T) {
 		t.Fatalf("Download() = %v, want none", err)
 	}
 }
+
+func TestRemovingTheModelsDeletesThemAndTheirPartsAndKeepsTheChoice(t *testing.T) {
+	t.Parallel()
+
+	folder := t.TempDir()
+
+	err := errors.Join(
+		os.WriteFile(filepath.Join(folder, "choice.json"), []byte(`{"asked":true}`), 0o600),
+		os.WriteFile(filepath.Join(folder, speechModelFile), []byte("m"), 0o600),
+		os.WriteFile(filepath.Join(folder, speechModelFile+".part-1"), []byte("m"), 0o600),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	engine := &Engine{
+		folder: folder, system: linuxSystem,
+		models: []model{{file: speechModelFile, address: "", sum: "", size: 1}},
+		look:   nil, busy: nil,
+	}
+
+	err = engine.RemoveModels()
+
+	left, readErr := os.ReadDir(folder)
+	if errors.Join(err, readErr) != nil || len(left) != 1 || left[0].Name() != "choice.json" {
+		t.Fatalf("error %v, left %v", errors.Join(err, readErr), left)
+	}
+}

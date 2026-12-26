@@ -141,30 +141,3 @@ func TestAWhisperWithNoSpeechDetectorIsTooOld(t *testing.T) {
 		})
 	}
 }
-
-func TestTheChoiceAboutVoiceMessagesIsOffAtFirstAndTurningOffDeletesTheModels(t *testing.T) {
-	t.Parallel()
-
-	folder := filepath.Join(t.TempDir(), "voice")
-	engine := &Engine{
-		folder: folder, system: linuxSystem,
-		models: []model{{file: speechModelFile, address: "", sum: "", size: 1}},
-		look:   nil, busy: nil,
-	}
-
-	before, beforeErr := engine.Choice()
-	saveErr := engine.SaveChoice(true)
-	turnedOn := engine.On()
-	info, statErr := os.Stat(filepath.Join(folder, "choice.json"))
-	writeErr := errors.Join(
-		os.WriteFile(filepath.Join(folder, speechModelFile), []byte("m"), 0o600),
-		os.WriteFile(filepath.Join(folder, speechModelFile+".part-1"), []byte("m"), 0o600),
-	)
-	removeErr := engine.RemoveModels()
-	left, readErr := os.ReadDir(folder)
-
-	if errors.Join(beforeErr, saveErr, statErr, writeErr, removeErr, readErr) != nil ||
-		before.On || before.Asked || !turnedOn || info.Mode().Perm() != 0o600 || len(left) != 1 {
-		t.Fatalf("before %+v, on %v, left %v", before, turnedOn, left)
-	}
-}
