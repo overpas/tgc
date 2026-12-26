@@ -84,6 +84,10 @@ functions: launchd on macOS, a systemd user unit on Linux
 - **An ended session.** Its topic closes, and tgc deletes it after the keep time. A message in the
   closed topic starts the session again as a session that tgc runs
   ([decision 0015](decisions/0015-ended-sessions-start-again-under-tgc.md)).
+- **Voice messages.** A voice message takes the path of a file: the bot downloads the recording, a
+  program of the computer turns it into words, the topic shows them, and the session gets them as a
+  prompt. The answer of such a turn can come as a voice message too, made on the computer
+  ([decision 0025](decisions/0025-speech-through-programs-on-the-computer.md)).
 - **Files.** A file that you send goes through the bot to the folder `.tgc-files` of the project,
   and the session gets its path in the prompt. A file from Claude goes from the send tool of the
   add-on through the bot to the topic
