@@ -418,7 +418,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 	current.prompt(live, 21, "first")
 	current.prompt(live, 22, "second")
 
-	current.finishSession(live, sessionEndedReason)
+	current.closeSession(live, sessionEndedReason, nil)
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == deskThread &&

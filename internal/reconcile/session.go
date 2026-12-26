@@ -221,7 +221,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 	case owned.EventCancel:
 		l.cancelRequest(live, item.event.Request.ID)
 	case owned.EventEnded:
-		l.closeSession(live, "Session stopped.")
+		l.closeSession(live, "Session stopped.", nil)
 	case owned.EventText:
 		if live.turn != nil {
 			live.turn.addText(item.event.Text)
@@ -346,9 +346,11 @@ func (l *loop) askPermission(live *liveSession, request owned.Request) {
 	}
 }
 
-func (l *loop) closeSession(live *liveSession, reason string) {
+func (l *loop) closeSession(live *liveSession, reason string, rows [][]bot.Button) {
 	l.stopProcess(live)
-	l.finishSession(live, reason)
+	l.releaseLive(live, sessionEndedOutcome)
+	l.sendDroppedNote(live.key, live.dropped)
+	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason, rows)
 }
 
 func (l *loop) stopProcess(live *liveSession) {
@@ -375,27 +377,6 @@ func (l *loop) sendDroppedNote(key topicKey, count int) {
 	if count > 0 {
 		l.sendNotice(key, strings.TrimSpace(droppedText(count)))
 	}
-}
-
-func (l *loop) closeByOwner(live *liveSession) {
-	l.stopProcess(live)
-	l.releaseEnded(live)
-	l.endRecorded(
-		live.key.chatID, live.key.threadID, live.id, sessionEndedReason,
-		l.deskRows(live.id, live.key),
-	)
-}
-
-func (l *loop) releaseEnded(live *liveSession) {
-	l.releaseLive(live, sessionEndedOutcome)
-
-	l.sendDroppedNote(live.key, live.dropped)
-}
-
-func (l *loop) finishSession(live *liveSession, reason string) {
-	l.releaseEnded(live)
-
-	l.endRecorded(live.key.chatID, live.key.threadID, live.id, reason, nil)
 }
 
 func (l *loop) endRecorded(

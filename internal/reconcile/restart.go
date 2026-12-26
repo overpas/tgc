@@ -27,7 +27,7 @@ func (l *loop) handleEndedMessage(
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandDesk:
-		l.openAtDesk(ctx, topic, 0)
+		l.openAtDeskByCommand(ctx, topic)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
 	case route.deliver == nil:
@@ -40,13 +40,13 @@ func (l *loop) handleEndedMessage(
 func (l *loop) restartSession(
 	ctx context.Context, ended store.Session, messageID int64, text string,
 ) {
-	conversationID, prompted := conversationOf(ended)
+	conversationID, prompted := ended.Conversation()
 
 	topic := topicKey{chatID: ended.ChatID, threadID: ended.ThreadID}
 
-	holder := l.record(conversationID)
-	if holder != nil && holder.ID != ended.ID {
-		l.sendNotice(topic, anotherTopicText+" "+topicLink(holder.ChatID, holder.ThreadID)+staysEndedText)
+	held := l.heldElsewhereText(conversationID, ended)
+	if held != "" {
+		l.sendNotice(topic, held)
 
 		return
 	}
@@ -69,6 +69,15 @@ func (l *loop) restartSession(
 	}
 
 	l.prompt(live, messageID, text)
+}
+
+func (l *loop) heldElsewhereText(conversationID string, found store.Session) string {
+	holder := l.record(conversationID)
+	if holder == nil || holder.ID == found.ID {
+		return ""
+	}
+
+	return anotherTopicText + " " + topicLink(holder.ChatID, holder.ThreadID) + staysEndedText
 }
 
 func (l *loop) takeFromDesk(deskID, conversationID string) {

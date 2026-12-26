@@ -25,8 +25,8 @@ const (
 	unknownConversationText = cannotOpenText + ". tgc does not know its conversation."
 	openingText             = "This session is opening at the desk. Try again in a moment."
 	openingWait             = time.Minute
-	deskPrefix              = "o:"
-	deskButton              = "Open at desk"
+	openAtDeskPrefix        = "o:"
+	openAtDeskButton        = "Open at desk"
 	notEndedText            = "This session is not ended any more."
 	unknownTopicText        = "tgc does not know this session any more."
 )
@@ -87,15 +87,25 @@ func openDeskWindow(
 	return nil
 }
 
-func conversationOf(found store.Session) (string, bool) {
-	if found.Desk {
-		return found.ConversationID, true
+func (l *loop) openAtDeskByCommand(ctx context.Context, topic topicKey) {
+	blocked := l.openAtDesk(ctx, topic, 0)
+	if blocked != "" {
+		l.sendNotice(topic, blocked)
 	}
-
-	return found.ID, found.Prompted
 }
 
-func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int64) {
+func (l *loop) openAtDeskBlock(topic topicKey, sessionID string) string {
+	switch {
+	case l.openings.holds(topic):
+		return openingText
+	case l.deletions.inProgress[sessionID]:
+		return choiceClosedText
+	}
+
+	return ""
+}
+
+func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int64) string {
 	live := l.live[topic]
 
 	var found *store.Session
@@ -105,33 +115,33 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int
 		found = l.recordAt(topic)
 	}
 
-	switch {
-	case found == nil:
+	if found == nil {
 		l.sendNotice(topic, notRunningText)
 
-		return
-	case found.Desk && found.Status != store.StatusEnded:
-		l.sendNotice(topic, alreadyAtDeskText)
-
-		return
+		return ""
 	}
 
-	refusal := l.deskRefusal(*found, live != nil)
+	blocked := l.openAtDeskBlock(topic, found.ID)
+	if blocked != "" {
+		return blocked
+	}
+
+	refusal := l.openAtDeskRefusal(*found, live != nil)
 	if refusal != "" {
 		l.sendNotice(topic, refusal)
 
-		return
+		return ""
 	}
 
 	if live != nil && live.busy {
-		live.openAtTurnEnd = func() { l.openAtDesk(ctx, live.key, 0) }
+		live.openAtTurnEnd = func() { l.openAtDeskByCommand(ctx, live.key) }
 
 		l.sendNotice(topic, opensAtTurnEndText)
 
-		return
+		return ""
 	}
 
-	conversationID, _ := conversationOf(*found)
+	conversationID, _ := found.Conversation()
 	folder := found.RunFolder()
 
 	switch {
@@ -146,6 +156,8 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int
 		topic: topic, folder: folder, conversationID: conversationID,
 		buttonMessage: buttonMessage, cancel: nil, until: time.Time{},
 	})
+
+	return ""
 }
 
 func (l *loop) openWaiting(live *liveSession) {
@@ -159,8 +171,8 @@ func (l *loop) openWaiting(live *liveSession) {
 	open()
 }
 
-func (l *loop) deskRefusal(found store.Session, running bool) string {
-	conversationID, prompted := conversationOf(found)
+func (l *loop) openAtDeskRefusal(found store.Session, running bool) string {
+	conversationID, prompted := found.Conversation()
 
 	switch {
 	case conversationID == "":
@@ -174,11 +186,11 @@ func (l *loop) deskRefusal(found store.Session, running bool) string {
 		return cannotOpenText + ". " + folderGoneText(found.RunFolder())
 	}
 
-	holder := l.record(conversationID)
+	held := l.heldElsewhereText(conversationID, found)
 
 	switch {
-	case holder != nil && holder.ID != found.ID:
-		return anotherTopicText + " " + topicLink(holder.ChatID, holder.ThreadID) + staysEndedText
+	case held != "":
+		return held
 	case !running && owned.OpenElsewhere(l.options.Home, conversationID):
 		return alreadyAtDeskText
 	}
@@ -241,33 +253,30 @@ func (l *loop) removeButtons(chatID, messageID int64) {
 	}
 }
 
-func (l *loop) deskRows(sessionID string, topic topicKey) [][]bot.Button {
+func (l *loop) openAtDeskRows(sessionID string, topic topicKey) [][]bot.Button {
 	found := l.record(sessionID)
 	if found == nil || !found.Prompted {
 		return nil
 	}
 
-	data := deskPrefix + strconv.FormatInt(topic.threadID, 10)
+	data := openAtDeskPrefix + strconv.FormatInt(topic.threadID, 10)
 
-	return [][]bot.Button{{{Text: deskButton, Data: data}}}
+	return [][]bot.Button{{{Text: openAtDeskButton, Data: data}}}
 }
 
-func (l *loop) tapDesk(ctx context.Context, callback bot.Callback) {
-	threadID, err := strconv.ParseInt(strings.TrimPrefix(callback.Data, deskPrefix), 10, 64)
+func (l *loop) tapOpenAtDesk(ctx context.Context, callback bot.Callback) {
+	threadID, err := strconv.ParseInt(
+		strings.TrimPrefix(callback.Data, openAtDeskPrefix), 10, 64,
+	)
 	topic := topicKey{chatID: callback.ChatID, threadID: threadID}
 	found := l.recordAt(topic)
 
 	switch {
 	case err != nil || found == nil:
 		l.answer(ctx, callback.ID, unknownTopicText)
-	case l.openings.holds(topic):
-		l.answer(ctx, callback.ID, openingText)
-	case found.Status != store.StatusEnded || l.live[topic] != nil:
+	case !l.openings.holds(topic) && (found.Status != store.StatusEnded || l.live[topic] != nil):
 		l.answer(ctx, callback.ID, notEndedText)
-	case l.deletions.inProgress[found.ID]:
-		l.answer(ctx, callback.ID, choiceClosedText)
 	default:
-		l.answer(ctx, callback.ID, "")
-		l.openAtDesk(ctx, topic, callback.MessageID)
+		l.answer(ctx, callback.ID, l.openAtDesk(ctx, topic, callback.MessageID))
 	}
 }

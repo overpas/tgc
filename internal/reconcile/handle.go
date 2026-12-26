@@ -199,11 +199,11 @@ func (l *loop) handleTopicMessage(
 	case message.Text == "":
 		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
-		l.closeByOwner(live)
+		l.closeSession(live, sessionEndedReason, l.openAtDeskRows(live.id, live.key))
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
 	case isCommand && command == commandDesk:
-		l.openAtDesk(ctx, live.key, 0)
+		l.openAtDeskByCommand(ctx, live.key)
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
@@ -239,7 +239,7 @@ func (l *loop) handleOutsideSession(
 	case routeEnded:
 		l.handleEndedMessage(ctx, message, route, command, isCommand)
 	case routeDesk:
-		l.handleDeskMessage(message, route)
+		l.handleDeskMessage(message, route, command, isCommand)
 	case routePaused:
 		l.handlePausedMessage(ctx, message, route, command, isCommand)
 	case routeNone, routeLive:
@@ -258,10 +258,10 @@ func (l *loop) handlePausedMessage(
 	case isCommand && command == commandClose:
 		l.endRecorded(
 			route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason,
-			l.deskRows(route.session.ID, topic),
+			l.openAtDeskRows(route.session.ID, topic),
 		)
 	case isCommand && command == commandDesk:
-		l.openAtDesk(ctx, topic, 0)
+		l.openAtDeskByCommand(ctx, topic)
 	case isCommand:
 		l.sendNotice(topic, pausedCommandText)
 	default:
@@ -384,8 +384,8 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 		l.tapPicker(ctx, callback)
 	case strings.HasPrefix(callback.Data, settingsPrefix):
 		l.tapSettings(ctx, callback)
-	case strings.HasPrefix(callback.Data, deskPrefix):
-		l.tapDesk(ctx, callback)
+	case strings.HasPrefix(callback.Data, openAtDeskPrefix):
+		l.tapOpenAtDesk(ctx, callback)
 	default:
 		l.answer(ctx, callback.ID, "")
 	}

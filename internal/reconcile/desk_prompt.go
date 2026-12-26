@@ -23,10 +23,11 @@ type handedText struct {
 	forgetAtTurn int
 }
 
-func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
+func (l *loop) handleDeskMessage(
+	message bot.Message, route promptRoute, command string, isCommand bool,
+) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 	text := strings.TrimSpace(message.Text)
-	command, isCommand := bot.Command(text)
 
 	switch {
 	case route.refusesAll:

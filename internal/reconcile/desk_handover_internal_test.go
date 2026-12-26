@@ -1012,7 +1012,7 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 
 	live := current.adopt(topic, session, true)
 
-	current.closeSession(live, "closed")
+	current.closeSession(live, "closed", nil)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
