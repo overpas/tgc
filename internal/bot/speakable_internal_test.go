@@ -40,6 +40,12 @@ func TestSpeakableTextLeavesOutCodeTablesAndMarks(t *testing.T) {
 			want:     "Look:\nDone.",
 		},
 		{
+			name: "quoted code fence inside a code block",
+			markdown: "Use this note:\n\n```md\n> Run it:\n> ```sh\n> npm i\n> ```\n```\n\n" +
+				"Then commit it. All tests pass.",
+			want: "Use this note:\nThen commit it. All tests pass.",
+		},
+		{
 			name:     "inline code in three backticks at the start of a list item",
 			markdown: "- ```npm i``` installs foo.\n- next item.\n\nThe end.",
 			want:     "npm i installs foo.\nnext item.\nThe end.",

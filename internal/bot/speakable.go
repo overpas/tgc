@@ -35,16 +35,21 @@ func SpeakableText(markdown string) (string, bool) {
 
 func withoutSilentParts(markdown string) string {
 	lines := strings.Split(strings.ReplaceAll(markdown, "\r\n", "\n"), "\n")
-	for index, line := range lines {
-		lines[index] = quoteMarkers.ReplaceAllString(line, "")
-	}
-
 	kept := make([]string, 0, len(lines))
 
 	for index := 0; index < len(lines); {
-		used := silentLines(lines[index:])
+		plain := quoteMarkers.ReplaceAllString(lines[index], "")
+		rest := append([]string{plain}, lines[index+1:]...)
+
+		if plain != lines[index] {
+			for next, line := range rest {
+				rest[next] = quoteMarkers.ReplaceAllString(line, "")
+			}
+		}
+
+		used := silentLines(rest)
 		if used == 0 {
-			kept = append(kept, lines[index])
+			kept = append(kept, plain)
 			index++
 
 			continue
