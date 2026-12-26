@@ -60,15 +60,14 @@ func assistantSpec() owned.AssistantSpec {
 			{
 				Name: toolListProjects,
 				Description: "Read the recent projects. " +
-					"The field project is the value of the argument project. " +
-					"The field projectName is the name to say to the owner.",
+					"The field project is the path and the field projectName is the name to say to the " +
+					"owner. The argument project takes the path, or the name when only one project has it.",
 				Parameters: nil,
 			},
 			{
 				Name: toolListSessions,
 				Description: "Read the sessions with their id, projectName, name, state " +
-					"and whether each is at the desk. " +
-					"The field projectName is not a value of the argument project.",
+					"and whether each is at the desk.",
 				Parameters: nil,
 			},
 			{
@@ -82,7 +81,9 @@ func assistantSpec() owned.AssistantSpec {
 				Description: "Start a session in a recent project.",
 				Parameters: []owned.Parameter{
 					{
-						Name: argumentProject, Description: "The project, as list_projects gives it.",
+						Name: argumentProject,
+						Description: "The field project of list_projects, or its field projectName " +
+							"when only one project has that name.",
 						Required: true,
 					},
 					{
@@ -200,6 +201,30 @@ func (l *loop) listSessions() toolResult {
 }
 
 func (l *loop) startForAssistant(ctx context.Context, project, task string) toolResult {
+	recent, err := owned.RecentFolders(l.options.Home, math.MaxInt)
+	if err != nil {
+		l.reportf("Cannot read the recent projects: %v", err)
+	}
+
+	labels := l.labelsFor(recent)
+
+	if !slices.Contains(recent, project) {
+		named := slices.DeleteFunc(slices.Clone(recent), func(folder string) bool {
+			return labels[folder] != project
+		})
+
+		switch {
+		case len(named) > 1:
+			return toolResult{
+				text: "The name " + project + " is not unique. Use the path that list_projects " +
+					"gives. Nothing was started.",
+				failed: true,
+			}
+		case len(named) == 1:
+			project = named[0]
+		}
+	}
+
 	folder, failure := l.findFolder(
 		func(folder string) bool { return folder == project }, l.mainTopic(),
 	)
@@ -212,7 +237,7 @@ func (l *loop) startForAssistant(ctx context.Context, project, task string) tool
 		return toolResult{text: "The session did not start. The chat has the reason.", failed: true}
 	}
 
-	text := "Started a session in " + l.projectLabels()[folder] + "."
+	text := "Started a session in " + labels[folder] + "."
 
 	if strings.TrimSpace(task) == "" {
 		return toolResult{text: text, failed: false}

@@ -23,6 +23,7 @@ const (
 	callID       = "call"
 	stoppedName  = "Fix tests"
 	loginTask    = "fix the login test"
+	workWeb      = "work/web"
 	storedID     = "stored"
 	stoppedReply = `Stopped the session "Fix tests" of the project api.`
 )
@@ -439,6 +440,140 @@ func TestAssistantSaysThatTheTaskDidNotReachTheNewSession(t *testing.T) {
 	}
 	if assistant.answers[0] != want {
 		t.Fatalf("answer = %+v, want %+v", assistant.answers[0], want)
+	}
+}
+
+func TestAssistantStartsASessionByTheNameOfARecentProject(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		folders []string
+		project string
+		started string
+		want    toolAnswer
+	}{
+		{
+			name: "a name with the parent folder", folders: []string{"home/web", workWeb},
+			project: workWeb, started: workWeb,
+			want: toolAnswer{id: callID, text: "Started a session in work/web.", failed: false},
+		},
+		{
+			name: "a simple name", folders: []string{"work/api", workWeb},
+			project: "web", started: workWeb,
+			want: toolAnswer{id: callID, text: "Started a session in web.", failed: false},
+		},
+		{
+			name: "a name of more than one project", folders: []string{"a/work/web", "b/work/web"},
+			project: workWeb, started: "",
+			want: toolAnswer{
+				id: callID, failed: true,
+				text: "The name work/web is not unique. Use the path that list_projects gives. " +
+					"Nothing was started.",
+			},
+		},
+	}
+
+	for index, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			home := t.TempDir()
+			records := filepath.Join(home, ".claude", "projects", "p")
+			root, err := filepath.Abs("tmp-project-named-" + strconv.Itoa(index))
+
+			t.Cleanup(func() { _ = os.RemoveAll(root) })
+
+			err = errors.Join(err, os.MkdirAll(records, 0o750))
+
+			for number, relative := range test.folders {
+				folder := filepath.Join(root, relative)
+				err = errors.Join(
+					err, os.MkdirAll(folder, 0o750),
+					os.WriteFile(
+						filepath.Join(records, strconv.Itoa(number)+".jsonl"),
+						[]byte(`{"cwd":"`+folder+`"}`+"\n"), 0o600,
+					),
+				)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			assistant := &fakeAssistant{
+				mutex: sync.Mutex{}, pid: 0, events: make(chan owned.Event), closed: sync.Once{},
+				sent: nil, answers: nil, refused: nil, stops: 0, sendFails: false, model: "",
+			}
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: "named", pid: 4242, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil),
+				Account: &fakeAccount{
+					mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+					posts: nil, failOnPost: 0,
+				},
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+			})
+			current.assistant.session = assistant
+			started := ""
+			current.startNew = func(_ context.Context, folder, _ string) startedSession {
+				started = folder
+
+				return startedSession{session: session, err: nil}
+			}
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				session.Stop()
+				current.forwarders.Wait()
+				stop()
+				running.Wait()
+			})
+
+			current.handleAssistantEvent(t.Context(), assistant, owned.Event{
+				Kind: owned.EventToolCall, Text: "", Failed: false, Stopped: false,
+				Request: owned.Request{ID: callID, Tool: toolStartSession, Summary: ""},
+				Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+				Arguments: map[string]string{argumentProject: test.project},
+			})
+
+			wantFolder := ""
+			if test.started != "" {
+				wantFolder = filepath.Join(root, test.started)
+			}
+
+			if assistant.answers[0] != test.want || started != wantFolder {
+				t.Fatalf("answer = %+v, folder = %q, want %+v in %q",
+					assistant.answers[0], started, test.want, wantFolder)
+			}
+		})
 	}
 }
 
