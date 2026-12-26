@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -103,7 +104,8 @@ func TestReloadAppliesAChangedFileAndKeepsTheValuesOfABadOne(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -181,7 +183,8 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -276,7 +279,8 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: files,
 	}
 	current := newLoop(options)
 
@@ -359,7 +363,8 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -483,8 +488,19 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+				AssistantFolder: "", SettingsFiles: files,
 			})
+
+			assistant := &fakeAssistant{
+				mutex: sync.Mutex{}, pid: 0, events: make(chan owned.Event), closed: sync.Once{},
+				sent: nil, answers: nil, refused: nil, stops: 0, sendFails: false, model: "",
+			}
+			current.startAssistant = func(
+				context.Context, string, string, owned.AssistantSpec,
+			) startedAssistant {
+				return startedAssistant{session: assistant, err: nil}
+			}
 
 			current.openQueue()
 
@@ -529,9 +545,11 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 				AlbumID: "", Attachments: nil,
 			})
 
-			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-				return call.text() == noticeOpen+helpText+noticeClose
-			})
+			sent := assistant.sentTexts()
+
+			if len(sent) == 0 || sent[0] != "45" {
+				t.Fatalf("assistant got %v, want the text 45", sent)
+			}
 
 			if got := files.changed(); len(got) != 0 || current.settings.wait != nil {
 				t.Fatalf("changes = %v, wait = %v, want no change and no wait", got, current.settings.wait)
@@ -598,7 +616,8 @@ func TestSettingsCommandWithWordsChangesAtOnceOrShowsTheValues(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+				AssistantFolder: "", SettingsFiles: files,
 			})
 
 			current.openQueue()
@@ -675,7 +694,8 @@ func TestSettingsCommandInAProjectGroupSendsTheOwnerToTheMainChat(t *testing.T) 
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -727,7 +747,8 @@ func TestTheCommandMenuOfThePrivateChatHoldsSettings(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.setCommands(t.Context())
@@ -747,8 +768,8 @@ func TestTheCommandMenuOfThePrivateChatHoldsSettings(t *testing.T) {
 		names = append(names, name)
 	}
 
-	if !slices.Equal(names, []string{"new", "list", "settings"}) {
-		t.Fatalf("private commands = %v, want new, list and settings", names)
+	if !slices.Equal(names, []string{"new", "list", "settings", commandModel}) {
+		t.Fatalf("private commands = %v, want new, list, settings and model", names)
 	}
 }
 
@@ -776,7 +797,8 @@ func TestTheFirstReloadAppliesAFileThatDiffersFromTheStartingSettings(t *testing
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.reloadSettings()
@@ -810,7 +832,8 @@ func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: files,
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()

@@ -43,9 +43,12 @@ type pending struct {
 }
 
 func (s *Session) initialize() error {
-	_, err := s.callWithin(
-		map[string]any{keySubtype: "initialize", "hooks": nil}, s.loadStart, startWait,
-	)
+	request := map[string]any{keySubtype: "initialize", "hooks": nil}
+	if len(s.servedTools()) > 0 {
+		request["sdkMcpServers"] = []string{toolServerName}
+	}
+
+	_, err := s.callWithin(request, s.loadStart, startWait)
 	if err != nil {
 		return err
 	}

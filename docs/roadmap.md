@@ -66,7 +66,7 @@ The order inside this stage is open.
 | # | Feature | Intent | Needs | Status |
 |---|---|---|---|---|
 | 10 | Files and images | The owner can send a file or an image to a session, and Claude can send files back. | 3 | merged |
-| 11 | Assistant in the Main chat | [overpas/tgc#1](https://github.com/overpas/tgc/issues/1) | 4 | open |
+| 11 | Assistant in the Main chat | [overpas/tgc#1](https://github.com/overpas/tgc/issues/1) | 4 | merged |
 | 13 | Release build | [overpas/tgc#2](https://github.com/overpas/tgc/issues/2) | 5 | merged |
 | 14 | Clean prompts of desk sessions | Claude Code sends its own blocks for the model with the prompt of a desk session. The topic shows only the text that the owner typed: tgc removes the context blocks for the model and posts no message when no text stays. When a background task of the session ends, the topic shows one short service line with the result, such as completed or failed, and the name of the task, not as a message of the owner. A message that the desktop app sends in place of the owner, such as a request to create a pull request or a CI event, shows as one short service line with the full text in a folded quote. A prompt that Claude Code sends in the middle of a turn does not end the running progress. | 7 | merged |
 | 15 | Voice messages | [overpas/tgc#3](https://github.com/overpas/tgc/issues/3) | 1 | open |

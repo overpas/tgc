@@ -45,7 +45,7 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -143,7 +143,7 @@ func TestDeskMessageLosesItsEyesWhenTheDeskSessionEnds(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -219,7 +219,7 @@ func TestDeskMessageLosesItsEyesWhenTgcStops(t *testing.T) {
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -305,7 +305,7 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -385,7 +385,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 		Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()

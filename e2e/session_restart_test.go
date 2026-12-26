@@ -4,10 +4,12 @@ package e2e_test
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -124,10 +126,29 @@ func TestRestartStartsTheSessionAgainFromAMessageInItsClosedTopic(t *testing.T) 
 	logData, logErr := root.ReadFile("claude.log")
 
 	if logErr != nil || len(sessionID) != 2 ||
-		!strings.HasSuffix(note.Text(), textEndTail+noticeClose) ||
-		!strings.Contains(string(logData), `"--resume","`+sessionID[1]+`"`) {
-		t.Fatalf("note = %q, log = %v, want the end note with the offer and a resume of the session:\n%s",
+		!strings.HasSuffix(note.Text(), textEndTail+noticeClose) {
+		t.Fatalf("note = %q, log = %v, want the end note with the offer:\n%s",
 			note.Text(), logErr, logData)
+	}
+
+	var resumed claudeEntry
+
+	for line := range strings.SplitSeq(string(logData), "\n") {
+		if strings.Contains(line, `"--resume"`) {
+			err = json.Unmarshal([]byte(line), &resumed)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	wantArgs := []string{
+		"-p", "--input-format", streamJSON, "--output-format", streamJSON, "--verbose",
+		"--permission-prompt-tool", "stdio", "--resume", sessionID[1],
+	}
+
+	if !reflect.DeepEqual(resumed.Args, wantArgs) {
+		t.Fatalf("claude continued with %q, want %q", resumed.Args, wantArgs)
 	}
 
 	bot.Say(mainChat, 0, ownerID, "/list")

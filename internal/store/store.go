@@ -128,6 +128,10 @@ func Open() (Dir, error) {
 	return Dir{path: filepath.Join(base, "tgc")}, nil
 }
 
+func (d Dir) Path() string {
+	return d.path
+}
+
 func pictureFiles() []string {
 	return []string{pictureJPEGFile, picturePNGFile}
 }

@@ -129,7 +129,7 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 		privateNames = append(privateNames, name)
 	}
 
-	for _, command := range []string{"stop", "mode", "model", "effort"} {
+	for _, command := range []string{"stop", "mode", "effort"} {
 		bot.Say(mainChat, 0, ownerID, "/"+command)
 
 		bot.WaitCall(t, methodSend, func(call fakeCall) bool {
@@ -137,6 +137,13 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 				call.Text() == noticeOpen+"/"+command+" works only in a session topic."+noticeClose
 		})
 	}
+
+	bot.Say(mainChat, 0, ownerID, "/model")
+
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Chat() == mainChat && strings.HasPrefix(call.Text(), "Model: Haiku 5.5\n") &&
+			len(call.Buttons()) > 0
+	})
 
 	bot.Say(group, 0, ownerID, "/mode")
 
@@ -148,8 +155,8 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 	want := []string{"stop", "mode", "model", "effort", "close", "new", "list"}
 
 	if !reflect.DeepEqual(names, want) || general.Thread() != 0 ||
-		!reflect.DeepEqual(privateNames, []string{"new", "list", "settings"}) {
+		!reflect.DeepEqual(privateNames, []string{"new", "list", "settings", "model"}) {
 		t.Fatalf("menus = %v and %v, want the commands of a topic, then new and list in a group,"+
-			" and new, list and settings in a private chat", names, privateNames)
+			" and new, list, settings and model in a private chat", names, privateNames)
 	}
 }
