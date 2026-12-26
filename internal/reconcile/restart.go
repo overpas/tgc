@@ -27,7 +27,7 @@ func (l *loop) handleEndedMessage(
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandDesk:
-		l.openAtDeskByCommand(ctx, topic)
+		l.openAtDesk(ctx, topic, 0)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
 	case route.deliver == nil:

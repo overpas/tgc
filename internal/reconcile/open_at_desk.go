@@ -94,25 +94,7 @@ func openDeskWindow(
 	return nil
 }
 
-func (l *loop) openAtDeskByCommand(ctx context.Context, topic topicKey) {
-	blocked := l.openAtDesk(ctx, topic, 0)
-	if blocked != "" {
-		l.sendNotice(topic, blocked)
-	}
-}
-
-func (l *loop) openAtDeskBlock(topic topicKey, sessionID string) string {
-	switch {
-	case l.openings.holds(topic):
-		return openingText
-	case l.deletions.inProgress[sessionID]:
-		return choiceClosedText
-	}
-
-	return ""
-}
-
-func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int64) string {
+func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int64) {
 	live := l.live[topic]
 
 	var found *store.Session
@@ -125,27 +107,22 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int
 	if found == nil {
 		l.sendNotice(topic, notRunningText)
 
-		return ""
-	}
-
-	blocked := l.openAtDeskBlock(topic, found.ID)
-	if blocked != "" {
-		return blocked
+		return
 	}
 
 	refusal := l.openAtDeskRefusal(*found, live != nil)
 	if refusal != "" {
 		l.sendNotice(topic, refusal)
 
-		return ""
+		return
 	}
 
 	if live != nil && live.busy {
-		live.openAtTurnEnd = func() { l.openAtDeskByCommand(ctx, live.key) }
+		live.openAtTurnEnd = func() { l.openAtDesk(ctx, live.key, 0) }
 
 		l.sendNotice(topic, opensAtTurnEndText)
 
-		return ""
+		return
 	}
 
 	conversationID, _ := found.Conversation()
@@ -163,8 +140,6 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int
 		topic: topic, folder: folder, conversationID: conversationID,
 		buttonMessage: buttonMessage, cancel: nil, until: time.Time{},
 	})
-
-	return ""
 }
 
 func (l *loop) openWaiting(live *liveSession) {
@@ -281,9 +256,14 @@ func (l *loop) tapOpenAtDesk(ctx context.Context, callback bot.Callback) {
 	switch {
 	case err != nil || found == nil:
 		l.answer(ctx, callback.ID, unknownTopicText)
-	case !l.openings.holds(topic) && (found.Status != store.StatusEnded || l.live[topic] != nil):
+	case l.openings.holds(topic):
+		l.answer(ctx, callback.ID, openingText)
+	case found.Status != store.StatusEnded || l.live[topic] != nil:
 		l.answer(ctx, callback.ID, notEndedText)
+	case l.deletions.inProgress[found.ID]:
+		l.answer(ctx, callback.ID, choiceClosedText)
 	default:
-		l.answer(ctx, callback.ID, l.openAtDesk(ctx, topic, callback.MessageID))
+		l.openAtDesk(ctx, topic, callback.MessageID)
+		l.answer(ctx, callback.ID, "")
 	}
 }

@@ -203,7 +203,7 @@ func (l *loop) handleTopicMessage(
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
 	case isCommand && command == commandDesk:
-		l.openAtDeskByCommand(ctx, live.key)
+		l.openAtDesk(ctx, live.key, 0)
 	case isCommand && isPicker:
 		l.showPicker(live, setting, commandArgs(message.Text))
 	default:
@@ -261,7 +261,7 @@ func (l *loop) handlePausedMessage(
 			l.openAtDeskRows(route.session.ID, topic),
 		)
 	case isCommand && command == commandDesk:
-		l.openAtDeskByCommand(ctx, topic)
+		l.openAtDesk(ctx, topic, 0)
 	case isCommand:
 		l.sendNotice(topic, pausedCommandText)
 	default:
