@@ -65,7 +65,11 @@ func TestListTextGroupsProjectsAndOrdersSessions(t *testing.T) {
 		},
 	}
 
-	got := listText(lines, now, store.Settings{Folders: 0, KeepDays: 14, KeepForever: false}, true)
+	got := listText(lines, now, store.Settings{
+		Folders: 0, KeepDays: 14, KeepForever: false,
+		DesktopApp: false,
+	},
+		true)
 
 	want := "**beta**\n" +
 		"[Fix the login \\[bug\\]](https://t.me/c/3/4) · Working · 1 min\n\n" +
@@ -93,7 +97,11 @@ func TestListTextOfOneProjectHasNoProjectNameAndEndedHasNoDayWithNever(t *testin
 		},
 	}
 
-	got := listText(lines, now, store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, false)
+	got := listText(lines, now, store.Settings{
+		Folders: 0, KeepDays: 14, KeepForever: true,
+		DesktopApp: false,
+	},
+		false)
 
 	if want := "[Try the spike](https://t.me/c/1/5) · Ended"; got != want {
 		t.Fatalf("listText() = %q, want %q", got, want)
@@ -103,7 +111,7 @@ func TestListTextOfOneProjectHasNoProjectNameAndEndedHasNoDayWithNever(t *testin
 func TestListTextWithNoSessionsSaysSo(t *testing.T) {
 	t.Parallel()
 
-	settings := store.Settings{Folders: 0, KeepDays: 14, KeepForever: false}
+	settings := store.Settings{Folders: 0, KeepDays: 14, KeepForever: false, DesktopApp: false}
 
 	got := listText(nil, time.Now(), settings, true)
 
@@ -125,7 +133,11 @@ func TestListMarksADeskSession(t *testing.T) {
 		},
 	}
 
-	got := listText(lines, now, store.Settings{Folders: 0, KeepDays: 14, KeepForever: true}, false)
+	got := listText(lines, now, store.Settings{
+		Folders: 0, KeepDays: 14, KeepForever: true,
+		DesktopApp: false,
+	},
+		false)
 
 	want := "[Desk work](https://t.me/c/1/9) · desk · Working · 3 min"
 

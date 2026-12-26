@@ -362,3 +362,25 @@ func TestSettingsValueGivesTheCurrentValueOfOneSetting(t *testing.T) {
 		t.Fatalf("values = %q, want never, 5 and empty", got)
 	}
 }
+
+func TestOpenAtDeskTakesTerminalOrDesktopAppAndRefusesAnotherValue(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	before, beforeErr := dir.LoadSettings()
+	_, changeErr := dir.ChangeSetting("open-at-desk", "desktop-app")
+	after, afterErr := dir.LoadSettings()
+	_, refusedErr := dir.ChangeSetting("open-at-desk", "window")
+	content, contentErr := dir.SettingsContent()
+
+	err := errors.Join(beforeErr, changeErr, afterErr, contentErr)
+	message, _ := SettingMessage(refusedErr)
+
+	if err != nil || before.Value("open-at-desk") != "terminal" || !after.DesktopApp ||
+		message != `open-at-desk must be terminal or desktop-app, not "window"` ||
+		content != "open-at-desk: desktop-app\n" {
+		t.Fatalf("default %q, after %+v, refusal %q, file %q, %v", before.Value("open-at-desk"),
+			after, message, content, err)
+	}
+}
