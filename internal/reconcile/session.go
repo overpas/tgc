@@ -511,6 +511,9 @@ func (l *loop) dropChat(chatID int64) {
 	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
 		return desk.topic.chatID == chatID
 	})
+	maps.DeleteFunc(l.openings.topics, func(topic topicKey, _ *deskOpening) bool {
+		return topic.chatID == chatID
+	})
 
 	l.forgetChat(chatID)
 }
@@ -524,6 +527,7 @@ func (l *loop) dropTopic(key topicKey) {
 	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
 		return desk.topic == key
 	})
+	delete(l.openings.topics, key)
 
 	live := l.live[key]
 

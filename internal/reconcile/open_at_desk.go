@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/overpas/tgc/internal/deskwindow"
 	"github.com/overpas/tgc/internal/session/owned"
@@ -18,6 +19,8 @@ const (
 	noPromptText            = "This session has no conversation yet. Write a message here first."
 	cannotOpenText          = "Cannot open the session at the desk"
 	unknownConversationText = cannotOpenText + ". tgc does not know its conversation."
+	openingText             = "This session is opening at the desk. Try again in a moment."
+	openingWait             = time.Minute
 )
 
 type deskOpening struct {
@@ -25,15 +28,27 @@ type deskOpening struct {
 	folder         string
 	conversationID string
 	cancel         context.CancelFunc
+	until          time.Time
 }
 
 type openingTracker struct {
+	topics  map[topicKey]*deskOpening
 	running map[*deskOpening]bool
 	openers sync.WaitGroup
+	wait    time.Duration
 }
 
 func newOpeningTracker() openingTracker {
-	return openingTracker{running: map[*deskOpening]bool{}, openers: sync.WaitGroup{}}
+	return openingTracker{
+		topics: map[topicKey]*deskOpening{}, running: map[*deskOpening]bool{},
+		openers: sync.WaitGroup{}, wait: openingWait,
+	}
+}
+
+func (t *openingTracker) holds(topic topicKey) bool {
+	opening := t.topics[topic]
+
+	return opening != nil && time.Now().Before(opening.until)
 }
 
 func (t *openingTracker) cancelAll() {
@@ -111,7 +126,7 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey) {
 	}
 
 	l.startOpening(ctx, &deskOpening{
-		topic: topic, folder: folder, conversationID: conversationID, cancel: nil,
+		topic: topic, folder: folder, conversationID: conversationID, cancel: nil, until: time.Time{},
 	})
 }
 
@@ -154,7 +169,9 @@ func (l *loop) startOpening(ctx context.Context, opening *deskOpening) {
 
 	openCtx, cancel := context.WithCancel(ctx)
 	opening.cancel = cancel
+	opening.until = time.Now().Add(l.openings.wait)
 	l.openings.running[opening] = true
+	l.openings.topics[opening.topic] = opening
 
 	desktopApp := l.settings.inUse.DesktopApp
 	open := l.openWindow
@@ -170,7 +187,8 @@ func (l *loop) finishOpening(opening *deskOpening, err error) {
 	delete(l.openings.running, opening)
 	opening.cancel()
 
-	if err != nil {
+	if err != nil && l.openings.topics[opening.topic] == opening {
+		delete(l.openings.topics, opening.topic)
 		l.sendNotice(opening.topic, cannotOpenText+": "+err.Error()+". To continue there: "+
 			owned.ResumeCommand(opening.folder, opening.conversationID)+
 			". Or write here to continue it from Telegram.")
