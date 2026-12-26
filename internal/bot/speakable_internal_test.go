@@ -49,6 +49,16 @@ func TestSpeakableTextLeavesOutCodeTablesAndMarks(t *testing.T) {
 			markdown: "> ```npm i``` installs foo.\n\nThe end.",
 			want:     "npm i installs foo.\nThe end.",
 		},
+		{
+			name:     "inline code in three backticks at the start of a paragraph",
+			markdown: "Do this:\n```npm i``` installs foo.\n\nThe end.",
+			want:     "Do this:\nnpm i installs foo.\nThe end.",
+		},
+		{
+			name:     "inline code in three backticks on a continuation line of a list item",
+			markdown: "1. Install it:\n   ```npm i``` does it.\n2. Then test it.\n\nThe end.",
+			want:     "1. Install it:\nnpm i does it.\n2. Then test it.\nThe end.",
+		},
 		{name: "nothing to speak", markdown: "```\ncode\n```\n\n---", want: ""},
 		{name: "no text", markdown: "", want: ""},
 	}

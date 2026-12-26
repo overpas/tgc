@@ -12,9 +12,8 @@ const (
 )
 
 var (
-	markupTag       = regexp.MustCompile(`<[^>]*>`)
-	quoteMarkers    = regexp.MustCompile(`^(\s{0,3}>\s?)+`)
-	inlineCodeStart = regexp.MustCompile("^\\s*```+[^`]+`")
+	markupTag    = regexp.MustCompile(`<[^>]*>`)
+	quoteMarkers = regexp.MustCompile(`^(\s{0,3}>\s?)+`)
 )
 
 func SpeakableText(markdown string) (string, bool) {
@@ -37,9 +36,7 @@ func SpeakableText(markdown string) (string, bool) {
 func withoutSilentParts(markdown string) string {
 	lines := strings.Split(strings.ReplaceAll(markdown, "\r\n", "\n"), "\n")
 	for index, line := range lines {
-		if unquoted := quoteMarkers.ReplaceAllString(line, ""); !inlineCodeStart.MatchString(unquoted) {
-			lines[index] = unquoted
-		}
+		lines[index] = quoteMarkers.ReplaceAllString(line, "")
 	}
 
 	kept := make([]string, 0, len(lines))
@@ -61,14 +58,10 @@ func withoutSilentParts(markdown string) string {
 }
 
 func silentLines(lines []string) int {
-	first := listPattern.ReplaceAllString(lines[0], "$3")
+	unmarked := append([]string{listPattern.ReplaceAllString(lines[0], "$3")}, lines[1:]...)
 
-	if first == lines[0] || !inlineCodeStart.MatchString(first) {
-		unmarked := append([]string{first}, lines[1:]...)
-
-		if _, used, fenced := parseFence(unmarked); fenced {
-			return used
-		}
+	if _, used, fenced := parseFence(unmarked); fenced {
+		return used
 	}
 
 	for _, parse := range []blockParser{parseTable, parseRule} {

@@ -134,6 +134,10 @@ func parseFence(lines []string) (block, int, bool) {
 	}
 
 	fence := match[1]
+	if fence[0] == '`' && strings.Count(lines[0], "`") > len(fence) {
+		return blank(), 0, false
+	}
+
 	body := make([]string, 0)
 	used := oneLine
 
