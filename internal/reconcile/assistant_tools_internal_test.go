@@ -341,6 +341,107 @@ func TestAssistantStartsASessionInARecentProjectAndGivesItTheTask(t *testing.T) 
 	}
 }
 
+type unreachableSession struct {
+	*fakeSession
+}
+
+func (unreachableSession) Send(string) error {
+	return errNetwork
+}
+
+func TestAssistantSaysThatTheTaskDidNotReachTheNewSession(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	home := t.TempDir()
+	records := filepath.Join(home, ".claude", "projects", "p")
+
+	folder, err := filepath.Abs("tmp-project-unreached")
+
+	err = errors.Join(
+		err, os.MkdirAll(folder, 0o750), os.MkdirAll(records, 0o750),
+		os.WriteFile(filepath.Join(records, "a.jsonl"), []byte(`{"cwd":"`+folder+`"}`+"\n"), 0o600),
+	)
+
+	t.Cleanup(func() { _ = os.RemoveAll(folder) })
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assistant := &fakeAssistant{
+		mutex: sync.Mutex{}, pid: 0, events: make(chan owned.Event), closed: sync.Once{},
+		sent: nil, answers: nil, refused: nil, stops: 0, sendFails: false, model: "",
+	}
+	session := unreachableSession{fakeSession: &fakeSession{
+		mutex: sync.Mutex{}, id: "unreached", pid: 4242, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil),
+		Account: &fakeAccount{
+			mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+			posts: nil, failOnPost: 0,
+		},
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+	})
+	current.assistant.session = assistant
+	current.startNew = func(context.Context, string, string) startedSession {
+		return startedSession{session: session, err: nil}
+	}
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		session.Stop()
+		current.forwarders.Wait()
+		stop()
+		running.Wait()
+	})
+
+	current.handleAssistantEvent(t.Context(), assistant, owned.Event{
+		Kind: owned.EventToolCall, Text: "", Failed: false, Stopped: false,
+		Request: owned.Request{ID: callID, Tool: toolStartSession, Summary: ""},
+		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+		Arguments: map[string]string{argumentProject: folder, argumentTask: loginTask},
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), "Cannot reach the session: ")
+	})
+
+	want := toolAnswer{
+		id: callID, failed: true,
+		text: "Started a session in " + filepath.Base(folder) +
+			". The task did not reach it. Its topic has the reason.",
+	}
+	if assistant.answers[0] != want {
+		t.Fatalf("answer = %+v, want %+v", assistant.answers[0], want)
+	}
+}
+
 func TestAssistantStartsNothingWhenTheProjectCannotStart(t *testing.T) {
 	t.Parallel()
 

@@ -41,16 +41,16 @@ type toolResult struct {
 }
 
 type listedProject struct {
-	Path string `json:"project"`
-	Name string `json:"projectName"`
+	Path        string `json:"project"`
+	ProjectName string `json:"projectName"`
 }
 
 type listedSession struct {
-	ID      string `json:"session"`
-	Project string `json:"projectName"`
-	Name    string `json:"name"`
-	State   string `json:"state"`
-	Desk    bool   `json:"atDesk"`
+	ID          string `json:"session"`
+	ProjectName string `json:"projectName"`
+	Name        string `json:"name"`
+	State       string `json:"state"`
+	Desk        bool   `json:"atDesk"`
 }
 
 func assistantSpec() owned.AssistantSpec {
@@ -152,6 +152,12 @@ func (l *loop) projectLabels() map[string]string {
 		l.reportf("Cannot read the recent projects: %v", err)
 	}
 
+	return l.labelsFor(folders)
+}
+
+func (l *loop) labelsFor(recent []string) map[string]string {
+	folders := slices.Clone(recent)
+
 	for _, found := range l.state.Sessions {
 		if !slices.Contains(folders, found.Folder) {
 			folders = append(folders, found.Folder)
@@ -167,11 +173,11 @@ func (l *loop) listProjects() toolResult {
 		return toolResult{text: "Cannot read the recent projects: " + err.Error(), failed: true}
 	}
 
-	labels := l.projectLabels()
+	labels := l.labelsFor(folders)
 	projects := make([]listedProject, 0, len(folders))
 
 	for _, folder := range folders {
-		projects = append(projects, listedProject{Path: folder, Name: labels[folder]})
+		projects = append(projects, listedProject{Path: folder, ProjectName: labels[folder]})
 	}
 
 	return encoded(projects)
@@ -185,7 +191,7 @@ func (l *loop) listSessions() toolResult {
 		state, _ := l.stateOf(found)
 
 		sessions = append(sessions, listedSession{
-			ID: found.ID, Project: labels[found.Folder], Name: found.TopicName,
+			ID: found.ID, ProjectName: labels[found.Folder], Name: found.TopicName,
 			State: state, Desk: found.Desk,
 		})
 	}
@@ -208,13 +214,20 @@ func (l *loop) startForAssistant(ctx context.Context, project, task string) tool
 
 	text := "Started a session in " + l.projectLabels()[folder] + "."
 
-	if strings.TrimSpace(task) != "" {
-		l.prompt(live, 0, task)
-
-		text += " The task went to it."
+	if strings.TrimSpace(task) == "" {
+		return toolResult{text: text, failed: false}
 	}
 
-	return toolResult{text: text, failed: false}
+	l.prompt(live, 0, task)
+
+	if !live.busy {
+		return toolResult{
+			text:   text + " The task did not reach it. Its topic has the reason.",
+			failed: true,
+		}
+	}
+
+	return toolResult{text: text + " The task went to it.", failed: false}
 }
 
 func (l *loop) stopForAssistant(id string) toolResult {
