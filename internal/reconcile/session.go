@@ -254,7 +254,9 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 
 		state = bot.ProgressStopped
 	default:
-		l.sendMarkdown(live.key, result.Text)
+		if !live.turn.onlyCompacted() || strings.TrimSpace(result.Text) != "" {
+			l.sendMarkdown(live.key, result.Text)
+		}
 
 		l.sendDroppedNote(live.key, dropped)
 	}

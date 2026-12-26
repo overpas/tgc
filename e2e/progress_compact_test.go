@@ -110,4 +110,16 @@ func TestCompactionShowsAsAStepOfTheProgress(t *testing.T) {
 		return strings.Contains(call.Text(), "Done · 1 step") &&
 			strings.Contains(call.Text(), "<code>Compact conversation</code>")
 	})
+
+	bot.Say(group, 501, ownerID, "hello")
+
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Text() == textHello
+	})
+
+	for _, call := range bot.Calls(methodSend) {
+		if strings.Contains(call.Text(), "The session sent no text.") {
+			t.Fatalf("a compaction sent a note: %q", call.Text())
+		}
+	}
 }
