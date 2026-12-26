@@ -105,7 +105,7 @@ func TestReloadAppliesAChangedFileAndKeepsTheValuesOfABadOne(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: files,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -184,7 +184,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: files,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -280,7 +280,7 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: files,
+		AssistantFolder: "", SettingsFiles: files,
 	}
 	current := newLoop(options)
 
@@ -364,7 +364,7 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: files,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -489,7 +489,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-				Folder: "", SettingsFiles: files,
+				AssistantFolder: "", SettingsFiles: files,
 			})
 
 			assistant := &fakeAssistant{
@@ -617,7 +617,7 @@ func TestSettingsCommandWithWordsChangesAtOnceOrShowsTheValues(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-				Folder: "", SettingsFiles: files,
+				AssistantFolder: "", SettingsFiles: files,
 			})
 
 			current.openQueue()
@@ -695,7 +695,7 @@ func TestSettingsCommandInAProjectGroupSendsTheOwnerToTheMainChat(t *testing.T) 
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: files,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()
@@ -748,7 +748,7 @@ func TestTheCommandMenuOfThePrivateChatHoldsSettings(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.setCommands(t.Context())
@@ -798,7 +798,7 @@ func TestTheFirstReloadAppliesAFileThatDiffersFromTheStartingSettings(t *testing
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: files,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.reloadSettings()
@@ -833,7 +833,7 @@ func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
-		Folder: "", SettingsFiles: files,
+		AssistantFolder: "", SettingsFiles: files,
 	})
 
 	current.openQueue()

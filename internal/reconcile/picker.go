@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -109,6 +110,12 @@ func (l *loop) showPicker(
 	l.pickers[key] = &picker{
 		topic: topic, session: session, setting: setting, keys: keys, receipt: receipt, used: false,
 	}
+}
+
+func (l *loop) dropPickers(session sessionSettings) {
+	maps.DeleteFunc(l.pickers, func(_ string, chosen *picker) bool {
+		return chosen.session == session
+	})
 }
 
 func pickerMarkup(

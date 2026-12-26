@@ -89,21 +89,27 @@ func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSess
 	return live
 }
 
-func (l *loop) findFolder(match func(folder string) bool, reply topicKey) (string, bool) {
+func (l *loop) findFolder(
+	match func(folder string) bool, reply topicKey,
+) (string, string) {
 	folder, err := owned.FindFolder(l.options.Home, match)
+
+	var failure string
 
 	switch {
 	case errors.Is(err, owned.ErrFolderGone):
-		l.sendNotice(reply, folderGoneText(folder))
+		failure = folderGoneText(folder)
 	case errors.Is(err, owned.ErrFolderUnknown):
-		l.sendNotice(reply, "This project is not in the recent list. Send /new again.")
+		failure = "This project is not in the recent list. Send /new again."
 	case err != nil:
-		l.sendNotice(reply, "Cannot read the recent projects: "+err.Error())
+		failure = "Cannot read the recent projects: " + err.Error()
 	default:
-		return folder, true
+		return folder, ""
 	}
 
-	return "", false
+	l.sendNotice(reply, failure)
+
+	return "", failure
 }
 
 func (l *loop) forward(live *liveSession) {
@@ -271,6 +277,10 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 }
 
 func (l *loop) sendMarkdown(reply topicKey, text string) {
+	l.sendMarkdownOr(reply, text, noTextNote)
+}
+
+func (l *loop) sendMarkdownOr(reply topicKey, text, emptyNote string) {
 	_, err := l.sends.Send(bot.Outgoing{
 		ChatID: reply.chatID, ThreadID: reply.threadID, Text: text,
 		Format: bot.FormatMarkdown, Urgent: false,
@@ -280,7 +290,7 @@ func (l *loop) sendMarkdown(reply topicKey, text string) {
 
 	switch {
 	case errors.Is(err, bot.ErrNoText):
-		l.sendNotice(reply, noTextNote)
+		l.sendNotice(reply, emptyNote)
 	case err != nil:
 		l.reportf("Cannot send a message: %v", err)
 	}
@@ -395,11 +405,7 @@ func (l *loop) endRecorded(chatID, threadID int64, sessionID, reason string) {
 func (l *loop) closeRequests(live *liveSession, outcome string) {
 	l.settleOpen(live, outcome)
 
-	for key, chosen := range l.pickers {
-		if chosen.session == sessionSettings(live.session) {
-			delete(l.pickers, key)
-		}
-	}
+	l.dropPickers(live.session)
 }
 
 func (l *loop) settleOpen(live *liveSession, outcome string) {
@@ -552,7 +558,5 @@ func (l *loop) discardRequests(live *liveSession) {
 		request.discard()
 	}
 
-	maps.DeleteFunc(l.pickers, func(_ string, chosen *picker) bool {
-		return chosen.session == sessionSettings(live.session)
-	})
+	l.dropPickers(live.session)
 }

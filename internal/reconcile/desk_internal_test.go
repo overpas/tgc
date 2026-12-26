@@ -69,7 +69,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -213,7 +213,7 @@ func TestDeskPromptPostsInPartsAndFallsBackToTheBot(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -324,7 +324,7 @@ func TestDeskPromptOfTheAppIsABotLineWithTheTextFoldedAndNoPostOfTheOwner(t *tes
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -399,7 +399,7 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -507,7 +507,7 @@ func TestDeskRenamesTheTopicWhenTheNameChanges(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -598,7 +598,7 @@ func TestDeskRenamesOnceWhileTheRenameWaits(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -698,7 +698,7 @@ func TestDeskDoesNotRetryARefusedRenameWithTheSameName(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -797,7 +797,7 @@ func TestDeskNamesTheTopicByThePromptWhenTheSessionHasNoName(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -867,7 +867,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -998,7 +998,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1031,7 +1031,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		}
 	}
 
-	for index, text := range []string{"/stop", "/mode", "/model", "/close", "hello"} {
+	for index, text := range []string{"/stop", "/mode", "/model", "/close", greeting} {
 		current.handleMessage(t.Context(), bot.Message{
 			ID: int64(10 + index), ChatID: deskChat, ThreadID: deskThread, Text: text,
 			Caption: "", AlbumID: "", Attachments: nil,
@@ -1116,7 +1116,7 @@ func TestDeskTimerClosesTheTopicOfAGoneProcess(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1201,7 +1201,7 @@ func TestDeskTopicDeletedByHandIsForgottenAndTheNextPromptMakesANewTopic(t *test
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1298,7 +1298,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1376,7 +1376,7 @@ func TestStopOfTgcMarksTheRunningDeskTurnAndLeavesTheTopicOpen(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1490,7 +1490,7 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		DeskAlive: func(_ context.Context, pid int, _ string) bool { return pid == livePID },
 	})
 
@@ -1576,7 +1576,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1670,7 +1670,7 @@ func TestDeskNoteBeforeTheAnswerNeverEditsTheProgress(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1771,7 +1771,7 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1879,7 +1879,7 @@ func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -1990,7 +1990,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -2084,7 +2084,7 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()
@@ -2177,7 +2177,7 @@ func TestDeskSessionClosesItsTopicAtTheEndAndReopensItAtTheNextPrompt(t *testing
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()

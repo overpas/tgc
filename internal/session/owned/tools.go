@@ -53,7 +53,7 @@ func assistantArgs(sessionID string, spec AssistantSpec) ([]string, error) {
 		allowed = append(allowed, toolPrefix+tool.Name)
 	}
 
-	return append(identityArgs(false, sessionID),
+	return sessionArgs(false, sessionID,
 		"--model", assistantModel,
 		"--tools", "",
 		"--strict-mcp-config",
@@ -70,7 +70,13 @@ func (s *Session) serveTools(tools []Tool) {
 	defer s.mutex.Unlock()
 
 	s.tools = tools
-	s.catalog.modelKey = assistantModel
+}
+
+func (s *Session) setStartModel(model string) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	s.catalog.modelKey = model
 }
 
 func (s *Session) servedTools() []Tool {

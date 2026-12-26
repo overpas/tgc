@@ -5,9 +5,11 @@ import (
 	"errors"
 	"io"
 	"reflect"
-	"slices"
+	"sync"
 	"testing"
 )
+
+const wantFormat = "stream-json"
 
 func TestAssistantDriverAnswersTheProtocolMessagesOfItsToolServer(t *testing.T) {
 	t.Parallel()
@@ -152,7 +154,9 @@ func TestAssistantProcessGetsOnlyTheGivenToolsAndNoSettingsOrSavedConversation(t
 	}
 
 	want := []string{
-		"--session-id", "sid", "--model", "haiku", "--tools", "", "--strict-mcp-config",
+		"-p", "--input-format", wantFormat, "--output-format", wantFormat, "--verbose",
+		"--permission-prompt-tool", "stdio", "--session-id", "sid",
+		"--model", "haiku", "--tools", "", "--strict-mcp-config",
 		"--setting-sources", "", "--no-session-persistence",
 		"--allowedTools", "mcp__tgc__a,mcp__tgc__b", "--system-prompt", "Be short.",
 		"--mcp-config", `{"mcpServers":{"tgc":{"name":"tgc","type":"sdk"}}}`,
@@ -165,15 +169,86 @@ func TestAssistantProcessGetsOnlyTheGivenToolsAndNoSettingsOrSavedConversation(t
 func TestUsualSessionProcessGetsNoAssistantArguments(t *testing.T) {
 	t.Parallel()
 
-	for _, resume := range []bool{false, true} {
-		args := identityArgs(resume, "sid")
+	tests := []struct {
+		name     string
+		resume   bool
+		identity string
+	}{
+		{name: "a new session", resume: false, identity: "--session-id"},
+		{name: "a continued session", resume: true, identity: "--resume"},
+	}
 
-		for _, forbidden := range []string{
-			"--mcp-config", "--allowedTools", "--tools", "--system-prompt", "--model",
-		} {
-			if slices.Contains(args, forbidden) {
-				t.Fatalf("args = %q, want none of the assistant", args)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			args := sessionArgs(test.resume, "sid")
+
+			want := []string{
+				"-p", "--input-format", wantFormat, "--output-format", wantFormat, "--verbose",
+				"--permission-prompt-tool", "stdio", test.identity, "sid",
 			}
-		}
+			if !reflect.DeepEqual(args, want) {
+				t.Fatalf("args = %q, want %q", args, want)
+			}
+		})
+	}
+}
+
+func TestInitializeRequestNamesTheToolServerOnlyForASessionWithTools(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		tools []Tool
+		want  string
+	}{
+		{
+			name: "a usual session", tools: nil,
+			want: `{"hooks":null,"subtype":"initialize"}`,
+		},
+		{
+			name:  "the assistant",
+			tools: []Tool{{Name: "a", Description: "", Parameters: nil}},
+			want:  `{"hooks":null,"sdkMcpServers":["tgc"],"subtype":"initialize"}`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			stdinReader, stdinWriter := io.Pipe()
+			stdoutReader, stdoutWriter := io.Pipe()
+			lines := make(chan string, 8)
+
+			go func() {
+				scanner := bufio.NewScanner(stdinReader)
+				for scanner.Scan() {
+					lines <- scanner.Text()
+				}
+
+				_ = stdoutWriter.Close()
+			}()
+
+			session := newSession(
+				"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+			)
+			session.serveTools(test.tools)
+
+			var starting sync.WaitGroup
+
+			starting.Go(func() { _ = session.initialize() })
+
+			got := <-lines
+
+			session.Stop()
+			starting.Wait()
+
+			want := `{"request":` + test.want + `,"request_id":"req_1","type":"control_request"}`
+			if got != want {
+				t.Fatalf("request = %s, want %s", got, want)
+			}
+		})
 	}
 }

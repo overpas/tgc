@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"maps"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/owned"
@@ -14,7 +13,8 @@ const (
 	assistantReachText    = "Cannot reach the assistant: "
 	assistantEndedText    = "The assistant stopped. Your next message starts it again " +
 		"with an empty conversation."
-	assistantRefusal = "The assistant has only the tools of tgc."
+	assistantRefusal    = "The assistant has only the tools of tgc."
+	assistantNoTextNote = "The assistant sent no text."
 )
 
 type assistantSession interface {
@@ -92,7 +92,7 @@ func (l *loop) ensureAssistant(ctx context.Context) bool {
 		return false
 	}
 
-	started := l.startAssistant(ctx, l.options.Folder, sessionID, assistantSpec())
+	started := l.startAssistant(ctx, l.options.AssistantFolder, sessionID, assistantSpec())
 	if started.err != nil {
 		if ctx.Err() == nil {
 			l.sendNotice(l.mainTopic(), assistantStartText+started.err.Error())
@@ -187,7 +187,7 @@ func (l *loop) finishAssistantTurn(result owned.Event) {
 	if result.Failed {
 		l.sendNotice(l.mainTopic(), "Error: "+result.Text)
 	} else {
-		l.sendMarkdown(l.mainTopic(), result.Text)
+		l.sendMarkdownOr(l.mainTopic(), result.Text, assistantNoTextNote)
 	}
 
 	l.deliverWaiting()
@@ -202,9 +202,7 @@ func (l *loop) loseAssistant() {
 	dropped := l.dropAssistantQueue()
 	l.assistant = newAssistantState()
 
-	maps.DeleteFunc(l.pickers, func(_ string, chosen *picker) bool {
-		return chosen.session == sessionSettings(session)
-	})
+	l.dropPickers(session)
 
 	l.sendNotice(l.mainTopic(), assistantEndedText+droppedText(dropped))
 }

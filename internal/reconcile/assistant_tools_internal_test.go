@@ -75,7 +75,8 @@ func TestAssistantReadsEveryRecentProjectAlsoBeyondTheFoldersSetting(t *testing.
 		Settings: store.Settings{Folders: 1, KeepDays: 14, KeepForever: false},
 		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.assistant.session = assistant
 
@@ -126,7 +127,8 @@ func TestAssistantReadsTheSessionsAndCanPostTheirList(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.assistant.session = assistant
 	current.openQueue()
@@ -157,7 +159,7 @@ func TestAssistantReadsTheSessionsAndCanPostTheirList(t *testing.T) {
 		return strings.Contains(call.text(), stoppedName) && strings.Contains(call.text(), statePaused)
 	})
 
-	want := `[{"session":"stored","project":"api","name":"Fix tests","state":"Paused",` +
+	want := `[{"session":"stored","projectName":"api","name":"Fix tests","state":"Paused",` +
 		`"atDesk":false}]`
 	if assistant.answers[0].text != want || assistant.answers[0].failed ||
 		assistant.answers[1].failed {
@@ -215,11 +217,12 @@ func TestAssistantStartsASessionInARecentProjectAndGivesItTheTask(t *testing.T) 
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.assistant.session = assistant
-	current.startNew = func(context.Context, string, string) continued {
-		return continued{session: session, err: nil}
+	current.startNew = func(context.Context, string, string) startedSession {
+		return startedSession{session: session, err: nil}
 	}
 	current.openQueue()
 
@@ -266,10 +269,20 @@ func TestAssistantStartsNothingWhenTheProjectCannotStart(t *testing.T) {
 		gone       bool
 		startFails bool
 		topics     int
+		want       string
 	}{
-		{name: "not a recent project", recorded: "-other", gone: false, startFails: false, topics: 0},
-		{name: "a folder that is gone", recorded: "", gone: true, startFails: false, topics: 0},
-		{name: "a session that does not start", recorded: "", gone: false, startFails: true, topics: 1},
+		{
+			name: "not a recent project", recorded: "-other", gone: false, startFails: false, topics: 0,
+			want: "This project is not in the recent list. Send /new again. Nothing was started.",
+		},
+		{
+			name: "a folder that is gone", recorded: "", gone: true, startFails: false, topics: 0,
+			want: "no longer exists. Nothing was started.",
+		},
+		{
+			name: "a session that does not start", recorded: "", gone: false, startFails: true, topics: 1,
+			want: "The session did not start. The chat has the reason.",
+		},
 	}
 
 	for index, test := range tests {
@@ -323,15 +336,16 @@ func TestAssistantStartsNothingWhenTheProjectCannotStart(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-				FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+				FileRequests: nil, OwnerMessages: nil,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 			})
 			current.assistant.session = assistant
-			current.startNew = func(context.Context, string, string) continued {
+			current.startNew = func(context.Context, string, string) startedSession {
 				if !test.startFails {
 					t.Error("a session started")
 				}
 
-				return continued{session: nil, err: errNetwork}
+				return startedSession{session: nil, err: errNetwork}
 			}
 			current.openQueue()
 
@@ -353,7 +367,9 @@ func TestAssistantStartsNothingWhenTheProjectCannotStart(t *testing.T) {
 				Arguments: map[string]string{argumentProject: folder},
 			})
 
-			if !assistant.answers[0].failed || len(fake.all(methodCreateTopic)) != test.topics ||
+			if !assistant.answers[0].failed ||
+				!strings.Contains(assistant.answers[0].text, test.want) ||
+				len(fake.all(methodCreateTopic)) != test.topics ||
 				len(current.state.Sessions) != 0 {
 				t.Fatalf("answers = %+v, sessions = %v, want a failure and no session",
 					assistant.answers, current.state.Sessions)
@@ -445,7 +461,8 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-				FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+				FileRequests: nil, OwnerMessages: nil,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 			})
 			current.assistant.session = assistant
 
@@ -522,7 +539,8 @@ func TestAssistantGetsAFailureForAnUnknownToolOrAMissingArgument(t *testing.T) {
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-				FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+				FileRequests: nil, OwnerMessages: nil,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 			})
 			current.assistant.session = assistant
 

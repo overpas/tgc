@@ -81,27 +81,27 @@ type runningSession interface {
 	Stop()
 }
 
-type continued struct {
+type startedSession struct {
 	session runningSession
 	err     error
 }
 
-func startOwned(ctx context.Context, folder, sessionID string) continued {
+func startOwned(ctx context.Context, folder, sessionID string) startedSession {
 	started, err := owned.Start(ctx, folder, sessionID)
 	if err != nil {
-		return continued{session: nil, err: err}
+		return startedSession{session: nil, err: err}
 	}
 
-	return continued{session: started, err: nil}
+	return startedSession{session: started, err: nil}
 }
 
-func continueOwned(ctx context.Context, folder, sessionID string, prompted bool) continued {
+func continueOwned(ctx context.Context, folder, sessionID string, prompted bool) startedSession {
 	started, err := owned.Continue(ctx, folder, sessionID, prompted)
 	if err != nil {
-		return continued{session: nil, err: err}
+		return startedSession{session: nil, err: err}
 	}
 
-	return continued{session: started, err: nil}
+	return startedSession{session: started, err: nil}
 }
 
 func (l *loop) openContinued(

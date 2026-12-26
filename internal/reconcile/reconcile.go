@@ -34,27 +34,27 @@ type projectAccount interface {
 }
 
 type Options struct {
-	Bot           *bot.Client
-	Account       projectAccount
-	SaveState     func(store.State) error
-	State         store.State
-	Settings      store.Settings
-	Home          string
-	Folder        string
-	Out           io.Writer
-	DeskEvents    <-chan attached.Event
-	DeskAlive     func(ctx context.Context, pid int, key string) bool
-	DeskSessions  func(ctx context.Context) []attached.Event
-	DeskHandOver  func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
-	DeskAllow     func(id string) error
-	DeskRefuse    func(id, reason string) error
-	DeskRelease   func(id string) error
-	DeskAnswer    func(id string, answers [][]string) error
-	DeskApprove   func(id string) error
-	DeskRevise    func(id, text string, stop bool) error
-	FileRequests  <-chan attached.FileRequest
-	OwnerMessages <-chan string
-	SettingsFiles SettingsFiles
+	Bot             *bot.Client
+	Account         projectAccount
+	SaveState       func(store.State) error
+	State           store.State
+	Settings        store.Settings
+	Home            string
+	AssistantFolder string
+	Out             io.Writer
+	DeskEvents      <-chan attached.Event
+	DeskAlive       func(ctx context.Context, pid int, key string) bool
+	DeskSessions    func(ctx context.Context) []attached.Event
+	DeskHandOver    func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	DeskAllow       func(id string) error
+	DeskRefuse      func(id, reason string) error
+	DeskRelease     func(id string) error
+	DeskAnswer      func(id string, answers [][]string) error
+	DeskApprove     func(id string) error
+	DeskRevise      func(id, text string, stop bool) error
+	FileRequests    <-chan attached.FileRequest
+	OwnerMessages   <-chan string
+	SettingsFiles   SettingsFiles
 }
 
 type topicKey struct {
@@ -111,8 +111,8 @@ type loop struct {
 	pauses         pauseTracker
 	stopped        stoppedProcesses
 	quit           chan struct{}
-	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
-	startNew       func(ctx context.Context, folder, sessionID string) continued
+	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) startedSession
+	startNew       func(ctx context.Context, folder, sessionID string) startedSession
 	forwarders     sync.WaitGroup
 	downloads      sync.WaitGroup
 	files          fileTracker
@@ -294,7 +294,6 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	}
 
 	if assistant := l.assistant.session; assistant != nil {
-		l.markStopped(assistant.ProcessID())
 		l.dropAssistantQueue()
 
 		stopping.Go(assistant.Stop)

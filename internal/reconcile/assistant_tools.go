@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/overpas/tgc/internal/session/owned"
@@ -42,12 +42,12 @@ type toolResult struct {
 
 type listedProject struct {
 	Path string `json:"project"`
-	Name string `json:"name"`
+	Name string `json:"projectName"`
 }
 
 type listedSession struct {
 	ID      string `json:"session"`
-	Project string `json:"project"`
+	Project string `json:"projectName"`
 	Name    string `json:"name"`
 	State   string `json:"state"`
 	Desk    bool   `json:"atDesk"`
@@ -60,13 +60,15 @@ func assistantSpec() owned.AssistantSpec {
 			{
 				Name: toolListProjects,
 				Description: "Read the recent projects. " +
-					"The field project is the value of the argument project.",
+					"The field project is the value of the argument project. " +
+					"The field projectName is the name to say to the owner.",
 				Parameters: nil,
 			},
 			{
 				Name: toolListSessions,
-				Description: "Read the sessions with their id, project, name, state " +
-					"and whether each is at the desk.",
+				Description: "Read the sessions with their id, projectName, name, state " +
+					"and whether each is at the desk. " +
+					"The field projectName is not a value of the argument project.",
 				Parameters: nil,
 			},
 			{
@@ -144,28 +146,46 @@ func encoded(value any) toolResult {
 	return toolResult{text: string(data), failed: false}
 }
 
+func (l *loop) projectLabels() map[string]string {
+	folders, err := owned.RecentFolders(l.options.Home, math.MaxInt)
+	if err != nil {
+		l.reportf("Cannot read the recent projects: %v", err)
+	}
+
+	for _, found := range l.state.Sessions {
+		if !slices.Contains(folders, found.Folder) {
+			folders = append(folders, found.Folder)
+		}
+	}
+
+	return folderLabels(folders)
+}
+
 func (l *loop) listProjects() toolResult {
 	folders, err := owned.RecentFolders(l.options.Home, math.MaxInt)
 	if err != nil {
 		return toolResult{text: "Cannot read the recent projects: " + err.Error(), failed: true}
 	}
 
+	labels := l.projectLabels()
 	projects := make([]listedProject, 0, len(folders))
+
 	for _, folder := range folders {
-		projects = append(projects, listedProject{Path: folder, Name: filepath.Base(folder)})
+		projects = append(projects, listedProject{Path: folder, Name: labels[folder]})
 	}
 
 	return encoded(projects)
 }
 
 func (l *loop) listSessions() toolResult {
+	labels := l.projectLabels()
 	sessions := make([]listedSession, 0, len(l.state.Sessions))
 
 	for _, found := range l.state.Sessions {
 		state, _ := l.stateOf(found)
 
 		sessions = append(sessions, listedSession{
-			ID: found.ID, Project: filepath.Base(found.Folder), Name: found.TopicName,
+			ID: found.ID, Project: labels[found.Folder], Name: found.TopicName,
 			State: state, Desk: found.Desk,
 		})
 	}
@@ -174,14 +194,11 @@ func (l *loop) listSessions() toolResult {
 }
 
 func (l *loop) startForAssistant(ctx context.Context, project, task string) toolResult {
-	folder, found := l.findFolder(
+	folder, failure := l.findFolder(
 		func(folder string) bool { return folder == project }, l.mainTopic(),
 	)
-	if !found {
-		return toolResult{
-			text:   "No recent project has this folder. Nothing was started.",
-			failed: true,
-		}
+	if failure != "" {
+		return toolResult{text: failure + " Nothing was started.", failed: true}
 	}
 
 	live := l.startSession(ctx, folder, l.mainTopic())
@@ -189,7 +206,7 @@ func (l *loop) startForAssistant(ctx context.Context, project, task string) tool
 		return toolResult{text: "The session did not start. The chat has the reason.", failed: true}
 	}
 
-	text := "Started a session in " + filepath.Base(folder) + "."
+	text := "Started a session in " + l.projectLabels()[folder] + "."
 
 	if strings.TrimSpace(task) != "" {
 		l.prompt(live, 0, task)
@@ -208,7 +225,7 @@ func (l *loop) stopForAssistant(id string) toolResult {
 
 	stopped := *found
 	name := fmt.Sprintf(
-		"the session %q of the project %s", stopped.TopicName, filepath.Base(stopped.Folder),
+		"the session %q of the project %s", stopped.TopicName, l.projectLabels()[stopped.Folder],
 	)
 
 	switch {

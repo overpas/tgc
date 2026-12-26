@@ -17,11 +17,11 @@ const (
 )
 
 func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
-	return launch(ctx, folder, sessionID, identityArgs(false, sessionID), noAssistant())
+	return launch(ctx, folder, sessionID, sessionArgs(false, sessionID), nil)
 }
 
 func Continue(ctx context.Context, folder, sessionID string, prompted bool) (*Session, error) {
-	return launch(ctx, folder, sessionID, identityArgs(prompted, sessionID), noAssistant())
+	return launch(ctx, folder, sessionID, sessionArgs(prompted, sessionID), nil)
 }
 
 func StartAssistant(
@@ -32,19 +32,30 @@ func StartAssistant(
 		return nil, err
 	}
 
-	return launch(ctx, folder, sessionID, args, spec)
-}
-
-func noAssistant() AssistantSpec {
-	return AssistantSpec{Instructions: "", Tools: nil}
-}
-
-func identityArgs(resume bool, sessionID string) []string {
-	if resume {
-		return []string{"--resume", sessionID}
+	session, err := launch(ctx, folder, sessionID, args, spec.Tools)
+	if err != nil {
+		return nil, err
 	}
 
-	return []string{"--session-id", sessionID}
+	session.setStartModel(assistantModel)
+
+	return session, nil
+}
+
+func sessionArgs(resume bool, sessionID string, extra ...string) []string {
+	identity := "--session-id"
+	if resume {
+		identity = "--resume"
+	}
+
+	return append([]string{
+		"-p",
+		"--input-format", "stream-json",
+		"--output-format", "stream-json",
+		"--verbose",
+		"--permission-prompt-tool", "stdio",
+		identity, sessionID,
+	}, extra...)
 }
 
 func CheckClaude() error {
@@ -64,21 +75,14 @@ func ClaudeCommand(ctx context.Context, args ...string) *exec.Cmd {
 }
 
 func launch(
-	ctx context.Context, folder, sessionID string, args []string, spec AssistantSpec,
+	ctx context.Context, folder, sessionID string, args []string, tools []Tool,
 ) (*Session, error) {
 	err := CheckClaude()
 	if err != nil {
 		return nil, err
 	}
 
-	cmd := ClaudeCommand(
-		context.WithoutCancel(ctx), "-p",
-		"--input-format", "stream-json",
-		"--output-format", "stream-json",
-		"--verbose",
-		"--permission-prompt-tool", "stdio",
-	)
-	cmd.Args = append(cmd.Args, args...)
+	cmd := ClaudeCommand(context.WithoutCancel(ctx), args...)
 	cmd.Dir = folder
 	cmd.SysProcAttr = new(syscall.SysProcAttr)
 	cmd.SysProcAttr.Setpgid = true
@@ -103,9 +107,7 @@ func launch(
 	session := newSession(sessionID, folder, stdin, stdout, cmd.Wait, kill)
 	session.pid = cmd.Process.Pid
 
-	if len(spec.Tools) > 0 {
-		session.serveTools(spec.Tools)
-	}
+	session.serveTools(tools)
 
 	err = session.initialize()
 	if err != nil {

@@ -22,6 +22,9 @@ const (
 	askedID        = "ask"
 	oneText        = "start one"
 	otherText      = "stop other"
+	thirdText      = "three"
+	greeting       = "hello"
+	sonnetModel    = "sonnet"
 )
 
 func TestAssistantTakesTheMessagesInOrderInOneProcessAndAnswersInTheMainChat(t *testing.T) {
@@ -52,7 +55,7 @@ func TestAssistantTakesTheMessagesInOrderInOneProcessAndAnswersInTheMainChat(t *
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
-		Folder: assistantHome, SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: assistantHome, SettingsFiles: absentSettingsFiles{},
 	})
 	current.startAssistant = func(
 		_ context.Context, folder, _ string, spec owned.AssistantSpec,
@@ -148,7 +151,8 @@ func TestAssistantThatCannotStartGivesTheReasonAndTheNextMessageTriesAgain(t *te
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -232,7 +236,8 @@ func TestAssistantThatEndsDropsTheWaitingMessagesAndTheNextMessageStartsItAgain(
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -268,15 +273,14 @@ func TestAssistantThatEndsDropsTheWaitingMessagesAndTheNextMessageStartsItAgain(
 	})
 
 	ended := owned.Event{
-		Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
+		Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 		Request: owned.Request{ID: "", Tool: "", Summary: ""},
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
 	}
-	ended.Kind = owned.EventEnded
 	current.handleAssistantEvent(t.Context(), first, ended)
 
 	current.handleMessage(t.Context(), bot.Message{
-		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: "three", Caption: "",
+		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: thirdText, Caption: "",
 		AlbumID: "", Attachments: nil,
 	})
 
@@ -289,7 +293,7 @@ func TestAssistantThatEndsDropsTheWaitingMessagesAndTheNextMessageStartsItAgain(
 		return call.params["message_id"] == float64(12) && len(reaction) == 0
 	})
 
-	if !slices.Equal(second.sentTexts(), []string{"three"}) || first.stops != 1 {
+	if !slices.Equal(second.sentTexts(), []string{thirdText}) || first.stops != 1 {
 		t.Fatalf("second got %v, first stopped %d times", second.sentTexts(), first.stops)
 	}
 }
@@ -320,7 +324,8 @@ func TestAssistantReportsAFailedTurnAndItsRequestsAreRefused(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.assistant.session = assistant
 	current.openQueue()
@@ -340,12 +345,10 @@ func TestAssistantReportsAFailedTurnAndItsRequestsAreRefused(t *testing.T) {
 		owned.EventPermission, owned.EventQuestion, owned.EventPlan,
 	} {
 		asked := owned.Event{
-			Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
-			Request: owned.Request{ID: "", Tool: "", Summary: ""},
+			Kind: kind, Text: "", Failed: false, Stopped: false,
+			Request: owned.Request{ID: askedID, Tool: "", Summary: ""},
 			Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
 		}
-		asked.Kind = kind
-		asked.Request.ID = askedID
 		current.handleAssistantEvent(t.Context(), assistant, asked)
 	}
 
@@ -432,7 +435,8 @@ func TestMainChatMessagesThatAreNotTextForTheAssistantDoNotReachIt(t *testing.T)
 				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-				FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+				FileRequests: nil, OwnerMessages: nil,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 			})
 			current.startAssistant = func(
 				context.Context, string, string, owned.AssistantSpec,
@@ -495,7 +499,7 @@ func TestSettingsValueDoesNotReachTheAssistant(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: files,
+		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "", SettingsFiles: files,
 	})
 	current.assistant.session = assistant
 	current.openQueue()
@@ -554,7 +558,8 @@ func TestDeskEventsOfTheAssistantProcessAreIgnoredAlsoAfterItStops(t *testing.T)
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.assistant.session = assistant
 	event := attached.Event{
@@ -569,11 +574,10 @@ func TestDeskEventsOfTheAssistantProcessAreIgnoredAlsoAfterItStops(t *testing.T)
 	ownedWhileRunning := current.ownsProcess(assistantPID)
 
 	ended := owned.Event{
-		Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
+		Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 		Request: owned.Request{ID: "", Tool: "", Summary: ""},
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
 	}
-	ended.Kind = owned.EventEnded
 
 	current.openQueue()
 
@@ -624,7 +628,8 @@ func TestShutdownStopsTheAssistantAndWritesNothingAboutIt(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -640,7 +645,7 @@ func TestShutdownStopsTheAssistantAndWritesNothingAboutIt(t *testing.T) {
 	running.Go(func() { current.sends.Run(runCtx) })
 
 	current.handleMessage(t.Context(), bot.Message{
-		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "hello", Caption: "",
+		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: greeting, Caption: "",
 		AlbumID: "", Attachments: nil,
 	})
 
@@ -679,7 +684,8 @@ func TestModelCommandInTheMainChatStartsTheAssistantAndChangesItsModel(t *testin
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		FileRequests: nil, OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -715,11 +721,10 @@ func TestModelCommandInTheMainChatStartsTheAssistantAndChangesItsModel(t *testin
 	})
 
 	ended := owned.Event{
-		Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
+		Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 		Request: owned.Request{ID: "", Tool: "", Summary: ""},
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
 	}
-	ended.Kind = owned.EventEnded
 	current.handleAssistantEvent(t.Context(), assistant, ended)
 	current.handleCallback(t.Context(), bot.Callback{
 		ID: "late", ChatID: ownerChatID, ThreadID: 0, Data: picker.buttons()["Sonnet"],
@@ -729,8 +734,231 @@ func TestModelCommandInTheMainChatStartsTheAssistantAndChangesItsModel(t *testin
 		return call.params["callback_query_id"] == "late" && call.text() == pickerGoneText
 	})
 
-	if assistant.model != "sonnet" || len(assistant.sentTexts()) != 0 {
+	if assistant.model != sonnetModel || len(assistant.sentTexts()) != 0 {
 		t.Fatalf("model = %q, sent = %v, want sonnet and no prompt", assistant.model,
 			assistant.sentTexts())
 	}
+}
+
+func TestModelCommandWithANameInTheMainChatChangesTheModelAtOnce(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	assistant := &fakeAssistant{
+		mutex: sync.Mutex{}, pid: assistantPID, events: make(chan owned.Event), closed: sync.Once{},
+		sent: nil, answers: nil, refused: nil, stops: 0, sendFails: false, model: "",
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+	})
+	current.startAssistant = func(
+		context.Context, string, string, owned.AssistantSpec,
+	) startedAssistant {
+		return startedAssistant{session: assistant, err: nil}
+	}
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		assistant.Stop()
+		current.forwarders.Wait()
+		stop()
+		running.Wait()
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "/" + commandModel + " " + sonnetModel,
+		Caption: "",
+		AlbumID: "", Attachments: nil,
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+"Model: "+sonnetModel+"."+noticeClose
+	})
+
+	if assistant.model != sonnetModel || len(current.pickers) != 0 || len(assistant.sentTexts()) != 0 {
+		t.Fatalf("model = %q, pickers = %d, sent = %v, want sonnet with no picker and no prompt",
+			assistant.model, len(current.pickers), assistant.sentTexts())
+	}
+}
+
+func TestAssistantThatCannotBeReachedGivesTheReasonForEachMessage(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	assistant := &fakeAssistant{
+		mutex: sync.Mutex{}, pid: assistantPID, events: make(chan owned.Event), closed: sync.Once{},
+		sent: nil, answers: nil, refused: nil, stops: 0, sendFails: false, model: "",
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+	})
+	current.startAssistant = func(
+		context.Context, string, string, owned.AssistantSpec,
+	) startedAssistant {
+		return startedAssistant{session: assistant, err: nil}
+	}
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		assistant.Stop()
+		current.forwarders.Wait()
+		stop()
+		running.Wait()
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "one", Caption: "",
+		AlbumID: "", Attachments: nil,
+	})
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: "two", Caption: "",
+		AlbumID: "", Attachments: nil,
+	})
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: thirdText, Caption: "",
+		AlbumID: "", Attachments: nil,
+	})
+
+	assistant.mutex.Lock()
+	assistant.sendFails = true
+	assistant.mutex.Unlock()
+
+	current.handleAssistantEvent(t.Context(), assistant, owned.Event{
+		Kind: owned.EventResult, Text: "Done", Failed: false, Stopped: false,
+		Request: owned.Request{ID: "", Tool: "", Summary: ""},
+		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
+	})
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 14, ChatID: ownerChatID, ThreadID: 0, Text: listCommand, Caption: "",
+		AlbumID: "", Attachments: nil,
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noSessionsText
+	})
+
+	notices := 0
+
+	for _, call := range fake.all(methodSendMessage) {
+		if call.text() == noticeOpen+assistantReachText+errNetwork.Error()+noticeClose {
+			notices++
+		}
+	}
+
+	if notices != 2 || len(current.assistant.queue) != 0 {
+		t.Fatalf("notices = %d, queue = %v, want a notice for each waiting message",
+			notices, current.assistant.queue)
+	}
+}
+
+func TestAssistantAnswerWithNoTextNamesTheAssistant(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	assistant := &fakeAssistant{
+		mutex: sync.Mutex{}, pid: assistantPID, events: make(chan owned.Event), closed: sync.Once{},
+		sent: nil, answers: nil, refused: nil, stops: 0, sendFails: false, model: "",
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+	})
+	current.startAssistant = func(
+		context.Context, string, string, owned.AssistantSpec,
+	) startedAssistant {
+		return startedAssistant{session: assistant, err: nil}
+	}
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		assistant.Stop()
+		current.forwarders.Wait()
+		stop()
+		running.Wait()
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: greeting, Caption: "",
+		AlbumID: "", Attachments: nil,
+	})
+	current.handleAssistantEvent(t.Context(), assistant, owned.Event{
+		Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
+		Request: owned.Request{ID: "", Tool: "", Summary: ""},
+		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+assistantNoTextNote+noticeClose
+	})
 }

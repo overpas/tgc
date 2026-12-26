@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -73,6 +74,7 @@ type fake struct {
 
 	initialized bool
 
+	givenTools  bool
 	servesTools bool
 	toolCalls   int
 }
@@ -128,6 +130,7 @@ func main() {
 
 		blockDefault: false,
 		initialized:  false,
+		givenTools:   false,
 		servesTools:  false,
 		toolCalls:    0,
 	}
@@ -142,7 +145,7 @@ func (f *fake) start() int {
 
 	for index, arg := range os.Args {
 		if arg == "--mcp-config" {
-			f.servesTools = true
+			f.givenTools = true
 		}
 
 		if arg == "--model" && index+1 < len(os.Args) {
@@ -402,8 +405,6 @@ func (f *fake) callTool(name string, arguments map[string]any) string {
 
 	first, _ := content[0].(map[string]any)
 	text, _ := first[keyText].(string)
-
-	f.record(map[string]any{keyEvent: "tool", keyName: name, keyText: text})
 
 	return text
 }
@@ -770,6 +771,8 @@ func (f *fake) control(message map[string]any, waiting string) bool {
 	switch subtype {
 	case "initialize":
 		f.initialized = true
+		servers, _ := request["sdkMcpServers"].([]any)
+		f.servesTools = f.givenTools && slices.Contains(servers, any("tgc"))
 
 		f.record(map[string]any{keyEvent: "in", keyType: "initialize"})
 		f.respond(requestID, f.startAnswer())

@@ -431,17 +431,17 @@ type fakeContinuer struct {
 
 func (c *fakeContinuer) start(
 	_ context.Context, folder, sessionID string, prompted bool,
-) continued {
+) startedSession {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
 	c.calls = append(c.calls, continueCall{folder: folder, sessionID: sessionID, prompted: prompted})
 
 	if c.err != nil {
-		return continued{session: nil, err: c.err}
+		return startedSession{session: nil, err: c.err}
 	}
 
-	return continued{session: c.session, err: nil}
+	return startedSession{session: c.session, err: nil}
 }
 
 func (c *fakeContinuer) started() []continueCall {
@@ -526,12 +526,12 @@ func (a *fakeAssistant) AnswerTool(requestID, text string, failed bool) error {
 func (a *fakeAssistant) Setting(owned.Setting) (owned.SettingState, error) {
 	return owned.SettingState{
 		Current: "Haiku 5.5", ModelLabel: "",
-		Choices: []owned.Choice{{Key: "sonnet", Label: "Sonnet", Line: "", Current: false}},
+		Choices: []owned.Choice{{Key: sonnetModel, Label: "Sonnet", Line: "", Current: false}},
 	}, nil
 }
 
-func (a *fakeAssistant) Match(owned.Setting, string) (string, bool) {
-	return "", false
+func (a *fakeAssistant) Match(_ owned.Setting, name string) (string, bool) {
+	return name, name == sonnetModel
 }
 
 func (a *fakeAssistant) Change(_ owned.Setting, key string) (string, error) {

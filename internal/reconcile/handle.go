@@ -315,20 +315,11 @@ func (l *loop) showFolders(reply topicKey) {
 		return
 	}
 
-	counts := map[string]int{}
-	for _, folder := range folders {
-		counts[filepath.Base(folder)]++
-	}
-
+	labels := folderLabels(folders)
 	rows := make([][]bot.Button, 0, len(folders))
 
 	for _, folder := range folders {
-		label := filepath.Base(folder)
-		if counts[label] > 1 {
-			label = filepath.Join(filepath.Base(filepath.Dir(folder)), label)
-		}
-
-		rows = append(rows, []bot.Button{{Text: label, Data: folderPrefix + folderHash(folder)}})
+		rows = append(rows, []bot.Button{{Text: labels[folder], Data: folderPrefix + folderHash(folder)}})
 	}
 
 	_, err = l.sends.Send(bot.Outgoing{
@@ -339,6 +330,26 @@ func (l *loop) showFolders(reply topicKey) {
 	if err != nil {
 		l.reportf("Cannot send the folder list: %v", err)
 	}
+}
+
+func folderLabels(folders []string) map[string]string {
+	counts := map[string]int{}
+	for _, folder := range folders {
+		counts[filepath.Base(folder)]++
+	}
+
+	labels := make(map[string]string, len(folders))
+
+	for _, folder := range folders {
+		label := filepath.Base(folder)
+		if counts[label] > 1 {
+			label = filepath.Join(filepath.Base(filepath.Dir(folder)), label)
+		}
+
+		labels[folder] = label
+	}
+
+	return labels
 }
 
 func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
@@ -352,10 +363,10 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 
 		hash := strings.TrimPrefix(callback.Data, folderPrefix)
 
-		folder, found := l.findFolder(
+		folder, failure := l.findFolder(
 			func(folder string) bool { return folderHash(folder) == hash }, reply,
 		)
-		if found {
+		if failure == "" {
 			l.startSession(ctx, folder, reply)
 		}
 	case strings.HasPrefix(callback.Data, allowPrefix):

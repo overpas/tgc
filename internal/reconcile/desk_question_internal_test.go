@@ -70,7 +70,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -240,7 +240,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -396,7 +396,7 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -537,7 +537,7 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -685,7 +685,7 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -807,7 +807,7 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -990,7 +990,7 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1134,7 +1134,7 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1273,7 +1273,7 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1401,7 +1401,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -1572,7 +1572,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Folder: "", SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -1781,7 +1781,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Folder: "", SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -1981,7 +1981,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Folder: "", SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -2163,7 +2163,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				Folder: "", SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -2306,7 +2306,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	)
 
 	current := newLoop(Options{
-		Folder: "", SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
