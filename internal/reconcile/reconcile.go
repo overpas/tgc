@@ -78,6 +78,8 @@ type liveSession struct {
 	turn    *turn
 	turns   int
 	dropped int
+
+	openAtTurnEnd func()
 }
 
 type pendingRequest struct {

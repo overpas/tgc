@@ -77,6 +77,8 @@ func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSess
 		turn:    nil,
 		turns:   0,
 		dropped: 0,
+
+		openAtTurnEnd: nil,
 	}
 	l.live[key] = live
 
@@ -265,6 +267,8 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 		l.unmarkWaitingMessage(live.key, next.messageID)
 		l.deliver(live, next.text)
 	}
+
+	l.openWaiting(live)
 }
 
 func (l *loop) sendMarkdown(reply topicKey, text string) {

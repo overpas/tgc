@@ -15,6 +15,7 @@ import (
 const (
 	commandDesk             = "desk"
 	openingAtDeskText       = "Opening this session at the desk."
+	opensAtTurnEndText      = "This session opens at the desk when the turn ends."
 	alreadyAtDeskText       = "This session is already open at the desk."
 	noPromptText            = "This session has no conversation yet. Write a message here first."
 	cannotOpenText          = "Cannot open the session at the desk"
@@ -114,6 +115,14 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey) {
 		return
 	}
 
+	if live != nil && live.busy {
+		live.openAtTurnEnd = func() { l.openAtDesk(ctx, live.key) }
+
+		l.sendNotice(topic, opensAtTurnEndText)
+
+		return
+	}
+
 	conversationID, _ := conversationOf(*found)
 	folder := found.RunFolder()
 
@@ -128,6 +137,17 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey) {
 	l.startOpening(ctx, &deskOpening{
 		topic: topic, folder: folder, conversationID: conversationID, cancel: nil, until: time.Time{},
 	})
+}
+
+func (l *loop) openWaiting(live *liveSession) {
+	open := live.openAtTurnEnd
+	if open == nil || live.busy || len(live.queue) > 0 {
+		return
+	}
+
+	live.openAtTurnEnd = nil
+
+	open()
 }
 
 func (l *loop) deskRefusal(found store.Session, running bool) string {
