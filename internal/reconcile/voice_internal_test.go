@@ -109,15 +109,17 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 		words   string
 		caption string
 		want    string
+		named   bool
 	}{
-		{"a running session", store.StatusOpen, spokenWords, "", spokenWords},
-		{"a paused session", store.StatusPaused, spokenWords, "", spokenWords},
-		{"an ended session", store.StatusEnded, spokenWords, "", spokenWords},
-		{"a caption goes first", store.StatusOpen, spokenWords, "look", "look\n" + spokenWords},
-		{"words are no command", store.StatusOpen, "/close the file", "", "close the file"},
+		{"a running session", store.StatusOpen, spokenWords, "", spokenWords, true},
+		{"a paused session", store.StatusPaused, spokenWords, "", spokenWords, true},
+		{"an ended session", store.StatusEnded, spokenWords, "", spokenWords, true},
+		{"a caption goes first", store.StatusOpen, spokenWords, "look", "look\n" + spokenWords, true},
+		{"the first prompt", store.StatusOpen, spokenWords, "look", "look\n" + spokenWords, false},
+		{"words are no command", store.StatusOpen, "/close the file", "", "close the file", true},
 		{
 			"a caption with a slash goes last", store.StatusOpen, "go on", stopCommandText,
-			"go on\n" + stopCommandText,
+			"go on\n" + stopCommandText, true,
 		},
 	}
 
@@ -180,7 +182,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 			t.Cleanup(session.Stop)
 
 			if test.status == store.StatusOpen {
-				current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
+				current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, test.named)
 			}
 
 			current.handleMessage(t.Context(), bot.Message{
@@ -202,6 +204,12 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 				return strings.HasPrefix(call.text(), noticeOpen+"Heard: ")
 			})
+
+			if !test.named {
+				fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
+					return call.name() == spokenWords
+				})
+			}
 
 			if got := session.texts(); got[0] != test.want || logged.Len() != 0 {
 				t.Fatalf("prompts = %q, log %q, want %q and no log", got, logged, test.want)

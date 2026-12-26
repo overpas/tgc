@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -21,6 +22,7 @@ import (
 const (
 	spokenByStandin = "hello from my voice"
 	voiceFileID     = "voice-1"
+	voiceWord       = "voice"
 	heardByStandin  = noticeOpen + "Heard: " + spokenByStandin + noticeClose
 )
 
@@ -137,7 +139,7 @@ func TestVoiceMessageBecomesAPromptAndGetsAVoiceAnswerUntilTheOwnerTurnsItOff(t 
 	})
 
 	bot.ServeFile(voiceFileID, []byte("opus bytes"))
-	bot.SayFile(group, filesThread, ownerID, photoMessage, "", "voice", map[string]any{
+	bot.SayFile(group, filesThread, ownerID, photoMessage, "", voiceWord, map[string]any{
 		keyFileID: voiceFileID, keyFileSize: 10,
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
@@ -149,12 +151,12 @@ func TestVoiceMessageBecomesAPromptAndGetsAVoiceAnswerUntilTheOwnerTurnsItOff(t 
 
 	turnOff := new(exec.Cmd)
 	turnOff.Path = binDir + "/tgc"
-	turnOff.Args = []string{turnOff.Path, "voice", "off"}
+	turnOff.Args = []string{turnOff.Path, voiceWord, "off"}
 	turnOff.Env = env
 
 	offOutput, offErr := turnOff.CombinedOutput()
 
-	bot.SayFile(group, filesThread, ownerID, photoMessage+1, "", "voice", map[string]any{
+	bot.SayFile(group, filesThread, ownerID, photoMessage+1, "", voiceWord, map[string]any{
 		keyFileID: voiceFileID, keyFileSize: 10,
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
@@ -320,7 +322,7 @@ func TestVoiceMessageReachesTheDeskSessionAsWords(t *testing.T) {
 	}()
 
 	bot.ServeFile(voiceFileID, []byte("opus bytes"))
-	bot.SayFile(group, deskThreadID, ownerID, phoneMessageID+1, "", "voice", map[string]any{
+	bot.SayFile(group, deskThreadID, ownerID, phoneMessageID+1, "", voiceWord, map[string]any{
 		keyFileID: voiceFileID, keyFileSize: 10,
 	})
 
@@ -336,5 +338,100 @@ func TestVoiceMessageReachesTheDeskSessionAsWords(t *testing.T) {
 
 	if errors.Join(hookErr, reportErr) != nil || got.Text != spokenByStandin {
 		t.Fatalf("errors = %v %v, taken = %q, want %q", hookErr, reportErr, got.Text, spokenByStandin)
+	}
+}
+
+func TestAFailedModelDownloadLeavesTheSetupCompleteUntilTheOwnerTriesAgain(t *testing.T) {
+	t.Parallel()
+
+	binDir := t.TempDir()
+	build := exec.CommandContext(t.Context(), "go", "build", "-tags", "standin")
+	build.Args = append(build.Args, "-o", binDir+"/", "../cmd/tgc", "./fakeclaude")
+
+	built, buildErr := build.CombinedOutput()
+	home := filepath.Join("/tmp", "tgc"+rand.Text()[:8])
+	homeErr := os.Mkdir(home, 0o700)
+	speech, speechErr := filepath.Abs("testdata/speech")
+
+	err := errors.Join(
+		buildErr, homeErr, speechErr, os.Rename(binDir+"/fakeclaude", binDir+"/claude"),
+		os.Symlink(speech, binDir+"/whisper-cli"), os.Symlink(speech, binDir+"/afconvert"),
+		os.Symlink(speech, binDir+"/ffmpeg"), os.Symlink(speech, binDir+"/brew"),
+	)
+	if err != nil {
+		t.Fatalf("prepare failed: %v\n%s", err, built)
+	}
+
+	t.Cleanup(func() { _ = os.RemoveAll(home) })
+
+	var repaired atomic.Bool
+
+	models := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		switch {
+		case !repaired.Load():
+			_, _ = io.WriteString(res, "not the model")
+		case strings.HasSuffix(req.URL.Path, "/ggml-small.bin"):
+			_, _ = io.WriteString(res, "tgc stand-in speech model\n")
+		default:
+			_, _ = io.WriteString(res, "tgc stand-in speech detector\n")
+		}
+	}))
+
+	t.Cleanup(models.Close)
+
+	root, rootErr := os.OpenRoot(home)
+
+	err = errors.Join(
+		rootErr, root.MkdirAll(".tgc-standin", 0o750),
+		root.WriteFile(accountPath, []byte(twoStepOn), 0o600),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env := slices.Concat(os.Environ(), []string{
+		"HOME=" + home, appEnvID, appEnvHash, "PATH=" + binDir + ":" + os.Getenv("PATH"),
+		"FAKECLAUDE_LOG=" + filepath.Join(home, "claude.log"),
+		"TGC_STANDIN_SPEECH_MODELS=" + models.URL,
+	})
+
+	setup := new(exec.Cmd)
+	setup.Path = binDir + "/tgc"
+	setup.Args = []string{setup.Path, setupVerb}
+	setup.Env = env
+	setup.Stdin = strings.NewReader("hunter2\ny\n")
+
+	setupOutput, setupErr := setup.CombinedOutput()
+
+	check := new(exec.Cmd)
+	check.Path = binDir + "/tgc"
+	check.Args = []string{check.Path, voiceWord}
+	check.Env = env
+
+	checkOutput, checkErr := check.CombinedOutput()
+
+	repaired.Store(true)
+
+	turnOn := new(exec.Cmd)
+	turnOn.Path = binDir + "/tgc"
+	turnOn.Args = []string{turnOn.Path, voiceWord, "on"}
+	turnOn.Env = env
+
+	onOutput, onErr := turnOn.CombinedOutput()
+
+	again := new(exec.Cmd)
+	again.Path = binDir + "/tgc"
+	again.Args = []string{again.Path, voiceWord, "on"}
+	again.Env = env
+
+	againOutput, againErr := again.CombinedOutput()
+
+	if errors.Join(setupErr, checkErr, onErr, againErr) != nil ||
+		!strings.Contains(string(setupOutput), "Run tgc voice on to try again.") ||
+		!strings.Contains(string(checkOutput), "Voice messages are off.") ||
+		!strings.Contains(string(onOutput), "Voice messages are on.") ||
+		string(againOutput) != "Voice messages are on.\n" {
+		t.Fatalf("setup %v\n%s\nvoice %v\n%s\non %v\n%s\nagain %v\n%s", setupErr, setupOutput,
+			checkErr, checkOutput, onErr, onOutput, againErr, againOutput)
 	}
 }

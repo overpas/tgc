@@ -116,7 +116,7 @@ func TestPhotoWithCaptionReachesAnOwnedSessionAndRefusedFilesReachNothing(t *tes
 		return call.Thread() == filesThread && strings.HasPrefix(call.Text(), "You said: look at this")
 	})
 
-	bot.SayFile(group, filesThread, ownerID, photoMessage+1, "", "voice", map[string]any{
+	bot.SayFile(group, filesThread, ownerID, photoMessage+1, "", voiceWord, map[string]any{
 		keyFileID: voiceFileID, keyFileSize: 9,
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
