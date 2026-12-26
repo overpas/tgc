@@ -64,15 +64,25 @@ func (s *fakeSpeech) Transcribe(
 	}
 
 	if s.listen != nil {
-		<-s.listen
+		select {
+		case <-s.listen:
+		case <-ctx.Done():
+			return speech.Transcript{Text: "", Language: ""}, fmt.Errorf("stop whisper-cli: %w", ctx.Err())
+		}
 	}
 
 	return speech.Transcript{Text: s.words, Language: s.language}, s.heard
 }
 
-func (s *fakeSpeech) Synthesize(_ context.Context, text, _ string) (speech.Recording, error) {
+func (s *fakeSpeech) Synthesize(
+	ctx context.Context, text, _ string,
+) (speech.Recording, error) {
 	if s.voice != nil {
-		<-s.voice
+		select {
+		case <-s.voice:
+		case <-ctx.Done():
+			return speech.Recording{Path: "", Discard: nil}, fmt.Errorf("stop say: %w", ctx.Err())
+		}
 	}
 
 	s.mutex.Lock()
@@ -231,7 +241,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 		downloads int
 	}{
 		{
-			name: "no speech parts", speech: nil, size: 9, fileID: "v1",
+			name: "no speech engine", speech: nil, size: 9, fileID: "v1",
 			want: voiceOffText, downloads: 0,
 		},
 		{
@@ -371,7 +381,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
 		closed: sync.Once{}, sent: nil, stops: 0,
 	}
-	parts := &fakeSpeech{
+	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
 		listen: make(chan struct{}), voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 	}
@@ -387,7 +397,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: parts,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: engine,
 	})
 
 	current.openQueue()
@@ -417,7 +427,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: laterText,
 		Caption: "", AlbumID: "", Attachments: nil,
 	})
-	close(parts.listen)
+	close(engine.listen)
 
 	for len(live.queue) < 1 {
 		select {
@@ -641,7 +651,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0,
 			}
-			parts := &fakeSpeech{
+			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: "de", heard: nil, spoken: test.noVoice,
 				listen: nil, voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 			}
@@ -660,7 +670,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				SpeechEngine: parts,
+				SpeechEngine: engine,
 			})
 
 			current.openQueue()
@@ -718,8 +728,8 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 				}
 			}
 
-			if len(parts.made()) != test.made || len(fake.all(methodSendVoice)) != test.sent {
-				t.Fatalf("voices made %q, sent %d, want %d and %d", parts.made(),
+			if len(engine.made()) != test.made || len(fake.all(methodSendVoice)) != test.sent {
+				t.Fatalf("voices made %q, sent %d, want %d and %d", engine.made(),
 					len(fake.all(methodSendVoice)), test.made, test.sent)
 			}
 		})
@@ -742,7 +752,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
 		closed: sync.Once{}, sent: nil, stops: 0,
 	}
-	parts := &fakeSpeech{
+	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
 		voice: make(chan struct{}), folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 	}
@@ -758,7 +768,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: parts,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: engine,
 	})
 
 	current.openQueue()
@@ -816,12 +826,12 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 
 	early := len(fake.all(methodSendVoice))
 
-	close(parts.voice)
+	close(engine.voice)
 	current.mediaWork.Wait()
 	fake.waitFor(t, methodSendVoice, func(telegramCall) bool { return true })
 
-	if early != 0 || !slices.Equal(parts.made(), []string{shortAnswer}) {
-		t.Fatalf("voices before the text %d, made %q", early, parts.made())
+	if early != 0 || !slices.Equal(engine.made(), []string{shortAnswer}) {
+		t.Fatalf("voices before the text %d, made %q", early, engine.made())
 	}
 }
 
@@ -840,7 +850,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
 		posts: nil, failOnPost: 0,
 	}
-	parts := &fakeSpeech{
+	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
 		voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 	}
@@ -856,7 +866,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: parts,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: engine,
 	})
 
 	current.openQueue()
@@ -982,7 +992,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0,
 			}
-			parts := &fakeSpeech{
+			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: test.language, heard: nil, spoken: nil,
 				listen: nil, voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 			}
@@ -999,7 +1009,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				SpeechEngine: parts,
+				SpeechEngine: engine,
 			})
 
 			current.openQueue()
@@ -1048,8 +1058,111 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 				return strings.Contains(call.text(), test.notice)
 			})
 
-			if len(parts.made()) != test.made {
-				t.Fatalf("voices made %q, want %d", parts.made(), test.made)
+			if len(engine.made()) != test.made {
+				t.Fatalf("voices made %q, want %d", engine.made(), test.made)
+			}
+		})
+	}
+}
+
+func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		listen chan struct{}
+		voice  chan struct{}
+		banned string
+	}{
+		{"while the words are read", make(chan struct{}), nil, "did not reach the session"},
+		{"while the voice is made", nil, make(chan struct{}), "The voice answer failed"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			engine := &fakeSpeech{
+				off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
+				listen: test.listen, voice: test.voice, folder: t.TempDir(), mutex: sync.Mutex{},
+				texts: nil,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
+				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: engine,
+			})
+
+			current.openQueue()
+
+			sendCtx, stopSending := context.WithCancel(context.Background())
+			t.Cleanup(stopSending)
+
+			current.sending.Go(func() { current.sends.Run(sendCtx) })
+
+			live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
+			runCtx, stop := context.WithCancel(context.Background())
+
+			current.handleMessage(runCtx, bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "",
+				AlbumID: "", Attachments: []bot.Attachment{{
+					Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
+				}},
+			})
+
+			if test.voice != nil {
+				for len(session.texts()) < 1 {
+					select {
+					case call := <-current.calls:
+						call()
+					case <-time.After(waitForFinish):
+						t.Fatal("the words never reached the session")
+					}
+				}
+
+				current.handleSessionEvent(runCtx, sessionEvent{
+					live: live, event: owned.Event{
+						Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
+						Request: owned.Request{ID: "", Tool: "", Summary: ""},
+						Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+					},
+				})
+			}
+
+			stop()
+			current.mediaWork.Wait()
+
+			for len(current.calls) > 0 {
+				(<-current.calls)()
+			}
+
+			current.shutdown(runCtx, stopSending)
+
+			for _, call := range fake.all(methodSendMessage) {
+				if strings.Contains(call.text(), test.banned) {
+					t.Fatalf("message %q, want none about the stop", call.text())
+				}
 			}
 		})
 	}

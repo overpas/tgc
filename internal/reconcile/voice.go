@@ -126,14 +126,12 @@ func (l *loop) speakAnswer(
 	l.mediaWork.Go(func() {
 		recording, failure := l.synthesize(ctx, text, origin.language)
 
-		select {
-		case <-l.quit:
+		if l.stopping(ctx) {
 			if failure == "" {
 				recording.Discard()
 			}
 
 			return
-		default:
 		}
 
 		if failure != "" {
@@ -144,6 +142,15 @@ func (l *loop) speakAnswer(
 
 		l.sendRecording(topic, recording, caption)
 	})
+}
+
+func (l *loop) stopping(ctx context.Context) bool {
+	select {
+	case <-l.quit:
+		return true
+	default:
+		return ctx.Err() != nil
+	}
 }
 
 func (l *loop) synthesize(

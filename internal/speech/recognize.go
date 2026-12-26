@@ -28,10 +28,10 @@ type whisperOutput struct {
 	} `json:"transcription"`
 }
 
-func (t *Engine) Transcribe(
+func (e *Engine) Transcribe(
 	ctx context.Context, fetch func(ctx context.Context, destination io.Writer) error,
 ) (Transcript, error) {
-	folder, err := t.newWorkFolder()
+	folder, err := e.newWorkFolder()
 	if err != nil {
 		return Transcript{}, err
 	}
@@ -46,17 +46,17 @@ func (t *Engine) Transcribe(
 	}
 
 	select {
-	case t.busy <- struct{}{}:
+	case e.busy <- struct{}{}:
 	case <-ctx.Done():
 		return Transcript{}, fmt.Errorf("wait for the speech program: %w", ctx.Err())
 	}
 
-	defer func() { <-t.busy }()
+	defer func() { <-e.busy }()
 
 	limited, cancel := context.WithTimeout(ctx, workLimit)
 	defer cancel()
 
-	return t.recognize(limited, folder, recording)
+	return e.recognize(limited, folder, recording)
 }
 
 func saveRecording(
@@ -82,18 +82,18 @@ func saveRecording(
 	return nil
 }
 
-func (t *Engine) recognize(ctx context.Context, folder, recording string) (Transcript, error) {
-	if !t.has(whisperProgram) {
+func (e *Engine) recognize(ctx context.Context, folder, recording string) (Transcript, error) {
+	if !e.has(whisperProgram) {
 		return Transcript{}, missingProgramError{program: whisperProgram}
 	}
 
-	if !t.ModelsPresent() {
+	if !e.ModelsPresent() {
 		return Transcript{}, errModelMissing
 	}
 
 	wave := filepath.Join(folder, "out.wav")
 
-	err := t.convert(ctx, recording, wave)
+	err := e.convert(ctx, recording, wave)
 	if err != nil {
 		return Transcript{}, err
 	}
@@ -105,10 +105,10 @@ func (t *Engine) recognize(ctx context.Context, folder, recording string) (Trans
 
 	prefix := filepath.Join(folder, "out")
 
-	err = t.run(
+	err = e.run(
 		ctx, whisperProgram, io.Discard, io.Discard,
-		"-m", filepath.Join(t.folder, speechModelFile),
-		"--vad", "--vad-model", filepath.Join(t.folder, detectorModelFile),
+		"-m", filepath.Join(e.folder, speechModelFile),
+		"--vad", "--vad-model", filepath.Join(e.folder, detectorModelFile),
 		"-f", wave, "-l", "auto", "-np", "-oj", "-of", prefix,
 	)
 	if err != nil {
@@ -118,11 +118,11 @@ func (t *Engine) recognize(ctx context.Context, folder, recording string) (Trans
 	return readTranscript(prefix + ".json")
 }
 
-func (t *Engine) convert(ctx context.Context, recording, wave string) error {
+func (e *Engine) convert(ctx context.Context, recording, wave string) error {
 	var failed error
 
-	if t.system == macOS {
-		failed = t.run(
+	if e.system == macOS {
+		failed = e.run(
 			ctx, convertProgram, io.Discard, io.Discard,
 			"-f", "WAVE", "-d", "LEI16@16000", "-c", "1", recording, wave,
 		)
@@ -131,7 +131,7 @@ func (t *Engine) convert(ctx context.Context, recording, wave string) error {
 		}
 	}
 
-	err := t.run(
+	err := e.run(
 		ctx, ffmpegProgram, io.Discard, io.Discard,
 		"-nostdin", "-loglevel", "error", "-y", "-i", recording,
 		"-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wave,

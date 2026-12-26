@@ -32,8 +32,8 @@ func (e NoVoiceError) Error() string {
 	return "the computer has no voice for " + e.Language
 }
 
-func (t *Engine) Synthesize(ctx context.Context, text, language string) (Recording, error) {
-	folder, err := t.newWorkFolder()
+func (e *Engine) Synthesize(ctx context.Context, text, language string) (Recording, error) {
+	folder, err := e.newWorkFolder()
 	if err != nil {
 		return Recording{}, err
 	}
@@ -43,7 +43,7 @@ func (t *Engine) Synthesize(ctx context.Context, text, language string) (Recordi
 	limited, cancel := context.WithTimeout(ctx, workLimit)
 	defer cancel()
 
-	path, err := t.speak(limited, folder, text, language)
+	path, err := e.speak(limited, folder, text, language)
 	if err != nil {
 		discard()
 
@@ -53,16 +53,16 @@ func (t *Engine) Synthesize(ctx context.Context, text, language string) (Recordi
 	return Recording{Path: path, Discard: discard}, nil
 }
 
-func (t *Engine) speak(ctx context.Context, folder, text, language string) (string, error) {
+func (e *Engine) speak(ctx context.Context, folder, text, language string) (string, error) {
 	input := filepath.Join(folder, "text.txt")
 	wave := filepath.Join(folder, "out.wav")
 
 	var err error
 
-	if t.system == macOS {
-		err = t.say(ctx, input, wave, text, language)
+	if e.system == macOS {
+		err = e.say(ctx, input, wave, text, language)
 	} else {
-		err = t.espeak(ctx, input, wave, text, language)
+		err = e.espeak(ctx, input, wave, text, language)
 	}
 
 	if err != nil {
@@ -74,7 +74,7 @@ func (t *Engine) speak(ctx context.Context, folder, text, language string) (stri
 		return "", err
 	}
 
-	path, err := t.compress(ctx, folder, wave)
+	path, err := e.compress(ctx, folder, wave)
 	if err != nil {
 		return "", err
 	}
@@ -82,10 +82,10 @@ func (t *Engine) speak(ctx context.Context, folder, text, language string) (stri
 	return path, keepPrivate(path)
 }
 
-func (t *Engine) say(ctx context.Context, input, wave, text, language string) error {
+func (e *Engine) say(ctx context.Context, input, wave, text, language string) error {
 	var listed bytes.Buffer
 
-	err := t.run(ctx, sayProgram, &listed, io.Discard, "-v", "?")
+	err := e.run(ctx, sayProgram, &listed, io.Discard, "-v", "?")
 	if err != nil {
 		return err
 	}
@@ -100,19 +100,19 @@ func (t *Engine) say(ctx context.Context, input, wave, text, language string) er
 		return err
 	}
 
-	return t.run(
+	return e.run(
 		ctx, sayProgram, io.Discard, io.Discard,
 		"-f", input, "-o", wave, "--file-format=WAVE", "--data-format=LEI16@22050", "-v", voice,
 	)
 }
 
-func (t *Engine) espeak(ctx context.Context, input, wave, text, language string) error {
+func (e *Engine) espeak(ctx context.Context, input, wave, text, language string) error {
 	code := espeakCode(language)
 
 	var listed bytes.Buffer
 
 	if languageCode.MatchString(code) {
-		err := t.run(ctx, espeakProgram, &listed, io.Discard, "--voices="+code)
+		err := e.run(ctx, espeakProgram, &listed, io.Discard, "--voices="+code)
 		if err != nil {
 			return err
 		}
@@ -127,7 +127,7 @@ func (t *Engine) espeak(ctx context.Context, input, wave, text, language string)
 		return err
 	}
 
-	return t.run(
+	return e.run(
 		ctx, espeakProgram, io.Discard, io.Discard, "-v", code, "-f", input, "-w", wave,
 	)
 }
@@ -194,10 +194,10 @@ func espeakCode(language string) string {
 	return language
 }
 
-func (t *Engine) compress(ctx context.Context, folder, wave string) (string, error) {
+func (e *Engine) compress(ctx context.Context, folder, wave string) (string, error) {
 	opus := filepath.Join(folder, "voice.ogg")
 
-	err := t.run(
+	err := e.run(
 		ctx, ffmpegProgram, io.Discard, io.Discard,
 		"-nostdin", "-loglevel", "error", "-y", "-i", wave,
 		"-c:a", "libopus", "-b:a", "32k", "-ar", "48000", "-ac", "1", opus,
@@ -206,13 +206,13 @@ func (t *Engine) compress(ctx context.Context, folder, wave string) (string, err
 		return opus, nil
 	}
 
-	if t.system != macOS || ctx.Err() != nil {
+	if e.system != macOS || ctx.Err() != nil {
 		return "", err
 	}
 
 	aac := filepath.Join(folder, "voice.m4a")
 
-	err = t.run(
+	err = e.run(
 		ctx, convertProgram, io.Discard, io.Discard,
 		"-f", "m4af", "-d", "aac", "-b", "64000", wave, aac,
 	)

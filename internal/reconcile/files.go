@@ -184,6 +184,9 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 
 		if voice {
 			transcript, failure := l.listen(fetching, items[0])
+			if l.stopping(ctx) {
+				return
+			}
 
 			l.post(func() { l.deliverVoice(ctx, topic, work, transcript, failure) })
 

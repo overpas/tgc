@@ -17,8 +17,8 @@ type Choice struct {
 	On    bool `json:"on"`
 }
 
-func (t *Engine) Choice() (Choice, error) {
-	data, err := os.ReadFile(filepath.Join(t.folder, choiceFile))
+func (e *Engine) Choice() (Choice, error) {
+	data, err := os.ReadFile(filepath.Join(e.folder, choiceFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return Choice{Asked: false, On: false}, nil
 	}
@@ -37,18 +37,18 @@ func (t *Engine) Choice() (Choice, error) {
 	return choice, nil
 }
 
-func (t *Engine) SaveChoice(on bool) error {
+func (e *Engine) SaveChoice(on bool) error {
 	data, err := json.Marshal(Choice{Asked: true, On: on})
 	if err != nil {
 		return fmt.Errorf("encode the choice about voice messages: %w", err)
 	}
 
-	err = os.MkdirAll(t.folder, folderMode)
+	err = os.MkdirAll(e.folder, folderMode)
 	if err != nil {
 		return fmt.Errorf("make the folder for voice messages: %w", err)
 	}
 
-	err = store.WriteFileAtomic(filepath.Join(t.folder, choiceFile), data, fileMode)
+	err = store.WriteFileAtomic(filepath.Join(e.folder, choiceFile), data, fileMode)
 	if err != nil {
 		return fmt.Errorf("save the choice about voice messages: %w", err)
 	}
@@ -56,8 +56,8 @@ func (t *Engine) SaveChoice(on bool) error {
 	return nil
 }
 
-func (t *Engine) On() bool {
-	choice, err := t.Choice()
+func (e *Engine) On() bool {
+	choice, err := e.Choice()
 
 	return err == nil && choice.On
 }

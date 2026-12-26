@@ -15,20 +15,20 @@ type Missing struct {
 	Answers  []string
 }
 
-func (t *Engine) MissingPrograms() Missing {
+func (e *Engine) MissingPrograms() Missing {
 	var missing Missing
 
-	if !t.has(whisperProgram) {
+	if !e.has(whisperProgram) {
 		missing.Messages = append(missing.Messages, whisperProgram)
 	}
 
-	converts := t.has(ffmpegProgram) || t.system == macOS && t.has(convertProgram)
+	converts := e.has(ffmpegProgram) || e.system == macOS && e.has(convertProgram)
 	if !converts {
 		missing.Messages = append(missing.Messages, ffmpegProgram)
 	}
 
-	if t.system != macOS {
-		if !t.has(espeakProgram) {
+	if e.system != macOS {
+		if !e.has(espeakProgram) {
 			missing.Answers = append(missing.Answers, espeakProgram)
 		}
 
@@ -40,18 +40,18 @@ func (t *Engine) MissingPrograms() Missing {
 	return missing
 }
 
-func (t *Engine) ShouldInstallWhisper() bool {
-	return t.system == macOS && !t.has(whisperProgram) && t.has(brewProgram)
+func (e *Engine) ShouldInstallWhisper() bool {
+	return e.system == macOS && !e.has(whisperProgram) && e.has(brewProgram)
 }
 
-func (t *Engine) InstallWhisper(ctx context.Context, stdout, stderr io.Writer) error {
-	return t.run(ctx, brewProgram, stdout, stderr, "install", "whisper.cpp")
+func (e *Engine) InstallWhisper(ctx context.Context, stdout, stderr io.Writer) error {
+	return e.run(ctx, brewProgram, stdout, stderr, "install", "whisper.cpp")
 }
 
-func (t *Engine) CheckDetector(ctx context.Context) error {
+func (e *Engine) CheckDetector(ctx context.Context) error {
 	var help bytes.Buffer
 
-	err := t.run(ctx, whisperProgram, &help, &help, "--help")
+	err := e.run(ctx, whisperProgram, &help, &help, "--help")
 	if err != nil {
 		return err
 	}

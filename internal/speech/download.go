@@ -43,19 +43,19 @@ func (c *byteCounter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-func (t *Engine) DownloadSize() int64 {
+func (e *Engine) DownloadSize() int64 {
 	var total int64
 
-	for _, wanted := range t.models {
+	for _, wanted := range e.models {
 		total += wanted.size
 	}
 
 	return total
 }
 
-func (t *Engine) ModelsPresent() bool {
-	for _, wanted := range t.models {
-		info, err := os.Stat(filepath.Join(t.folder, wanted.file))
+func (e *Engine) ModelsPresent() bool {
+	for _, wanted := range e.models {
+		info, err := os.Stat(filepath.Join(e.folder, wanted.file))
 		if err != nil || info.Size() != wanted.size {
 			return false
 		}
@@ -64,14 +64,14 @@ func (t *Engine) ModelsPresent() bool {
 	return true
 }
 
-func (t *Engine) RemoveModels() error {
+func (e *Engine) RemoveModels() error {
 	var failure error
 
-	for _, wanted := range t.models {
-		parts, err := filepath.Glob(filepath.Join(t.folder, wanted.file+partPattern))
+	for _, wanted := range e.models {
+		parts, err := filepath.Glob(filepath.Join(e.folder, wanted.file+partPattern))
 		failure = errors.Join(failure, err)
 
-		for _, path := range append(parts, filepath.Join(t.folder, wanted.file)) {
+		for _, path := range append(parts, filepath.Join(e.folder, wanted.file)) {
 			err = os.Remove(path)
 			if !errors.Is(err, os.ErrNotExist) {
 				failure = errors.Join(failure, err)
@@ -86,22 +86,22 @@ func (t *Engine) RemoveModels() error {
 	return nil
 }
 
-func (t *Engine) Download(ctx context.Context, report func(done, total int64)) error {
-	err := os.MkdirAll(t.folder, folderMode)
+func (e *Engine) Download(ctx context.Context, report func(done, total int64)) error {
+	err := os.MkdirAll(e.folder, folderMode)
 	if err != nil {
 		return fmt.Errorf("make the folder for voice messages: %w", err)
 	}
 
-	counter := &byteCounter{done: 0, total: t.DownloadSize(), report: report}
+	counter := &byteCounter{done: 0, total: e.DownloadSize(), report: report}
 
-	for _, wanted := range t.models {
-		if t.intact(wanted) {
+	for _, wanted := range e.models {
+		if e.intact(wanted) {
 			counter.done += wanted.size
 
 			continue
 		}
 
-		err = t.fetchModel(ctx, wanted, counter)
+		err = e.fetchModel(ctx, wanted, counter)
 		if err != nil {
 			return err
 		}
@@ -110,8 +110,8 @@ func (t *Engine) Download(ctx context.Context, report func(done, total int64)) e
 	return nil
 }
 
-func (t *Engine) intact(wanted model) bool {
-	file, err := os.Open(filepath.Join(t.folder, wanted.file))
+func (e *Engine) intact(wanted model) bool {
+	file, err := os.Open(filepath.Join(e.folder, wanted.file))
 	if err != nil {
 		return false
 	}
@@ -125,8 +125,8 @@ func (t *Engine) intact(wanted model) bool {
 	return err == nil && hex.EncodeToString(hash.Sum(nil)) == wanted.sum
 }
 
-func (t *Engine) fetchModel(ctx context.Context, wanted model, counter *byteCounter) error {
-	part, err := os.CreateTemp(t.folder, wanted.file+partPattern)
+func (e *Engine) fetchModel(ctx context.Context, wanted model, counter *byteCounter) error {
+	part, err := os.CreateTemp(e.folder, wanted.file+partPattern)
 	if err != nil {
 		return fmt.Errorf("make a file for the model: %w", err)
 	}
@@ -150,7 +150,7 @@ func (t *Engine) fetchModel(ctx context.Context, wanted model, counter *byteCoun
 		return fmt.Errorf("write the model: %w", err)
 	}
 
-	err = os.Rename(part.Name(), filepath.Join(t.folder, wanted.file))
+	err = os.Rename(part.Name(), filepath.Join(e.folder, wanted.file))
 	if err != nil {
 		return fmt.Errorf("keep the model: %w", err)
 	}

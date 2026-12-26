@@ -74,8 +74,8 @@ func findProgram(name string) (string, bool) {
 	return "", false
 }
 
-func (t *Engine) Clean() error {
-	err := os.RemoveAll(filepath.Join(t.folder, workFolder))
+func (e *Engine) Clean() error {
+	err := os.RemoveAll(filepath.Join(e.folder, workFolder))
 	if err != nil {
 		return fmt.Errorf("remove the work folder: %w", err)
 	}
@@ -83,16 +83,16 @@ func (t *Engine) Clean() error {
 	return nil
 }
 
-func (t *Engine) has(name string) bool {
-	_, found := t.look(name)
+func (e *Engine) has(name string) bool {
+	_, found := e.look(name)
 
 	return found
 }
 
-func (t *Engine) run(
+func (e *Engine) run(
 	ctx context.Context, name string, stdout, stderr io.Writer, args ...string,
 ) error {
-	path, found := t.look(name)
+	path, found := e.look(name)
 	if !found {
 		return missingProgramError{program: name}
 	}
@@ -111,8 +111,8 @@ func (t *Engine) run(
 	return nil
 }
 
-func (t *Engine) newWorkFolder() (string, error) {
-	work := filepath.Join(t.folder, workFolder)
+func (e *Engine) newWorkFolder() (string, error) {
+	work := filepath.Join(e.folder, workFolder)
 
 	err := os.MkdirAll(work, folderMode)
 	if err != nil {
