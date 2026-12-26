@@ -33,15 +33,15 @@ var (
 	errModelMissing = errors.New("the speech model is missing, run tgc voice on")
 )
 
-type MissingProgramError struct {
-	Program string
+type missingProgramError struct {
+	program string
 }
 
-func (e MissingProgramError) Error() string {
-	return "the program " + e.Program + " is missing"
+func (e missingProgramError) Error() string {
+	return "the program " + e.program + " is missing"
 }
 
-type Toolkit struct {
+type Engine struct {
 	folder string
 	system string
 	models []model
@@ -49,8 +49,8 @@ type Toolkit struct {
 	busy   chan struct{}
 }
 
-func New(folder string) *Toolkit {
-	return &Toolkit{
+func New(folder string) *Engine {
+	return &Engine{
 		folder: folder, system: runtime.GOOS, models: defaultModels(), look: findProgram,
 		busy: make(chan struct{}, 1),
 	}
@@ -74,7 +74,7 @@ func findProgram(name string) (string, bool) {
 	return "", false
 }
 
-func (t *Toolkit) Clean() error {
+func (t *Engine) Clean() error {
 	err := os.RemoveAll(filepath.Join(t.folder, workFolder))
 	if err != nil {
 		return fmt.Errorf("remove the work folder: %w", err)
@@ -83,28 +83,21 @@ func (t *Toolkit) Clean() error {
 	return nil
 }
 
-func (t *Toolkit) has(name string) bool {
+func (t *Engine) has(name string) bool {
 	_, found := t.look(name)
 
 	return found
 }
 
-func (t *Toolkit) run(
+func (t *Engine) run(
 	ctx context.Context, name string, stdout, stderr io.Writer, args ...string,
 ) error {
 	path, found := t.look(name)
 	if !found {
-		return MissingProgramError{Program: name}
+		return missingProgramError{program: name}
 	}
 
-	command := new(exec.Cmd)
-	command.Path = path
-	command.Args = append([]string{path}, args...)
-	command.Stdout = stdout
-	command.Stderr = stderr
-	command.WaitDelay = programLinger
-
-	err := runUntilDone(ctx, command)
+	err := runProgram(ctx, path, stdout, stderr, args)
 
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
@@ -118,7 +111,7 @@ func (t *Toolkit) run(
 	return nil
 }
 
-func (t *Toolkit) newWorkFolder() (string, error) {
+func (t *Engine) newWorkFolder() (string, error) {
 	work := filepath.Join(t.folder, workFolder)
 
 	err := os.MkdirAll(work, folderMode)
@@ -134,20 +127,16 @@ func (t *Toolkit) newWorkFolder() (string, error) {
 	return folder, nil
 }
 
-func runUntilDone(ctx context.Context, command *exec.Cmd) error {
-	if ctx.Err() != nil {
-		return fmt.Errorf("start the program: %w", ctx.Err())
-	}
+func runProgram(
+	ctx context.Context, path string, stdout, stderr io.Writer, args []string,
+) error {
+	command := exec.CommandContext(ctx, path)
+	command.Args = append(command.Args, args...)
+	command.Stdout = stdout
+	command.Stderr = stderr
+	command.WaitDelay = programLinger
 
-	err := command.Start()
-	if err != nil {
-		return fmt.Errorf("start the program: %w", err)
-	}
-
-	stop := context.AfterFunc(ctx, func() { _ = command.Process.Kill() })
-	defer stop()
-
-	err = command.Wait()
+	err := command.Run()
 	if err != nil {
 		return fmt.Errorf("run the program: %w", err)
 	}

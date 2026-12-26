@@ -81,7 +81,7 @@ func TestFinishedDeletionOfATopicDeletesTheFilesOfItsSession(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		Speech:       nil,
+		SpeechEngine: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -128,7 +128,7 @@ func TestFinishedDeletionDeletesTheFilesOfADeskSessionThatMovedOn(t *testing.T) 
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		Speech:       nil,
+		SpeechEngine: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -174,7 +174,7 @@ func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
-		Speech:       nil,
+		SpeechEngine: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 

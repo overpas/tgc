@@ -25,7 +25,7 @@ func TestInstallRunsOnlyHomebrewWithNoAdministratorRights(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	toolkit := &Toolkit{
+	engine := &Engine{
 		folder: t.TempDir(), system: macOS, models: nil,
 		look: func(name string) (string, bool) { return filepath.Join(bin, name), name == brewProgram },
 		busy: nil,
@@ -33,8 +33,8 @@ func TestInstallRunsOnlyHomebrewWithNoAdministratorRights(t *testing.T) {
 
 	var out strings.Builder
 
-	installable := toolkit.CanInstall()
-	err = toolkit.Install(t.Context(), &out, io.Discard)
+	installable := engine.ShouldInstallWhisper()
+	err = engine.InstallWhisper(t.Context(), &out, io.Discard)
 
 	if !installable || err != nil || out.String() != "install whisper.cpp\n" {
 		t.Fatalf("can install %v, %v, ran brew %q", installable, err, out.String())
@@ -80,7 +80,7 @@ func TestOnlyAMacWithHomebrewGetsAnInstallAndEachSystemNamesItsMissingPrograms(t
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			toolkit := &Toolkit{
+			engine := &Engine{
 				folder: t.TempDir(), system: test.system, models: nil,
 				look: func(name string) (string, bool) {
 					return name, slices.Contains(test.programs, name)
@@ -88,12 +88,12 @@ func TestOnlyAMacWithHomebrewGetsAnInstallAndEachSystemNamesItsMissingPrograms(t
 				busy: nil,
 			}
 
-			missing := toolkit.MissingPrograms()
+			missing := engine.MissingPrograms()
 
-			if toolkit.CanInstall() != test.installable ||
+			if engine.ShouldInstallWhisper() != test.installable ||
 				!slices.Equal(missing.Messages, test.messages) ||
 				!slices.Equal(missing.Answers, test.answers) {
-				t.Fatalf("can install %v, missing %+v", toolkit.CanInstall(), missing)
+				t.Fatalf("can install %v, missing %+v", engine.ShouldInstallWhisper(), missing)
 			}
 		})
 	}
@@ -127,13 +127,13 @@ func TestAWhisperWithNoSpeechDetectorIsTooOld(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			toolkit := &Toolkit{
+			engine := &Engine{
 				folder: t.TempDir(), system: linuxSystem, models: nil,
 				look: func(name string) (string, bool) { return filepath.Join(bin, name), true },
 				busy: nil,
 			}
 
-			got := toolkit.CheckDetector(t.Context())
+			got := engine.CheckDetector(t.Context())
 
 			if (got == nil) != test.want {
 				t.Fatalf("CheckDetector() = %v, want success %v", got, test.want)
@@ -146,21 +146,21 @@ func TestTheChoiceAboutVoiceMessagesIsOffAtFirstAndTurningOffDeletesTheModels(t 
 	t.Parallel()
 
 	folder := filepath.Join(t.TempDir(), "voice")
-	toolkit := &Toolkit{
+	engine := &Engine{
 		folder: folder, system: linuxSystem,
 		models: []model{{file: speechModelFile, address: "", sum: "", size: 1}},
 		look:   nil, busy: nil,
 	}
 
-	before, beforeErr := toolkit.Choice()
-	saveErr := toolkit.SaveChoice(Choice{Asked: true, On: true})
-	turnedOn := toolkit.On()
+	before, beforeErr := engine.Choice()
+	saveErr := engine.SaveChoice(true)
+	turnedOn := engine.On()
 	info, statErr := os.Stat(filepath.Join(folder, "choice.json"))
 	writeErr := errors.Join(
 		os.WriteFile(filepath.Join(folder, speechModelFile), []byte("m"), 0o600),
 		os.WriteFile(filepath.Join(folder, speechModelFile+".part-1"), []byte("m"), 0o600),
 	)
-	removeErr := toolkit.RemoveModels()
+	removeErr := engine.RemoveModels()
 	left, readErr := os.ReadDir(folder)
 
 	if errors.Join(beforeErr, saveErr, statErr, writeErr, removeErr, readErr) != nil ||

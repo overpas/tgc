@@ -251,12 +251,7 @@ func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.E
 
 		state = bot.ProgressStopped
 	default:
-		l.sendMarkdown(live.key, result.Text)
-
-		if live.turn != nil {
-			l.speakAnswer(ctx, live.key, live.turn.language, result.Text)
-		}
-
+		l.sendAnswer(ctx, live.key, live.turn, result.Text)
 		l.sendDroppedNote(live.key, dropped)
 	}
 
@@ -268,6 +263,14 @@ func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.E
 
 		l.unmarkWaitingMessage(live.key, next.messageID)
 		l.deliver(live, next.prompt)
+	}
+}
+
+func (l *loop) sendAnswer(ctx context.Context, topic topicKey, answered *turn, text string) {
+	l.sendMarkdown(topic, text)
+
+	if answered != nil {
+		l.speakAnswer(ctx, topic, answered.origin, text)
 	}
 }
 

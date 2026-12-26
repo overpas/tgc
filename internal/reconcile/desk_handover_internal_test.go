@@ -55,7 +55,7 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		Speech:        nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -142,7 +142,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		Speech:        nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -338,7 +338,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
-				Speech:        nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -458,7 +458,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
-				Speech:        nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 			})
 
@@ -556,7 +556,7 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		Speech:        nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -643,7 +643,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		Speech:        nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -741,7 +741,7 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		Speech:        nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 
@@ -856,7 +856,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				Speech:        nil,
+				SpeechEngine:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				DeskRelease: func(id string) error {
 					released <- id
@@ -984,7 +984,7 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		Speech:        nil,
+		SpeechEngine:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 	})
 

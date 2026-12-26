@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/overpas/tgc/internal/speech"
@@ -25,28 +24,41 @@ const (
 	missingModelText = "Missing: the speech model."
 )
 
+type speechEngine interface {
+	Choice() (speech.Choice, error)
+	SaveChoice(on bool) error
+	MissingPrograms() speech.Missing
+	ShouldInstallWhisper() bool
+	InstallWhisper(ctx context.Context, stdout, stderr io.Writer) error
+	CheckDetector(ctx context.Context) error
+	DownloadSize() int64
+	ModelsPresent() bool
+	Download(ctx context.Context, report func(done, total int64)) error
+	RemoveModels() error
+}
+
 func voice(ctx context.Context, term terminal, args []string) error {
 	dir, err := store.Open()
 	if err != nil {
 		return fmt.Errorf("open the folder of tgc: %w", err)
 	}
 
-	parts := speech.New(dir.VoicePath())
+	engine := speech.New(dir.VoicePath())
 
 	switch {
 	case len(args) == 0:
-		return showVoice(term, parts)
+		return showVoice(term, engine)
 	case len(args) == 1 && args[0] == "on":
-		return voiceOn(ctx, term, parts)
+		return voiceOn(ctx, term, engine)
 	case len(args) == 1 && args[0] == "off":
-		return voiceOff(term, parts)
+		return voiceOff(term, engine)
 	}
 
 	return notice(voiceUsage)
 }
 
-func showVoice(term terminal, parts *speech.Toolkit) error {
-	choice, err := parts.Choice()
+func showVoice(term terminal, engine speechEngine) error {
+	choice, err := engine.Choice()
 	if err != nil {
 		return fmt.Errorf("read the choice: %w", err)
 	}
@@ -56,13 +68,13 @@ func showVoice(term terminal, parts *speech.Toolkit) error {
 		lines = []string{voiceOnText}
 	}
 
-	missing := parts.MissingPrograms()
+	missing := engine.MissingPrograms()
 
 	if len(missing.Messages) > 0 {
 		lines = append(lines, "Missing: "+strings.Join(missing.Messages, ", ")+".")
 	}
 
-	if !parts.ModelsPresent() {
+	if !engine.ModelsPresent() {
 		lines = append(lines, missingModelText)
 	}
 
@@ -73,45 +85,45 @@ func showVoice(term terminal, parts *speech.Toolkit) error {
 	return say(term, strings.Join(lines, "\n"))
 }
 
-func modelSize(parts *speech.Toolkit) string {
-	return fmt.Sprintf("about %d MB", (parts.DownloadSize()+bytesInMegabyte/2)/bytesInMegabyte)
+func modelSize(engine speechEngine) string {
+	return fmt.Sprintf("about %d MB", (engine.DownloadSize()+bytesInMegabyte/2)/bytesInMegabyte)
 }
 
-func voiceReady(ctx context.Context, parts *speech.Toolkit) bool {
-	choice, err := parts.Choice()
+func voiceReady(ctx context.Context, engine speechEngine) bool {
+	choice, err := engine.Choice()
 
-	return err == nil && choice.On && len(parts.MissingPrograms().Messages) == 0 &&
-		parts.ModelsPresent() && parts.CheckDetector(ctx) == nil
+	return err == nil && choice.On && len(engine.MissingPrograms().Messages) == 0 &&
+		engine.ModelsPresent() && engine.CheckDetector(ctx) == nil
 }
 
-func voiceOn(ctx context.Context, term terminal, parts *speech.Toolkit) error {
-	if voiceReady(ctx, parts) {
+func voiceOn(ctx context.Context, term terminal, engine speechEngine) error {
+	if voiceReady(ctx, engine) {
 		return say(term, voiceOnText)
 	}
 
-	err := installPrograms(ctx, term, parts)
+	err := installPrograms(ctx, term, engine)
 	if err != nil {
 		return err
 	}
 
-	err = parts.CheckDetector(ctx)
+	err = engine.CheckDetector(ctx)
 	if err != nil {
 		return fmt.Errorf("check whisper.cpp: %w", err)
 	}
 
-	err = downloadModels(ctx, term, parts)
+	err = downloadModels(ctx, term, engine)
 	if err != nil {
 		return err
 	}
 
-	err = parts.SaveChoice(speech.Choice{Asked: true, On: true})
+	err = engine.SaveChoice(true)
 	if err != nil {
 		return fmt.Errorf("turn voice messages on: %w", err)
 	}
 
 	lines := []string{voiceOnText}
 
-	missing := parts.MissingPrograms()
+	missing := engine.MissingPrograms()
 	if len(missing.Answers) > 0 {
 		lines = append(lines, "Voice answers also need: "+strings.Join(missing.Answers, ", ")+". "+
 			voiceInstallHint)
@@ -120,20 +132,20 @@ func voiceOn(ctx context.Context, term terminal, parts *speech.Toolkit) error {
 	return say(term, strings.Join(lines, "\n"))
 }
 
-func installPrograms(ctx context.Context, term terminal, parts *speech.Toolkit) error {
-	if parts.CanInstall() {
+func installPrograms(ctx context.Context, term terminal, engine speechEngine) error {
+	if engine.ShouldInstallWhisper() {
 		err := say(term, "tgc installs whisper.cpp with Homebrew.")
 		if err != nil {
 			return err
 		}
 
-		err = parts.Install(ctx, term.stdout, term.stderr)
+		err = engine.InstallWhisper(ctx, term.stdout, term.stderr)
 		if err != nil {
 			return fmt.Errorf("homebrew could not install whisper.cpp: %w", err)
 		}
 	}
 
-	missing := parts.MissingPrograms()
+	missing := engine.MissingPrograms()
 	if len(missing.Messages) == 0 {
 		return nil
 	}
@@ -142,18 +154,18 @@ func installPrograms(ctx context.Context, term terminal, parts *speech.Toolkit) 
 		strings.Join(missing.Messages, ", ") + ". " + voiceInstallHint)
 }
 
-func downloadModels(ctx context.Context, term terminal, parts *speech.Toolkit) error {
-	if !parts.ModelsPresent() {
-		err := say(term, "tgc downloads the speech model, "+modelSize(parts)+".")
+func downloadModels(ctx context.Context, term terminal, engine speechEngine) error {
+	if !engine.ModelsPresent() {
+		err := say(term, "tgc downloads the speech model, "+modelSize(engine)+".")
 		if err != nil {
 			return err
 		}
 	}
 
 	shown := -1
-	live := writesToTerminal(term.stdout)
+	live := term.outputsToTerminal()
 
-	err := parts.Download(ctx, func(done, total int64) {
+	err := engine.Download(ctx, func(done, total int64) {
 		percent := int(done * wholePercent / max(total, 1))
 		if live && percent != shown {
 			shown = percent
@@ -172,24 +184,13 @@ func downloadModels(ctx context.Context, term terminal, parts *speech.Toolkit) e
 	return nil
 }
 
-func writesToTerminal(writer io.Writer) bool {
-	file, isFile := writer.(*os.File)
-	if !isFile {
-		return false
-	}
-
-	info, err := file.Stat()
-
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
-
-func voiceOff(term terminal, parts *speech.Toolkit) error {
-	err := parts.SaveChoice(speech.Choice{Asked: true, On: false})
+func voiceOff(term terminal, engine speechEngine) error {
+	err := engine.SaveChoice(false)
 	if err != nil {
 		return fmt.Errorf("turn voice messages off: %w", err)
 	}
 
-	err = parts.RemoveModels()
+	err = engine.RemoveModels()
 	if err != nil {
 		return fmt.Errorf("turn voice messages off: %w", err)
 	}
@@ -197,21 +198,21 @@ func voiceOff(term terminal, parts *speech.Toolkit) error {
 	return say(term, voiceTurnedOffText)
 }
 
-func offerVoice(ctx context.Context, term terminal, parts *speech.Toolkit) error {
-	choice, err := parts.Choice()
+func offerVoice(ctx context.Context, term terminal, engine speechEngine) error {
+	choice, err := engine.Choice()
 	if err != nil {
 		_, _ = fmt.Fprintf(term.stderr, "%v. %s\n", err, voiceRetryText)
 
 		return nil
 	}
 
-	if choice.Asked || choice.On {
+	if choice.Asked {
 		return nil
 	}
 
 	_, err = fmt.Fprintf(
 		term.stdout, "\nVoice messages: you speak a prompt in Telegram, and this computer turns "+
-			"it into words.\n%s, %s.\n%s", voiceOfferInstall, modelSize(parts), voiceQuestion,
+			"it into words.\n%s, %s.\n%s", voiceOfferInstall, modelSize(engine), voiceQuestion,
 	)
 	if err != nil {
 		return fmt.Errorf("write the question: %w", err)
@@ -226,8 +227,9 @@ func offerVoice(ctx context.Context, term terminal, parts *speech.Toolkit) error
 		return nil
 	}
 
+	err = engine.SaveChoice(false)
+
 	if !strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes") {
-		err = parts.SaveChoice(speech.Choice{Asked: true, On: false})
 		if err != nil {
 			_, _ = fmt.Fprintf(term.stderr, "%v\n", err)
 		}
@@ -235,9 +237,8 @@ func offerVoice(ctx context.Context, term terminal, parts *speech.Toolkit) error
 		return say(term, voiceLaterText)
 	}
 
-	err = parts.SaveChoice(speech.Choice{Asked: true, On: false})
 	if err == nil {
-		err = voiceOn(ctx, term, parts)
+		err = voiceOn(ctx, term, engine)
 	}
 
 	if err != nil {

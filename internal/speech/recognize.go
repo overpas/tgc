@@ -28,7 +28,7 @@ type whisperOutput struct {
 	} `json:"transcription"`
 }
 
-func (t *Toolkit) Transcribe(
+func (t *Engine) Transcribe(
 	ctx context.Context, fetch func(ctx context.Context, destination io.Writer) error,
 ) (Transcript, error) {
 	folder, err := t.newWorkFolder()
@@ -82,9 +82,9 @@ func saveRecording(
 	return nil
 }
 
-func (t *Toolkit) recognize(ctx context.Context, folder, recording string) (Transcript, error) {
+func (t *Engine) recognize(ctx context.Context, folder, recording string) (Transcript, error) {
 	if !t.has(whisperProgram) {
-		return Transcript{}, MissingProgramError{Program: whisperProgram}
+		return Transcript{}, missingProgramError{program: whisperProgram}
 	}
 
 	if !t.ModelsPresent() {
@@ -118,7 +118,7 @@ func (t *Toolkit) recognize(ctx context.Context, folder, recording string) (Tran
 	return readTranscript(prefix + ".json")
 }
 
-func (t *Toolkit) convert(ctx context.Context, recording, wave string) error {
+func (t *Engine) convert(ctx context.Context, recording, wave string) error {
 	var failed error
 
 	if t.system == macOS {
@@ -137,8 +137,8 @@ func (t *Toolkit) convert(ctx context.Context, recording, wave string) error {
 		"-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", wave,
 	)
 
-	if _, missing := errors.AsType[MissingProgramError](err); missing && failed != nil {
-		return failed
+	if _, missing := errors.AsType[missingProgramError](err); missing && failed != nil {
+		return fmt.Errorf("%w, and %w", failed, err)
 	}
 
 	return err

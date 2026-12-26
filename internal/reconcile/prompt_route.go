@@ -121,7 +121,7 @@ func (l *loop) deskRoute(ctx context.Context, found store.Session, messageID int
 	}
 
 	route.deliver = func(prompt sessionPrompt) bool {
-		return l.promptDesk(ctx, desk, messageID, prompt)
+		return l.answerWithText(desk, prompt.text) || l.promptDesk(ctx, desk, messageID, prompt)
 	}
 
 	return route

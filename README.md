@@ -101,6 +101,9 @@ Files:
 - Claude sends a file back to the topic with the send tool of the TGC add-on. An image (PNG, JPEG,
   GIF or WebP) up to 10 MB comes as a photo, each other file as a file.
 
+TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
+setting `keep-days` changes this: see [Settings](#settings).
+
 ## Voice messages
 
 Speak a prompt into a session topic. The computer turns the recording into words with
@@ -119,9 +122,6 @@ shows the words as `Heard: ...`, and the session gets them as your prompt. With 
   `espeak-ng`.
 
 The recording becomes words on your computer and goes to no company other than Telegram.
-
-TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
-setting `keep-days` changes this: see [Settings](#settings).
 
 ## Commands in the terminal
 

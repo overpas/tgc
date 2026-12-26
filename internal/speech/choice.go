@@ -17,7 +17,7 @@ type Choice struct {
 	On    bool `json:"on"`
 }
 
-func (t *Toolkit) Choice() (Choice, error) {
+func (t *Engine) Choice() (Choice, error) {
 	data, err := os.ReadFile(filepath.Join(t.folder, choiceFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return Choice{Asked: false, On: false}, nil
@@ -37,8 +37,8 @@ func (t *Toolkit) Choice() (Choice, error) {
 	return choice, nil
 }
 
-func (t *Toolkit) SaveChoice(choice Choice) error {
-	data, err := json.Marshal(choice)
+func (t *Engine) SaveChoice(on bool) error {
+	data, err := json.Marshal(Choice{Asked: true, On: on})
 	if err != nil {
 		return fmt.Errorf("encode the choice about voice messages: %w", err)
 	}
@@ -56,7 +56,7 @@ func (t *Toolkit) SaveChoice(choice Choice) error {
 	return nil
 }
 
-func (t *Toolkit) On() bool {
+func (t *Engine) On() bool {
 	choice, err := t.Choice()
 
 	return err == nil && choice.On

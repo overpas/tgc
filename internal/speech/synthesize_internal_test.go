@@ -87,13 +87,13 @@ printf wave > "$4"`), 0o600),
 				t.Fatal(err)
 			}
 
-			toolkit := &Toolkit{
+			engine := &Engine{
 				folder: folder, system: macOS, models: nil,
 				look: func(name string) (string, bool) { return filepath.Join(bin, name), true },
 				busy: make(chan struct{}, 1),
 			}
 
-			got, err := toolkit.Synthesize(t.Context(), "secret [[[rate 1]]] words", "de")
+			got, err := engine.Synthesize(t.Context(), "secret [[[rate 1]]] words", "de")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -125,11 +125,12 @@ func TestSpeechOnLinuxChecksTheLanguageFirst(t *testing.T) {
 		language string
 		voices   string
 		want     string
+		spoken   string
 		fails    string
 	}{
-		{"chinese has another code", "zh", "Pty Language\n 5 cmn", "-v cmn ", ""},
-		{"no voice", "de", "Pty Language", "", "the computer has no voice for German"},
-		{"an unknown code", "x!", "Pty Language\n 5 cmn", "", "the computer has no voice for x!"},
+		{"chinese has another code", "zh", "Pty Language\n 5 cmn", "-v cmn ", "hello [x]", ""},
+		{"no voice", "de", "Pty Language", "", "", "the computer has no voice for German"},
+		{"an unknown code", "x!", "Pty Language\n 5 cmn", "", "", "the computer has no voice for x!"},
 	}
 
 	for _, test := range tests {
@@ -146,6 +147,7 @@ func TestSpeechOnLinuxChecksTheLanguageFirst(t *testing.T) {
 --voices=*) printf '%b\n' '`+strings.ReplaceAll(test.voices, "\n", `\n`)+`'; exit 0;;
 esac
 echo "$@" > "$0.args"
+cp "$4" "$(dirname "$0")/espeak-ng.text"
 printf wave > "$6"`), 0o600),
 				os.Symlink(standin, filepath.Join(bin, "ffmpeg")),
 				os.WriteFile(filepath.Join(bin, "ffmpeg.behavior"),
@@ -155,13 +157,13 @@ printf wave > "$6"`), 0o600),
 				t.Fatal(err)
 			}
 
-			toolkit := &Toolkit{
+			engine := &Engine{
 				folder: folder, system: linuxSystem, models: nil,
 				look: func(name string) (string, bool) { return filepath.Join(bin, name), true },
 				busy: make(chan struct{}, 1),
 			}
 
-			_, err = toolkit.Synthesize(t.Context(), "hello", test.language)
+			_, err = engine.Synthesize(t.Context(), "hello [[[x]]]", test.language)
 
 			message := ""
 			if err != nil {
@@ -169,8 +171,12 @@ printf wave > "$6"`), 0o600),
 			}
 
 			args, _ := os.ReadFile(filepath.Clean(filepath.Join(bin, "espeak-ng.args")))
-			if message != test.fails || !strings.Contains(string(args), test.want) {
-				t.Fatalf("error %q, arguments %q, want %q and %q", message, args, test.fails, test.want)
+			spoken, _ := os.ReadFile(filepath.Clean(filepath.Join(bin, "espeak-ng.text")))
+
+			if message != test.fails || !strings.Contains(string(args), test.want) ||
+				string(spoken) != test.spoken {
+				t.Fatalf("error %q, arguments %q, text %q, want %q and %q", message, args, spoken,
+					test.fails, test.want)
 			}
 		})
 	}

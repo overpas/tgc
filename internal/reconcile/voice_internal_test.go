@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -159,7 +160,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 				Home:     t.TempDir(), Out: logged, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				Speech: &fakeSpeech{
+				SpeechEngine: &fakeSpeech{
 					off: false, words: test.words, language: "en", heard: nil, spoken: nil, listen: nil,
 					voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 				},
@@ -223,7 +224,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		speech    speechParts
+		speech    speechEngine
 		size      int64
 		fileID    string
 		want      string
@@ -307,7 +308,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				Speech: test.speech,
+				SpeechEngine: test.speech,
 			})
 
 			current.openQueue()
@@ -386,7 +387,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, Speech: parts,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: parts,
 	})
 
 	current.openQueue()
@@ -463,7 +464,7 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-		Speech: &fakeSpeech{
+		SpeechEngine: &fakeSpeech{
 			off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
 			voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 		},
@@ -659,7 +660,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				Speech: parts,
+				SpeechEngine: parts,
 			})
 
 			current.openQueue()
@@ -702,7 +703,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 			}
 
 			current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: test.result})
-			current.downloads.Wait()
+			current.mediaWork.Wait()
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 				return test.notice == "" || strings.Contains(call.text(), test.notice)
@@ -757,7 +758,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, Speech: parts,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: parts,
 	})
 
 	current.openQueue()
@@ -816,7 +817,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 	early := len(fake.all(methodSendVoice))
 
 	close(parts.voice)
-	current.downloads.Wait()
+	current.mediaWork.Wait()
 	fake.waitFor(t, methodSendVoice, func(telegramCall) bool { return true })
 
 	if early != 0 || !slices.Equal(parts.made(), []string{shortAnswer}) {
@@ -855,7 +856,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
 		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, Speech: parts,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: parts,
 	})
 
 	current.openQueue()
@@ -925,10 +926,351 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		current.applyDeskEvent(t.Context(), current.desks.sessions[deskKey], event)
 	}
 
-	current.downloads.Wait()
+	current.mediaWork.Wait()
 	fake.waitFor(t, methodSendVoice, func(telegramCall) bool { return true })
 
 	if got := port.taken(); got[0].text != spokenWords || len(account.posted()) != 0 {
 		t.Fatalf("offers = %+v, posts = %+v", got, account.posted())
+	}
+}
+
+func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		language string
+		refused  bool
+		notice   string
+		made     int
+	}{
+		{
+			name: "telegram refuses the voice message", language: "en", refused: true,
+			notice: "The voice answer failed: telegram answered 400: Bad Request: voice refused.",
+			made:   1,
+		},
+		{
+			name: "the language is unknown", language: "", refused: false,
+			notice: "The voice answer failed: the speech program found no language.", made: 0,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(http.HandlerFunc(
+				func(res http.ResponseWriter, req *http.Request) {
+					if test.refused && strings.HasSuffix(req.URL.Path, "/"+methodSendVoice) {
+						res.WriteHeader(http.StatusBadRequest)
+						_, _ = io.WriteString(res,
+							`{"ok":false,"error_code":400,"description":"Bad Request: voice refused"}`)
+
+						return
+					}
+
+					fake.ServeHTTP(res, req)
+				},
+			))
+
+			t.Cleanup(fake.server.Close)
+
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			parts := &fakeSpeech{
+				off: false, words: spokenWords, language: test.language, heard: nil, spoken: nil,
+				listen: nil, voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
+				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: parts,
+			})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			t.Cleanup(session.Stop)
+
+			live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "",
+				AlbumID: "", Attachments: []bot.Attachment{{
+					Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
+				}},
+			})
+
+			for len(session.texts()) < 1 {
+				select {
+				case call := <-current.calls:
+					call()
+				case <-time.After(waitForFinish):
+					t.Fatal("the words never reached the session")
+				}
+			}
+
+			current.handleSessionEvent(t.Context(), sessionEvent{
+				live: live, event: owned.Event{
+					Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
+					Request: owned.Request{ID: "", Tool: "", Summary: ""},
+					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+				},
+			})
+			current.mediaWork.Wait()
+
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return strings.Contains(call.text(), test.notice)
+			})
+
+			if len(parts.made()) != test.made {
+				t.Fatalf("voices made %q, want %d", parts.made(), test.made)
+			}
+		})
+	}
+}
+
+func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	session := &answeringSession{
+		fakeSession: &fakeSession{
+			mutex: sync.Mutex{}, id: voiceSessionID, pid: 1, events: make(chan owned.Event),
+			closed: sync.Once{}, sent: nil, stops: 0,
+		},
+		notes: sync.Mutex{}, revised: nil, given: nil,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: &fakeSpeech{
+			off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
+			voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	t.Cleanup(session.Stop)
+
+	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
+
+	receipt, err := current.sends.Send(bot.Outgoing{
+		ChatID: deskChat, ThreadID: deskThread, Text: "The plan", Format: bot.FormatNotice,
+		Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	current.plans["7"] = &pendingPlan{
+		owner: live, topic: live.key, target: liveTarget{requestAnswers: live.session},
+		requestID: "r1", key: "7", receipt: receipt, number: 7, modeTimer: nil,
+	}
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "",
+		AlbumID: "", Attachments: []bot.Attachment{{
+			Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
+		}},
+	})
+
+	for len(session.answers()) < 1 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the words never revised the plan")
+		}
+	}
+
+	if got := session.answers(); got[0] != spokenWords || len(session.texts()) != 0 {
+		t.Fatalf("answers = %q, prompts = %q", got, session.texts())
+	}
+}
+
+func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		attachment bot.Attachment
+		want       string
+	}{
+		{
+			name: "a voice message",
+			attachment: bot.Attachment{
+				Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
+			},
+			want: spokenWords,
+		},
+		{
+			name: "a file",
+			attachment: bot.Attachment{
+				Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
+			},
+			want: fileLinePrefix,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+			account := &fakeAccount{
+				mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+				posts: nil, failOnPost: 0,
+			}
+
+			var answered []string
+
+			current := newLoop(Options{
+				DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				DeskAnswer: func(_ string, answers [][]string) error {
+					answered = append(answered, strings.Join(answers[0], ""))
+
+					return nil
+				},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+				},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
+				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,
+				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: &fakeSpeech{
+					off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
+					voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
+				},
+			})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.handleListed(t.Context(), attached.Event{
+				Questions: nil, Dialog: nil,
+				Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: folder,
+				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Notice: attached.Notice{Line: "", Detail: ""},
+			})
+
+			for len(current.desks.starts) > 0 {
+				select {
+				case call := <-current.calls:
+					call()
+				case <-time.After(waitForFinish):
+					t.Fatal("the topic was never made")
+				}
+			}
+
+			current.handleDeskEvent(t.Context(), attached.Event{
+				Questions: []owned.Question{{
+					Header: pickHeader, Text: pickText, Multi: false, Options: nil,
+				}},
+				Dialog: nil, Busy: false, PlaceholderName: "", RequestID: questionRequest,
+				WorkFolder: "", InputKey: "", Kind: attached.EventQuestion, Key: deskKey,
+				SessionID: deskConversationID, Folder: folder, Name: deskName, ProcessID: 4242, Text: "",
+				Step:   attached.Step{Tool: toolQuestion, Detail: ""},
+				Notice: attached.Notice{Line: "", Detail: ""},
+			})
+
+			found := current.record(deskKey)
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: "", Caption: "",
+				AlbumID: "", Attachments: []bot.Attachment{test.attachment},
+			})
+
+			for len(current.files.topics) > 0 {
+				select {
+				case call := <-current.calls:
+					call()
+				case <-time.After(waitForFinish):
+					t.Fatal("the message never ended")
+				}
+			}
+
+			if len(answered) != 1 || !strings.HasPrefix(answered[0], test.want) ||
+				len(port.taken()) != 0 {
+				t.Fatalf("answered = %q, offers = %+v", answered, port.taken())
+			}
+		})
 	}
 }

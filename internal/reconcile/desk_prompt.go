@@ -21,7 +21,7 @@ type handedText struct {
 	marked       bool
 	entered      bool
 	forgetAtTurn int
-	language     string
+	origin       speechOrigin
 }
 
 func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
@@ -38,9 +38,7 @@ func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		if !l.answerWithText(l.desks.sessions[route.session.ID], text) {
-			route.deliver(plainPrompt(text))
-		}
+		route.deliver(plainPrompt(text))
 	}
 }
 
@@ -52,7 +50,7 @@ func (l *loop) promptDesk(
 
 	desk.handed = append(desk.handed, handedText{
 		text: text, messageID: messageID, marked: false, entered: false, forgetAtTurn: 0,
-		language: prompt.language,
+		origin: prompt.origin,
 	})
 
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {

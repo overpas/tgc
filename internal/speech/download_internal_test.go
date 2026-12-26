@@ -76,7 +76,7 @@ func TestADownloadKeepsOnlyTheExpectedFile(t *testing.T) {
 			t.Cleanup(server.Close)
 
 			folder := filepath.Join(t.TempDir(), "voice")
-			toolkit := &Toolkit{
+			engine := &Engine{
 				folder: folder, system: linuxSystem,
 				models: []model{{
 					file: speechModelFile, address: server.URL, sum: hex.EncodeToString(sum[:]),
@@ -92,7 +92,7 @@ func TestADownloadKeepsOnlyTheExpectedFile(t *testing.T) {
 				cancel()
 			}
 
-			err := toolkit.Download(ctx, func(int64, int64) {})
+			err := engine.Download(ctx, func(int64, int64) {})
 
 			left, readErr := os.ReadDir(folder)
 			if readErr != nil || (err == nil) != test.wantKept || (len(left) == 1) != test.wantKept ||
@@ -126,7 +126,7 @@ func TestAModelThatIsThereIsNotDownloadedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	toolkit := &Toolkit{
+	engine := &Engine{
 		folder: folder, system: linuxSystem,
 		models: []model{{
 			file: speechModelFile, address: "http://127.0.0.1:0/none", sum: hex.EncodeToString(sum[:]),
@@ -135,7 +135,7 @@ func TestAModelThatIsThereIsNotDownloadedAgain(t *testing.T) {
 		look: nil, busy: nil,
 	}
 
-	err = toolkit.Download(t.Context(), func(int64, int64) {})
+	err = engine.Download(t.Context(), func(int64, int64) {})
 	if err != nil {
 		t.Fatalf("Download() = %v, want none", err)
 	}

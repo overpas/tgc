@@ -550,7 +550,7 @@ func (l *loop) deskPrompt(
 	}
 
 	desk.openTurn()
-	desk.turn.language = taken.language
+	desk.turn.origin = taken.origin
 	desk.waiting = false
 	desk.changed = time.Now()
 
@@ -684,11 +684,7 @@ func (l *loop) deskAnswer(ctx context.Context, desk *deskSession, text string) {
 	desk.waiting = false
 	desk.changed = time.Now()
 
-	l.sendMarkdown(desk.topic, text)
-
-	if desk.turn != nil {
-		l.speakAnswer(ctx, desk.topic, desk.turn.language, text)
-	}
+	l.sendAnswer(ctx, desk.topic, desk.turn, text)
 
 	l.endDeskTurn(desk, bot.ProgressDone)
 }

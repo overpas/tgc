@@ -78,7 +78,7 @@ func TestARecordingBecomesItsWordsAndLanguageAndLeavesNoFile(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			toolkit := &Toolkit{
+			engine := &Engine{
 				folder: folder, system: test.system,
 				models: []model{
 					{file: speechModelFile, address: "", sum: "", size: 1},
@@ -93,7 +93,7 @@ func TestARecordingBecomesItsWordsAndLanguageAndLeavesNoFile(t *testing.T) {
 				busy: make(chan struct{}, 1),
 			}
 
-			got, err := toolkit.Transcribe(t.Context(), func(_ context.Context, file io.Writer) error {
+			got, err := engine.Transcribe(t.Context(), func(_ context.Context, file io.Writer) error {
 				_, _ = io.WriteString(file, "sound")
 
 				return nil
@@ -131,7 +131,7 @@ func TestTheFilesOfARecordingAreOnlyForTheOwnerAndTheDetectorIsOn(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	toolkit := &Toolkit{
+	engine := &Engine{
 		folder: folder, system: macOS,
 		models: []model{{file: speechModelFile, address: "", sum: "", size: 1}},
 		look: func(name string) (string, bool) {
@@ -143,7 +143,7 @@ func TestTheFilesOfARecordingAreOnlyForTheOwnerAndTheDetectorIsOn(t *testing.T) 
 		busy: make(chan struct{}, 1),
 	}
 
-	_, err = toolkit.Transcribe(t.Context(), func(_ context.Context, file io.Writer) error {
+	_, err = engine.Transcribe(t.Context(), func(_ context.Context, file io.Writer) error {
 		_, _ = io.WriteString(file, "sound")
 
 		return nil
@@ -187,7 +187,7 @@ func TestAFailureNamesTheMissingProgramAndLeavesNoFile(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			toolkit := &Toolkit{
+			engine := &Engine{
 				folder: folder, system: test.system,
 				models: []model{{file: speechModelFile, address: "", sum: "", size: 1}},
 				look: func(name string) (string, bool) {
@@ -196,7 +196,7 @@ func TestAFailureNamesTheMissingProgramAndLeavesNoFile(t *testing.T) {
 				busy: make(chan struct{}, 1),
 			}
 
-			_, err = toolkit.Transcribe(t.Context(), func(context.Context, io.Writer) error {
+			_, err = engine.Transcribe(t.Context(), func(context.Context, io.Writer) error {
 				return nil
 			})
 
@@ -233,7 +233,7 @@ rmdir "$(dirname "$0")/running"
 		t.Fatal(err)
 	}
 
-	toolkit := &Toolkit{
+	engine := &Engine{
 		folder: folder, system: linuxSystem,
 		models: []model{{file: speechModelFile, address: "", sum: "", size: 1}},
 		look: func(name string) (string, bool) {
@@ -247,7 +247,7 @@ rmdir "$(dirname "$0")/running"
 
 	for index := range failures {
 		calls.Go(func() {
-			_, failures[index] = toolkit.Transcribe(t.Context(), func(context.Context, io.Writer) error {
+			_, failures[index] = engine.Transcribe(t.Context(), func(context.Context, io.Writer) error {
 				return nil
 			})
 		})
@@ -257,5 +257,38 @@ rmdir "$(dirname "$0")/running"
 
 	if errors.Join(failures...) != nil {
 		t.Fatalf("errors = %v, want none", failures)
+	}
+}
+
+func TestAConverterThatFailsWithNoFfmpegNamesBoth(t *testing.T) {
+	t.Parallel()
+
+	folder, bin := t.TempDir(), t.TempDir()
+	standin, err := filepath.Abs("testdata/standin")
+
+	err = errors.Join(
+		err,
+		os.Symlink(standin, filepath.Join(bin, "afconvert")),
+		os.WriteFile(filepath.Join(bin, "afconvert.behavior"), []byte("exit 1"), 0o600),
+		os.WriteFile(filepath.Join(folder, speechModelFile), []byte("m"), 0o600),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	engine := &Engine{
+		folder: folder, system: macOS,
+		models: []model{{file: speechModelFile, address: "", sum: "", size: 1}},
+		look: func(name string) (string, bool) {
+			return filepath.Join(bin, name), name == whisperProgram || name == convertProgram
+		},
+		busy: make(chan struct{}, 1),
+	}
+
+	_, err = engine.Transcribe(t.Context(), func(context.Context, io.Writer) error { return nil })
+
+	want := "afconvert failed: run the program: exit status 1, and the program ffmpeg is missing"
+	if err == nil || err.Error() != want {
+		t.Fatalf("error %v, want %q", err, want)
 	}
 }

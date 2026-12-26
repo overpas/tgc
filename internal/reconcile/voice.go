@@ -14,13 +14,14 @@ import (
 )
 
 const (
-	voiceOffText = "Voice messages are not turned on. Run tgc voice on, on the computer."
-	noWordsText  = "I heard no words in the voice message. It did not reach the session."
-	heardPrefix  = "Heard: "
-	cutCaption   = "The rest is in the text."
+	voiceOffText   = "Voice messages are not turned on. Run tgc voice on, on the computer."
+	noWordsText    = "I heard no words in the voice message. It did not reach the session."
+	heardPrefix    = "Heard: "
+	cutCaption     = "The rest is in the text."
+	noLanguageText = "the speech program found no language"
 )
 
-type speechParts interface {
+type speechEngine interface {
 	On() bool
 	Transcribe(
 		ctx context.Context, fetch func(ctx context.Context, destination io.Writer) error,
@@ -28,28 +29,11 @@ type speechParts interface {
 	Synthesize(ctx context.Context, text, language string) (speech.Recording, error)
 }
 
-type sessionPrompt struct {
-	text     string
-	title    string
-	language string
-}
-
-func plainPrompt(text string) sessionPrompt {
-	return sessionPrompt{text: text, title: "", language: ""}
-}
-
 func spokenPrompt(caption, words, language string) sessionPrompt {
-	text := words
-
-	switch {
-	case caption == "":
-	case strings.HasPrefix(caption, "/"):
-		text = words + "\n" + caption
-	default:
-		text = caption + "\n" + words
+	return sessionPrompt{
+		text: joinCaption(caption, words), title: words,
+		origin: speechOrigin{spoken: true, language: language},
 	}
-
-	return sessionPrompt{text: text, title: words, language: language}
 }
 
 func isVoiceMessage(group []bot.Message) bool {
@@ -59,45 +43,19 @@ func isVoiceMessage(group []bot.Message) bool {
 }
 
 func (l *loop) speechOn() bool {
-	return l.options.Speech != nil && l.options.Speech.On()
+	return l.options.SpeechEngine != nil && l.options.SpeechEngine.On()
 }
 
-func (l *loop) processVoice(ctx context.Context, topic topicKey, work *fileTopic) {
-	if !l.speechOn() {
-		l.sendNotice(topic, voiceOffText)
-		l.finishFiles(ctx, topic, work)
+func (l *loop) deliverVoice(
+	ctx context.Context, topic topicKey, work *fileTopic, transcript speech.Transcript,
+	failure string,
+) {
+	l.deliverFetched(ctx, topic, work, failure, func() {}, func(route promptRoute) {
+		l.sendNotice(topic, heardPrefix+transcript.Text)
 
-		return
-	}
-
-	items := planFiles(work.group)
-
-	refusal := refusalOf(items)
-	if refusal != "" {
-		l.sendNotice(topic, refusal)
-		l.finishFiles(ctx, topic, work)
-
-		return
-	}
-
-	route := l.promptRoute(ctx, topic, work.group[0].ID)
-	if route.deliver == nil {
-		l.refuse(topic, route)
-		l.finishFiles(ctx, topic, work)
-
-		return
-	}
-
-	listening, cancel := context.WithCancel(ctx)
-	work.cancel = cancel
-	item := items[0]
-
-	l.downloads.Go(func() {
-		defer cancel()
-
-		transcript, failure := l.listen(listening, item)
-
-		l.post(func() { l.deliverVoice(ctx, topic, work, transcript, failure) })
+		route.deliver(spokenPrompt(
+			strings.TrimSpace(work.group[0].Caption), transcript.Text, transcript.Language,
+		))
 	})
 }
 
@@ -107,7 +65,7 @@ func (l *loop) listen(ctx context.Context, item fileItem) (speech.Transcript, st
 		downloadErr error
 	)
 
-	transcript, err := l.options.Speech.Transcribe(
+	transcript, err := l.options.SpeechEngine.Transcribe(
 		ctx, func(ctx context.Context, destination io.Writer) error {
 			downloadErr = l.options.Bot.Download(
 				ctx, item.attachment.FileID, downloadLimit, destination,
@@ -120,6 +78,8 @@ func (l *loop) listen(ctx context.Context, item fileItem) (speech.Transcript, st
 		},
 	)
 
+	transcript.Text = strings.TrimSpace(strings.TrimLeft(transcript.Text, "/ \t\r\n"))
+
 	switch {
 	case errors.Is(downloadErr, bot.ErrFileTooLarge):
 		return none, tooLargeText(item.name)
@@ -129,6 +89,8 @@ func (l *loop) listen(ctx context.Context, item fileItem) (speech.Transcript, st
 		return none, noWordsText
 	case err != nil:
 		return none, failedVoiceText(err)
+	case transcript.Text == "":
+		return none, noWordsText
 	}
 
 	return transcript, ""
@@ -138,45 +100,10 @@ func failedVoiceText(reason error) string {
 	return "The voice message did not reach the session: " + reason.Error() + "."
 }
 
-func (l *loop) deliverVoice(
-	ctx context.Context, topic topicKey, work *fileTopic, transcript speech.Transcript,
-	failure string,
+func (l *loop) speakAnswer(
+	ctx context.Context, topic topicKey, origin speechOrigin, answer string,
 ) {
-	defer l.finishFiles(ctx, topic, work)
-
-	words := strings.TrimSpace(strings.TrimLeft(transcript.Text, "/ \t\r\n"))
-	if failure == "" && words == "" {
-		failure = noWordsText
-	}
-
-	if failure != "" {
-		l.sendNotice(topic, failure)
-
-		return
-	}
-
-	first := work.group[0]
-
-	route := l.promptRoute(ctx, topic, first.ID)
-	if route.deliver == nil {
-		l.refuse(topic, route)
-
-		return
-	}
-
-	l.sendNotice(topic, heardPrefix+words)
-
-	prompt := spokenPrompt(strings.TrimSpace(first.Caption), words, transcript.Language)
-
-	if route.kind == routeDesk && l.answerWithText(l.desks.sessions[route.session.ID], prompt.text) {
-		return
-	}
-
-	route.deliver(prompt)
-}
-
-func (l *loop) speakAnswer(ctx context.Context, topic topicKey, language, answer string) {
-	if language == "" || !l.settings.inUse.VoiceAnswers || !l.speechOn() {
+	if !origin.spoken || !l.settings.inUse.VoiceAnswers || !l.speechOn() {
 		return
 	}
 
@@ -185,17 +112,23 @@ func (l *loop) speakAnswer(ctx context.Context, topic topicKey, language, answer
 		return
 	}
 
+	if origin.language == "" {
+		l.sendNotice(topic, failedAnswerText(noLanguageText))
+
+		return
+	}
+
 	caption := ""
 	if cut {
 		caption = cutCaption
 	}
 
-	l.downloads.Go(func() {
-		recording, err := l.synthesize(ctx, text, language)
+	l.mediaWork.Go(func() {
+		recording, failure := l.synthesize(ctx, text, origin.language)
 
 		select {
 		case <-l.quit:
-			if err == nil {
+			if failure == "" {
 				recording.Discard()
 			}
 
@@ -203,8 +136,8 @@ func (l *loop) speakAnswer(ctx context.Context, topic topicKey, language, answer
 		default:
 		}
 
-		if err != nil {
-			l.sendNotice(topic, voiceFailureText(err))
+		if failure != "" {
+			l.sendNotice(topic, failure)
 
 			return
 		}
@@ -215,7 +148,7 @@ func (l *loop) speakAnswer(ctx context.Context, topic topicKey, language, answer
 
 func (l *loop) synthesize(
 	ctx context.Context, text, language string,
-) (speech.Recording, error) {
+) (speech.Recording, string) {
 	speaking, cancel := context.WithCancel(ctx)
 
 	var watching sync.WaitGroup
@@ -231,27 +164,24 @@ func (l *loop) synthesize(
 		}
 	})
 
-	recording, err := l.options.Speech.Synthesize(speaking, text, language)
-	if err != nil {
-		return speech.Recording{}, fmt.Errorf("make the voice: %w", err)
+	none := speech.Recording{Path: "", Discard: nil}
+
+	recording, err := l.options.SpeechEngine.Synthesize(speaking, text, language)
+	missing, noVoice := errors.AsType[speech.NoVoiceError](err)
+
+	switch {
+	case noVoice:
+		return none, "The computer has no voice for " + missing.Language +
+			", so this answer is only text."
+	case err != nil:
+		return none, failedAnswerText(err.Error())
 	}
 
-	return recording, nil
+	return recording, ""
 }
 
-func voiceFailureText(reason error) string {
-	missing, noVoice := errors.AsType[speech.NoVoiceError](reason)
-	if noVoice {
-		return "The computer has no voice for " + missing.Language +
-			", so this answer is only text."
-	}
-
-	cause := errors.Unwrap(reason)
-	if cause == nil {
-		cause = reason
-	}
-
-	return "The voice answer failed: " + cause.Error() + "."
+func failedAnswerText(reason string) string {
+	return "The voice answer failed: " + reason + "."
 }
 
 func (l *loop) sendRecording(topic topicKey, recording speech.Recording, caption string) {
@@ -261,7 +191,7 @@ func (l *loop) sendRecording(topic topicKey, recording speech.Recording, caption
 			recording.Discard()
 
 			if sendErr != nil {
-				l.sendNotice(topic, "The voice answer failed: "+sendErr.Error()+".")
+				l.sendNotice(topic, failedAnswerText(sendErr.Error()))
 			}
 		},
 	)

@@ -147,9 +147,11 @@ func (l *loop) armAlbum(ctx context.Context, topic topicKey, work *fileTopic) {
 
 func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic) {
 	work.collecting = false
+	voice := isVoiceMessage(work.group)
 
-	if isVoiceMessage(work.group) {
-		l.processVoice(ctx, topic, work)
+	if voice && !l.speechOn() {
+		l.sendNotice(topic, voiceOffText)
+		l.finishFiles(ctx, topic, work)
 
 		return
 	}
@@ -164,7 +166,9 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 		return
 	}
 
-	route := l.promptRoute(ctx, topic, work.group[0].ID)
+	first := work.group[0]
+
+	route := l.promptRoute(ctx, topic, first.ID)
 	if route.deliver == nil {
 		l.refuse(topic, route)
 		l.finishFiles(ctx, topic, work)
@@ -172,16 +176,47 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 		return
 	}
 
-	downloading, cancel := context.WithCancel(ctx)
+	fetching, cancel := context.WithCancel(ctx)
 	work.cancel = cancel
 
-	l.downloads.Go(func() {
+	l.mediaWork.Go(func() {
 		defer cancel()
 
-		paths, failure := l.saveFiles(downloading, route.session, items)
+		if voice {
+			transcript, failure := l.listen(fetching, items[0])
+
+			l.post(func() { l.deliverVoice(ctx, topic, work, transcript, failure) })
+
+			return
+		}
+
+		paths, failure := l.saveFiles(fetching, route.session, items)
 
 		l.post(func() { l.deliverFiles(ctx, topic, work, paths, failure) })
 	})
+}
+
+func (l *loop) deliverFetched(
+	ctx context.Context, topic topicKey, work *fileTopic, failure string,
+	discard func(), hand func(route promptRoute),
+) {
+	defer l.finishFiles(ctx, topic, work)
+
+	if failure != "" {
+		l.sendNotice(topic, failure)
+
+		return
+	}
+
+	route := l.promptRoute(ctx, topic, work.group[0].ID)
+	if route.deliver == nil {
+		discard()
+		l.refuse(topic, route)
+
+		return
+	}
+
+	hand(route)
 }
 
 func planFiles(group []bot.Message) []fileItem {
@@ -285,27 +320,17 @@ func (l *loop) saveFiles(
 func (l *loop) deliverFiles(
 	ctx context.Context, topic topicKey, work *fileTopic, paths []string, failure string,
 ) {
-	defer l.finishFiles(ctx, topic, work)
+	l.deliverFetched(
+		ctx, topic, work, failure,
+		func() { received.Discard(paths) },
+		func(route promptRoute) { l.handFiles(route, work.group, paths) },
+	)
+}
 
-	if failure != "" {
-		l.sendNotice(topic, failure)
-
-		return
-	}
-
-	first := work.group[0]
-
-	route := l.promptRoute(ctx, topic, first.ID)
-	if route.deliver == nil {
-		received.Discard(paths)
-		l.refuse(topic, route)
-
-		return
-	}
-
+func (l *loop) handFiles(route promptRoute, group []bot.Message, paths []string) {
 	var captions []string
 
-	for _, message := range work.group {
+	for _, message := range group {
 		if strings.TrimSpace(message.Caption) != "" {
 			captions = append(captions, strings.TrimSpace(message.Caption))
 		}
@@ -336,14 +361,5 @@ func filePrompt(caption string, paths []string) string {
 		lines = append(lines, fileLinePrefix+path+fileLineSuffix)
 	}
 
-	files := strings.Join(lines, "\n")
-
-	switch {
-	case caption == "":
-		return files
-	case strings.HasPrefix(caption, "/"):
-		return files + "\n" + caption
-	}
-
-	return caption + "\n" + files
+	return joinCaption(caption, strings.Join(lines, "\n"))
 }

@@ -1,0 +1,33 @@
+package reconcile
+
+import "strings"
+
+type speechOrigin struct {
+	spoken   bool
+	language string
+}
+
+func typed() speechOrigin {
+	return speechOrigin{spoken: false, language: ""}
+}
+
+type sessionPrompt struct {
+	text   string
+	title  string
+	origin speechOrigin
+}
+
+func plainPrompt(text string) sessionPrompt {
+	return sessionPrompt{text: text, title: text, origin: typed()}
+}
+
+func joinCaption(caption, body string) string {
+	switch {
+	case caption == "":
+		return body
+	case strings.HasPrefix(caption, "/"):
+		return body + "\n" + caption
+	}
+
+	return caption + "\n" + body
+}

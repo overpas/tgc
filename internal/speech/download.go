@@ -43,7 +43,7 @@ func (c *byteCounter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-func (t *Toolkit) DownloadSize() int64 {
+func (t *Engine) DownloadSize() int64 {
 	var total int64
 
 	for _, wanted := range t.models {
@@ -53,7 +53,7 @@ func (t *Toolkit) DownloadSize() int64 {
 	return total
 }
 
-func (t *Toolkit) ModelsPresent() bool {
+func (t *Engine) ModelsPresent() bool {
 	for _, wanted := range t.models {
 		info, err := os.Stat(filepath.Join(t.folder, wanted.file))
 		if err != nil || info.Size() != wanted.size {
@@ -64,7 +64,29 @@ func (t *Toolkit) ModelsPresent() bool {
 	return true
 }
 
-func (t *Toolkit) Download(ctx context.Context, report func(done, total int64)) error {
+func (t *Engine) RemoveModels() error {
+	var failure error
+
+	for _, wanted := range t.models {
+		parts, err := filepath.Glob(filepath.Join(t.folder, wanted.file+partPattern))
+		failure = errors.Join(failure, err)
+
+		for _, path := range append(parts, filepath.Join(t.folder, wanted.file)) {
+			err = os.Remove(path)
+			if !errors.Is(err, os.ErrNotExist) {
+				failure = errors.Join(failure, err)
+			}
+		}
+	}
+
+	if failure != nil {
+		return fmt.Errorf("delete the speech model: %w", failure)
+	}
+
+	return nil
+}
+
+func (t *Engine) Download(ctx context.Context, report func(done, total int64)) error {
 	err := os.MkdirAll(t.folder, folderMode)
 	if err != nil {
 		return fmt.Errorf("make the folder for voice messages: %w", err)
@@ -88,7 +110,7 @@ func (t *Toolkit) Download(ctx context.Context, report func(done, total int64)) 
 	return nil
 }
 
-func (t *Toolkit) intact(wanted model) bool {
+func (t *Engine) intact(wanted model) bool {
 	file, err := os.Open(filepath.Join(t.folder, wanted.file))
 	if err != nil {
 		return false
@@ -103,7 +125,7 @@ func (t *Toolkit) intact(wanted model) bool {
 	return err == nil && hex.EncodeToString(hash.Sum(nil)) == wanted.sum
 }
 
-func (t *Toolkit) fetchModel(ctx context.Context, wanted model, counter *byteCounter) error {
+func (t *Engine) fetchModel(ctx context.Context, wanted model, counter *byteCounter) error {
 	part, err := os.CreateTemp(t.folder, wanted.file+partPattern)
 	if err != nil {
 		return fmt.Errorf("make a file for the model: %w", err)

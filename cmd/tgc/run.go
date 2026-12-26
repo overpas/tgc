@@ -235,9 +235,9 @@ func serve(
 
 	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, ownerMessages) })
 
-	voice := speech.New(prepared.dir.VoicePath())
+	engine := speech.New(prepared.dir.VoicePath())
 
-	err := voice.Clean()
+	err := engine.Clean()
 	if err != nil {
 		term.notify(err.Error())
 	}
@@ -263,7 +263,7 @@ func serve(
 		DeskRevise:    link.revise,
 		OwnerMessages: ownerMessages,
 		SettingsFiles: prepared.dir,
-		Speech:        voice,
+		SpeechEngine:  engine,
 	})
 
 	stopChecking()

@@ -32,7 +32,7 @@ func (e NoVoiceError) Error() string {
 	return "the computer has no voice for " + e.Language
 }
 
-func (t *Toolkit) Synthesize(ctx context.Context, text, language string) (Recording, error) {
+func (t *Engine) Synthesize(ctx context.Context, text, language string) (Recording, error) {
 	folder, err := t.newWorkFolder()
 	if err != nil {
 		return Recording{}, err
@@ -53,7 +53,7 @@ func (t *Toolkit) Synthesize(ctx context.Context, text, language string) (Record
 	return Recording{Path: path, Discard: discard}, nil
 }
 
-func (t *Toolkit) speak(ctx context.Context, folder, text, language string) (string, error) {
+func (t *Engine) speak(ctx context.Context, folder, text, language string) (string, error) {
 	input := filepath.Join(folder, "text.txt")
 	wave := filepath.Join(folder, "out.wav")
 
@@ -82,7 +82,7 @@ func (t *Toolkit) speak(ctx context.Context, folder, text, language string) (str
 	return path, keepPrivate(path)
 }
 
-func (t *Toolkit) say(ctx context.Context, input, wave, text, language string) error {
+func (t *Engine) say(ctx context.Context, input, wave, text, language string) error {
 	var listed bytes.Buffer
 
 	err := t.run(ctx, sayProgram, &listed, io.Discard, "-v", "?")
@@ -95,7 +95,7 @@ func (t *Toolkit) say(ctx context.Context, input, wave, text, language string) e
 		return NoVoiceError{Language: languageName(language)}
 	}
 
-	err = writeText(input, withoutSpeechCommands(text))
+	err = writeText(input, text)
 	if err != nil {
 		return err
 	}
@@ -106,7 +106,7 @@ func (t *Toolkit) say(ctx context.Context, input, wave, text, language string) e
 	)
 }
 
-func (t *Toolkit) espeak(ctx context.Context, input, wave, text, language string) error {
+func (t *Engine) espeak(ctx context.Context, input, wave, text, language string) error {
 	code := espeakCode(language)
 
 	var listed bytes.Buffer
@@ -133,7 +133,7 @@ func (t *Toolkit) espeak(ctx context.Context, input, wave, text, language string
 }
 
 func writeText(path, text string) error {
-	err := os.WriteFile(path, []byte(text), fileMode)
+	err := os.WriteFile(path, []byte(withoutSpeechCommands(text)), fileMode)
 	if err != nil {
 		return fmt.Errorf("write the text to speak: %w", err)
 	}
@@ -194,7 +194,7 @@ func espeakCode(language string) string {
 	return language
 }
 
-func (t *Toolkit) compress(ctx context.Context, folder, wave string) (string, error) {
+func (t *Engine) compress(ctx context.Context, folder, wave string) (string, error) {
 	opus := filepath.Join(folder, "voice.ogg")
 
 	err := t.run(

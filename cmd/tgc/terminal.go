@@ -13,7 +13,17 @@ func (t terminal) notify(message string) {
 }
 
 func (t terminal) isTerminal() bool {
-	info, err := t.stdin.Stat()
+	return isCharacterDevice(t.stdin)
+}
+
+func (t terminal) outputsToTerminal() bool {
+	file, isFile := t.stdout.(*os.File)
+
+	return isFile && isCharacterDevice(file)
+}
+
+func isCharacterDevice(file *os.File) bool {
+	info, err := file.Stat()
 
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
@@ -54,7 +64,7 @@ func (t terminal) readPassword(ctx context.Context) (string, error) {
 	}
 
 	line, err := t.readLineOrStop(ctx)
-	if ctx.Err() != nil || err != nil && line == "" {
+	if err != nil && line == "" {
 		return "", fmt.Errorf("read the password: %w", err)
 	}
 

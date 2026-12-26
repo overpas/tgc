@@ -1,7 +1,6 @@
 package reconcile
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -437,7 +436,7 @@ func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) 
 	if !live.named {
 		live.named = true
 
-		l.renameTopic(live, cmp.Or(prompt.title, prompt.text))
+		l.renameTopic(live, prompt.title)
 	}
 
 	if live.busy {
@@ -525,7 +524,7 @@ func (l *loop) deliver(live *liveSession, prompt sessionPrompt) {
 	live.changed = time.Now()
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
-	live.turn.language = prompt.language
+	live.turn.origin = prompt.origin
 
 	l.showProgress(live.turn, live.key, bot.ProgressWorking)
 }
