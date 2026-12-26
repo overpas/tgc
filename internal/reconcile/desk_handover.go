@@ -69,7 +69,17 @@ func (l *loop) ownsProcess(processID int) bool {
 		}
 	}
 
+	if assistant := l.assistant.session; assistant != nil && assistant.ProcessID() == processID {
+		return true
+	}
+
 	return l.stopped.has(processID)
+}
+
+func (l *loop) markStopped(processID int) {
+	if processID != 0 {
+		l.stopped.add(processID)
+	}
 }
 
 func (l *loop) takeOverLive(event attached.Event) {

@@ -86,6 +86,15 @@ type continued struct {
 	err     error
 }
 
+func startOwned(ctx context.Context, folder, sessionID string) continued {
+	started, err := owned.Start(ctx, folder, sessionID)
+	if err != nil {
+		return continued{session: nil, err: err}
+	}
+
+	return continued{session: started, err: nil}
+}
+
 func continueOwned(ctx context.Context, folder, sessionID string, prompted bool) continued {
 	started, err := owned.Continue(ctx, folder, sessionID, prompted)
 	if err != nil {

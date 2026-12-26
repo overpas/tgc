@@ -14,19 +14,19 @@ import (
 	"github.com/overpas/tgc/internal/store"
 )
 
-func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) {
+func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) *liveSession {
 	sessionID, err := owned.NewID()
 	if err != nil {
 		l.sendNotice(reply, "Cannot start the session: "+err.Error())
 
-		return
+		return nil
 	}
 
 	chatID, threadID, err := l.newTopic(ctx, folder, newSessionTitle)
 	if err != nil {
 		l.sendNotice(reply, "Cannot make the topic: "+err.Error())
 
-		return
+		return nil
 	}
 
 	l.state.Sessions = append(l.state.Sessions, store.Session{
@@ -37,23 +37,25 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 	})
 	l.saveState()
 
-	started, err := owned.Start(ctx, folder, sessionID)
-	if err != nil {
+	result := l.startNew(ctx, folder, sessionID)
+	if result.err != nil {
 		if ctx.Err() != nil {
-			return
+			return nil
 		}
 
 		l.forget(sessionID)
-		l.sendNotice(
-			topicKey{chatID: chatID, threadID: threadID}, "Cannot start the session: "+err.Error(),
-		)
-		l.closeTopic(chatID, threadID)
-		l.sendNotice(reply, "Cannot start the session: "+err.Error())
 
-		return
+		failure := "Cannot start the session: " + result.err.Error()
+
+		l.sendNotice(topicKey{chatID: chatID, threadID: threadID}, failure)
+		l.closeTopic(chatID, threadID)
+		l.sendNotice(reply, failure)
+
+		return nil
 	}
 
-	l.adopt(topicKey{chatID: chatID, threadID: threadID}, started, false)
+	started := result.session
+	live := l.adopt(topicKey{chatID: chatID, threadID: threadID}, started, false)
 	l.markRunning(sessionID, started.ProcessID())
 
 	l.sendNotice(
@@ -62,6 +64,8 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 			settingsLine(started),
 	)
 	l.sendNotice(reply, "Session started: "+topicLink(chatID, threadID))
+
+	return live
 }
 
 func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSession {
@@ -85,10 +89,8 @@ func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSess
 	return live
 }
 
-func (l *loop) findFolder(hash string, reply topicKey) (string, bool) {
-	folder, err := owned.FindFolder(l.options.Home, func(folder string) bool {
-		return folderHash(folder) == hash
-	})
+func (l *loop) findFolder(match func(folder string) bool, reply topicKey) (string, bool) {
+	folder, err := owned.FindFolder(l.options.Home, match)
 
 	switch {
 	case errors.Is(err, owned.ErrFolderGone):
@@ -351,10 +353,7 @@ func (l *loop) closeSession(live *liveSession, reason string) {
 func (l *loop) stopProcess(live *liveSession) {
 	live.closing = true
 
-	processID := live.session.ProcessID()
-	if processID != 0 {
-		l.stopped.add(processID)
-	}
+	l.markStopped(live.session.ProcessID())
 
 	live.session.Stop()
 }
@@ -397,7 +396,7 @@ func (l *loop) closeRequests(live *liveSession, outcome string) {
 	l.settleOpen(live, outcome)
 
 	for key, chosen := range l.pickers {
-		if chosen.live == live {
+		if chosen.session == sessionSettings(live.session) {
 			delete(l.pickers, key)
 		}
 	}
@@ -553,5 +552,7 @@ func (l *loop) discardRequests(live *liveSession) {
 		request.discard()
 	}
 
-	maps.DeleteFunc(l.pickers, func(_ string, chosen *picker) bool { return chosen.live == live })
+	maps.DeleteFunc(l.pickers, func(_ string, chosen *picker) bool {
+		return chosen.session == sessionSettings(live.session)
+	})
 }

@@ -40,6 +40,7 @@ type Options struct {
 	State         store.State
 	Settings      store.Settings
 	Home          string
+	Folder        string
 	Out           io.Writer
 	DeskEvents    <-chan attached.Event
 	DeskAlive     func(ctx context.Context, pid int, key string) bool
@@ -111,6 +112,7 @@ type loop struct {
 	stopped        stoppedProcesses
 	quit           chan struct{}
 	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
+	startNew       func(ctx context.Context, folder, sessionID string) continued
 	forwarders     sync.WaitGroup
 	downloads      sync.WaitGroup
 	files          fileTracker
@@ -120,6 +122,10 @@ type loop struct {
 	reporting      sync.Mutex
 	sending        sync.WaitGroup
 	settings       settingsState
+	assistant      assistantState
+	startAssistant func(
+		ctx context.Context, folder, sessionID string, spec owned.AssistantSpec,
+	) startedAssistant
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -148,6 +154,7 @@ func newLoop(options Options) *loop {
 		stopped:        newStoppedProcesses(),
 		quit:           make(chan struct{}),
 		startContinued: continueOwned,
+		startNew:       startOwned,
 		forwarders:     sync.WaitGroup{},
 		downloads:      sync.WaitGroup{},
 		files:          newFileTracker(),
@@ -157,6 +164,8 @@ func newLoop(options Options) *loop {
 		reporting:      sync.Mutex{},
 		sending:        sync.WaitGroup{},
 		settings:       newSettingsState(options.Settings),
+		assistant:      newAssistantState(),
+		startAssistant: startOwnedAssistant,
 	}
 }
 
@@ -284,6 +293,13 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 		stopping.Go(live.session.Stop)
 	}
 
+	if assistant := l.assistant.session; assistant != nil {
+		l.markStopped(assistant.ProcessID())
+		l.dropAssistantQueue()
+
+		stopping.Go(assistant.Stop)
+	}
+
 	stopping.Wait()
 
 	for _, live := range slices.Collect(maps.Values(l.live)) {
@@ -319,6 +335,7 @@ func (l *loop) setCommands(ctx context.Context) {
 		{commandNew, "Start a session in a recent project"},
 		{commandList, "List the sessions with their state"},
 		{commandSettings, "See or change the settings of tgc"},
+		{commandModel, "Change the model of the assistant"},
 	})
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)

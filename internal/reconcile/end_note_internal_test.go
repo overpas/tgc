@@ -66,7 +66,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 				Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, Folder: "", SettingsFiles: absentSettingsFiles{},
 			})
 
 			current.openQueue()

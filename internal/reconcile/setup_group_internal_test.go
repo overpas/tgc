@@ -34,7 +34,8 @@ func TestNewAndListGetNoAnswerInAGroupThatAnEarlierSetupLeft(t *testing.T) {
 		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
-		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
+		Folder: "", SettingsFiles: absentSettingsFiles{},
 	})
 
 	current.openQueue()

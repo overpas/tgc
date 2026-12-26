@@ -241,6 +241,7 @@ func serve(
 		State:         prepared.state,
 		Settings:      prepared.settings,
 		Home:          prepared.home,
+		Folder:        prepared.dir.Path(),
 		Out:           term.stdout,
 		DeskEvents:    link.events,
 		DeskAlive:     link.alive,

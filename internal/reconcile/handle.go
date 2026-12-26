@@ -123,11 +123,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	}
 
 	if message.ChatID == l.mainChat() {
-		if isTopicCommand(command) {
-			l.sendNotice(reply, onlyTopicText(command))
-		} else {
-			l.sendNotice(reply, helpText)
-		}
+		l.handleMainMessage(ctx, message, command, isCommand)
 
 		return
 	}
@@ -199,7 +195,7 @@ func (l *loop) handleTopicMessage(
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
 	case isCommand && isPicker:
-		l.showPicker(live, setting, commandArgs(message.Text))
+		l.showPicker(live.key, live.session, setting, commandArgs(message.Text))
 	default:
 		l.handleFreeText(live, message.ID, message.Text)
 	}
@@ -354,7 +350,11 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 
 		reply := topicKey{chatID: callback.ChatID, threadID: callback.ThreadID}
 
-		folder, found := l.findFolder(strings.TrimPrefix(callback.Data, folderPrefix), reply)
+		hash := strings.TrimPrefix(callback.Data, folderPrefix)
+
+		folder, found := l.findFolder(
+			func(folder string) bool { return folderHash(folder) == hash }, reply,
+		)
 		if found {
 			l.startSession(ctx, folder, reply)
 		}

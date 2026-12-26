@@ -22,7 +22,8 @@ const (
 )
 
 type picker struct {
-	live    *liveSession
+	topic   topicKey
+	session sessionSettings
 	setting owned.Setting
 	keys    []string
 	receipt *bot.Receipt
@@ -65,27 +66,29 @@ func commandArgs(text string) string {
 	return strings.TrimSpace(args)
 }
 
-func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string) {
+func (l *loop) showPicker(
+	topic topicKey, session sessionSettings, setting owned.Setting, args string,
+) {
 	subject := subjectOf(setting)
 
 	if args != "" {
-		key, found := live.session.Match(setting, args)
+		key, found := session.Match(setting, args)
 		if found {
-			l.sendNotice(live.key, applyChoice(live.session, setting, key))
+			l.sendNotice(topic, applyChoice(session, setting, key))
 
 			return
 		}
 	}
 
-	state, err := live.session.Setting(setting)
+	state, err := session.Setting(setting)
 	if err != nil {
-		l.sendNotice(live.key, "Cannot read the "+subject+": "+err.Error())
+		l.sendNotice(topic, "Cannot read the "+subject+": "+err.Error())
 
 		return
 	}
 
 	if setting == owned.SettingEffort && len(state.Choices) == 0 {
-		l.sendNotice(live.key, state.ModelLabel+" has no effort setting.")
+		l.sendNotice(topic, state.ModelLabel+" has no effort setting.")
 
 		return
 	}
@@ -94,7 +97,7 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 	text, rows, keys := pickerMarkup(setting, key, state)
 
 	receipt, err := l.sends.Send(bot.Outgoing{
-		ChatID: live.key.chatID, ThreadID: live.key.threadID, Text: text,
+		ChatID: topic.chatID, ThreadID: topic.threadID, Text: text,
 		Format: bot.FormatPlain, Urgent: true, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 	if err != nil {
@@ -103,7 +106,9 @@ func (l *loop) showPicker(live *liveSession, setting owned.Setting, args string)
 		return
 	}
 
-	l.pickers[key] = &picker{live: live, setting: setting, keys: keys, receipt: receipt, used: false}
+	l.pickers[key] = &picker{
+		topic: topic, session: session, setting: setting, keys: keys, receipt: receipt, used: false,
+	}
 }
 
 func pickerMarkup(
@@ -157,7 +162,7 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	fields := strings.Split(strings.TrimPrefix(callback.Data, pickerPrefix), ":")
 
 	chosen, found := l.pickers[fields[0]]
-	if !found || len(fields) != pickerFields || chosen.live.key.chatID != callback.ChatID {
+	if !found || len(fields) != pickerFields || chosen.topic.chatID != callback.ChatID {
 		l.answer(ctx, callback.ID, pickerGoneText)
 
 		return
@@ -180,7 +185,7 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 
 	chosen.used = true
 
-	text := applyChoice(chosen.live.session, chosen.setting, chosen.keys[index])
+	text := applyChoice(chosen.session, chosen.setting, chosen.keys[index])
 
 	err = l.sends.Revise(chosen.receipt, bot.Revision{
 		Text: text, Rows: nil,
