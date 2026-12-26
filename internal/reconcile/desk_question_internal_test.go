@@ -184,17 +184,18 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	prefix := strings.TrimSuffix(buttons[sweetOption], "0:0")
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[sweetOption],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[sweetOption],
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Claude asks · 2 of 2\n\nFlavor: Sweet")
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:0",
+		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: prefix + "1:0",
 	})
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapThird, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:d",
+		ID: deskTapThird, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: prefix + "1:d",
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return call.text() == askedBoth
@@ -204,7 +205,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFourth, ChatID: deskChat, ThreadID: deskThread, Data: buttons[sweetOption],
+		ID: tapFourth, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: buttons[sweetOption],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == questionClosed
@@ -340,7 +341,8 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[approveButton],
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingProgress)
@@ -362,7 +364,8 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[approveButton],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == planClosed
@@ -495,7 +498,8 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[approveButton],
 	})
 
 	for len(current.desks.approved) > 0 {
@@ -635,7 +639,8 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[keepButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: planButtons[keepButton],
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -942,13 +947,15 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	current.dropTopic(topicKey{chatID: deskChat, threadID: deskThread})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: questionButtons[sweetOption],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: questionButtons[sweetOption],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == questionClosed
 	})
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: planButtons[approveButton],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == planClosed
@@ -1091,7 +1098,8 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: planButtons[approveButton],
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -1697,7 +1705,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 
@@ -1911,7 +1919,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 
@@ -2095,7 +2103,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 
@@ -2278,7 +2286,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 

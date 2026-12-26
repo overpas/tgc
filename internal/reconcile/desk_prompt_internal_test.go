@@ -1089,7 +1089,7 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 				})
 				current.handleCallback(t.Context(), bot.Callback{
 					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread,
-					Data: planSent.buttons()[keepButton],
+					MessageID: 0, Data: planSent.buttons()[keepButton],
 				})
 			}
 

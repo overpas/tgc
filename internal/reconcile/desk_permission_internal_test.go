@@ -188,7 +188,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 			}
 
 			tap := bot.Callback{
-				ID: "cb1", ChatID: deskChat, ThreadID: deskThread, Data: buttons[test.button],
+				ID: "cb1", ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: buttons[test.button],
 			}
 
 			current.handleCallback(t.Context(), tap)
@@ -205,7 +205,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 			})
 
 			current.handleCallback(t.Context(), bot.Callback{
-				ID: "cb2", ChatID: deskChat, ThreadID: deskThread, Data: buttons[test.button],
+				ID: "cb2", ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: buttons[test.button],
 			})
 
 			fake.waitFor(t, "answerCallbackQuery", func(call telegramCall) bool {

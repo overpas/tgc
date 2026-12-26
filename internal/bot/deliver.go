@@ -22,6 +22,8 @@ const (
 	methodReopen      = "reopenForumTopic"
 	methodRename      = "editForumTopic"
 	methodReact       = "setMessageReaction"
+	methodMarkup      = "editMessageReplyMarkup"
+	editMissing       = "message to edit not found"
 	topicNotModified  = "topic_not_modified"
 	repliedMissing    = "message to be replied not found"
 	probeReplyID      = 2147480000
@@ -73,6 +75,21 @@ func (c *Client) react(ctx context.Context, chatID, messageID int64, emoji strin
 
 	params := map[string]any{keyChatID: chatID, keyMessageID: messageID, "reaction": reaction}
 	_, err := c.request(ctx, methodReact, params, callTimeout, retryQueued)
+
+	return err
+}
+
+func (c *Client) clearButtons(ctx context.Context, chatID, messageID int64) error {
+	params := map[string]any{
+		keyChatID: chatID, keyMessageID: messageID,
+		keyMarkup: map[string]any{keyKeyboard: [][]any{}},
+	}
+
+	_, err := c.request(ctx, methodMarkup, params, callTimeout, retryQueued)
+
+	if refusedWith(err, notModifiedAnswer) || refusedWith(err, editMissing) {
+		return nil
+	}
 
 	return err
 }
@@ -157,7 +174,7 @@ func (d delivery) params() map[string]any {
 
 	if d.messageID != 0 {
 		params["message_id"] = d.messageID
-		params["reply_markup"] = map[string]any{"inline_keyboard": [][]any{}}
+		params[keyMarkup] = map[string]any{keyKeyboard: [][]any{}}
 	} else if d.silent {
 		params["disable_notification"] = true
 	}
@@ -173,7 +190,7 @@ func (d delivery) params() map[string]any {
 	}
 
 	if len(d.rows) > 0 {
-		params["reply_markup"] = keyboard(d.rows)
+		params[keyMarkup] = keyboard(d.rows)
 	}
 
 	return params

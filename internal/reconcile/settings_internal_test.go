@@ -212,7 +212,8 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, Data: shown.buttons()[keepDaysName],
+		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, MessageID: 0,
+		Data: shown.buttons()[keepDaysName],
 	})
 
 	values := fake.waitFor(t, editMessageMethod, func(call telegramCall) bool {
@@ -228,7 +229,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, Data: values.buttons()["30"],
+		ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, MessageID: 0, Data: values.buttons()["30"],
 	})
 
 	fake.waitFor(t, editMessageMethod, func(call telegramCall) bool {
@@ -242,7 +243,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapThird, ChatID: ownerChatID, ThreadID: 0, Data: values.buttons()["90"],
+		ID: tapThird, ChatID: ownerChatID, ThreadID: 0, MessageID: 0, Data: values.buttons()["90"],
 	})
 
 	fake.waitFor(t, answerMethod, func(call telegramCall) bool {
@@ -304,7 +305,8 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, Data: shown.buttons()[keepDaysName],
+		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, MessageID: 0,
+		Data: shown.buttons()[keepDaysName],
 	})
 
 	values := fake.waitFor(t, editMessageMethod, func(call telegramCall) bool {
@@ -312,7 +314,8 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, Data: values.buttons()[settingsCancelButton],
+		ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, MessageID: 0,
+		Data: values.buttons()[settingsCancelButton],
 	})
 
 	fake.waitFor(t, editMessageMethod, func(call telegramCall) bool {
@@ -324,7 +327,7 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 	restarted.sends = current.sends
 
 	restarted.handleCallback(t.Context(), bot.Callback{
-		ID: tapThird, ChatID: ownerChatID, ThreadID: 0, Data: values.buttons()["30"],
+		ID: tapThird, ChatID: ownerChatID, ThreadID: 0, MessageID: 0, Data: values.buttons()["30"],
 	})
 
 	fake.waitFor(t, answerMethod, func(call telegramCall) bool {
@@ -386,7 +389,8 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, Data: shown.buttons()[keepDaysName],
+		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, MessageID: 0,
+		Data: shown.buttons()[keepDaysName],
 	})
 
 	fake.waitFor(t, editMessageMethod, func(call telegramCall) bool {
@@ -510,7 +514,8 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 			})
 
 			current.handleCallback(t.Context(), bot.Callback{
-				ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, Data: shown.buttons()[keepDaysName],
+				ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, MessageID: 0,
+				Data: shown.buttons()[keepDaysName],
 			})
 
 			fake.waitFor(t, editMessageMethod, func(call telegramCall) bool {
@@ -521,7 +526,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 				current.handleMessage(t.Context(), *test.message)
 			} else {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, Data: test.tapData,
+					ID: tapSecond, ChatID: ownerChatID, ThreadID: 0, MessageID: 0, Data: test.tapData,
 				})
 			}
 
@@ -844,7 +849,7 @@ func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, Data: first,
+		ID: tapFirst, ChatID: ownerChatID, ThreadID: 0, MessageID: 0, Data: first,
 	})
 
 	fake.waitFor(t, answerMethod, func(call telegramCall) bool {
