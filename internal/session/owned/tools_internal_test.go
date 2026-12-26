@@ -137,6 +137,42 @@ func TestAssistantDriverReportsAToolCallAndSendsItsAnswer(t *testing.T) {
 	}
 }
 
+func TestAssistantDriverRefusesTheAnswerOfACancelledToolCall(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	var drained sync.WaitGroup
+
+	drained.Go(func() {
+		_, _ = io.Copy(io.Discard, stdinReader)
+		_ = stdoutWriter.Close()
+	})
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+	session.serveTools([]Tool{{Name: "halt", Description: "", Parameters: nil}})
+
+	_, _ = io.WriteString(stdoutWriter, `{"type":"control_request","request_id":"r3",`+
+		`"request":{"subtype":"mcp_message","server_name":"tgc","message":{"method":"tools/call",`+
+		`"id":4,"params":{"name":"halt","arguments":{}}}}}`+"\n"+
+		`{"type":"control_cancel_request","request_id":"r3"}`+"\n")
+
+	call := <-session.Events()
+	cancelled := <-session.Events()
+
+	err := session.AnswerTool(call.Request.ID, "Started.", false)
+
+	session.Stop()
+	drained.Wait()
+
+	if cancelled.Kind != EventCancel || !errors.Is(err, ErrUnknownRequest) {
+		t.Fatalf("event = %+v, answer = %v, want the cancel and an unknown request", cancelled, err)
+	}
+}
+
 func TestAssistantProcessGetsOnlyTheGivenToolsAndNoSettingsOrSavedConversation(t *testing.T) {
 	t.Parallel()
 

@@ -13,6 +13,8 @@ import (
 	"testing"
 )
 
+const streamJSON = "stream-json"
+
 func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 	t.Parallel()
 
@@ -169,7 +171,7 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 	}
 
 	wantArgs := []string{
-		"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+		"-p", "--input-format", streamJSON, "--output-format", streamJSON, "--verbose",
 		"--permission-prompt-tool", "stdio", "--session-id", start.Args[len(start.Args)-1],
 	}
 
