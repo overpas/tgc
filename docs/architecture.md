@@ -78,6 +78,11 @@ functions: launchd on macOS, a systemd user unit on Linux
   model, permissions and questions. `/close` ends the process and gives the command that continues
   the session in the terminal. `/desk` ends the process and opens the session in a window on the
   computer ([decision 0025](decisions/0025-a-window-at-the-desk.md)).
+- **The assistant.** A message in the Main chat that is not a command goes to one more Claude
+  Code process of the driver, which has only the tools of tgc and reads no settings. Its tool
+  calls come back as events, so tgc starts, lists and stops sessions on the same paths as the
+  commands of the owner, and its answer goes to the Main chat
+  ([decision 0026](decisions/0026-assistant-with-tools-over-the-session-pipe.md)).
 - **A desk session.** tgc reads the live-session records of Claude Code and gives each live
   session with a conversation its topic. The hooks report prompts, tool use, replies and requests.
   A permission request shows buttons in the topic, and the first answer wins, from the phone or

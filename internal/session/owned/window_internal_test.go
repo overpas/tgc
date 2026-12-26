@@ -22,8 +22,8 @@ func TestWindowCommandContinuesTheSessionWithTheAbsolutePathOfClaude(t *testing.
 	desktop, desktopErr := WindowCommand("abc-1_2", true)
 
 	if terminalErr != nil || desktopErr != nil ||
-		!slices.Equal(terminal, []string{claude, "--resume", "abc-1_2"}) ||
-		!slices.Equal(desktop, []string{claude, "--desktop", "--resume", "abc-1_2"}) {
+		!slices.Equal(terminal, []string{claude, resumeFlag, "abc-1_2"}) ||
+		!slices.Equal(desktop, []string{claude, "--desktop", resumeFlag, "abc-1_2"}) {
 		t.Fatalf("commands = %q %v and %q %v", terminal, terminalErr, desktop, desktopErr)
 	}
 }

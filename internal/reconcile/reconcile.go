@@ -34,26 +34,27 @@ type projectAccount interface {
 }
 
 type Options struct {
-	Bot           *bot.Client
-	Account       projectAccount
-	SaveState     func(store.State) error
-	State         store.State
-	Settings      store.Settings
-	Home          string
-	Out           io.Writer
-	DeskEvents    <-chan attached.Event
-	DeskAlive     func(ctx context.Context, pid int, key string) bool
-	DeskSessions  func(ctx context.Context) []attached.Event
-	DeskHandOver  func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
-	DeskAllow     func(id string) error
-	DeskRefuse    func(id, reason string) error
-	DeskRelease   func(id string) error
-	DeskAnswer    func(id string, answers [][]string) error
-	DeskApprove   func(id string) error
-	DeskRevise    func(id, text string, stop bool) error
-	FileRequests  <-chan attached.FileRequest
-	OwnerMessages <-chan string
-	SettingsFiles SettingsFiles
+	Bot             *bot.Client
+	Account         projectAccount
+	SaveState       func(store.State) error
+	State           store.State
+	Settings        store.Settings
+	Home            string
+	AssistantFolder string
+	Out             io.Writer
+	DeskEvents      <-chan attached.Event
+	DeskAlive       func(ctx context.Context, pid int, key string) bool
+	DeskSessions    func(ctx context.Context) []attached.Event
+	DeskHandOver    func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	DeskAllow       func(id string) error
+	DeskRefuse      func(id, reason string) error
+	DeskRelease     func(id string) error
+	DeskAnswer      func(id string, answers [][]string) error
+	DeskApprove     func(id string) error
+	DeskRevise      func(id, text string, stop bool) error
+	FileRequests    <-chan attached.FileRequest
+	OwnerMessages   <-chan string
+	SettingsFiles   SettingsFiles
 }
 
 type topicKey struct {
@@ -112,7 +113,8 @@ type loop struct {
 	pauses         pauseTracker
 	stopped        stoppedProcesses
 	quit           chan struct{}
-	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) continued
+	startContinued func(ctx context.Context, folder, sessionID string, prompted bool) startedSession
+	startNew       func(ctx context.Context, folder, sessionID string) startedSession
 	openWindow     func(ctx context.Context, desktopApp bool, folder, conversationID string) error
 	openings       openingTracker
 	forwarders     sync.WaitGroup
@@ -124,6 +126,10 @@ type loop struct {
 	reporting      sync.Mutex
 	sending        sync.WaitGroup
 	settings       settingsState
+	assistant      assistantState
+	startAssistant func(
+		ctx context.Context, folder, sessionID string, spec owned.AssistantSpec,
+	) startedAssistant
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -152,6 +158,7 @@ func newLoop(options Options) *loop {
 		stopped:        newStoppedProcesses(),
 		quit:           make(chan struct{}),
 		startContinued: continueOwned,
+		startNew:       startOwned,
 		openWindow:     openDeskWindow,
 		openings:       newOpeningTracker(),
 		forwarders:     sync.WaitGroup{},
@@ -163,6 +170,8 @@ func newLoop(options Options) *loop {
 		reporting:      sync.Mutex{},
 		sending:        sync.WaitGroup{},
 		settings:       newSettingsState(options.Settings),
+		assistant:      newAssistantState(),
+		startAssistant: startOwnedAssistant,
 	}
 }
 
@@ -290,6 +299,12 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 		stopping.Go(live.session.Stop)
 	}
 
+	if assistant := l.assistant.session; assistant != nil {
+		l.dropAssistantQueue()
+
+		stopping.Go(assistant.Stop)
+	}
+
 	stopping.Wait()
 
 	for _, live := range slices.Collect(maps.Values(l.live)) {
@@ -327,6 +342,7 @@ func (l *loop) setCommands(ctx context.Context) {
 		{commandNew, "Start a session in a recent project"},
 		{commandList, "List the sessions with their state"},
 		{commandSettings, "See or change the settings of tgc"},
+		{commandModel, "Change the model of the assistant"},
 	})
 	if err != nil {
 		l.reportf("Cannot set the command menu: %v", err)

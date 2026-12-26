@@ -127,11 +127,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	}
 
 	if message.ChatID == l.mainChat() {
-		if isTopicCommand(command) {
-			l.sendNotice(reply, onlyTopicText(command))
-		} else {
-			l.sendNotice(reply, helpText)
-		}
+		l.handleMainMessage(ctx, message, command, isCommand)
 
 		return
 	}
@@ -205,7 +201,7 @@ func (l *loop) handleTopicMessage(
 	case isCommand && command == commandDesk:
 		l.openAtDesk(ctx, live.key, 0)
 	case isCommand && isPicker:
-		l.showPicker(live, setting, commandArgs(message.Text))
+		l.showPicker(live.key, live.session, setting, commandArgs(message.Text))
 	default:
 		l.handleFreeText(live, message.ID, message.Text)
 	}
@@ -331,20 +327,11 @@ func (l *loop) showFolders(reply topicKey) {
 		return
 	}
 
-	counts := map[string]int{}
-	for _, folder := range folders {
-		counts[filepath.Base(folder)]++
-	}
-
+	labels := folderLabels(folders)
 	rows := make([][]bot.Button, 0, len(folders))
 
 	for _, folder := range folders {
-		label := filepath.Base(folder)
-		if counts[label] > 1 {
-			label = filepath.Join(filepath.Base(filepath.Dir(folder)), label)
-		}
-
-		rows = append(rows, []bot.Button{{Text: label, Data: folderPrefix + folderHash(folder)}})
+		rows = append(rows, []bot.Button{{Text: labels[folder], Data: folderPrefix + folderHash(folder)}})
 	}
 
 	_, err = l.sends.Send(bot.Outgoing{
@@ -357,6 +344,26 @@ func (l *loop) showFolders(reply topicKey) {
 	}
 }
 
+func folderLabels(folders []string) map[string]string {
+	counts := map[string]int{}
+	for _, folder := range folders {
+		counts[filepath.Base(folder)]++
+	}
+
+	labels := make(map[string]string, len(folders))
+
+	for _, folder := range folders {
+		label := filepath.Base(folder)
+		if counts[label] > 1 {
+			label = filepath.Join(filepath.Base(filepath.Dir(folder)), label)
+		}
+
+		labels[folder] = label
+	}
+
+	return labels
+}
+
 func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 	l.endWaitOnForeignTap(callback)
 
@@ -366,8 +373,12 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 
 		reply := topicKey{chatID: callback.ChatID, threadID: callback.ThreadID}
 
-		folder, found := l.findFolder(strings.TrimPrefix(callback.Data, folderPrefix), reply)
-		if found {
+		hash := strings.TrimPrefix(callback.Data, folderPrefix)
+
+		folder, failure := l.findFolder(
+			func(folder string) bool { return folderHash(folder) == hash }, reply,
+		)
+		if failure == "" {
 			l.startSession(ctx, folder, reply)
 		}
 	case strings.HasPrefix(callback.Data, allowPrefix):

@@ -132,6 +132,7 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 			current.openWindow = opener.open
@@ -315,6 +316,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 			current.openWindow = opener.open
@@ -410,6 +412,7 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "",
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -524,6 +527,7 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 			current.openWindow = opener.open
@@ -626,6 +630,7 @@ func TestFailedOpeningKeepsTheStateOfTheSessionAndGivesTheCommand(t *testing.T) 
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: errCannotContinue}
 			current.openWindow = opener.open
@@ -707,6 +712,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "",
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -789,6 +795,7 @@ func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "",
 	})
 	cancelled := make(chan error, 1)
 	current.openWindow = func(ctx context.Context, _ bool, _, _ string) error {
@@ -881,6 +888,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "",
 	})
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
@@ -916,6 +924,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 		Kind: owned.EventResult, Text: answer, Failed: false, Stopped: false,
 		Request: owned.Request{ID: "", Tool: "", Summary: ""},
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+		Arguments: nil,
 	}})
 
 	afterFirst := []any{session.stopped(), len(current.openings.running)}
@@ -924,6 +933,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 		Kind: owned.EventResult, Text: secondAnswer, Failed: false, Stopped: false,
 		Request: owned.Request{ID: "", Tool: "", Summary: ""},
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+		Arguments: nil,
 	}})
 
 	current.openings.openers.Wait()
@@ -1025,6 +1035,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
@@ -1069,6 +1080,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 					Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+					Arguments: nil,
 				}})
 			case byShutdown:
 				current.shutdown(t.Context(), stop)
@@ -1084,6 +1096,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 					Kind: owned.EventResult, Text: "", Failed: false, Stopped: test.name == byStop,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+					Arguments: nil,
 				}})
 			}
 
@@ -1164,6 +1177,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 
 			current.openQueue()
@@ -1204,6 +1218,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 					Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+					Arguments: nil,
 				}})
 			case "taken":
 				current.handOverToDesk(live, attached.Event{
@@ -1275,6 +1290,7 @@ func TestTapOfTheDeskButtonOpensOnlyAnEndedSessionAndRemovesTheButtonAfterSucces
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: test.err}
 			current.openWindow = opener.open
@@ -1346,6 +1362,7 @@ func TestTapOfTheOpenAtDeskButtonWhileTheTopicIsOpeningOpensNoSecondWindow(t *te
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "",
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -1422,6 +1439,7 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		AssistantFolder: "",
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -1523,6 +1541,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				AssistantFolder: "",
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
@@ -1572,6 +1591,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 				Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""},
 				Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+				Arguments: nil,
 			}})
 
 			early := []int{len(current.openings.running)}
@@ -1592,6 +1612,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 					Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+					Arguments: nil,
 				}})
 			}
 

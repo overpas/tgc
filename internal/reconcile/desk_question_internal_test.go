@@ -70,8 +70,8 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -242,8 +242,8 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -401,8 +401,8 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -544,8 +544,8 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -694,8 +694,8 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -817,8 +817,8 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1003,8 +1003,8 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1149,8 +1149,8 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1289,8 +1289,8 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1418,8 +1418,8 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1590,8 +1590,8 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -1800,8 +1800,8 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -2001,8 +2001,8 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -2184,8 +2184,8 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
@@ -2328,8 +2328,8 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	)
 
 	current := newLoop(Options{
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
