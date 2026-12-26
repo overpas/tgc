@@ -89,10 +89,91 @@ func TestAssistantReadsEveryRecentProjectAlsoBeyondTheFoldersSetting(t *testing.
 	answer := assistant.answers[0]
 
 	for _, folder := range folders {
-		entry := `{"project":"` + folder + `","name":"` + filepath.Base(folder) + `"}`
+		entry := `{"project":"` + folder + `","projectName":"` + filepath.Base(folder) + `"}`
 		if !strings.Contains(answer.text, entry) || answer.failed || answer.id != callID {
 			t.Fatalf("answer = %+v, want %s", answer, entry)
 		}
+	}
+}
+
+func TestAssistantTellsProjectsOfTheSameNameApartByTheParentFolder(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	records := filepath.Join(home, ".claude", "projects", "p")
+
+	err := os.MkdirAll(records, 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	folders := make([]string, 0, 2)
+
+	for _, parent := range []string{"work", "home"} {
+		root, absErr := filepath.Abs("tmp-project-same-" + parent)
+		folder := filepath.Join(root, "api")
+
+		makeErr := errors.Join(absErr, os.MkdirAll(folder, 0o750))
+		if makeErr != nil {
+			t.Fatal(makeErr)
+		}
+
+		t.Cleanup(func() { _ = os.RemoveAll(root) })
+
+		writeErr := os.WriteFile(
+			filepath.Join(records, parent+".jsonl"), []byte(`{"cwd":"`+folder+`"}`+"\n"), 0o600,
+		)
+		if writeErr != nil {
+			t.Fatal(writeErr)
+		}
+
+		folders = append(folders, folder)
+	}
+
+	assistant := &fakeAssistant{
+		mutex: sync.Mutex{}, pid: 0, events: make(chan owned.Event), closed: sync.Once{},
+		sent: nil, answers: nil, refused: nil, stops: 0, sendFails: false, model: "",
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: storedID, Folder: folders[0], ChatID: -100, ThreadID: 5, TopicName: stoppedName,
+				Status: store.StatusPaused, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
+				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+			}},
+		},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+	})
+	current.assistant.session = assistant
+
+	current.handleAssistantEvent(t.Context(), assistant, owned.Event{
+		Kind: owned.EventToolCall, Text: "", Failed: false, Stopped: false,
+		Request: owned.Request{ID: callID, Tool: toolListProjects, Summary: ""},
+		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: map[string]string{},
+	})
+	current.handleAssistantEvent(t.Context(), assistant, owned.Event{
+		Kind: owned.EventToolCall, Text: "", Failed: false, Stopped: false,
+		Request: owned.Request{ID: callID, Tool: toolListSessions, Summary: ""},
+		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: map[string]string{},
+	})
+
+	projects := assistant.answers[0].text
+	workEntry := `{"project":"` + folders[0] + `","projectName":"tmp-project-same-work/api"}`
+	homeEntry := `{"project":"` + folders[1] + `","projectName":"tmp-project-same-home/api"}`
+	session := `"projectName":"tmp-project-same-work/api","name":"Fix tests"`
+
+	if !strings.Contains(projects, workEntry) || !strings.Contains(projects, homeEntry) ||
+		!strings.Contains(assistant.answers[1].text, session) {
+		t.Fatalf("answers = %+v, want each project with its parent folder", assistant.answers)
 	}
 }
 
