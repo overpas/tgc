@@ -3,10 +3,8 @@ package owned
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"os/exec"
-	"regexp"
 	"syscall"
 )
 
@@ -18,8 +16,6 @@ const (
 	variantBits = 0x80
 	resumeFlag  = "--resume"
 )
-
-var errSessionID = errors.New("the id of the session is not valid")
 
 func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
 	return launch(ctx, folder, false, sessionID)
@@ -113,25 +109,4 @@ func NewID() (string, error) {
 	raw[8] = raw[8]&variantMask | variantBits
 
 	return fmt.Sprintf("%x-%x-%x-%x-%x", raw[0:4], raw[4:6], raw[6:8], raw[8:10], raw[10:]), nil
-}
-
-func WindowCommand(sessionID string, desktopApp bool) ([]string, error) {
-	if !sessionIDPattern().MatchString(sessionID) {
-		return nil, errSessionID
-	}
-
-	path, err := exec.LookPath(program)
-	if err != nil {
-		return nil, fmt.Errorf("find claude on the PATH: %w", err)
-	}
-
-	if desktopApp {
-		return []string{path, "--desktop", resumeFlag, sessionID}, nil
-	}
-
-	return []string{path, resumeFlag, sessionID}, nil
-}
-
-func sessionIDPattern() *regexp.Regexp {
-	return regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 }

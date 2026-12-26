@@ -4,6 +4,7 @@ package deskwindow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -44,7 +45,7 @@ func Open(_ context.Context, target Target, folder string, command []string) err
 	closeErr := file.Close()
 
 	if err != nil || closeErr != nil {
-		return fmt.Errorf("record the window: %w", openError(windowsFile))
+		return fmt.Errorf("record the window: %w", errors.Join(err, closeErr))
 	}
 
 	failure, err := root.ReadFile(failureFile)

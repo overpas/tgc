@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"syscall"
 	"time"
+
+	"github.com/overpas/tgc/internal/systemprogram"
 )
 
 const (
@@ -21,7 +23,7 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 	limited, cancel := context.WithTimeout(ctx, commandLimit)
 	defer cancel()
 
-	runner, found := firstFile("/usr/bin/systemd-run", "/bin/systemd-run")
+	runner, found := systemprogram.Find("systemd-run")
 	if !found {
 		return errNoSystemdRun
 	}
@@ -32,8 +34,7 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 	}
 
 	if target == DesktopApp {
-		run := exec.CommandContext(limited, "/usr/bin/systemd-run")
-		run.Path = runner
+		run := newCommand(limited, runner)
 		run.Args = append(run.Args, scopedArgs(desktopProgram(command))...)
 		run.Dir = folder
 		run.Env = environment
@@ -42,13 +43,12 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 	}
 
 	return openScript(folder, command, func(script string) error {
-		program, programErr := terminalProgram(script, isFile)
+		program, programErr := terminalProgram(script, systemprogram.IsFile)
 		if programErr != nil {
 			return programErr
 		}
 
-		run := exec.CommandContext(context.WithoutCancel(ctx), "/usr/bin/systemd-run")
-		run.Path = runner
+		run := newCommand(context.WithoutCancel(ctx), runner)
 		run.Args = append(run.Args, scopedArgs(program)...)
 		run.Env = environment
 
@@ -56,30 +56,13 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 	})
 }
 
-func isFile(path string) bool {
-	info, err := os.Stat(path)
-
-	return err == nil && !info.IsDir()
-}
-
-func firstFile(paths ...string) (string, bool) {
-	for _, path := range paths {
-		if isFile(path) {
-			return path, true
-		}
-	}
-
-	return "", false
-}
-
 func shownEnvironment(ctx context.Context) string {
-	systemctl, found := firstFile("/usr/bin/systemctl", "/bin/systemctl")
+	systemctl, found := systemprogram.Find("systemctl")
 	if !found {
 		return ""
 	}
 
-	run := exec.CommandContext(ctx, "/usr/bin/systemctl")
-	run.Path = systemctl
+	run := newCommand(ctx, systemctl)
 	run.Args = append(run.Args, "--user", "show-environment")
 
 	shown, err := run.Output()

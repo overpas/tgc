@@ -17,15 +17,18 @@ const (
 	errTooSlow   = openError("it took too long")
 )
 
+func newCommand(ctx context.Context, path string) *exec.Cmd {
+	command := exec.CommandContext(ctx, path)
+	command.Env = childEnvironment(os.Environ())
+
+	return command
+}
+
 func runToEnd(ctx context.Context, command *exec.Cmd) error {
 	command.SysProcAttr = new(syscall.SysProcAttr)
 	command.SysProcAttr.Setpgid = true
 	command.Cancel = func() error { return syscall.Kill(-command.Process.Pid, syscall.SIGKILL) }
 	command.WaitDelay = outputDelay
-
-	if command.Env == nil {
-		command.Env = childEnvironment(os.Environ())
-	}
 
 	output, err := command.CombinedOutput()
 

@@ -82,7 +82,7 @@ func (c *Client) react(ctx context.Context, chatID, messageID int64, emoji strin
 func (c *Client) clearButtons(ctx context.Context, chatID, messageID int64) error {
 	params := map[string]any{
 		keyChatID: chatID, keyMessageID: messageID,
-		keyMarkup: map[string]any{keyKeyboard: [][]any{}},
+		keyMarkup: keyboard(nil),
 	}
 
 	_, err := c.request(ctx, methodMarkup, params, callTimeout, retryQueued)
@@ -174,7 +174,7 @@ func (d delivery) params() map[string]any {
 
 	if d.messageID != 0 {
 		params["message_id"] = d.messageID
-		params[keyMarkup] = map[string]any{keyKeyboard: [][]any{}}
+		params[keyMarkup] = keyboard(nil)
 	} else if d.silent {
 		params["disable_notification"] = true
 	}

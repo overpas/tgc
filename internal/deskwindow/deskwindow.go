@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/overpas/tgc/internal/shellword"
 )
 
 type Target int
@@ -27,14 +29,10 @@ func (e openError) Error() string {
 	return string(e)
 }
 
-func quote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
-}
-
 func quoteAll(values []string) string {
 	quoted := make([]string, 0, len(values))
 	for _, value := range values {
-		quoted = append(quoted, quote(value))
+		quoted = append(quoted, shellword.Quote(value))
 	}
 
 	return strings.Join(quoted, " ")
@@ -43,7 +41,7 @@ func quoteAll(values []string) string {
 func scriptText(folder string, command []string) string {
 	return "#!/bin/sh\n" +
 		`rm -f -- "$0"` + "\n" +
-		"cd " + quote(folder) + " || exit 1\n" +
+		"cd " + shellword.Quote(folder) + " || exit 1\n" +
 		"exec " + quoteAll(command) + "\n"
 }
 
@@ -86,14 +84,12 @@ func openScript(folder string, command []string, open func(script string) error)
 	return err
 }
 
-func escapeSequences() *regexp.Regexp {
-	return regexp.MustCompile(
-		"\x1b\\[[0-?]*[ -/]*[@-~]|\x1b\\][^\x07\x1b]*(\x07|\x1b\\\\)|\x1b[ -/]*[0-~]",
-	)
-}
+var escapeSequences = regexp.MustCompile(
+	"\x1b\\[[0-?]*[ -/]*[@-~]|\x1b\\][^\x07\x1b]*(\x07|\x1b\\\\)|\x1b[ -/]*[0-~]",
+)
 
 func failureOf(output []byte, cause error) error {
-	text := escapeSequences().ReplaceAllString(string(output), "")
+	text := escapeSequences.ReplaceAllString(string(output), "")
 	text = strings.NewReplacer("\r", "\n", "^D", "", "\b", "").Replace(text)
 
 	for _, line := range slices.Backward(strings.Split(text, "\n")) {

@@ -4,7 +4,6 @@ package deskwindow
 
 import (
 	"context"
-	"os/exec"
 )
 
 func Open(ctx context.Context, target Target, folder string, command []string) error {
@@ -12,7 +11,7 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 	defer cancel()
 
 	if target == DesktopApp {
-		run := exec.CommandContext(limited, "/usr/bin/script")
+		run := newCommand(limited, "/usr/bin/script")
 		run.Args = append(run.Args, "-q", "/dev/null")
 		run.Args = append(run.Args, command...)
 		run.Dir = folder
@@ -21,7 +20,7 @@ func Open(ctx context.Context, target Target, folder string, command []string) e
 	}
 
 	return openScript(folder, command, func(script string) error {
-		run := exec.CommandContext(limited, "/usr/bin/open")
+		run := newCommand(limited, "/usr/bin/open")
 		run.Args = append(run.Args, script)
 
 		return runToEnd(limited, run)

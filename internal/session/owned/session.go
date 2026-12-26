@@ -15,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/overpas/tgc/internal/wire"
+
+	"github.com/overpas/tgc/internal/shellword"
 )
 
 const (
@@ -141,9 +143,7 @@ func (s *Session) ProcessID() int {
 }
 
 func ResumeCommand(folder, sessionID string) string {
-	quoted := "'" + strings.ReplaceAll(folder, "'", `'\''`) + "'"
-
-	return "cd " + quoted + " && claude --resume " + sessionID
+	return "cd " + shellword.Quote(folder) + " && claude --resume " + sessionID
 }
 
 func (s *Session) Events() <-chan Event {
