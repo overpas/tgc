@@ -2102,3 +2102,28 @@ func TestQueueTakesAnUploadOutOfTheWindowWhenTelegramAsksToWait(t *testing.T) {
 			chat.calls, len(chat.lists[levelMessage]))
 	}
 }
+
+func TestQueueSendsTheTextAnswerBeforeTheVoiceMessage(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	queue := newSendQueue(
+		sent, &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}, func(error) {},
+		func(int64, int64) {}, func(int64) {},
+	)
+
+	_, sendErr := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 5, Text: "the answer", Format: FormatPlain, Urgent: false, Silent: false,
+		ReplyTo: 0, Rows: nil,
+	})
+	voiceErr := queue.SendVoice(1, 5, "/a/voice.ogg", "", time.Unix(2000, 0), func(error) {})
+
+	queue.Close()
+	queue.Run(t.Context())
+
+	got := sent.texts()
+	if errors.Join(sendErr, voiceErr) != nil ||
+		!slices.Equal(got, []string{"the answer", textFile + "/a/voice.ogg"}) {
+		t.Fatalf("sent %q, %v %v", got, sendErr, voiceErr)
+	}
+}

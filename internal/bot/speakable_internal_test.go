@@ -1,0 +1,88 @@
+package bot
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestSpeakableTextLeavesOutCodeTablesAndMarks(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		markdown string
+		want     string
+	}{
+		{
+			name:     "heading, list and quote",
+			markdown: "## Result\n\n- the **first** one\n* a `file.go` change\n1. then\n\n> Done.\n\n---",
+			want:     "Result\nthe first one\na file.go change\n1. then\nDone.",
+		},
+		{
+			name:     "links and escapes",
+			markdown: "See [the docs](https://example.com/a) for a<b & c.",
+			want:     "See the docs for a<b & c.",
+		},
+		{
+			name:     "code fence and table",
+			markdown: "Before.\n\n```go\nx := 1\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nAfter.",
+			want:     "Before.\nAfter.",
+		},
+		{name: "nothing to speak", markdown: "```\ncode\n```\n\n---", want: ""},
+		{name: "no text", markdown: "", want: ""},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, cut := SpeakableText(test.markdown)
+
+			if got != test.want || cut {
+				t.Fatalf("speakable = %q, cut %v, want %q", got, cut, test.want)
+			}
+		})
+	}
+}
+
+func TestALongAnswerIsSpokenUpToTheLastWholeSentence(t *testing.T) {
+	t.Parallel()
+
+	sentence := "This is one sentence of the answer. "
+	wideSentence := string([]rune{0x65e5, 0x672c, 0x8a9e, 0x3002})
+
+	tests := []struct {
+		name     string
+		markdown string
+		want     string
+	}{
+		{
+			name:     "sentences",
+			markdown: strings.Repeat(sentence, 60),
+			want:     strings.TrimSpace(strings.Repeat(sentence, 50)),
+		},
+		{
+			name:     "no sentence end",
+			markdown: strings.Repeat("word ", 500),
+			want:     strings.TrimSpace(strings.Repeat("word ", 360)),
+		},
+		{
+			name:     "a wide letter counts as three",
+			markdown: strings.Repeat(wideSentence, 200),
+			want:     strings.Repeat(wideSentence, 180),
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, cut := SpeakableText(test.markdown)
+
+			if got != test.want || !cut {
+				t.Fatalf("speakable has %d runes, cut %v, want %d", len([]rune(got)), cut,
+					len([]rune(test.want)))
+			}
+		})
+	}
+}
