@@ -53,6 +53,28 @@ func (t terminal) readPassword(ctx context.Context) (string, error) {
 		}()
 	}
 
+	line, err := t.readLineOrStop(ctx)
+	if ctx.Err() != nil || err != nil && line == "" {
+		return "", fmt.Errorf("read the password: %w", err)
+	}
+
+	return strings.TrimRight(line, "\r\n"), nil
+}
+
+func (t terminal) readAnswer(ctx context.Context) (string, bool, error) {
+	line, err := t.readLineOrStop(ctx)
+	if ctx.Err() != nil {
+		return "", false, fmt.Errorf("read the answer: %w", ctx.Err())
+	}
+
+	if !t.isTerminal() || err != nil {
+		_, _ = fmt.Fprintln(t.stdout)
+	}
+
+	return strings.TrimSpace(line), line == "" && err != nil, nil
+}
+
+func (t terminal) readLineOrStop(ctx context.Context) (string, error) {
 	type answer struct {
 		line string
 		err  error
@@ -67,13 +89,13 @@ func (t terminal) readPassword(ctx context.Context) (string, error) {
 
 	select {
 	case <-ctx.Done():
-		return "", fmt.Errorf("read the password: %w", ctx.Err())
+		return "", fmt.Errorf("wait for the answer: %w", ctx.Err())
 	case got := <-typed:
-		if got.err != nil && got.line == "" {
-			return "", fmt.Errorf("read the password: %w", got.err)
+		if got.err != nil {
+			return got.line, fmt.Errorf("read the line: %w", got.err)
 		}
 
-		return strings.TrimRight(got.line, "\r\n"), nil
+		return got.line, nil
 	}
 }
 

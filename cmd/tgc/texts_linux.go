@@ -14,7 +14,11 @@ const (
 	signedOutText = "Signed out. The sign-in and the bot token are deleted from this computer. " +
 		"tgc no longer starts at login. The bot, the Community and the groups stay. " +
 		"Run tgc setup to sign in again."
-	updateRunText = " Run tgc update on this computer."
+	updateRunText     = " Run tgc update on this computer."
+	voiceOfferInstall = "A yes installs no program, names the missing ones " +
+		"and downloads the speech model"
+	voiceInstallHint = "On Debian and Ubuntu the packages are whisper.cpp, ffmpeg and " +
+		"espeak-ng; on Fedora whisper-cpp, ffmpeg and espeak-ng."
 )
 
 func updateSecretNotice(terminal) error {
