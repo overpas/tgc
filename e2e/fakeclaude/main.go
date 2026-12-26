@@ -286,6 +286,9 @@ func (f *fake) turn(message map[string]any) bool {
 
 	if strings.Contains(text, "compact") {
 		f.compact()
+		f.finish("", false, false)
+
+		return false
 	}
 
 	var reply outcome
