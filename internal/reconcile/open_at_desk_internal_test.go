@@ -453,6 +453,7 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 	(<-current.calls)()
 
 	current.handleListed(t.Context(), attached.Event{
+		Status:    nil,
 		Questions: nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
 		WorkFolder: "", InputKey: "", Kind: attached.EventListed, Key: openedConvID,
 		SessionID: openedConvID, Folder: folder, Name: deskName, ProcessID: 4242, Text: "",
@@ -1275,6 +1276,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 				}})
 			case "taken":
 				current.handOverToDesk(live, attached.Event{
+					Status:    nil,
 					Questions: nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
 					WorkFolder: "", InputKey: "", Kind: attached.EventListed, Key: deskKey,
 					SessionID: openedID, Folder: deskFolder, Name: deskName, ProcessID: 4242, Text: "",

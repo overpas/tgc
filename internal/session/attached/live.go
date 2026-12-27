@@ -24,7 +24,10 @@ const (
 func (d *Driver) Sessions(ctx context.Context) []Event {
 	var found []Event
 
-	for _, pid := range owned.LiveRecordPIDs(d.home) {
+	pids := owned.LiveRecordPIDs(d.home)
+	d.keepStatuses(pids)
+
+	for _, pid := range pids {
 		event, ok := d.listed(ctx, pid)
 		if ok {
 			found = append(found, event)
@@ -56,6 +59,8 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		return dropped()
 	}
 
+	d.seedStatus(live.key(), live.Cwd, live.SessionID)
+
 	return Event{
 		Kind: EventListed, Key: live.key(), SessionID: live.SessionID, Folder: folder,
 		WorkFolder: live.Cwd, Name: live.title(), ProcessID: pid, Text: "",
@@ -63,6 +68,7 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		Busy: live.Status == busyStatus, PlaceholderName: live.placeholderName(),
 		RequestID: "", InputKey: "",
 		Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil,
+		Status: d.statusOf(live.key()),
 	}, true
 }
 

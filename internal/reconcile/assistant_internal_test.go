@@ -606,6 +606,7 @@ func TestDeskEventsOfTheAssistantProcessAreIgnoredAlsoAfterItStops(t *testing.T)
 	})
 	current.assistant.session = assistant
 	event := attached.Event{
+		Status:    nil,
 		Questions: nil, Dialog: nil, Kind: attached.EventPrompt, Key: "assistant", SessionID: "a",
 		Folder: assistantHome, Name: "tgc", ProcessID: assistantPID, Text: "typed at the desk",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: true, PlaceholderName: "", RequestID: "",

@@ -330,7 +330,7 @@ func TestSendFileRequestsFindADeskSessionByItsConversationID(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",

@@ -120,7 +120,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 			})
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
@@ -137,7 +137,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -151,7 +151,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 
 			current.handleDeskEvent(t.Context(), attached.Event{
 				Busy: false, PlaceholderName: "", RequestID: requestFirst, WorkFolder: "", InputKey: inputBash,
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: requestText,
 				Step:   attached.Step{Tool: toolBash, Detail: ""},
@@ -294,7 +294,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
@@ -311,7 +311,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -324,7 +324,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
@@ -332,7 +332,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: requestFirst, WorkFolder: "", InputKey: inputBash,
 		Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
@@ -341,14 +341,14 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: requestSecond, WorkFolder: "", InputKey: inputOther,
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
 		Step:   attached.Step{Tool: toolBash, Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -461,7 +461,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
@@ -478,7 +478,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -493,7 +493,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 	sentBefore := len(fake.all(methodSendMessage))
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "r9", WorkFolder: "", InputKey: inputBash,
 		Kind: attached.EventPermission, Key: "local_unknown", SessionID: "s9", Folder: deskFolder,
 		Name: deskName, ProcessID: 4243, Text: requestText,
@@ -622,7 +622,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 			})
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
@@ -639,7 +639,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -653,7 +653,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 
 			current.handleDeskEvent(t.Context(), attached.Event{
 				Busy: false, PlaceholderName: "", RequestID: requestFirst, WorkFolder: "", InputKey: inputBash,
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: requestText,
 				Step:   attached.Step{Tool: toolBash, Detail: ""},
@@ -669,7 +669,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 			})
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Busy: false, PlaceholderName: "", RequestID: test.requestID, WorkFolder: "",
 				InputKey: test.inputKey, Kind: test.kind, Key: deskKey, SessionID: "s1",
 				Folder: deskFolder, Name: deskName, ProcessID: 4242, Text: test.text,
@@ -780,7 +780,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
@@ -797,7 +797,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -810,7 +810,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: requestFirst, WorkFolder: "", InputKey: inputBash,
 		Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
@@ -818,7 +818,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: inputOther,
 		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -938,7 +938,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 			})
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
@@ -955,7 +955,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -969,7 +969,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 
 			current.handleDeskEvent(t.Context(), attached.Event{
 				Busy: false, PlaceholderName: "", RequestID: requestFirst, WorkFolder: "", InputKey: inputBash,
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: requestText,
 				Step:   attached.Step{Tool: toolBash, Detail: ""},
@@ -1086,7 +1086,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: promptFirst, Step: attached.Step{Tool: "", Detail: ""},
@@ -1103,7 +1103,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: requestFirst, WorkFolder: "", InputKey: inputBash,
 		Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
@@ -1112,7 +1112,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Busy: false, PlaceholderName: "", RequestID: requestSecond, WorkFolder: "", InputKey: inputOther,
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
 		Step:   attached.Step{Tool: toolBash, Detail: ""},
@@ -1138,7 +1138,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: inputOther,
 		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
@@ -1236,7 +1236,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Busy: false, PlaceholderName: "", RequestID: "owned", WorkFolder: "", InputKey: inputBash,
 		Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: requestText,
@@ -1247,14 +1247,14 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 	current.deskTopicFailed(
 		t.Context(),
 		attached.Event{
-			Questions: nil, Dialog: nil,
+			Questions: nil, Dialog: nil, Status: nil,
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			Notice: attached.Notice{Line: "", Detail: ""},
 		},
 		[]attached.Event{{
-			Questions: nil, Dialog: nil,
+			Questions: nil, Dialog: nil, Status: nil,
 			Busy: false, PlaceholderName: "", RequestID: "queued", WorkFolder: "", InputKey: inputBash,
 			Kind: attached.EventPermission, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: requestText,

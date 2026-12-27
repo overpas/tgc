@@ -908,7 +908,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
+		Questions: nil, Dialog: nil, Status: nil,
 		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -949,14 +949,14 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 			Folder: deskFolder, WorkFolder: "", Name: deskName, ProcessID: 4242,
 			Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 			RequestID: "", InputKey: "", Notice: attached.Notice{Line: "", Detail: ""},
-			Questions: nil, Dialog: nil,
+			Questions: nil, Dialog: nil, Status: nil,
 		},
 		{
 			Kind: attached.EventAnswer, Key: deskKey, Text: shortAnswer, SessionID: deskConversationID,
 			Folder: deskFolder, WorkFolder: "", Name: deskName, ProcessID: 4242,
 			Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 			RequestID: "", InputKey: "", Notice: attached.Notice{Line: "", Detail: ""},
-			Questions: nil, Dialog: nil,
+			Questions: nil, Dialog: nil, Status: nil,
 		},
 	} {
 		current.applyDeskEvent(t.Context(), current.desks.sessions[deskKey], event)
@@ -1384,7 +1384,7 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil,
+				Questions: nil, Dialog: nil, Status: nil,
 				Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: folder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -1401,6 +1401,7 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
+				Status: nil,
 				Questions: []owned.Question{{
 					Header: pickHeader, Text: pickText, Multi: false, Options: nil,
 				}},

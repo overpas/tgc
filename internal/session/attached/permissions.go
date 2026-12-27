@@ -343,6 +343,7 @@ func (d *Driver) awaitAnswer(
 
 func endedRequest(base Event, kind EventKind) Event {
 	base.Kind = kind
+	base.Status = nil
 
 	return base
 }

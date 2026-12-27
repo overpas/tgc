@@ -60,13 +60,14 @@ type Driver struct {
 	attachments map[int]attachment
 	prompts     *promptQueues
 	requests    *waitingRequests
+	statuses    map[string]statusEntry
 }
 
 func New(home string) *Driver {
 	driver := &Driver{
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
-		prompts: nil, requests: newWaitingRequests(),
+		prompts: nil, requests: newWaitingRequests(), statuses: map[string]statusEntry{},
 	}
 
 	driver.prompts = newPromptQueues(defaultTiming(), driver.sessionRunning)
@@ -160,6 +161,7 @@ func (d *Driver) deskEvent(
 		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: found.placeholderName(), RequestID: "", InputKey: "",
 		Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil,
+		Status: d.statusAfter(found.key(), found.Cwd, sessionID, payload),
 	}, found, true
 }
 
@@ -214,6 +216,7 @@ func (d *Driver) translate(
 		base.Kind = EventEnd
 
 		keepsTopic := found.HostSessionID != "" && payload.Key("reason").Text() == clearReason
+		d.forgetEnded(base.Key, keepsTopic)
 
 		return base, !keepsTopic
 	}
