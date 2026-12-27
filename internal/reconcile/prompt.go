@@ -12,13 +12,13 @@ func typed() speechOrigin {
 }
 
 type sessionPrompt struct {
-	text   string
-	title  string
-	origin speechOrigin
+	text    string
+	ownText string
+	origin  speechOrigin
 }
 
 func plainPrompt(text string) sessionPrompt {
-	return sessionPrompt{text: text, title: text, origin: typed()}
+	return sessionPrompt{text: text, ownText: text, origin: typed()}
 }
 
 func joinCaption(caption, body string) string {

@@ -109,7 +109,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -257,7 +257,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -327,7 +327,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: pid, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -353,7 +353,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -436,7 +436,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: conversationID, pid: pid, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -462,7 +462,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -603,7 +603,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 
 			started := &fakeSession{
 				mutex: sync.Mutex{}, id: conversationID, pid: 4323, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -629,7 +629,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,

@@ -77,6 +77,7 @@ type runningSession interface {
 	ProcessID() int
 	Events() <-chan owned.Event
 	Send(text string) error
+	RequestTitle(text string) error
 	Interrupt() error
 	Stop()
 }

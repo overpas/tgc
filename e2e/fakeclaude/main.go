@@ -55,6 +55,7 @@ const (
 	keyMode      = "mode"
 	keyModel     = "model"
 	keyEffort    = "effort"
+	keyTitle     = "title"
 )
 
 type fake struct {
@@ -788,6 +789,8 @@ func (f *fake) control(message map[string]any, waiting string) bool {
 		f.respond(requestID, map[string]any{
 			"applied": map[string]any{keyModel: f.current().resolved, keyEffort: effort},
 		})
+	case "generate_session_title":
+		f.setTitle(requestID, request)
 	case "set_permission_mode":
 		f.setMode(requestID, request)
 	case "set_model":
@@ -807,6 +810,21 @@ func (f *fake) control(message map[string]any, waiting string) bool {
 	}
 
 	return false
+}
+
+func (f *fake) setTitle(requestID any, request map[string]any) {
+	description, _ := request[keyDesc].(string)
+	if !strings.Contains(description, "name this") {
+		f.respond(requestID, map[string]any{keyTitle: nil})
+
+		return
+	}
+
+	f.record(map[string]any{
+		keyEvent: "in", keyType: typeControl, keySubtype: "generate_session_title",
+		keyDesc: description, "persist": request["persist"],
+	})
+	f.respond(requestID, map[string]any{keyTitle: "Short generated title"})
 }
 
 func (f *fake) setMode(requestID any, request map[string]any) {

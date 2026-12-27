@@ -27,6 +27,7 @@ const (
 	keyFrom        = "from"
 	keyChat        = "chat"
 	keyMessage     = "message"
+	keyName        = "name"
 	ownerID        = 4242
 	strangerID     = 9999
 	mainChat       = ownerID
@@ -236,7 +237,7 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		}
 
 		f.nextThread++
-		result = map[string]any{"message_thread_id": f.nextThread, "name": params["name"]}
+		result = map[string]any{"message_thread_id": f.nextThread, keyName: params[keyName]}
 	case methodDelete:
 		f.deleted[int(thread)] = true
 	case "getMe":
@@ -313,7 +314,7 @@ func (f *fakeBotAPI) CreateTopicByOwner(chatID int, name string) int {
 		keyChat:               map[string]any{"id": chatID},
 		keyThread:             threadID,
 		"is_topic_message":    true,
-		"forum_topic_created": map[string]any{"name": name},
+		"forum_topic_created": map[string]any{keyName: name},
 	}})
 
 	return threadID
@@ -369,6 +370,16 @@ func (f *fakeBotAPI) SayWithID(chatID, threadID, fromID, messageID int, text str
 	}
 
 	f.push(map[string]any{keyMessage: message})
+}
+
+func (f *fakeBotAPI) RenameTopic(chatID, threadID, fromID int, name string) {
+	f.push(map[string]any{keyMessage: map[string]any{
+		keyMessageID:         1,
+		keyFrom:              map[string]any{"id": fromID},
+		keyChat:              map[string]any{"id": chatID},
+		keyThread:            threadID,
+		"forum_topic_edited": map[string]any{keyName: name},
+	}})
 }
 
 func (f *fakeBotAPI) Tap(chatID, threadID, fromID, messageID int, data string) {

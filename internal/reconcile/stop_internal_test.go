@@ -122,7 +122,7 @@ func TestTurnWithNoStepThatStopsFailsOrEndsLeavesOnlyTheNote(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false,
-					VoiceAnswers: false,
+					VoiceAnswers: false, ReadableTitles: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -147,7 +147,7 @@ func TestTurnWithNoStepThatStopsFailsOrEndsLeavesOnlyTheNote(t *testing.T) {
 			session := &interruptCountingSession{
 				fakeSession: &fakeSession{
 					mutex: sync.Mutex{}, id: "tgc-no-step", pid: 0, events: make(chan owned.Event),
-					closed: sync.Once{}, sent: nil, stops: 0,
+					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 				},
 				interrupts: 0,
 			}

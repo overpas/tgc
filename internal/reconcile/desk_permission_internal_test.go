@@ -81,7 +81,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -255,7 +255,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -436,7 +436,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -597,7 +597,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -755,7 +755,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -913,7 +913,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -1061,7 +1061,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -1200,7 +1200,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -1240,12 +1240,12 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 
 	own := &fakeSession{
 		mutex: sync.Mutex{}, id: deskKey, pid: 4242, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 
 	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
 		key: topicKey{chatID: deskChat, threadID: 9}, id: deskKey, changed: time.Time{},
-		session: own, named: false, busy: false, closing: false, queue: nil, turn: nil,
+		session: own, prompted: false, busy: false, closing: false, queue: nil, turn: nil,
 		turns: 0, dropped: 0, openAtTurnEnd: nil,
 	}
 

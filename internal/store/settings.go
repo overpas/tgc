@@ -12,23 +12,24 @@ import (
 )
 
 const (
-	settingsLockFile = "settings.lock"
-	settingsLockWait = 2 * time.Second
-	settingsLockPoll = 10 * time.Millisecond
-	minFolders       = 1
-	maxFolders       = 100
-	foldersName      = "folders"
-	keepDaysName     = "keep-days"
-	keepDaysOldName  = "keep days"
-	keepNever        = "never"
-	voiceAnswersName = "voice-answers"
-	switchOn         = "on"
-	switchOff        = "off"
-	minKeepDays      = 1
-	maxKeepDays      = 365
-	openAtDeskName   = "open-at-desk"
-	openInTerminal   = "terminal"
-	openInDesktopApp = "desktop-app"
+	settingsLockFile   = "settings.lock"
+	settingsLockWait   = 2 * time.Second
+	settingsLockPoll   = 10 * time.Millisecond
+	minFolders         = 1
+	maxFolders         = 100
+	foldersName        = "folders"
+	keepDaysName       = "keep-days"
+	keepDaysOldName    = "keep days"
+	keepNever          = "never"
+	voiceAnswersName   = "voice-answers"
+	readableTitlesName = "readable-titles"
+	switchOn           = "on"
+	switchOff          = "off"
+	minKeepDays        = 1
+	maxKeepDays        = 365
+	openAtDeskName     = "open-at-desk"
+	openInTerminal     = "terminal"
+	openInDesktopApp   = "desktop-app"
 )
 
 var (
@@ -58,6 +59,7 @@ type Settings struct {
 	KeepDays        int
 	KeepForever     bool
 	OpensDesktopApp bool
+	ReadableTitles  bool
 	VoiceAnswers    bool
 }
 
@@ -95,7 +97,10 @@ type setting struct {
 }
 
 func settingTable() []setting {
-	return []setting{foldersSetting(), keepDaysSetting(), openAtDeskSetting(), voiceAnswersSetting()}
+	return []setting{
+		foldersSetting(), keepDaysSetting(), openAtDeskSetting(),
+		readableTitlesSetting(), voiceAnswersSetting(),
+	}
 }
 
 func foldersSetting() setting {
@@ -193,26 +198,40 @@ func openAtDeskSetting() setting {
 	}
 }
 
+func readableTitlesSetting() setting {
+	return switchSetting(
+		readableTitlesName, switchOn, "Tap a value or send on or off.",
+		func(s *Settings) *bool { return &s.ReadableTitles },
+	)
+}
+
 func voiceAnswersSetting() setting {
+	return switchSetting(
+		voiceAnswersName, switchOff, "Tap a value.",
+		func(s *Settings) *bool { return &s.VoiceAnswers },
+	)
+}
+
+func switchSetting(name, fallback, hint string, field func(s *Settings) *bool) setting {
 	return setting{
-		name:     voiceAnswersName,
+		name:     name,
 		oldNames: nil,
-		fallback: switchOff,
-		hint:     "Tap a value.",
+		fallback: fallback,
+		hint:     hint,
 		common:   []string{switchOn, switchOff},
 		apply: func(target *Settings, value string) error {
 			if value != switchOn && value != switchOff {
 				return SettingError{Detail: fmt.Sprintf(
-					"%s must be %s or %s, not %q", voiceAnswersName, switchOn, switchOff, value,
+					"%s must be %s or %s, not %q", name, switchOn, switchOff, value,
 				)}
 			}
 
-			target.VoiceAnswers = value == switchOn
+			*field(target) = value == switchOn
 
 			return nil
 		},
 		current: func(s Settings) string {
-			if s.VoiceAnswers {
+			if *field(&s) {
 				return switchOn
 			}
 
@@ -244,7 +263,7 @@ func emptySetting() setting {
 func defaultSettings() Settings {
 	settings := Settings{
 		Folders: 0, KeepDays: 0, KeepForever: false,
-		OpensDesktopApp: false, VoiceAnswers: false,
+		OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 	}
 
 	for _, entry := range settingTable() {

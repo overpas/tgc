@@ -518,7 +518,7 @@ func (l *loop) renameDesk(desk *deskSession, title string) {
 
 	desk.seenName = name
 
-	l.setTopicName(desk.key, desk.topic, name)
+	l.setTopicName(desk.topic, name)
 }
 
 func (l *loop) deskPrompt(

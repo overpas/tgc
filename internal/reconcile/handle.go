@@ -27,8 +27,6 @@ const (
 	commandSettings      = "settings"
 	noTextNote           = "The session sent no text."
 	newSessionTitle      = "New session"
-	topicNameLimit       = 40
-	titleLimit           = 128
 	hashLength           = 8
 	refuseMessage        = "The owner refused this."
 	noLongerOpenText     = "This request is no longer open."
@@ -53,6 +51,10 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 
 	if update.Callback != nil {
 		l.handleCallback(ctx, *update.Callback)
+	}
+
+	if update.Rename != nil {
+		l.keepOwnerName(*update.Rename)
 	}
 
 	if update.CreatedTopic != nil {
@@ -471,10 +473,11 @@ func (l *loop) answerRequest(
 }
 
 func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) {
-	if !live.named {
-		live.named = true
+	first := !live.prompted
+	if first {
+		live.prompted = true
 
-		l.renameTopic(live, prompt.title)
+		l.applyFirstWords(live, prompt.ownText)
 	}
 
 	if live.busy {
@@ -485,7 +488,9 @@ func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) 
 		return
 	}
 
-	l.deliver(live, prompt)
+	if l.deliver(live, prompt) && first {
+		l.requestTitle(live, prompt)
+	}
 }
 
 func (l *loop) markWaitingMessage(topic topicKey, messageID int64) {
@@ -519,51 +524,12 @@ func (l *loop) dropQueue(live *liveSession) {
 	live.queue = nil
 }
 
-func (l *loop) renameTopic(live *liveSession, text string) {
-	name := nameFromPrompt(text)
-	if name == "" {
-		return
-	}
-
-	l.setTopicName(live.id, live.key, name)
-}
-
-func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
-	if found := l.record(sessionID); found != nil && found.OwnerNamed {
-		if found.TopicName == "" {
-			found.TopicName = name
-
-			l.saveState()
-		}
-
-		return
-	}
-
-	err := l.sends.RenameTopic(topic.chatID, topic.threadID, name, func(err error) {
-		if err != nil {
-			return
-		}
-
-		l.post(func() {
-			found := l.record(sessionID)
-			if found != nil {
-				found.TopicName = name
-
-				l.saveState()
-			}
-		})
-	})
-	if err != nil {
-		l.reportf("Cannot rename the topic: %v", err)
-	}
-}
-
-func (l *loop) deliver(live *liveSession, prompt sessionPrompt) {
+func (l *loop) deliver(live *liveSession, prompt sessionPrompt) bool {
 	err := live.session.Send(prompt.text)
 	if err != nil {
 		l.sendNotice(live.key, "Cannot reach the session: "+err.Error())
 
-		return
+		return false
 	}
 
 	l.markPrompted(live.id)
@@ -573,45 +539,8 @@ func (l *loop) deliver(live *liveSession, prompt sessionPrompt) {
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
 	live.turn.origin = prompt.origin
-}
 
-func truncate(text string, limit int) string {
-	runes := []rune(text)
-
-	return string(runes[:min(len(runes), limit)])
-}
-
-func nameFromPrompt(text string) string {
-	var (
-		caption []string
-		first   string
-	)
-
-	for line := range strings.SplitSeq(text, "\n") {
-		path, isFile := strings.CutPrefix(line, fileLinePrefix)
-		path, closed := strings.CutSuffix(path, fileLineSuffix)
-
-		if !isFile || !closed {
-			caption = append(caption, line)
-
-			continue
-		}
-
-		if first == "" {
-			first = filepath.Base(path)
-		}
-	}
-
-	name := truncate(strings.Join(strings.Fields(strings.Join(caption, "\n")), " "), topicNameLimit)
-	if name == "" {
-		name = truncate(first, topicNameLimit)
-	}
-
-	return name
-}
-
-func cleanTopicName(text string) string {
-	return truncate(strings.Join(strings.Fields(text), " "), titleLimit)
+	return true
 }
 
 func folderTitle(folder string) string {

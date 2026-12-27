@@ -40,6 +40,7 @@ const (
 	EventPlan
 	EventCancel
 	EventToolCall
+	EventTitle
 )
 
 type Step struct {
@@ -166,6 +167,13 @@ func (s *Session) Send(text string) error {
 	})
 }
 
+func (s *Session) RequestTitle(text string) error {
+	return s.requestWithoutWait(
+		map[string]any{keySubtype: "generate_session_title", "description": text, "persist": true},
+		s.emitTitle,
+	)
+}
+
 func (s *Session) Allow(requestID string) error {
 	return s.answer(requestID, true, "")
 }
@@ -268,6 +276,18 @@ func (s *Session) Stop() {
 			<-s.done
 		}
 	})
+}
+
+func (s *Session) emitTitle(body wire.Node) {
+	title := body.Key("title").Text()
+	if title == "" {
+		return
+	}
+
+	event := newEvent(EventTitle)
+	event.Text = title
+
+	s.emit(event)
 }
 
 func (s *Session) forgetPlanExit(exit chan string) {

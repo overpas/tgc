@@ -75,16 +75,9 @@ func (s *Session) callWithin(
 	request map[string]any, apply func(wire.Node), wait time.Duration,
 ) (wire.Node, error) {
 	answer := make(chan reply, 1)
-	callID := s.nextCallID()
 
-	s.mutex.Lock()
-	s.replies[callID] = pending{answer: answer, apply: apply}
-	s.mutex.Unlock()
-
-	err := s.write(map[string]any{typeKey: typeControl, keyRequestID: callID, keyRequest: request})
+	err := s.sendRequest(request, pending{answer: answer, apply: apply})
 	if err != nil {
-		s.forget(callID)
-
 		return wire.Node{}, err
 	}
 
@@ -100,6 +93,27 @@ func (s *Session) callWithin(
 	case <-s.done:
 		return wire.Node{}, errSessionEnded
 	}
+}
+
+func (s *Session) requestWithoutWait(request map[string]any, apply func(wire.Node)) error {
+	return s.sendRequest(request, pending{answer: make(chan reply, 1), apply: apply})
+}
+
+func (s *Session) sendRequest(request map[string]any, waiting pending) error {
+	callID := s.nextCallID()
+
+	s.mutex.Lock()
+	s.replies[callID] = waiting
+	s.mutex.Unlock()
+
+	err := s.write(map[string]any{typeKey: typeControl, keyRequestID: callID, keyRequest: request})
+	if err != nil {
+		s.forget(callID)
+
+		return err
+	}
+
+	return nil
 }
 
 func (s *Session) forget(id string) {
