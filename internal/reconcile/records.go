@@ -59,7 +59,9 @@ func (l *loop) saveState() {
 
 func (l *loop) forget(sessionID string) {
 	if found := l.record(sessionID); found != nil {
-		delete(l.renamedByTgc, topicKey{chatID: found.ChatID, threadID: found.ThreadID})
+		topic := topicKey{chatID: found.ChatID, threadID: found.ThreadID}
+		delete(l.renamedByTgc, topic)
+		delete(l.statuses.topics, topic)
 	}
 
 	l.state.Sessions = slices.DeleteFunc(l.state.Sessions, func(other store.Session) bool {
@@ -71,6 +73,9 @@ func (l *loop) forget(sessionID string) {
 
 func (l *loop) forgetChat(chatID int64) {
 	maps.DeleteFunc(l.renamedByTgc, func(topic topicKey, _ bool) bool {
+		return topic.chatID == chatID
+	})
+	maps.DeleteFunc(l.statuses.topics, func(topic topicKey, _ *statusMessage) bool {
 		return topic.chatID == chatID
 	})
 

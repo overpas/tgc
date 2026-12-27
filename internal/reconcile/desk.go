@@ -187,6 +187,8 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 			desk.busy = event.Busy && !desk.ignoresListedBusy
 		}
 
+		l.deskStatus(desk, event.Status)
+
 		return
 	}
 
@@ -208,6 +210,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	l.followProcess(desk, event.ProcessID)
 	l.followConversationAt(desk, event)
 	l.renameDesk(desk, desk.nameAfter(event))
+	l.deskStatus(desk, event.Status)
 
 	switch event.Kind {
 	case attached.EventNone, attached.EventListed:

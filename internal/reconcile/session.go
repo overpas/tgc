@@ -72,12 +72,9 @@ func (l *loop) launchSession(ctx context.Context, record store.Session) (*liveSe
 	started := result.session
 	live := l.adopt(topic, started, false)
 	l.markRunning(record.ID, started.ProcessID())
+	l.refreshStatus(topic)
 
-	l.sendNotice(
-		topic,
-		"Session in "+record.Folder+".\nWrite a message here to talk to the session.\n"+
-			settingsLine(started),
-	)
+	l.sendNotice(topic, "Session in "+record.Folder+".\nWrite a message here to talk to the session.")
 
 	return live, nil
 }
@@ -489,13 +486,6 @@ func (l *loop) settleWaiting(live *liveSession, outcome string, match func(reque
 			request.settle(outcome)
 		}
 	}
-}
-
-func settingsLine(started sessionSettings) string {
-	mode, _ := started.Setting(owned.SettingMode)
-	model, _ := started.Setting(owned.SettingModel)
-
-	return "Mode: " + mode.Current + " · Model: " + model.Current
 }
 
 func (l *loop) settleRequest(request *pendingRequest, outcome string) {
