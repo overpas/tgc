@@ -34,6 +34,7 @@ const (
 	methodSend     = "sendMessage"
 	methodEdit     = "editMessageText"
 	methodReact    = "setMessageReaction"
+	pinLineBase    = 1000000
 	keyReaction    = "reaction"
 	reactionEyes   = `[{"emoji":"👀","type":"emoji"}]`
 	reactionClear  = "[]"
@@ -242,6 +243,8 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		f.deleted[int(thread)] = true
 	case "getMe":
 		result = map[string]any{"id": 1, "username": "tgc_bot"}
+	case "pinChatMessage":
+		f.queuePinLine(req.URL.Path, params)
 	case "getFile":
 		fileID, _ := params[keyFileID].(string)
 		result = map[string]any{keyFileID: fileID, "file_path": "files/" + fileID}
@@ -546,10 +549,27 @@ func (f *fakeBotAPI) serveUpdates(res http.ResponseWriter, params map[string]any
 	}
 }
 
+func (f *fakeBotAPI) queuePinLine(path string, params map[string]any) {
+	token, _, _ := strings.Cut(strings.TrimPrefix(path, "/bot"), ":")
+	botID, _ := strconv.Atoi(token)
+	pinned, _ := params[keyMessageID].(float64)
+
+	f.queue(map[string]any{keyMessage: map[string]any{
+		keyMessageID:     pinLineBase + int(pinned),
+		keyFrom:          map[string]any{"id": botID},
+		keyChat:          map[string]any{"id": params[keyChatID]},
+		"pinned_message": map[string]any{keyMessageID: params[keyMessageID]},
+	}})
+}
+
 func (f *fakeBotAPI) push(update map[string]any) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
+	f.queue(update)
+}
+
+func (f *fakeBotAPI) queue(update map[string]any) {
 	update["update_id"] = f.nextUpdate
 	f.nextUpdate++
 	f.updates = append(f.updates, update)
