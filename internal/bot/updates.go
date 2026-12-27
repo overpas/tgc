@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -120,6 +121,10 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 			}}, name != ""
 		}
 
+		if isServiceMessage(message) {
+			return Update{Message: nil, Callback: nil, Rename: nil}, false
+		}
+
 		return Update{
 			Message: &Message{
 				ID:       message.Key("message_id").Int(),
@@ -152,6 +157,31 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 			Data:      query.Key("data").Text(),
 		},
 	}, true
+}
+
+func isServiceMessage(message wire.Node) bool {
+	return slices.ContainsFunc(serviceFields(), func(field string) bool {
+		return message.Key(field).Exists()
+	})
+}
+
+func serviceFields() []string {
+	return []string{
+		"forum_topic_created",
+		"forum_topic_closed",
+		"forum_topic_reopened",
+		"pinned_message",
+		"message_auto_delete_timer_changed",
+		"chat_background_set",
+		"write_access_allowed",
+		"checklist_tasks_done",
+		"checklist_tasks_added",
+		"poll_option_added",
+		"poll_option_deleted",
+		"community_chat_added",
+		"community_chat_joined",
+		"community_chat_removed",
+	}
 }
 
 func attachmentsOf(message wire.Node) []Attachment {
