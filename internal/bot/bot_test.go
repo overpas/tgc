@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -194,6 +195,48 @@ func TestPollDropsUpdatesOfOtherUsers(t *testing.T) {
 
 	if len(offsets) != 2 || offsets[0] != 0 || offsets[1] != 14 {
 		t.Fatalf("offsets = %v, want 0 then 14", offsets)
+	}
+}
+
+func TestPollGivesARenameOfATopicByTheOwnerAsItsOwnKind(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		from string
+		edit string
+		want []bot.Update
+	}{
+		{"rename", "7", `{"name":"Billing"}`, []bot.Update{{
+			Message: nil, Callback: nil,
+			Rename: &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: "Billing"},
+		}}},
+		{"icon only", "7", `{"icon_custom_emoji_id":"x"}`, []bot.Update{{
+			Message: nil, Callback: nil,
+			Rename: &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: ""},
+		}}},
+		{"another user", "99", `{"name":"Billing"}`, []bot.Update{}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(res, `{"ok":true,"result":[{"update_id":10,"message":{`+
+					`"message_id":1,"message_thread_id":5,"from":{"id":`+test.from+`},`+
+					`"chat":{"id":-1001},"forum_topic_edited":`+test.edit+`}}]}`)
+			}))
+			defer server.Close()
+
+			client := bot.New(server.URL, "123:tok", 7, nil)
+
+			updates, err := client.Poll(t.Context())
+
+			if err != nil || !reflect.DeepEqual(updates, test.want) {
+				t.Fatalf("updates = %+v, %v, want %+v", updates, err, test.want)
+			}
+		})
 	}
 }
 

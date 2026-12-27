@@ -63,9 +63,16 @@ type Callback struct {
 	Data      string
 }
 
+type TopicRename struct {
+	ChatID   int64
+	ThreadID int64
+	Name     string
+}
+
 type Update struct {
 	Message  *Message
 	Callback *Callback
+	Rename   *TopicRename
 }
 
 func (c *Client) Poll(ctx context.Context) ([]Update, error) {
@@ -99,7 +106,16 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 	message := raw.Key("message")
 	if message.Exists() {
 		if message.Path("from", "id").Int() != c.ownerID {
-			return Update{Message: nil, Callback: nil}, false
+			return Update{Message: nil, Callback: nil, Rename: nil}, false
+		}
+
+		edited := message.Key("forum_topic_edited")
+		if edited.Exists() {
+			return Update{Message: nil, Callback: nil, Rename: &TopicRename{
+				ChatID:   message.Path("chat", "id").Int(),
+				ThreadID: message.Key("message_thread_id").Int(),
+				Name:     edited.Key("name").Text(),
+			}}, true
 		}
 
 		return Update{
@@ -114,16 +130,18 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 				Attachments: attachmentsOf(message),
 			},
 			Callback: nil,
+			Rename:   nil,
 		}, true
 	}
 
 	query := raw.Key("callback_query")
 	if !query.Exists() || query.Path("from", "id").Int() != c.ownerID {
-		return Update{Message: nil, Callback: nil}, false
+		return Update{Message: nil, Callback: nil, Rename: nil}, false
 	}
 
 	return Update{
 		Message: nil,
+		Rename:  nil,
 		Callback: &Callback{
 			ID:        query.Key("id").Text(),
 			ChatID:    query.Path("message", "chat", "id").Int(),
