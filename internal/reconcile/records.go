@@ -29,6 +29,27 @@ func (l *loop) recordAt(key topicKey) *store.Session {
 	return nil
 }
 
+func (l *loop) hasSession(topic topicKey) bool {
+	return l.live[topic] != nil || l.recordAt(topic) != nil
+}
+
+func newRecord(sessionID, folder string, topic topicKey, name string) store.Session {
+	return store.Session{
+		ID: sessionID, Folder: folder, ChatID: topic.chatID, ThreadID: topic.threadID,
+		TopicName: name, Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
+		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
+		ConversationID: "", WorkFolder: "", OwnerNamed: false,
+	}
+}
+
+func shownName(found store.Session) string {
+	if found.TopicName == "" {
+		return newSessionTitle
+	}
+
+	return found.TopicName
+}
+
 func (l *loop) saveState() {
 	err := l.options.SaveState(l.state)
 	if err != nil {

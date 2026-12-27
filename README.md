@@ -80,16 +80,16 @@ off. A name that you give to a topic stays.
 | Where | What you can do |
 |---|---|
 | Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. A message in plain words goes to the [assistant](#the-assistant), and `/model` changes its model. |
-| A project group, each topic | `/new` starts a session in this project. `/list` shows the sessions of this project. |
+| A project group, each topic | A topic that you create there is a new session at once. `/new` starts a session in this project: in a topic with no session it starts there, and in any other it makes a new topic. A message in a topic with no session starts one there. `/list` shows the sessions of this project. |
 | A session topic | A message is a prompt. A [voice message](#voice-messages) is a prompt, once you turn voice messages on. A photo, a file or an album is a prompt with the path of each file. A permission request shows buttons. |
 | The closed topic of an ended session | A message starts that session again. |
 
 The sessions are of two kinds, and the commands in a topic depend on the kind.
 
-- **A session that TGC runs** (from `/new`, or started again from a closed topic): `/stop`,
-  `/mode`, `/model`, `/effort`, `/desk` and `/close` work in its topic. A question or a plan of
-  Claude shows buttons. When the session ends, the topic gets the command that continues it in the
-  terminal.
+- **A session that TGC runs** (from `/new`, from a topic that you create, or started again from a
+  closed topic): `/stop`, `/mode`, `/model`, `/effort`, `/desk` and `/close` work in its topic. A
+  question or a plan of Claude shows buttons. When the session ends, the topic gets the command that
+  continues it in the terminal.
 - **A session at the desk** (the terminal or the desktop app): the topic takes text and files, but
   no commands. A message that you send while Claude works waits for the end of the turn. A
   permission request takes the first answer, from the phone or from the desk. A question or a plan

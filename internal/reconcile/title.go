@@ -50,6 +50,12 @@ func (l *loop) applyFirstWords(live *liveSession, text string) {
 
 func (l *loop) setTopicName(topic topicKey, name string) {
 	if found := l.recordAt(topic); found != nil && found.OwnerNamed {
+		if found.TopicName == "" {
+			found.TopicName = name
+
+			l.saveState()
+		}
+
 		return
 	}
 

@@ -27,6 +27,7 @@ const (
 	keyFrom        = "from"
 	keyChat        = "chat"
 	keyMessage     = "message"
+	keyName        = "name"
 	ownerID        = 4242
 	strangerID     = 9999
 	mainChat       = ownerID
@@ -236,7 +237,7 @@ func (f *fakeBotAPI) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 		}
 
 		f.nextThread++
-		result = map[string]any{"message_thread_id": f.nextThread, "name": params["name"]}
+		result = map[string]any{"message_thread_id": f.nextThread, keyName: params[keyName]}
 	case methodDelete:
 		f.deleted[int(thread)] = true
 	case "getMe":
@@ -289,9 +290,34 @@ func (f *fakeBotAPI) SayAlbumPart(
 
 	if threadID != 0 {
 		message["message_thread_id"] = threadID
+		message["is_topic_message"] = true
 	}
 
 	f.push(map[string]any{keyMessage: message})
+}
+
+func (f *fakeBotAPI) AddTopic() int {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.nextThread++
+
+	return f.nextThread
+}
+
+func (f *fakeBotAPI) CreateTopicByOwner(chatID int, name string) int {
+	threadID := f.AddTopic()
+
+	f.push(map[string]any{keyMessage: map[string]any{
+		keyMessageID:          threadID,
+		keyFrom:               map[string]any{"id": ownerID},
+		keyChat:               map[string]any{"id": chatID},
+		keyThread:             threadID,
+		"is_topic_message":    true,
+		"forum_topic_created": map[string]any{keyName: name},
+	}})
+
+	return threadID
 }
 
 func (f *fakeBotAPI) RateLimitNextEdit() {
@@ -340,6 +366,7 @@ func (f *fakeBotAPI) SayWithID(chatID, threadID, fromID, messageID int, text str
 
 	if threadID != 0 {
 		message["message_thread_id"] = threadID
+		message["is_topic_message"] = true
 	}
 
 	f.push(map[string]any{keyMessage: message})
@@ -350,8 +377,8 @@ func (f *fakeBotAPI) RenameTopic(chatID, threadID, fromID int, name string) {
 		keyMessageID:         1,
 		keyFrom:              map[string]any{"id": fromID},
 		keyChat:              map[string]any{"id": chatID},
-		"message_thread_id":  threadID,
-		"forum_topic_edited": map[string]any{"name": name},
+		keyThread:            threadID,
+		"forum_topic_edited": map[string]any{keyName: name},
 	}})
 }
 

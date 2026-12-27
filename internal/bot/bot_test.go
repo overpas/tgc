@@ -209,7 +209,8 @@ func TestPollGivesARenameOfATopicByTheOwnerAsItsOwnKind(t *testing.T) {
 	}{
 		{"rename", "7", `{"name":"Billing"}`, []bot.Update{{
 			Message: nil, Callback: nil,
-			Rename: &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: "Billing"},
+			Rename:       &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: "Billing"},
+			CreatedTopic: nil,
 		}}},
 		{"icon only", "7", `{"icon_custom_emoji_id":"x"}`, []bot.Update{}},
 		{"another user", "99", `{"name":"Billing"}`, []bot.Update{}},
@@ -448,13 +449,80 @@ func TestPollReadsTheAttachmentsOfAMessage(t *testing.T) {
 	}
 }
 
+func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		message string
+		want    []bot.Update
+	}{
+		{
+			name: "the owner creates a topic",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
+"forum_topic_created":{"name":"Login bug","icon_color":1}`,
+			want: []bot.Update{{
+				Message: nil, Callback: nil, Rename: nil,
+				CreatedTopic: &bot.CreatedTopic{ChatID: -1001, ThreadID: 5, Name: "Login bug"},
+			}},
+		},
+		{
+			name: "another person creates a topic",
+			message: `"from":{"id":99},"message_thread_id":5,"is_topic_message":true,
+"forum_topic_created":{"name":"Login bug"}`,
+			want: []bot.Update{},
+		},
+		{
+			name: "a message in a topic",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,"text":"hello",
+"reply_to_message":{"forum_topic_created":{"name":"Login bug"}}`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: true, TopicName: "Login bug",
+				},
+				Callback: nil, Rename: nil, CreatedTopic: nil,
+			}},
+		},
+		{
+			name:    "a reply in the General topic",
+			message: `"from":{"id":7},"message_thread_id":5,"text":"hello"`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: false, TopicName: "",
+				},
+				Callback: nil, Rename: nil, CreatedTopic: nil,
+			}},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(res, `{"ok":true,"result":[{"update_id":1,"message":{
+"message_id":1,"chat":{"id":-1001},`+test.message+`}}]}`)
+			}))
+			defer server.Close()
+
+			client := bot.New(server.URL, "123:tok", 7, nil)
+
+			updates, err := client.Poll(t.Context())
+
+			if err != nil || !reflect.DeepEqual(updates, test.want) {
+				t.Fatalf("Poll() = %+v, %v, want %+v", updates, err, test.want)
+			}
+		})
+	}
+}
+
 func TestPollDropsServiceMessages(t *testing.T) {
 	t.Parallel()
 
 	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(res, `{"ok":true,"result":[
-{"update_id":1,"message":{"message_id":1,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
- "forum_topic_created":{"name":"work","icon_color":7322096}}},
 {"update_id":2,"message":{"message_id":2,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
  "forum_topic_edited":{"icon_custom_emoji_id":"x"}}},
 {"update_id":3,"message":{"message_id":3,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},

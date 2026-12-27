@@ -80,7 +80,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: 1, ThreadID: 2, Text: firstMessage, Caption: "", AlbumID: "",
-		Attachments: nil,
+		Attachments: nil, TopicMessage: false, TopicName: "",
 	})
 	current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 		Kind: owned.EventTitle, Text: generatedTitle, Failed: false, Stopped: false,
@@ -101,7 +101,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: 1, ThreadID: 2, Text: "And the second one", Caption: "", AlbumID: "",
-		Attachments: nil,
+		Attachments: nil, TopicMessage: false, TopicName: "",
 	})
 	current.showList(current.mainTopic(), "")
 
@@ -287,7 +287,7 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: 1, ThreadID: 2, Text: firstMessage, Caption: "", AlbumID: "",
-				Attachments: nil,
+				Attachments: nil, TopicMessage: false, TopicName: "",
 			})
 
 			for _, title := range test.titles {
@@ -499,7 +499,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 			}
 
 			current.handleUpdate(t.Context(), bot.Update{
-				Message: nil, Callback: nil,
+				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 			})
 
@@ -555,7 +555,7 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 	current.openQueue()
 	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 	current.handleUpdate(t.Context(), bot.Update{
-		Message: nil, Callback: nil,
+		Message: nil, Callback: nil, CreatedTopic: nil,
 		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 	})
 
@@ -622,7 +622,7 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 	current.openQueue()
 	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 	current.handleUpdate(t.Context(), bot.Update{
-		Message: nil, Callback: nil,
+		Message: nil, Callback: nil, CreatedTopic: nil,
 		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 	})
 	close(current.quit)
@@ -730,7 +730,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 			})
 
 			current.handleUpdate(t.Context(), bot.Update{
-				Message: nil, Callback: nil,
+				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: test.thread, Name: ownerName},
 			})
 
@@ -845,7 +845,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 
 			current.record("a").ID = test.newID
 			current.handleUpdate(t.Context(), bot.Update{
-				Message: nil, Callback: nil,
+				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 			})
 
@@ -855,7 +855,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 
 			if test.secondName != "" {
 				current.handleUpdate(t.Context(), bot.Update{
-					Message: nil, Callback: nil,
+					Message: nil, Callback: nil, CreatedTopic: nil,
 					Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: test.secondName},
 				})
 			}

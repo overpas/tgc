@@ -882,8 +882,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: ownProcess, ProgressMessageID: 0,
-						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
-						OwnerNamed: false,
+						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -1008,8 +1007,7 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: stoppedID, ProgressMessageID: 0,
-					Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
-					OwnerNamed: false,
+					Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,

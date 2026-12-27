@@ -60,14 +60,17 @@ func TestNewAndListGetNoAnswerInAGroupThatAnEarlierSetupLeft(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: leftover, ThreadID: 0, Text: "/" + commandNew, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: leftover, ThreadID: 0, Text: listCommand, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: listCommand, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(telegramCall) bool { return true })

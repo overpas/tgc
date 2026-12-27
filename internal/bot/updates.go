@@ -54,6 +54,15 @@ type Message struct {
 	Caption     string
 	AlbumID     string
 	Attachments []Attachment
+
+	TopicMessage bool
+	TopicName    string
+}
+
+type CreatedTopic struct {
+	ChatID   int64
+	ThreadID int64
+	Name     string
 }
 
 type Callback struct {
@@ -71,9 +80,10 @@ type TopicRename struct {
 }
 
 type Update struct {
-	Message  *Message
-	Callback *Callback
-	Rename   *TopicRename
+	Message      *Message
+	Callback     *Callback
+	Rename       *TopicRename
+	CreatedTopic *CreatedTopic
 }
 
 func (c *Client) Poll(ctx context.Context) ([]Update, error) {
@@ -106,44 +116,12 @@ func (c *Client) Poll(ctx context.Context) ([]Update, error) {
 func (c *Client) accept(raw wire.Node) (Update, bool) {
 	message := raw.Key("message")
 	if message.Exists() {
-		if message.Path("from", "id").Int() != c.ownerID {
-			return Update{Message: nil, Callback: nil, Rename: nil}, false
-		}
-
-		edited := message.Key("forum_topic_edited")
-		if edited.Exists() {
-			name := edited.Key("name").Text()
-
-			return Update{Message: nil, Callback: nil, Rename: &TopicRename{
-				ChatID:   message.Path("chat", "id").Int(),
-				ThreadID: message.Key("message_thread_id").Int(),
-				Name:     name,
-			}}, name != ""
-		}
-
-		if isServiceMessage(message) {
-			return Update{Message: nil, Callback: nil, Rename: nil}, false
-		}
-
-		return Update{
-			Message: &Message{
-				ID:       message.Key("message_id").Int(),
-				ChatID:   message.Path("chat", "id").Int(),
-				ThreadID: message.Key("message_thread_id").Int(),
-				Text:     message.Key("text").Text(),
-				Caption:  message.Key("caption").Text(),
-				AlbumID:  message.Key("media_group_id").Text(),
-
-				Attachments: attachmentsOf(message),
-			},
-			Callback: nil,
-			Rename:   nil,
-		}, true
+		return c.acceptMessage(message)
 	}
 
 	query := raw.Key("callback_query")
 	if !query.Exists() || query.Path("from", "id").Int() != c.ownerID {
-		return Update{Message: nil, Callback: nil, Rename: nil}, false
+		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
 	}
 
 	return Update{
@@ -156,6 +134,56 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 			MessageID: query.Path("message", "message_id").Int(),
 			Data:      query.Key("data").Text(),
 		},
+		CreatedTopic: nil,
+	}, true
+}
+
+func (c *Client) acceptMessage(message wire.Node) (Update, bool) {
+	if message.Path("from", "id").Int() != c.ownerID {
+		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
+	}
+
+	edited := message.Key("forum_topic_edited")
+	if edited.Exists() {
+		name := edited.Key("name").Text()
+
+		return Update{Message: nil, Callback: nil, CreatedTopic: nil, Rename: &TopicRename{
+			ChatID:   message.Path("chat", "id").Int(),
+			ThreadID: message.Key("message_thread_id").Int(),
+			Name:     name,
+		}}, name != ""
+	}
+
+	created := message.Key("forum_topic_created")
+	if created.Exists() {
+		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: &CreatedTopic{
+			ChatID:   message.Path("chat", "id").Int(),
+			ThreadID: message.Key("message_thread_id").Int(),
+			Name:     created.Key("name").Text(),
+		}}, true
+	}
+
+	if isServiceMessage(message) {
+		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
+	}
+
+	return Update{
+		Message: &Message{
+			ID:       message.Key("message_id").Int(),
+			ChatID:   message.Path("chat", "id").Int(),
+			ThreadID: message.Key("message_thread_id").Int(),
+			Text:     message.Key("text").Text(),
+			Caption:  message.Key("caption").Text(),
+			AlbumID:  message.Key("media_group_id").Text(),
+
+			Attachments: attachmentsOf(message),
+
+			TopicMessage: message.Key("is_topic_message").Bool(),
+			TopicName:    message.Path("reply_to_message", "forum_topic_created", "name").Text(),
+		},
+		Callback:     nil,
+		Rename:       nil,
+		CreatedTopic: nil,
 	}, true
 }
 
@@ -167,7 +195,6 @@ func isServiceMessage(message wire.Node) bool {
 
 func serviceFields() []string {
 	return []string{
-		"forum_topic_created",
 		"forum_topic_closed",
 		"forum_topic_reopened",
 		"pinned_message",
