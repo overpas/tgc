@@ -1,5 +1,5 @@
 {
-  "agents": "5f2cfb57ce381de2b0308cedb96502a555046f2f0dd5cbd54350467c6544b4ca",
+  "agents": "2314b34dbe481b8b1d3f44fff9840e486e6192ec7830d706f5e063686acab44f",
   "files": {
     ".agent-kit/check.py": "fe266d122f7bb5292bc17a497004ff6794d51a7ae6b83799962f6130e5e723b9",
     ".agent-kit/hooks/commit-msg": "2429187bd215de36f01d07dbbe157314642eaf32c2db21cef269646d6d427412",
@@ -14,7 +14,7 @@
     ".claude/skills/chore/SKILL.md": "cef2865d09dfaa533be254a3932fdfcb31040121fe1b382ed4482cf0a1871529",
     ".claude/skills/docs/SKILL.md": "7941140fc23fa6133df23a900dff22b68e475a1c4e9adc380181cc96cd2f4d14",
     ".claude/skills/edit-guidelines/SKILL.md": "f279cd8ed6c02e2d5189c0cfa4db054d903d9f58910838a99669965040b44fab",
-    ".claude/skills/feature-factory/SKILL.md": "a62ce74a5f4b75bd32fcc0f420f0bf5230f2230efb8534ade91b580f29021f3f",
+    ".claude/skills/feature-factory/SKILL.md": "9ccbc07db14ee2ff595ea5063bae824a0c6957994e9b1f01b28937011c4f4ef4",
     ".claude/skills/feature-factory/references/decision-board.html": "5bab429f50d0d48442534dbf4a13196ed2108317a21c3d65b97056e390b71220",
     ".claude/skills/feature-factory/references/decision-board.md": "2752c96ff5e3aa0065882de2b7be45a38e4948e96b7c90c57d028cdf8890c4b1",
     ".claude/skills/feature-factory/references/session-run.md": "4836bc6d4b1fa9505789d83feb31e6d3916d5405e81175e02fb0083fc10d06a2",
@@ -22,7 +22,7 @@
     ".claude/skills/fix/SKILL.md": "98042c3b9ec2759209a5ef6e6a62e2bea35140dbee6e17de3b6f21b413632895",
     ".claude/skills/impact-analysis/SKILL.md": "be874de76482cbd8bc1452560f82dc93bc038ff395d4bd286ed8cb6235bc3f28",
     ".claude/skills/implement/SKILL.md": "505d7cfd6be4c7b71d791ed3a4f23d931cea325a03fbd3493c6e0de90726bbf9",
-    ".claude/skills/merge-branch/SKILL.md": "8e8b9c9da7c9c10dc06b8c441aae4f83c10acecb941600f3835d1b9577d7d8e7",
+    ".claude/skills/merge-branch/SKILL.md": "74f0ecfd355f66335570340dfa2776bb0cbd1df623600ad6b23d7741bea54889",
     ".claude/skills/perf/SKILL.md": "0336e19761cc5405b1c9e577dcde75cd94b7cecc690e0cbf8e2407b5d60e5246",
     ".claude/skills/pull-request/SKILL.md": "96c58c67ac94cb862c2adca142b4f9dc839cb5f2f5dba5555f780dccd6441893",
     ".claude/skills/refactor/SKILL.md": "9495b844d83cccc77099c015ef4f65b5c69a13951dc7bb57e73709f6310f113d",
