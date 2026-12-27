@@ -313,14 +313,14 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Fix it",
 			Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17, Prompted: true, Desk: false,
-			ConversationID: "", WorkFolder: "",
+			ConversationID: "", WorkFolder: "", OwnerNamed: false,
 		},
 		{
 			ID: "b", Folder: "/p", ChatID: -100, ThreadID: 4, TopicName: "Old",
 			Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
 			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false,
-			ConversationID: "", WorkFolder: "",
+			ConversationID: "", WorkFolder: "", OwnerNamed: false,
 		},
 	}
 
@@ -516,7 +516,7 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 		ID: "local_x", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Desk work",
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: true,
-		ConversationID: "", WorkFolder: "",
+		ConversationID: "", WorkFolder: "", OwnerNamed: false,
 	}}
 
 	err := dir.SaveState(want)
@@ -544,7 +544,7 @@ func TestLoadStateKeepsTheConversationIDOfADeskSession(t *testing.T) {
 		Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conversation-1",
-		WorkFolder: "/p/sub",
+		WorkFolder: "/p/sub", OwnerNamed: false,
 	}}
 
 	err := dir.SaveState(want)
@@ -725,17 +725,17 @@ func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
 		{"session of tgc", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
-			Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+			Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 		}, "a", true},
 		{"session of tgc with no prompt", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
-			Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+			Prompted: false, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 		}, "a", false},
 		{"desk session", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
-			Prompted: false, Desk: true, ConversationID: "b", WorkFolder: "",
+			Prompted: false, Desk: true, ConversationID: "b", WorkFolder: "", OwnerNamed: false,
 		}, "b", true},
 	}
 
@@ -749,5 +749,52 @@ func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
 				t.Fatalf("Conversation() = %q %v, want %q %v", id, prompted, test.id, test.prompted)
 			}
 		})
+	}
+}
+
+func TestLoadStateKeepsTheMarkOfATopicThatTheOwnerNamed(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	var want State
+
+	want.OwnerID = 7
+	want.Sessions = []Session{{
+		ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Login bug",
+		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: false,
+		ConversationID: "", WorkFolder: "", OwnerNamed: true,
+	}}
+
+	err := dir.SaveState(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _, loadErr := dir.LoadState()
+
+	if loadErr != nil || !slices.Equal(got.Sessions, want.Sessions) {
+		t.Fatalf("sessions = %+v, %v, want %+v", got.Sessions, loadErr, want.Sessions)
+	}
+}
+
+func TestLoadStateReadsASessionWithNoMarkOfTheOwnerName(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+	content := `{"version":2,"sessions":[{"id":"a","topicName":"Old"}]}`
+
+	err := os.WriteFile(filepath.Join(path, "state.json"), []byte(content), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _, loadErr := dir.LoadState()
+
+	if loadErr != nil || len(got.Sessions) != 1 || got.Sessions[0].OwnerNamed ||
+		got.Sessions[0].TopicName != "Old" {
+		t.Fatalf("sessions = %+v, %v, want one record with no mark", got.Sessions, loadErr)
 	}
 }

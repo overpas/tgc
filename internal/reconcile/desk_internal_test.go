@@ -1357,7 +1357,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 				ID: "s1", Folder: deskFolder, ChatID: deskChat, ThreadID: 3, TopicName: oldTopicName,
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{},
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -1552,14 +1552,14 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 					TopicName: "Live", Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: livePID, ProgressMessageID: 55, Prompted: true,
 					Desk:           true,
-					ConversationID: "", WorkFolder: "",
+					ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: "desk-key-gone", Folder: deskFolder, ChatID: deskChat, ThreadID: 12,
 					TopicName: "Gone", Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 2147483, ProgressMessageID: 66, Prompted: true,
 					Desk:           true,
-					ConversationID: "", WorkFolder: "",
+					ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			},
 		},
@@ -1650,7 +1650,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: 12, TopicName: deskName,
 				Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Now(),
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -2084,7 +2084,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 				ID: deskKey, Folder: deskFolder, ChatID: goneChat, ThreadID: 12, TopicName: deskName,
 				Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Now(),
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{

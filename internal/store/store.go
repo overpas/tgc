@@ -75,6 +75,7 @@ type Session struct {
 	Desk              bool          `json:"desk,omitempty"`
 	ConversationID    string        `json:"conversationId,omitempty"`
 	WorkFolder        string        `json:"workFolder,omitempty"`
+	OwnerNamed        bool          `json:"ownerNamed,omitempty"`
 }
 
 func (s Session) RunFolder() string {

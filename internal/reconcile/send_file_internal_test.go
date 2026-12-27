@@ -101,13 +101,13 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 					ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: secondSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 2, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			}
 
@@ -241,7 +241,7 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 				ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
