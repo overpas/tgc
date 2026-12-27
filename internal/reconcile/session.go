@@ -33,7 +33,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
 		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
 		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "", WorkFolder: "",
+		ConversationID: "", WorkFolder: "", OwnerNamed: false,
 	})
 	l.saveState()
 
@@ -240,7 +240,9 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 			live.turn.addStep(item.event.Step.Tool, item.event.Step.Detail)
 			l.showProgress(live.turn, live.key, bot.ProgressWorking)
 		}
-	case owned.EventToolCall, owned.EventTitle:
+	case owned.EventTitle:
+		l.applyTitle(live, item.event.Text)
+	case owned.EventToolCall:
 	}
 }
 

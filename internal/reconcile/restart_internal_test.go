@@ -104,7 +104,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: "", WorkFolder: "",
+						Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -251,6 +251,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 						ChatID: deskChat, ThreadID: deskThread, TopicName: endedTopicName,
 						Status: store.StatusEnded, StartedAt: ended, EndedAt: ended, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+						OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -324,7 +325,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: pid, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -345,7 +346,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
-				WorkFolder: "",
+				WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -432,7 +433,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: conversationID, pid: pid, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -453,7 +454,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: conversationID, WorkFolder: "",
+				ConversationID: conversationID, WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -600,7 +601,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 
 			started := &fakeSession{
 				mutex: sync.Mutex{}, id: conversationID, pid: 4323, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -621,7 +622,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 						ID: deskKey, Folder: project, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-						ConversationID: conversationID, WorkFolder: workFolder,
+						ConversationID: conversationID, WorkFolder: workFolder, OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{

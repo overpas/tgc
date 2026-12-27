@@ -21,6 +21,7 @@ func TestSaveMakesAnIgnoredFolderOnlyTheOwnerCanRead(t *testing.T) {
 		ID: "", Folder: project, ChatID: -100, ThreadID: 7, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 
 	path, err := Save(session, "log.txt", func(destination io.Writer) error {
@@ -70,6 +71,7 @@ func TestSaveUsesTheWorkFolderOfASession(t *testing.T) {
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
+		OwnerNamed: false,
 	}
 
 	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
@@ -86,6 +88,7 @@ func TestSaveRefusesASessionWithoutAFolder(t *testing.T) {
 		ID: "", Folder: "", ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}, "a.txt", func(io.Writer) error { return nil })
 	if err == nil {
 		t.Fatal("Save() = nil, want an error")
@@ -100,6 +103,7 @@ func TestSaveKeepsAFileThatHasTheSameName(t *testing.T) {
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 	paths := make([]string, 0, 3)
 
@@ -146,6 +150,7 @@ func TestSaveRemovesAFileThatFailsToWrite(t *testing.T) {
 			ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 			Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+			OwnerNamed: false,
 		}, "a.bin",
 		func(io.Writer) error { return failure },
 	)
@@ -189,11 +194,13 @@ func TestRemoveTopicDeletesTheFolderOfOneTopicAndTheEmptyRoot(t *testing.T) {
 		ID: "", Folder: project, ChatID: 1, ThreadID: 1, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 	second := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 
 	for _, session := range []store.Session{first, second} {
@@ -224,11 +231,13 @@ func TestRemoveTopicDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T) {
 		ID: "conv-1", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 	after := store.Session{
 		ID: "conv-2", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
+		OwnerNamed: false,
 	}
 
 	_, err := Save(before, "a.txt", func(io.Writer) error { return nil })
@@ -258,6 +267,7 @@ func TestRemoveTopicAcceptsAFolderThatIsGone(t *testing.T) {
 		ID: "", Folder: filepath.Join(t.TempDir(), "missing"), ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}, nil)
 	if err != nil {
 		t.Fatalf("RemoveTopic() = %v, want no error", err)
@@ -272,6 +282,7 @@ func TestDiscardRemovesTheFilesOfAGroup(t *testing.T) {
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 
 	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
@@ -297,6 +308,7 @@ func TestRemoveTopicDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T) {
 		ID: "conv", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: true, ConversationID: "", WorkFolder: first,
+		OwnerNamed: false,
 	}
 	inSecond := inFirst
 	inSecond.WorkFolder = second
@@ -323,6 +335,7 @@ func TestDiscardRemovesTheEmptyFoldersAboveTheFiles(t *testing.T) {
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 
 	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
@@ -346,6 +359,7 @@ func TestDiscardKeepsTheFolderOfAnotherFile(t *testing.T) {
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		OwnerNamed: false,
 	}
 
 	kept, keptErr := Save(session, "a.txt", func(io.Writer) error { return nil })

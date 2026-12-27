@@ -141,7 +141,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "New session",
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -223,7 +223,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -351,7 +351,7 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "tgc-empty-result", pid: 0, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 
 			t.Cleanup(session.Stop)

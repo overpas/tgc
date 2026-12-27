@@ -313,7 +313,7 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -343,7 +343,7 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	t.Cleanup(session.Stop)
@@ -398,7 +398,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -428,7 +428,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	t.Cleanup(session.Stop)

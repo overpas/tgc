@@ -41,11 +41,11 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 	firstFolder, secondFolder := t.TempDir(), t.TempDir()
 	first := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 	second := &fakeSession{
 		mutex: sync.Mutex{}, id: "own-2", pid: 2, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	current := newLoop(Options{
@@ -66,13 +66,13 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 					ID: filesSessionID, Folder: firstFolder, ChatID: deskChat, ThreadID: deskThread,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: "own-2", Folder: secondFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: "Two", Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 2, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			},
 		},
@@ -203,7 +203,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 
 			current := newLoop(Options{
@@ -223,7 +223,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 						ID: filesSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -282,7 +282,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	current := newLoop(Options{
@@ -302,7 +302,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 				ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -374,7 +374,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	current := newLoop(Options{
@@ -394,7 +394,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 				ID: filesSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -476,7 +476,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 
 			current := newLoop(Options{
@@ -496,7 +496,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 						ID: filesSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: "New session", Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: false,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -566,7 +566,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 			folder := t.TempDir()
 			started := &fakeSession{
 				mutex: sync.Mutex{}, id: "again-1", pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -588,6 +588,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 						TopicName: "Again", Status: status, StartedAt: time.Now(),
 						EndedAt: time.Now().AddDate(0, 0, -1), ProcessID: 0, ProgressMessageID: 0,
 						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+						OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{

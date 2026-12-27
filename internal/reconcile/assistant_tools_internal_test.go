@@ -150,6 +150,7 @@ func TestAssistantTellsProjectsOfTheSameNameApartByTheParentFolder(t *testing.T)
 				ID: storedID, Folder: folders[0], ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 				Status: store.StatusPaused, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+				OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -212,6 +213,7 @@ func TestAssistantReadsTheSessionsAndCanPostTheirList(t *testing.T) {
 				ID: storedID, Folder: "/work/api", ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 				Status: store.StatusPaused, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+				OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -293,7 +295,7 @@ func TestAssistantStartsASessionInARecentProjectAndGivesItTheTask(t *testing.T) 
 	}
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: "new", pid: 4242, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -398,7 +400,7 @@ func TestAssistantSaysThatTheTaskDidNotReachTheNewSession(t *testing.T) {
 	}
 	session := unreachableSession{fakeSession: &fakeSession{
 		mutex: sync.Mutex{}, id: "unreached", pid: 4242, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -534,7 +536,7 @@ func TestAssistantStartsASessionByTheNameOfARecentProject(t *testing.T) {
 			}
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "named", pid: 4242, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -795,7 +797,7 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrOpeningOrEnded(t 
 			}
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: storedID, pid: 4242, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -809,7 +811,7 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrOpeningOrEnded(t 
 						ID: storedID, Folder: "/work/api", ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 						Status: test.status, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: test.desk,
-						ConversationID: "", WorkFolder: "",
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{

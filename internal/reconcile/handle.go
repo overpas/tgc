@@ -29,6 +29,7 @@ const (
 	newSessionTitle      = "New session"
 	topicNameLimit       = 40
 	titleLimit           = 128
+	titleTextLimit       = 2000
 	hashLength           = 8
 	refuseMessage        = "The owner refused this."
 	noLongerOpenText     = "This request is no longer open."
@@ -458,7 +459,8 @@ func (l *loop) answerRequest(
 }
 
 func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) {
-	if !live.named {
+	first := !live.named
+	if first {
 		live.named = true
 
 		l.renameTopic(live, prompt.title)
@@ -472,7 +474,35 @@ func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) 
 		return
 	}
 
-	l.deliver(live, prompt)
+	if l.deliver(live, prompt) && first {
+		l.requestTitle(live, prompt)
+	}
+}
+
+func (l *loop) requestTitle(live *liveSession, prompt sessionPrompt) {
+	found := l.record(live.id)
+	if !l.settings.inUse.ReadableTitles || found != nil && found.OwnerNamed {
+		return
+	}
+
+	words, _ := splitPrompt(prompt.title)
+
+	text := strings.TrimSpace(words)
+	if text == "" {
+		return
+	}
+
+	err := live.session.RequestTitle(truncate(text, titleTextLimit))
+	if err != nil {
+		l.reportf("Cannot ask for a title: %v", err)
+	}
+}
+
+func (l *loop) applyTitle(live *liveSession, title string) {
+	name := cleanTopicName(title)
+	if name != "" {
+		l.setTopicName(live.id, live.key, name)
+	}
 }
 
 func (l *loop) markWaitingMessage(topic topicKey, messageID int64) {
@@ -535,12 +565,12 @@ func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
 	}
 }
 
-func (l *loop) deliver(live *liveSession, prompt sessionPrompt) {
+func (l *loop) deliver(live *liveSession, prompt sessionPrompt) bool {
 	err := live.session.Send(prompt.text)
 	if err != nil {
 		l.sendNotice(live.key, "Cannot reach the session: "+err.Error())
 
-		return
+		return false
 	}
 
 	l.markPrompted(live.id)
@@ -552,6 +582,8 @@ func (l *loop) deliver(live *liveSession, prompt sessionPrompt) {
 	live.turn.origin = prompt.origin
 
 	l.showProgress(live.turn, live.key, bot.ProgressWorking)
+
+	return true
 }
 
 func truncate(text string, limit int) string {
@@ -561,6 +593,17 @@ func truncate(text string, limit int) string {
 }
 
 func nameFromPrompt(text string) string {
+	words, firstFile := splitPrompt(text)
+
+	name := truncate(strings.Join(strings.Fields(words), " "), topicNameLimit)
+	if name == "" {
+		name = truncate(firstFile, topicNameLimit)
+	}
+
+	return name
+}
+
+func splitPrompt(text string) (string, string) {
 	var (
 		caption []string
 		first   string
@@ -581,12 +624,7 @@ func nameFromPrompt(text string) string {
 		}
 	}
 
-	name := truncate(strings.Join(strings.Fields(strings.Join(caption, "\n")), " "), topicNameLimit)
-	if name == "" {
-		name = truncate(first, topicNameLimit)
-	}
-
-	return name
+	return strings.Join(caption, "\n"), first
 }
 
 func cleanTopicName(text string) string {

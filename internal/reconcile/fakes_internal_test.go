@@ -335,6 +335,7 @@ type fakeSession struct {
 	closed sync.Once
 	sent   []string
 	stops  int
+	order  []string
 }
 
 func (s *fakeSession) ID() string {
@@ -354,6 +355,16 @@ func (s *fakeSession) Send(text string) error {
 	defer s.mutex.Unlock()
 
 	s.sent = append(s.sent, text)
+	s.order = append(s.order, "send: "+text)
+
+	return nil
+}
+
+func (s *fakeSession) RequestTitle(text string) error {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	s.order = append(s.order, "title: "+text)
 
 	return nil
 }
@@ -400,6 +411,13 @@ func (s *fakeSession) Match(owned.Setting, string) (string, bool) {
 
 func (s *fakeSession) Change(owned.Setting, string) (string, error) {
 	return "", nil
+}
+
+func (s *fakeSession) ordered() []string {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	return slices.Clone(s.order)
 }
 
 func (s *fakeSession) texts() []string {

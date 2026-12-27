@@ -48,7 +48,7 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-				Desk: true, ConversationID: "", WorkFolder: "",
+				Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -132,13 +132,13 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: "other-tgc", Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			},
 		},
@@ -178,7 +178,7 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 	}{{sessionID, topic}, {"other-tgc", otherTopic}} {
 		session := &fakeSession{
 			mutex: sync.Mutex{}, id: started.id, pid: 0, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 		}
 
 		t.Cleanup(session.Stop)
@@ -344,7 +344,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -374,7 +374,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 
 			t.Cleanup(session.Stop)
@@ -468,7 +468,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -498,7 +498,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 
 			t.Cleanup(session.Stop)
@@ -570,7 +570,7 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -600,7 +600,7 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	t.Cleanup(session.Stop)
@@ -661,7 +661,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -691,7 +691,7 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	t.Cleanup(session.Stop)
@@ -756,13 +756,13 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-					Desk: true, ConversationID: "", WorkFolder: "",
+					Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			},
 		},
@@ -795,7 +795,7 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	t.Cleanup(session.Stop)
@@ -883,6 +883,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: ownProcess, ProgressMessageID: 0,
 						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+						OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -917,7 +918,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: sessionID, pid: ownProcess, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 
 			t.Cleanup(session.Stop)
@@ -1008,12 +1009,13 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: stoppedID, ProgressMessageID: 0,
 					Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+					OwnerNamed: false,
 				},
 				{
 					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-					Desk: true, ConversationID: "", WorkFolder: "",
+					Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			},
 		},
@@ -1046,7 +1048,7 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: stoppedID, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	topic := topicKey{chatID: deskChat, threadID: deskThread}

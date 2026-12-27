@@ -101,13 +101,13 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 					ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: secondSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 2, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", WorkFolder: "",
+					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			}
 
@@ -153,11 +153,11 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 
 			first := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 			second := &fakeSession{
 				mutex: sync.Mutex{}, id: secondSessionID, pid: 2, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 			}
 
 			current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, first, true)
@@ -227,7 +227,7 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
 	}
 
 	current := newLoop(Options{
@@ -241,7 +241,7 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 				ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
