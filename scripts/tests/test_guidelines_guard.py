@@ -155,6 +155,9 @@ class BashTests(unittest.TestCase):
                 "touch .agents/skills/x/SKILL.md",
                 "dd if=/dev/null of=AGENTS.md",
                 "python3 -c \"open('AGENTS.md', 'w').write('x')\"",
+                "bash -lc \"echo x > AGENTS.md\"",
+                "python3 -W ignore -c \"open('AGENTS.md', 'w').write('x')\"",
+                "ruby --disable=gems -e \"File.write('AGENTS.md', 'x')\"",
                 "git checkout -- AGENTS.md",
                 "git -C . rm .claude/agents/demo.md",
                 "git apply fix.patch",
@@ -184,6 +187,8 @@ class BashTests(unittest.TestCase):
                 "python3 -m unittest scripts/tests/test_guidelines_guard.py",
                 "python3 scripts/setup/setup.py scan --json",
                 "python3 scripts/setup/setup.py verify",
+                "python3 scripts/feature-factory/gates.py start --base main --slug x --run r1 --allow AGENTS.md integrity",
+                "python3 scripts/report.py --exec --source AGENTS.md",
             ]
 
             results = {command: _guard(_bash(command, root)) for command in commands}
