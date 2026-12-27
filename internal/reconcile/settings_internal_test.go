@@ -212,6 +212,7 @@ func TestSettingsCommandListsTheSettingsAndATapChangesAValueAtOnce(t *testing.T)
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	shown := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -315,6 +316,7 @@ func TestCancelEditsTheSettingsMessageAndAnOldTapAfterARestartIsNoLongerOpen(t *
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	shown := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -404,6 +406,7 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	shown := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -422,6 +425,7 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: "400", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -435,6 +439,7 @@ func TestTypedValueChangesTheSettingAndABadOneKeepsTheWait(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: "45", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -463,6 +468,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 			message: &bot.Message{
 				ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: "/list", Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			},
 			tapData: "",
 		},
@@ -471,6 +477,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 			message: &bot.Message{
 				ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: "", Caption: "a picture",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			},
 			tapData: "",
 		},
@@ -479,6 +486,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 			message: &bot.Message{
 				ID: 12, ChatID: otherChatID, ThreadID: 0, Text: stopCommandText, Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			},
 			tapData: "",
 		},
@@ -544,6 +552,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			shown := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -570,6 +579,7 @@ func TestTheWaitForAValueEndsAndTextGetsTheHelpAnswer(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: "45", Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			sent := assistant.sentTexts()
@@ -668,6 +678,7 @@ func TestSettingsCommandWithWordsChangesAtOnceOrShowsTheValues(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			want := test.wantValues
@@ -750,6 +761,7 @@ func TestSettingsCommandInAProjectGroupSendsTheOwnerToTheMainChat(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "/settings keep-days 45", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -900,6 +912,7 @@ func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	shown := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -910,6 +923,7 @@ func TestANewSettingsMessageClosesTheOlderOne(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: settingsCommandText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{

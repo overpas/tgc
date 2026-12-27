@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -405,5 +406,121 @@ func TestPollReadsTheAttachmentsOfAMessage(t *testing.T) {
 
 	if len(sticker.Attachments) != 0 || sticker.Text != "" || sticker.Caption != "" {
 		t.Fatalf("sticker message = %+v, want no file and no text", sticker)
+	}
+}
+
+func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		message string
+		want    []bot.Update
+	}{
+		{
+			name: "the owner creates a topic",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
+"forum_topic_created":{"name":"Login bug","icon_color":1}`,
+			want: []bot.Update{{
+				Message: nil, Callback: nil,
+				NewTopic: &bot.CreatedTopic{ChatID: -1001, ThreadID: 5, Name: "Login bug"},
+			}},
+		},
+		{
+			name: "another person creates a topic",
+			message: `"from":{"id":99},"message_thread_id":5,"is_topic_message":true,
+"forum_topic_created":{"name":"Login bug"}`,
+			want: []bot.Update{},
+		},
+		{
+			name: "a message in a topic",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,"text":"hello",
+"reply_to_message":{"forum_topic_created":{"name":"Login bug"}}`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: true, TopicName: "Login bug", TopicChange: false,
+				},
+				Callback: nil, NewTopic: nil,
+			}},
+		},
+		{
+			name:    "a reply in the General topic",
+			message: `"from":{"id":7},"message_thread_id":5,"text":"hello"`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: false, TopicName: "", TopicChange: false,
+				},
+				Callback: nil, NewTopic: nil,
+			}},
+		},
+		{
+			name: "a renamed topic",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
+"forum_topic_edited":{"name":"Other"}`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+				},
+				Callback: nil, NewTopic: nil,
+			}},
+		},
+		{
+			name:    "a closed topic",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,"forum_topic_closed":{}`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+				},
+				Callback: nil, NewTopic: nil,
+			}},
+		},
+		{
+			name: "a reopened topic",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
+"forum_topic_reopened":{}`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+				},
+				Callback: nil, NewTopic: nil,
+			}},
+		},
+		{
+			name: "a pinned message",
+			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
+"pinned_message":{"message_id":4}`,
+			want: []bot.Update{{
+				Message: &bot.Message{
+					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
+					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+				},
+				Callback: nil, NewTopic: nil,
+			}},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(res, `{"ok":true,"result":[{"update_id":1,"message":{
+"message_id":1,"chat":{"id":-1001},`+test.message+`}}]}`)
+			}))
+			defer server.Close()
+
+			client := bot.New(server.URL, "123:tok", 7, nil)
+
+			updates, err := client.Poll(t.Context())
+
+			if err != nil || !reflect.DeepEqual(updates, test.want) {
+				t.Fatalf("Poll() = %+v, %v, want %+v", updates, err, test.want)
+			}
+		})
 	}
 }

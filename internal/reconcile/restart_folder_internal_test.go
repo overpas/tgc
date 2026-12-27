@@ -255,16 +255,19 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.pauseSession(current.live[topic])
 	current.setStatus(conversationID, store.StatusPaused)
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -274,6 +277,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 14, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	mutex.Lock()
@@ -384,6 +388,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			if test.answers {

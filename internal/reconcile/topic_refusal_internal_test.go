@@ -102,10 +102,12 @@ func TestARefusalOfATopicComesBeforeTheAnswersToAnEmptyMessageAndACommand(t *tes
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 12, ChatID: deskChat, ThreadID: 0, Text: "/" + commandStop, Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -184,7 +186,8 @@ func TestAFileThatArrivesAfterTheDeletionOfItsTopicLeavesNoFolderBehind(t *testi
 	work := &fileTopic{
 		group: []bot.Message{{
 			ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "", AlbumID: "",
-			Attachments: nil,
+			Attachments:  nil,
+			TopicMessage: false, TopicName: "", TopicChange: false,
 		}},
 		album: "", collecting: false, timer: nil, cancel: nil, later: nil,
 	}

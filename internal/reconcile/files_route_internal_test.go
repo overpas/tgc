@@ -166,6 +166,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 				AlbumID: "", Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 				}},
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			for len(session.answers()) < 1 {
@@ -261,6 +262,7 @@ func TestAFileInADeskTopicThatCannotTakeMessagesGetsTheNoticeAndSavesNothing(t *
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -332,6 +334,7 @@ func TestAFileInAnEndedDeskTopicWithoutAConversationSavesNothing(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

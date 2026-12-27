@@ -145,10 +145,12 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: first.ChatID, ThreadID: first.ThreadID, Text: "for the first",
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: second.ChatID, ThreadID: second.ThreadID, Text: "for the second",
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	want := []handedOffer{
@@ -265,6 +267,7 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: test.text,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -350,10 +353,12 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingReaction(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: compactCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -473,16 +478,19 @@ func TestDeskMessageThatWaitsGetsTheWaitingReactionAndNoNote(t *testing.T) {
 				current.handleMessage(t.Context(), bot.Message{
 					ID: 10, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: "earlier",
 					Caption: "", AlbumID: "", Attachments: nil,
+					TopicMessage: false, TopicName: "", TopicChange: false,
 				})
 			}
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: compactCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -586,6 +594,7 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleDeskEvent(t.Context(), prompt)
 
@@ -677,6 +686,7 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	port.finish(0, attached.PromptEntered)
@@ -776,6 +786,7 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -855,6 +866,7 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	port.finish(0, attached.PromptFailed)
@@ -962,6 +974,7 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1145,6 +1158,7 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: phoneText,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 			current.handleDeskEvent(t.Context(), attached.Event{
 				Questions: nil, Dialog: nil,
@@ -1276,6 +1290,7 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, "marker")
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

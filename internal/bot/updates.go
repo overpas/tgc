@@ -53,6 +53,16 @@ type Message struct {
 	Caption     string
 	AlbumID     string
 	Attachments []Attachment
+
+	TopicMessage bool
+	TopicName    string
+	TopicChange  bool
+}
+
+type CreatedTopic struct {
+	ChatID   int64
+	ThreadID int64
+	Name     string
 }
 
 type Callback struct {
@@ -66,6 +76,7 @@ type Callback struct {
 type Update struct {
 	Message  *Message
 	Callback *Callback
+	NewTopic *CreatedTopic
 }
 
 func (c *Client) Poll(ctx context.Context) ([]Update, error) {
@@ -99,7 +110,16 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 	message := raw.Key("message")
 	if message.Exists() {
 		if message.Path("from", "id").Int() != c.ownerID {
-			return Update{Message: nil, Callback: nil}, false
+			return Update{Message: nil, Callback: nil, NewTopic: nil}, false
+		}
+
+		created := message.Key("forum_topic_created")
+		if created.Exists() {
+			return Update{Message: nil, Callback: nil, NewTopic: &CreatedTopic{
+				ChatID:   message.Path("chat", "id").Int(),
+				ThreadID: message.Key("message_thread_id").Int(),
+				Name:     created.Key("name").Text(),
+			}}, true
 		}
 
 		return Update{
@@ -112,14 +132,19 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 				AlbumID:  message.Key("media_group_id").Text(),
 
 				Attachments: attachmentsOf(message),
+
+				TopicMessage: message.Key("is_topic_message").Bool(),
+				TopicName:    message.Path("reply_to_message", "forum_topic_created", "name").Text(),
+				TopicChange:  changesTopic(message),
 			},
 			Callback: nil,
+			NewTopic: nil,
 		}, true
 	}
 
 	query := raw.Key("callback_query")
 	if !query.Exists() || query.Path("from", "id").Int() != c.ownerID {
-		return Update{Message: nil, Callback: nil}, false
+		return Update{Message: nil, Callback: nil, NewTopic: nil}, false
 	}
 
 	return Update{
@@ -131,7 +156,20 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 			MessageID: query.Path("message", "message_id").Int(),
 			Data:      query.Key("data").Text(),
 		},
+		NewTopic: nil,
 	}, true
+}
+
+func changesTopic(message wire.Node) bool {
+	for _, key := range []string{
+		"forum_topic_edited", "forum_topic_closed", "forum_topic_reopened", "pinned_message",
+	} {
+		if message.Key(key).Exists() {
+			return true
+		}
+	}
+
+	return false
 }
 
 func attachmentsOf(message wire.Node) []Attachment {

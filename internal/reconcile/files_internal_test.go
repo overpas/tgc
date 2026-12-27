@@ -108,16 +108,19 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentPhoto, FileID: "p1", Name: "", MIME: "image/jpeg", Size: 10,
 		}},
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: laterText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: deskChat, ThreadID: deskThread + 1, Text: "", Caption: "",
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "d1", Name: "../log.txt", MIME: "text/plain", Size: 10,
 		}},
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	for len(first.texts()) < 1 || len(second.texts()) < 1 {
@@ -256,6 +259,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "caption",
 				AlbumID: "", Attachments: test.attachments,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -340,6 +344,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 				Kind: bot.AttachmentPhoto, FileID: "p" + string(rune('1'+index)), Name: "",
 				MIME: "image/jpeg", Size: 10,
 			}},
+			TopicMessage: false, TopicName: "", TopicChange: false,
 		})
 	}
 
@@ -428,6 +433,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "broken-1", Name: attachmentName, MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	want := "The file a.txt did not reach the session: " +
@@ -531,6 +537,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 				AlbumID: "", Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentDocument, FileID: "d1", Name: "report.pdf", MIME: "", Size: 1,
 				}},
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			for len(session.texts()) < 1 {
@@ -624,6 +631,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 				AlbumID: "", Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentDocument, FileID: "d1", Name: "notes.md", MIME: "", Size: 1,
 				}},
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			})
 
 			for len(started.texts()) < 1 {
@@ -722,6 +730,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingReaction(t *testing.T
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	for len(port.taken()) < 1 {
@@ -822,6 +831,7 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	for len(port.taken()) < 1 {

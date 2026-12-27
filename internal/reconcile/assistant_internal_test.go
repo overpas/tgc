@@ -90,6 +90,7 @@ func TestAssistantTakesTheMessagesInOrderInOneProcessAndAnswersInTheMainChat(t *
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 10, ChatID: ownerChatID, ThreadID: 0, Text: listCommand, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	startsBefore := starts
@@ -97,10 +98,12 @@ func TestAssistantTakesTheMessagesInOrderInOneProcessAndAnswersInTheMainChat(t *
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: oneText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: otherText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	sentWhileBusy := assistant.sentTexts()
@@ -185,14 +188,17 @@ func TestAssistantThatCannotStartGivesTheReasonAndTheNextMessageTriesAgain(t *te
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: oneText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: otherText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: listCommand, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -278,10 +284,12 @@ func TestAssistantThatEndsDropsTheWaitingMessagesAndTheNextMessageStartsItAgain(
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "one", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: "two", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	ended := owned.Event{
@@ -294,6 +302,7 @@ func TestAssistantThatEndsDropsTheWaitingMessagesAndTheNextMessageStartsItAgain(
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: thirdText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -398,6 +407,7 @@ func TestMainChatMessagesThatAreNotTextForTheAssistantDoNotReachIt(t *testing.T)
 				Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentDocument, FileID: "f", Name: "a.txt", MIME: "", Size: 1,
 				}},
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			},
 			answer: onlyTextAssistantText,
 		},
@@ -405,7 +415,8 @@ func TestMainChatMessagesThatAreNotTextForTheAssistantDoNotReachIt(t *testing.T)
 			name: "an empty message",
 			message: bot.Message{
 				ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "", Caption: "", AlbumID: "",
-				Attachments: nil,
+				Attachments:  nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			},
 			answer: onlyTextAssistantText,
 		},
@@ -413,7 +424,8 @@ func TestMainChatMessagesThatAreNotTextForTheAssistantDoNotReachIt(t *testing.T)
 			name: "a topic command",
 			message: bot.Message{
 				ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: stopCommandText, Caption: "", AlbumID: "",
-				Attachments: nil,
+				Attachments:  nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			},
 			answer: "/stop works only in a session topic.",
 		},
@@ -421,7 +433,8 @@ func TestMainChatMessagesThatAreNotTextForTheAssistantDoNotReachIt(t *testing.T)
 			name: "an unknown command",
 			message: bot.Message{
 				ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "/what", Caption: "", AlbumID: "",
-				Attachments: nil,
+				Attachments:  nil,
+				TopicMessage: false, TopicName: "", TopicChange: false,
 			},
 			answer: helpText,
 		},
@@ -542,10 +555,12 @@ func TestSettingsValueDoesNotReachTheAssistant(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "/settings keep-days", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: "45", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	changed := [][2]string{{keepDaysName, "45"}}
@@ -679,6 +694,7 @@ func TestShutdownStopsTheAssistantAndWritesNothingAboutIt(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: greeting, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	current.shutdown(t.Context(), stop)
@@ -746,6 +762,7 @@ func TestModelCommandInTheMainChatStartsTheAssistantAndChangesItsModel(t *testin
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "/" + commandModel, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	picker := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -835,6 +852,7 @@ func TestModelCommandWithANameInTheMainChatChangesTheModelAtOnce(t *testing.T) {
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "/" + commandModel + " " + sonnetModel,
 		Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -903,14 +921,17 @@ func TestAssistantThatCannotBeReachedGivesTheReasonForEachMessage(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "one", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: "two", Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: ownerChatID, ThreadID: 0, Text: thirdText, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	assistant.mutex.Lock()
@@ -925,6 +946,7 @@ func TestAssistantThatCannotBeReachedGivesTheReasonForEachMessage(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 14, ChatID: ownerChatID, ThreadID: 0, Text: listCommand, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1001,6 +1023,7 @@ func TestAssistantAnswerWithNoTextNamesTheAssistant(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: greeting, Caption: "",
 		AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "", TopicChange: false,
 	})
 	current.handleAssistantEvent(t.Context(), assistant, owned.Event{
 		Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
