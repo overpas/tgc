@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1004,7 +1005,7 @@ func TestStoredStatusMessageWithNoRequestedPinIsPinnedOneTime(t *testing.T) {
 
 			current.sends.Close()
 			running.Wait()
-			current.applyStatusDeliveries()
+			current.applyStatusResults()
 
 			pins := fake.all(methodPinMessage)
 
@@ -1066,7 +1067,7 @@ func TestStatusMessageThatArrivesWhileTgcStopsHasNoRequestedPin(t *testing.T) {
 	current.sends.Close()
 	current.sends.Run(t.Context())
 
-	current.applyStatusDeliveries()
+	current.applyStatusResults()
 
 	line := current.record(statusSessionID).StatusLine
 	if line.MessageID != 101 || line.PinRequested ||
@@ -1260,10 +1261,109 @@ func TestPinThatStillWaitsWhenTgcStopsIsNotRequested(t *testing.T) {
 	stop()
 	running.Wait()
 
-	current.applyStatusDeliveries()
+	current.applyStatusResults()
 
 	line := current.record(statusSessionID).StatusLine
 	if line.PinRequested || len(fake.all(methodPinMessage)) != 0 {
 		t.Fatalf("status line = %+v, want no requested pin", line)
+	}
+}
+
+func TestPinThatTelegramRefusesIsNotRequestedAgain(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+
+	var pins atomic.Int64
+
+	fake.server = httptest.NewServer(refusingTelegram{
+		fakeTelegram: fake, code: http.StatusBadRequest,
+		description: "Bad Request: not enough rights to manage pinned messages",
+		refuses: func(method string, _ map[string]any) bool {
+			if method != methodPinMessage {
+				return false
+			}
+
+			pins.Add(1)
+
+			return true
+		},
+	})
+
+	t.Cleanup(fake.server.Close)
+
+	var reports strings.Builder
+
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
+				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 70, PinRequested: false, ShownText: autoStatus, Model: statusModel,
+					Effort: highLevel, Mode: autoName, Branch: "",
+				},
+			}},
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: &reports, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, &fakeSession{
+		mutex: sync.Mutex{}, id: statusSessionID, pid: 0, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
+	}, true)
+	current.refreshStatusLines()
+
+	select {
+	case call := <-current.calls:
+		call()
+	case <-time.After(waitForFinish):
+		t.Fatal("no result of the pin")
+	}
+
+	current.refreshStatusLines()
+
+	current.sends.Close()
+	running.Wait()
+	current.applyStatusResults()
+
+	line := current.record(statusSessionID).StatusLine
+	if pins.Load() != 1 || !line.PinRequested ||
+		!strings.Contains(reports.String(), "not enough rights to manage pinned messages") {
+		t.Fatalf("pins = %d, status line = %+v, reports = %q, want one reported try",
+			pins.Load(), line, reports.String())
 	}
 }
