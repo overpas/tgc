@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,6 +71,10 @@ func TestThePublishedPluginHoldsOnlyTextAndTheIcon(t *testing.T) {
 
 	var manifest map[string]json.RawMessage
 
+	var market struct {
+		Plugins []map[string]json.RawMessage `json:"plugins"`
+	}
+
 	walkErr := filepath.WalkDir("../plugin", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return err
@@ -81,16 +86,21 @@ func TestThePublishedPluginHoldsOnlyTextAndTheIcon(t *testing.T) {
 	})
 
 	data, readErr := os.ReadFile("../plugin/.claude-plugin/plugin.json")
+	marketData, marketErr := os.ReadFile("../.claude-plugin/marketplace.json")
 
-	for _, got := range []error{walkErr, readErr} {
+	for _, got := range []error{walkErr, readErr, marketErr} {
 		if got != nil {
 			t.Fatal(got)
 		}
 	}
 
-	jsonErr := json.Unmarshal(data, &manifest)
-	if jsonErr != nil {
-		t.Fatal(jsonErr)
+	for _, got := range []error{
+		json.Unmarshal(data, &manifest),
+		json.Unmarshal(marketData, &market),
+	} {
+		if got != nil {
+			t.Fatal(got)
+		}
 	}
 
 	slices.Sort(files)
@@ -105,12 +115,25 @@ func TestThePublishedPluginHoldsOnlyTextAndTheIcon(t *testing.T) {
 		t.Fatalf("files = %q, want %q", files, want)
 	}
 
-	for _, key := range []string{
-		"hooks", "mcpServers", "lspServers", "commands", "agents", "types",
-	} {
-		if _, found := manifest[key]; found {
-			t.Fatalf("the manifest declares %q", key)
-		}
+	keys := slices.Sorted(maps.Keys(manifest))
+	permitted := []string{
+		"author", "description", "displayName", "homepage", "keywords",
+		"license", "name", "repository", "version",
+	}
+
+	if !slices.Equal(keys, permitted) {
+		t.Fatalf("manifest keys = %q, want %q", keys, permitted)
+	}
+
+	if len(market.Plugins) != 1 {
+		t.Fatalf("marketplace entries = %d, want 1", len(market.Plugins))
+	}
+
+	entryKeys := slices.Sorted(maps.Keys(market.Plugins[0]))
+	entryPermitted := []string{"description", "name", "source"}
+
+	if !slices.Equal(entryKeys, entryPermitted) {
+		t.Fatalf("marketplace entry keys = %q, want %q", entryKeys, entryPermitted)
 	}
 }
 
