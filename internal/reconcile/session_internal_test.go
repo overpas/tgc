@@ -177,7 +177,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		dropped: 0, openAtTurnEnd: nil,
 	}
 
-	current.renameTopic(live, "Fix the build")
+	current.applyFirstWords(live, "Fix the build")
 
 	fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 		return call.name() == "Fix the build"
@@ -259,7 +259,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 		dropped: 0, openAtTurnEnd: nil,
 	}
 
-	current.renameTopic(live, "Fix the build")
+	current.applyFirstWords(live, "Fix the build")
 
 	deadline := time.Now().Add(5 * time.Second)
 

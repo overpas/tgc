@@ -14,7 +14,7 @@ const (
 )
 
 func (l *loop) requestTitle(live *liveSession, prompt sessionPrompt) {
-	found := l.record(live.id)
+	found := l.recordAt(live.key)
 	if !l.settings.inUse.ReadableTitles || found != nil && found.OwnerNamed {
 		return
 	}
@@ -35,21 +35,21 @@ func (l *loop) requestTitle(live *liveSession, prompt sessionPrompt) {
 func (l *loop) applyTitle(live *liveSession, title string) {
 	name := cleanTopicName(title)
 	if name != "" {
-		l.setTopicName(live.id, live.key, name)
+		l.setTopicName(live.key, name)
 	}
 }
 
-func (l *loop) renameTopic(live *liveSession, text string) {
+func (l *loop) applyFirstWords(live *liveSession, text string) {
 	name := nameFromPrompt(text)
 	if name == "" {
 		return
 	}
 
-	l.setTopicName(live.id, live.key, name)
+	l.setTopicName(live.key, name)
 }
 
-func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
-	if found := l.record(sessionID); found != nil && found.OwnerNamed {
+func (l *loop) setTopicName(topic topicKey, name string) {
+	if found := l.recordAt(topic); found != nil && found.OwnerNamed {
 		return
 	}
 
@@ -70,12 +70,14 @@ func (l *loop) queueRename(topic topicKey, name string) {
 }
 
 func (l *loop) finishRename(topic topicKey, name string) {
+	found := l.recordAt(topic)
+	if found == nil {
+		return
+	}
+
 	l.renamedTopics[topic] = true
 
-	found := l.recordAt(topic)
-
 	switch {
-	case found == nil:
 	case !found.OwnerNamed:
 		found.TopicName = name
 

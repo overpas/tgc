@@ -464,7 +464,7 @@ func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) 
 	if first {
 		live.prompted = true
 
-		l.renameTopic(live, prompt.ownText)
+		l.applyFirstWords(live, prompt.ownText)
 	}
 
 	if live.busy {

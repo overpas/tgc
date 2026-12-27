@@ -269,7 +269,7 @@ func TestATitleRenamesOnlyAnOpenSessionAndIsCutToTheTelegramLimit(t *testing.T) 
 				Request: owned.Request{ID: "", Tool: "", Summary: ""},
 				Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
 			}})
-			current.setTopicName("b", live.key, markerText)
+			current.queueRename(live.key, markerText)
 
 			fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 				return call.name() == markerText
@@ -296,7 +296,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 		rename func(current *loop, live *liveSession)
 	}{
 		{"first words", func(current *loop, live *liveSession) {
-			current.renameTopic(live, firstMessage)
+			current.applyFirstWords(live, firstMessage)
 		}},
 		{"generated title", func(current *loop, live *liveSession) {
 			current.applyTitle(live, generatedTitle)
@@ -367,7 +367,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 			})
 
 			test.rename(current, live)
-			current.setTopicName("b", live.key, markerText)
+			current.queueRename(live.key, markerText)
 			fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 				return call.name() == markerText
 			})
@@ -416,7 +416,7 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 	})
 
 	current.openQueue()
-	current.setTopicName("a", topicKey{chatID: 1, threadID: 2}, generatedTitle)
+	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 	current.handleUpdate(t.Context(), bot.Update{
 		Message: nil, Callback: nil,
 		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
@@ -603,7 +603,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 				running.Wait()
 			})
 
-			current.setTopicName("a", topicKey{chatID: 1, threadID: 2}, generatedTitle)
+			current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 
 			var landed func()
 
@@ -634,7 +634,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 				})
 			}
 
-			current.setTopicName("b", topicKey{chatID: 1, threadID: 2}, markerText)
+			current.queueRename(topicKey{chatID: 1, threadID: 2}, markerText)
 			fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 				return call.name() == markerText
 			})
@@ -649,6 +649,62 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 			if got := current.record(test.newID).TopicName; got != test.want ||
 				before[len(before)-1] != test.want {
 				t.Fatalf("name in the record = %q, topic names = %q, want %q last", got, names, test.want)
+			}
+		})
+	}
+}
+
+func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
+	t.Parallel()
+
+	topic := topicKey{chatID: 1, threadID: 2}
+	tests := []struct {
+		name   string
+		remove func(current *loop)
+	}{
+		{"deleted topic", func(current *loop) { current.dropTopic(topic) }},
+		{"gone chat", func(current *loop) { current.dropChat(topic.chatID) }},
+		{"end of a deletion", func(current *loop) { current.finishDeletion("a", topic.chatID, nil) }},
+		{"rename that lands after the removal", func(current *loop) {
+			current.forget("a")
+			current.finishRename(topic, generatedTitle)
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: nil, Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{},
+					Sessions: []store.Session{{
+						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
+						Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
+						ProgressMessageID: 0, Prompted: true, Desk: false,
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					}},
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
+				},
+				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+
+			current.finishRename(topic, firstWords)
+			test.remove(current)
+
+			if len(current.renamedTopics) != 0 {
+				t.Fatalf("remembered renames = %v, want none", current.renamedTopics)
 			}
 		})
 	}

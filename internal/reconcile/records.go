@@ -1,6 +1,7 @@
 package reconcile
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -35,15 +36,23 @@ func (l *loop) saveState() {
 	}
 }
 
-func (l *loop) forget(id string) {
+func (l *loop) forget(sessionID string) {
+	if found := l.record(sessionID); found != nil {
+		delete(l.renamedTopics, topicKey{chatID: found.ChatID, threadID: found.ThreadID})
+	}
+
 	l.state.Sessions = slices.DeleteFunc(l.state.Sessions, func(other store.Session) bool {
-		return other.ID == id
+		return other.ID == sessionID
 	})
 
 	l.saveState()
 }
 
 func (l *loop) forgetChat(chatID int64) {
+	maps.DeleteFunc(l.renamedTopics, func(topic topicKey, _ bool) bool {
+		return topic.chatID == chatID
+	})
+
 	l.state.Sessions = slices.DeleteFunc(l.state.Sessions, func(other store.Session) bool {
 		return other.ChatID == chatID
 	})
