@@ -32,7 +32,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -86,7 +86,7 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -135,7 +135,7 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -174,7 +174,7 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{

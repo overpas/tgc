@@ -317,7 +317,7 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -402,7 +402,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{

@@ -470,7 +470,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: title, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 	})
 
 	l.desks.relist(event.Key)

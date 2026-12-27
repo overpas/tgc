@@ -105,6 +105,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -252,7 +253,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 						ChatID: deskChat, ThreadID: deskThread, TopicName: endedTopicName,
 						Status: store.StatusEnded, StartedAt: ended, EndedAt: ended, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
-						OwnerNamed: false,
+						OwnerNamed: false, StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -348,7 +349,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
-				WorkFolder: "", OwnerNamed: false,
+				WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -457,7 +458,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: conversationID, WorkFolder: "", OwnerNamed: false,
+				ConversationID: conversationID, WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -628,6 +629,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
 						ConversationID: conversationID, WorkFolder: workFolder, OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{

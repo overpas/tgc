@@ -45,7 +45,7 @@ func TestDueForDeletionNeedsAnEndedSessionPastItsKeepTime(t *testing.T) {
 			ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n", Status: test.status,
 			StartedAt: ended, EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
 			Desk:           false,
-			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 		}
 
 		got := dueForDeletion(found, test.now, test.settings)
@@ -64,7 +64,7 @@ func TestFinishedDeletionOfATopicDeletesTheFilesOfItsSession(t *testing.T) {
 		ID: "ended-1", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 		Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		OwnerNamed: false, StatusLine: nil,
 	}
 	other := ended
 	other.ID = "other"
@@ -117,7 +117,7 @@ func TestFinishedDeletionDeletesTheFilesOfADeskSessionThatMovedOn(t *testing.T) 
 		ID: "local_k", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 		Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conv-1", WorkFolder: "",
-		OwnerNamed: false,
+		OwnerNamed: false, StatusLine: nil,
 	}
 	after := before
 	after.ConversationID = "conv-2"
@@ -170,7 +170,7 @@ func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing
 		ID: "local_k", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 		Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conv-1", WorkFolder: firstTree,
-		OwnerNamed: false,
+		OwnerNamed: false, StatusLine: nil,
 	}
 	inSecond := inFirst
 	inSecond.WorkFolder = secondTree

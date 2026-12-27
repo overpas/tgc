@@ -71,6 +71,7 @@ func TestARefusalOfATopicComesBeforeTheAnswersToAnEmptyMessageAndACommand(t *tes
 						TopicName: filesTopicName, Status: status, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: !test.ended, ConversationID: "conv", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -141,7 +142,7 @@ func TestAFileThatArrivesAfterTheDeletionOfItsTopicLeavesNoFolderBehind(t *testi
 		ID: "gone-1", Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 		TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-		Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 	}
 
 	path, saveErr := received.Save(gone, "a.txt", func(io.Writer) error { return nil })

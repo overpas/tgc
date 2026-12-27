@@ -122,6 +122,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 						TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -301,7 +302,7 @@ func TestAFileInAnEndedDeskTopicWithoutAConversationSavesNothing(t *testing.T) {
 				ID: deskKey, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusEnded, StartedAt: time.Now(),
 				EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{

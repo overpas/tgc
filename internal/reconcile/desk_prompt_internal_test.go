@@ -1098,6 +1098,7 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 						Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -1237,6 +1238,7 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 				Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+				StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -1335,6 +1337,7 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 				Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+				StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{

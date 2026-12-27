@@ -60,6 +60,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 						TopicName: "Fix build", Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: true,
 						Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{

@@ -67,12 +67,14 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					StatusLine: nil,
 				},
 				{
 					ID: "own-2", Folder: secondFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: "Two", Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 2, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					StatusLine: nil,
 				},
 			},
 		},
@@ -227,6 +229,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 						TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -306,7 +309,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 				ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -399,7 +402,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 				ID: filesSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
 			}},
 		},
 		Settings: store.Settings{
@@ -503,6 +506,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 						TopicName: "New session", Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: false,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -595,6 +599,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 						TopicName: "Again", Status: status, StartedAt: time.Now(),
 						EndedAt: time.Now().AddDate(0, 0, -1), ProcessID: 0, ProgressMessageID: 0,
 						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{

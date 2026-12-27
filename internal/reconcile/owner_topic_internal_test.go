@@ -276,6 +276,7 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 					TopicName: ownerTopicName, Status: store.StatusPaused, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: true,
+					StatusLine: nil,
 				}}
 			} else {
 				current.handleUpdate(t.Context(), bot.Update{
@@ -353,6 +354,7 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 						TopicName: ownerTopicName, Status: store.StatusEnded, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: true,
+						StatusLine: nil,
 					}},
 				},
 				Settings: store.Settings{
@@ -611,6 +613,7 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 				TopicName: ownerTopicName, Status: test.status, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: nil,
 			}}
 
 			if test.live {

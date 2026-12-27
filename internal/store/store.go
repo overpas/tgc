@@ -60,6 +60,15 @@ const (
 	StatusEnded  SessionStatus = "ended"
 )
 
+type StatusLine struct {
+	MessageID int64  `json:"messageId,omitempty"`
+	Text      string `json:"text,omitempty"`
+	Model     string `json:"model,omitempty"`
+	Effort    string `json:"effort,omitempty"`
+	Mode      string `json:"mode,omitempty"`
+	Branch    string `json:"branch,omitempty"`
+}
+
 type Session struct {
 	ID                string        `json:"id"`
 	Folder            string        `json:"folder"`
@@ -76,6 +85,7 @@ type Session struct {
 	ConversationID    string        `json:"conversationId,omitempty"`
 	WorkFolder        string        `json:"workFolder,omitempty"`
 	OwnerNamed        bool          `json:"ownerNamed,omitempty"`
+	StatusLine        *StatusLine   `json:"statusLine,omitempty"`
 }
 
 func (s Session) RunFolder() string {
