@@ -573,8 +573,6 @@ func (l *loop) deliver(live *liveSession, prompt sessionPrompt) {
 	live.turns++
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
 	live.turn.origin = prompt.origin
-
-	l.showProgress(live.turn, live.key, bot.ProgressWorking)
 }
 
 func truncate(text string, limit int) string {

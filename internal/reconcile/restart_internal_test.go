@@ -557,14 +557,11 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 		methodReopen + ":",
 		methodSendMessage + ":" + noticeOpen + runsInTgcText + noticeClose,
 	}
-	progressAt := slices.IndexFunc(texts, func(text string) bool {
-		return strings.Contains(text, " · 0 steps · ")
-	})
 	answerAt := slices.Index(texts, methodSendMessage+":"+answer)
 
 	if len(texts) < len(wantCalls) || !reflect.DeepEqual(texts[:len(wantCalls)], wantCalls) ||
-		progressAt != len(wantCalls) || answerAt != progressAt+1 {
-		t.Fatalf("calls = %q, want the reopen, the note, the progress, then the answer", texts)
+		answerAt != len(wantCalls) {
+		t.Fatalf("calls = %q, want the reopen, the note, then the answer", texts)
 	}
 }
 

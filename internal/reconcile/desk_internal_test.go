@@ -1911,8 +1911,8 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
-		return strings.Contains(call.text(), "Done · 0 steps")
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), closingWords)
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
@@ -2024,8 +2024,8 @@ func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
-		return strings.Contains(call.text(), "Done · 0 steps")
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), closingWords)
 	})
 
 	current.desks.sessions[deskKey].busy = true
