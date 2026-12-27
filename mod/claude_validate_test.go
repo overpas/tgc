@@ -58,6 +58,7 @@ func TestTheDirectoryCheckAcceptsThePublishedPlugin(t *testing.T) {
 		t.Context(), "claude", "plugin", "validate", "../plugin",
 		"--profile", "directory", "--strict",
 	)
+
 	validate.Env = append(os.Environ(), "HOME="+home)
 
 	output, runErr := validate.CombinedOutput()
@@ -73,6 +74,7 @@ func TestClaudeCodeAcceptsTheMarketplaceOfTheRepository(t *testing.T) {
 	home := t.TempDir()
 
 	validate := exec.CommandContext(t.Context(), "claude", "plugin", "validate", "..", "--strict")
+
 	validate.Env = append(os.Environ(), "HOME="+home)
 
 	output, runErr := validate.CombinedOutput()
