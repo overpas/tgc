@@ -123,8 +123,9 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -154,7 +155,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 					{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 				},
 			},
-		}, Dialog: nil, Status: nil,
+		}, Dialog: nil, SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -299,8 +300,9 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -317,8 +319,9 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -357,10 +360,13 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Status:    nil,
-		Questions: nil,
-		Dialog:    &attached.DialogResult{Kind: attached.DialogPlan, Answers: nil, ModeLabel: autoMode},
-		Busy:      false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Questions:     nil,
+		Dialog: &attached.DialogResult{
+			Kind: attached.DialogPlan, Answers: nil,
+			ModeLabel: autoMode,
+		},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
 		Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -463,8 +469,9 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -483,8 +490,9 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	current.modeWait = 20 * time.Millisecond
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -610,8 +618,9 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -628,8 +637,9 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -765,8 +775,9 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -783,8 +794,9 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -893,8 +905,9 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -916,7 +929,7 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 			Options: []owned.Option{
 				{Label: sweetOption, Description: mildText}, {Label: sourOption, Description: sharpText},
 			},
-		}}, Dialog: nil, Status: nil,
+		}}, Dialog: nil, SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -944,8 +957,9 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -1083,8 +1097,9 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -1101,8 +1116,9 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -1138,8 +1154,9 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "Done.",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -1233,8 +1250,9 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -1253,8 +1271,9 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	const secondPlanBody = "Do it another way"
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -1266,8 +1285,9 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "pl2", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "pl2", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: secondPlanBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -1378,8 +1398,9 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -1396,8 +1417,9 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -1409,8 +1431,9 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "Read", Detail: "main.go"},
@@ -1512,8 +1535,9 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -1535,7 +1559,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 			Options: []owned.Option{
 				{Label: sweetOption, Description: mildText}, {Label: sourOption, Description: sharpText},
 			},
-		}}, Dialog: nil, Status: nil,
+		}}, Dialog: nil, SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -1583,8 +1607,8 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 		{
 			name: "question answered at the desk",
 			end: attached.Event{
-				Status:    nil,
-				Questions: nil, Dialog: &attached.DialogResult{
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Questions:     nil, Dialog: &attached.DialogResult{
 					Kind: attached.DialogQuestion, Answers: map[string]string{
 						flavorText: sourOption, toppingText: seedsOption,
 					}, ModeLabel: "",
@@ -1601,8 +1625,10 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 		{
 			name: "question closed at the desk",
 			end: attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: questionRequest,
+				WorkFolder: "", InputKey: "",
 				Kind: attached.EventRequestGone, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: toolQuestion, Detail: ""},
@@ -1691,8 +1717,9 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -1722,7 +1749,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 							{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 						},
 					},
-				}, Dialog: nil, Status: nil,
+				}, Dialog: nil, SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1789,8 +1816,9 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 		{
 			name: "question open when the turn ends",
 			end: attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "done",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -1802,8 +1830,10 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 		{
 			name: "question not answered in time",
 			end: attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: questionRequest,
+				WorkFolder: "", InputKey: "",
 				Kind: attached.EventRequestExpired, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: toolQuestion, Detail: ""},
@@ -1815,8 +1845,9 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 		{
 			name: "question open when tgc stops",
 			end: attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventNone, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -1905,8 +1936,9 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -1936,7 +1968,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 							{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 						},
 					},
-				}, Dialog: nil, Status: nil,
+				}, Dialog: nil, SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 				Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
@@ -1993,10 +2025,13 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 		{
 			name: "plan approved at the desk",
 			end: attached.Event{
-				Status:    nil,
-				Questions: nil,
-				Dialog:    &attached.DialogResult{Kind: attached.DialogPlan, Answers: nil, ModeLabel: autoMode},
-				Busy:      false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Questions:     nil,
+				Dialog: &attached.DialogResult{
+					Kind: attached.DialogPlan, Answers: nil,
+					ModeLabel: autoMode,
+				},
+				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "P:a",
 				Kind: attached.EventFinished, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -2008,8 +2043,9 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 		{
 			name: "plan refused at the desk",
 			end: attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventRequestGone, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -2098,8 +2134,9 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -2116,8 +2153,9 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: planBody,
 				Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -2182,8 +2220,9 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 		{
 			name: "plan open when the next prompt comes",
 			end: attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "next",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -2195,8 +2234,9 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 		{
 			name: "plan open when the session ends",
 			end: attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -2285,8 +2325,9 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: "", Detail: ""},
@@ -2303,8 +2344,9 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 				Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: planBody,
 				Step:   attached.Step{Tool: toolPlan, Detail: ""},
@@ -2433,8 +2475,9 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -2466,7 +2509,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 					{Label: nutsOption, Description: ""}, {Label: seedsOption, Description: ""},
 				},
 			},
-		}, Dialog: nil, Status: nil,
+		}, Dialog: nil, SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -2474,8 +2517,9 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
 		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: planBody,
 		Step:   attached.Step{Tool: toolPlan, Detail: ""},

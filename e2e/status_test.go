@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	methodPin    = "pinChatMessage"
-	methodUnpost = "deleteMessage"
-	startedLine  = "Opus 5.5 · Auto · fix-auth"
+	methodPin           = "pinChatMessage"
+	methodDeleteMessage = "deleteMessage"
+	startedLine         = "Opus 5.5 · Auto · fix-auth"
 )
 
 func TestSessionShowsItsStatusInAPinnedMessageThatLivesThroughARestart(t *testing.T) {
@@ -97,7 +97,7 @@ func TestSessionShowsItsStatusInAPinnedMessageThatLivesThroughARestart(t *testin
 		return call.Thread() == 501 && call.Text() == startedLine
 	})
 	pin := bot.WaitCall(t, methodPin, func(fakeCall) bool { return true })
-	removed := bot.WaitCall(t, methodUnpost, func(fakeCall) bool { return true })
+	removed := bot.WaitCall(t, methodDeleteMessage, func(fakeCall) bool { return true })
 
 	bot.Say(group, 501, ownerID, "/mode accept edits")
 
@@ -158,7 +158,7 @@ func TestSessionShowsItsStatusInAPinnedMessageThatLivesThroughARestart(t *testin
 
 	if silent[0] != true || silent[1] != true || removed.Params[keyMessageID] == messageID ||
 		changed.Params[keyMessageID] != messageID || continued.Params[keyMessageID] != messageID ||
-		sent != 1 || len(bot.Calls(methodPin)) != 1 || len(bot.Calls(methodUnpost)) != 1 {
+		sent != 1 || len(bot.Calls(methodPin)) != 1 || len(bot.Calls(methodDeleteMessage)) != 1 {
 		t.Fatalf(
 			"status = %+v, pin = %+v, line = %+v, edits = %+v and %+v, sent = %d",
 			status, pin, removed, changed, continued, sent,

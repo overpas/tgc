@@ -67,8 +67,9 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -172,8 +173,9 @@ func TestDeskMessageLosesItsEyesWhenTheDeskSessionEnds(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -254,8 +256,9 @@ func TestDeskMessageLosesItsEyesWhenTgcStops(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -317,7 +320,10 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -402,7 +408,10 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{

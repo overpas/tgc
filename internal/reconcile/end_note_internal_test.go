@@ -10,6 +10,7 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/attached"
+	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -60,7 +61,10 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 						TopicName: "Fix build", Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: true,
 						Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -92,8 +96,9 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 				current.desks.sessions[deskKey] = newDeskSession(*current.record(deskKey))
 
 				current.handleDeskEvent(t.Context(), attached.Event{
-					Questions: nil, Dialog: nil, Status: nil,
-					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+					Questions: nil, Dialog: nil,
+					SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+					Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 					Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 					Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 					Notice: attached.Notice{Line: "", Detail: ""},

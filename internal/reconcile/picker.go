@@ -76,7 +76,7 @@ func (l *loop) showPicker(
 		key, found := session.Match(setting, args)
 		if found {
 			l.sendNotice(topic, applyChoice(session, setting, key))
-			l.refreshStatus(topic)
+			l.refreshStatusLine(topic)
 
 			return
 		}
@@ -194,7 +194,7 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	chosen.used = true
 
 	text := applyChoice(chosen.session, chosen.setting, chosen.keys[index])
-	l.refreshStatus(chosen.topic)
+	l.refreshStatusLine(chosen.topic)
 
 	err = l.sends.Revise(chosen.receipt, bot.Revision{
 		Text: text, Rows: nil,

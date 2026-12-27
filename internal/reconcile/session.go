@@ -72,7 +72,7 @@ func (l *loop) launchSession(ctx context.Context, record store.Session) (*liveSe
 	started := result.session
 	live := l.adopt(topic, started, false)
 	l.markRunning(record.ID, started.ProcessID())
-	l.refreshStatus(topic)
+	l.refreshStatusLine(topic)
 
 	l.sendNotice(topic, "Session in "+record.Folder+".\nWrite a message here to talk to the session.")
 

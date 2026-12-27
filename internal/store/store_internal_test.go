@@ -314,14 +314,20 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Fix it",
 			Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17, Prompted: true, Desk: false,
-			ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		},
 		{
 			ID: "b", Folder: "/p", ChatID: -100, ThreadID: 4, TopicName: "Old",
 			Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
 			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false,
-			ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		},
 	}
 
@@ -517,7 +523,10 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 		ID: "local_x", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Desk work",
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: true,
-		ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+		ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		StatusLine: StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}}
 
 	err := dir.SaveState(want)
@@ -545,7 +554,10 @@ func TestLoadStateKeepsTheConversationIDOfADeskSession(t *testing.T) {
 		Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conversation-1",
-		WorkFolder: "/p/sub", OwnerNamed: false, StatusLine: nil,
+		WorkFolder: "/p/sub", OwnerNamed: false,
+		StatusLine: StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}}
 
 	err := dir.SaveState(want)
@@ -727,19 +739,25 @@ func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
 			Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-			StatusLine: nil,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		}, "a", true},
 		{"session of tgc with no prompt", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
 			Prompted: false, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-			StatusLine: nil,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		}, "a", false},
 		{"desk session", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
 			Prompted: false, Desk: true, ConversationID: "b", WorkFolder: "", OwnerNamed: false,
-			StatusLine: nil,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		}, "b", true},
 	}
 
@@ -768,7 +786,10 @@ func TestLoadStateKeepsTheMarkOfATopicThatTheOwnerNamed(t *testing.T) {
 		ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Login bug",
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "", WorkFolder: "", OwnerNamed: true, StatusLine: nil,
+		ConversationID: "", WorkFolder: "", OwnerNamed: true,
+		StatusLine: StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}}
 
 	err := dir.SaveState(want)
@@ -816,8 +837,8 @@ func TestLoadStateKeepsTheStatusLineOfASession(t *testing.T) {
 		Status: StatusPaused, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 		ConversationID: "", WorkFolder: "", OwnerNamed: false,
-		StatusLine: &StatusLine{
-			MessageID: 12, PinRequested: true, Text: "Opus 5.6 · high · Auto · main", Model: "Opus 5.6",
+		StatusLine: StatusLine{
+			MessageID: 12, PinRequested: true, ShownText: "Opus 5.6 · high · Auto · main", Model: "Opus 5.6",
 			Effort: "high", Mode: "Auto", Branch: "main",
 		},
 	}}
@@ -854,7 +875,9 @@ func TestLoadStateReadsAVersionTwoFileWithNoStatusLine(t *testing.T) {
 
 	got, found, loadErr := dir.LoadState()
 
-	if loadErr != nil || !found || len(got.Sessions) != 1 || got.Sessions[0].StatusLine != nil ||
+	if loadErr != nil || !found || len(got.Sessions) != 1 || got.Sessions[0].StatusLine != (StatusLine{
+		MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+	}) ||
 		got.Sessions[0].TopicName != "Status" || !got.Sessions[0].Prompted {
 		t.Fatalf("LoadState() = %+v, %v, %v, want the session with no status", got, found, loadErr)
 	}

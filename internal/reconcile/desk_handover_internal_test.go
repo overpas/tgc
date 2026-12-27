@@ -48,7 +48,10 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-				Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+				Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -82,8 +85,9 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 
 	for _, conversation := range []string{"conversation-1", "conversation-2"} {
 		current.handleDeskEvent(t.Context(), attached.Event{
-			Questions: nil, Dialog: nil, Status: nil,
-			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+			Questions: nil, Dialog: nil,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+			Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventStep, Key: deskKey, SessionID: conversation, Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: "",
 			Step:   attached.Step{Tool: toolBash, Detail: testDetail},
@@ -133,14 +137,18 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 				{
 					ID: "other-tgc", Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 			},
 		},
@@ -208,8 +216,9 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventPrompt, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: fromDeskText,
 		Step:   attached.Step{Tool: "", Detail: ""},
@@ -232,8 +241,9 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 		},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -347,7 +357,10 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -391,8 +404,9 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: 4242, Text: "",
 				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
@@ -472,7 +486,10 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -510,8 +527,9 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 			current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
 			event := attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: key, SessionID: sessionID, Folder: deskFolder, Name: ownName,
 				ProcessID: 4242, Text: fromDeskText,
 				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
@@ -574,7 +592,10 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -615,8 +636,9 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 	current.prompt(live, 22, plainPrompt("second"))
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: sessionID, SessionID: sessionID, Folder: deskFolder,
 		Name: "", ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -665,7 +687,10 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -703,8 +728,9 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 	current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: ownName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: testDetail},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -719,8 +745,9 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 	keptName := current.record(hostKey).TopicName
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: "Renamed at the desk", ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: toolBash, Detail: testDetail},
@@ -761,14 +788,18 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 				{
 					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 					Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 			},
 		},
@@ -811,8 +842,9 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 	current.adopt(topic, session, true)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: toolBash, Detail: testDetail},
@@ -889,7 +921,10 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: ownProcess, ProgressMessageID: 0,
 						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -934,8 +969,9 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 			current.adopt(topic, session, true)
 
 			event := attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Busy: false, PlaceholderName: "", RequestID: "request-1", WorkFolder: "", InputKey: "",
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Busy:          false, PlaceholderName: "", RequestID: "request-1", WorkFolder: "", InputKey: "",
 				Kind: test.kind, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 				Name: ownName, ProcessID: test.process, Text: fromDeskText,
 				Step:   attached.Step{Tool: toolBash, Detail: testDetail},
@@ -1015,14 +1051,18 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: stoppedID, ProgressMessageID: 0,
 					Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 				{
 					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 					Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 			},
 		},
@@ -1065,8 +1105,9 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 	current.closeSession(live, "closed", nil)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventEnd, Key: hostKey, SessionID: sessionID, Folder: deskFolder,
 		Name: otherTopicName, ProcessID: stoppedID, Text: "",
 		Step:   attached.Step{Tool: "", Detail: ""},

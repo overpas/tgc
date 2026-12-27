@@ -15,32 +15,32 @@ import (
 )
 
 const (
-	methodSend        = "sendMessage"
-	methodEdit        = "editMessageText"
-	methodClose       = "closeForumTopic"
-	methodDelete      = "deleteForumTopic"
-	methodReopen      = "reopenForumTopic"
-	methodRename      = "editForumTopic"
-	methodReact       = "setMessageReaction"
-	methodMarkup      = "editMessageReplyMarkup"
-	methodPin         = "pinChatMessage"
-	methodUnsend      = "deleteMessage"
-	deleteMissing     = "message to delete not found"
-	editMissing       = "message to edit not found"
-	topicNotModified  = "topic_not_modified"
-	repliedMissing    = "message to be replied not found"
-	probeReplyID      = 2147480000
-	parseFailure      = "can't parse entities"
-	notModifiedAnswer = "message is not modified"
-	methodPhoto       = "sendPhoto"
-	methodDocument    = "sendDocument"
-	methodVoice       = "sendVoice"
-	fieldPhoto        = "photo"
-	fieldDocument     = "document"
-	fieldVoice        = "voice"
-	captionLimit      = 1024
-	photoRefusal      = "photo"
-	uploadTimeout     = 10 * time.Minute
+	methodSend          = "sendMessage"
+	methodEdit          = "editMessageText"
+	methodClose         = "closeForumTopic"
+	methodDelete        = "deleteForumTopic"
+	methodReopen        = "reopenForumTopic"
+	methodRename        = "editForumTopic"
+	methodReact         = "setMessageReaction"
+	methodMarkup        = "editMessageReplyMarkup"
+	methodPin           = "pinChatMessage"
+	methodDeleteMessage = "deleteMessage"
+	deleteMissing       = "message to delete not found"
+	editMissing         = "message to edit not found"
+	topicNotModified    = "topic_not_modified"
+	repliedMissing      = "message to be replied not found"
+	probeReplyID        = 2147480000
+	parseFailure        = "can't parse entities"
+	notModifiedAnswer   = "message is not modified"
+	methodPhoto         = "sendPhoto"
+	methodDocument      = "sendDocument"
+	methodVoice         = "sendVoice"
+	fieldPhoto          = "photo"
+	fieldDocument       = "document"
+	fieldVoice          = "voice"
+	captionLimit        = 1024
+	photoRefusal        = "photo"
+	uploadTimeout       = 10 * time.Minute
 )
 
 type delivery struct {
@@ -110,7 +110,7 @@ func (c *Client) pin(ctx context.Context, chatID, messageID int64) error {
 
 func (c *Client) deleteMessage(ctx context.Context, chatID, messageID int64) error {
 	params := map[string]any{keyChatID: chatID, keyMessageID: messageID}
-	_, err := c.request(ctx, methodUnsend, params, callTimeout, retryQueued)
+	_, err := c.request(ctx, methodDeleteMessage, params, callTimeout, retryQueued)
 
 	if refusedWith(err, deleteMissing) {
 		return nil

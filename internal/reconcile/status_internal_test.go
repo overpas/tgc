@@ -48,7 +48,7 @@ func (s changingSession) Change(_ owned.Setting, key string) (string, error) {
 	s.mutex.Lock()
 	defer s.mutex.Unlock()
 
-	s.status = &owned.Status{Model: statusModel, Effort: highLevel, Mode: key}
+	s.status = &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: key}
 
 	return key, nil
 }
@@ -64,28 +64,28 @@ func TestStatusMessageIsPinnedSilentlyAndLeavesOutWhatIsNotKnown(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		status owned.Status
+		status owned.SettingLabels
 		branch string
 		want   string
 	}{
 		{
 			name:   "all values",
-			status: owned.Status{Model: statusModel, Effort: highLevel, Mode: autoName},
+			status: owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
 			branch: "fix-auth", want: fullStatus,
 		},
 		{
 			name:   "no effort",
-			status: owned.Status{Model: "Haiku 4.5", Effort: "", Mode: planName},
+			status: owned.SettingLabels{Model: "Haiku 4.5", Effort: "", Mode: planName},
 			branch: "main", want: "Haiku 4.5 · Plan · main",
 		},
 		{
 			name:   "no branch",
-			status: owned.Status{Model: statusModel, Effort: highLevel, Mode: autoName},
+			status: owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
 			branch: ".invalid", want: autoStatus,
 		},
 		{
 			name:   "only the branch",
-			status: owned.Status{Model: "", Effort: "", Mode: ""},
+			status: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 			branch: "a<b>&c", want: "a<b>&c",
 		},
 	}
@@ -129,7 +129,10 @@ func TestStatusMessageIsPinnedSilentlyAndLeavesOutWhatIsNotKnown(t *testing.T) {
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -164,7 +167,7 @@ func TestStatusMessageIsPinnedSilentlyAndLeavesOutWhatIsNotKnown(t *testing.T) {
 			}
 			current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, session, true)
 
-			current.refreshStatuses()
+			current.refreshStatusLines()
 
 			deadline := time.After(waitForFinish)
 
@@ -178,7 +181,7 @@ func TestStatusMessageIsPinnedSilentlyAndLeavesOutWhatIsNotKnown(t *testing.T) {
 				}
 			}
 
-			current.refreshStatuses()
+			current.refreshStatusLines()
 
 			sent := fake.all(methodSendMessage)
 			pins := fake.all(methodPinMessage)
@@ -194,7 +197,7 @@ func TestStatusMessageIsPinnedSilentlyAndLeavesOutWhatIsNotKnown(t *testing.T) {
 			}
 
 			line := current.record(statusSessionID).StatusLine
-			if line == nil || line.MessageID != 101 || line.Text != test.want {
+			if line.MessageID != 101 || line.ShownText != test.want {
 				t.Fatalf("status line = %+v", line)
 			}
 		})
@@ -266,8 +269,8 @@ func TestStatusMessageShowsAChangeOfACommandAndOfAnApprovedPlanInTheSameMessage(
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: &store.StatusLine{
-							MessageID: 70, PinRequested: true, Text: autoStatus, Model: statusModel,
+						StatusLine: store.StatusLine{
+							MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
 							Effort: highLevel, Mode: autoName, Branch: "",
 						},
 					}},
@@ -300,13 +303,13 @@ func TestStatusMessageShowsAChangeOfACommandAndOfAnApprovedPlanInTheSameMessage(
 			session := changingSession{fakeSession: &fakeSession{
 				mutex: sync.Mutex{}, id: statusSessionID, pid: 0, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-				status: &owned.Status{Model: statusModel, Effort: highLevel, Mode: autoName},
+				status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
 			}}
 			live := current.adopt(
 				topicKey{chatID: statusChat, threadID: statusThread}, session, true,
 			)
 
-			current.refreshStatuses()
+			current.refreshStatusLines()
 			test.act(t, current, live)
 
 			edit := fake.waitFor(t, methodEdit, func(call telegramCall) bool {
@@ -346,8 +349,8 @@ func TestStatusOfADeskEventKeepsTheLastKnownValuesAndEditsOnlyOnAChange(t *testi
 				TopicName: "Desk work", Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: true, ConversationID: statusSessionID, WorkFolder: "", OwnerNamed: false,
-				StatusLine: &store.StatusLine{
-					MessageID: 70, PinRequested: true, Text: autoStatus, Model: statusModel,
+				StatusLine: store.StatusLine{
+					MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
 					Effort: highLevel, Mode: autoName, Branch: "",
 				},
 			}},
@@ -378,15 +381,15 @@ func TestStatusOfADeskEventKeepsTheLastKnownValuesAndEditsOnlyOnAChange(t *testi
 	})
 
 	current.recoverDesks(t.Context())
-	current.refreshStatuses()
+	current.refreshStatusLines()
 
-	for _, status := range []*owned.Status{
+	for _, labels := range []owned.SettingLabels{
 		{Model: "", Effort: "", Mode: ""},
 		{Model: statusModel, Effort: highLevel, Mode: autoName},
 		{Model: "Haiku 4.5", Effort: "", Mode: ""},
 	} {
 		current.handleListed(t.Context(), attached.Event{
-			Questions: nil, Dialog: nil, Status: status,
+			Questions: nil, Dialog: nil, SettingLabels: labels,
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Kind: attached.EventListed, Key: deskKey, SessionID: statusSessionID, Folder: "",
 			Name: "", ProcessID: 0, Text: "", Step: attached.Step{Tool: "", Detail: ""},
@@ -434,8 +437,8 @@ func TestStatusMessageThatTheOwnerDeletedIsNotMadeAgain(t *testing.T) {
 				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-				StatusLine: &store.StatusLine{
-					MessageID: 70, PinRequested: true, Text: autoStatus, Model: statusModel,
+				StatusLine: store.StatusLine{
+					MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
 					Effort: highLevel, Mode: autoName, Branch: "",
 				},
 			}},
@@ -463,10 +466,10 @@ func TestStatusMessageThatTheOwnerDeletedIsNotMadeAgain(t *testing.T) {
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: statusSessionID, pid: 0, events: make(chan owned.Event),
 		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-		status: &owned.Status{Model: statusModel, Effort: "low", Mode: autoName},
+		status: &owned.SettingLabels{Model: statusModel, Effort: "low", Mode: autoName},
 	}
 	current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, session, true)
-	current.refreshStatuses()
+	current.refreshStatusLines()
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: statusChat, ThreadID: statusThread, Text: "/status",
@@ -491,8 +494,8 @@ func TestStatusMessageThatTheOwnerDeletedIsNotMadeAgain(t *testing.T) {
 func TestStatusCommandAnswersForEachKindOfSession(t *testing.T) {
 	t.Parallel()
 
-	known := &store.StatusLine{
-		MessageID: 70, PinRequested: true, Text: fullStatus, Model: statusModel, Effort: highLevel,
+	known := store.StatusLine{
+		MessageID: 70, PinRequested: true, ShownText: fullStatus, Model: statusModel, Effort: highLevel,
 		Mode: autoName, Branch: "fix-auth",
 	}
 
@@ -501,7 +504,7 @@ func TestStatusCommandAnswersForEachKindOfSession(t *testing.T) {
 		status store.SessionStatus
 		desk   bool
 		live   bool
-		line   *store.StatusLine
+		line   store.StatusLine
 		want   string
 	}{
 		{
@@ -526,7 +529,9 @@ func TestStatusCommandAnswersForEachKindOfSession(t *testing.T) {
 		},
 		{
 			name: "no known value", status: store.StatusPaused, desk: false, live: false,
-			line: nil, want: unknownStatusText,
+			line: store.StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			}, want: unknownStatusText,
 		},
 	}
 
@@ -597,7 +602,7 @@ func TestStatusCommandAnswersForEachKindOfSession(t *testing.T) {
 				session := &fakeSession{
 					mutex: sync.Mutex{}, id: statusSessionID, pid: 0, events: make(chan owned.Event),
 					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-					status: &owned.Status{Model: statusModel, Effort: "low", Mode: planName},
+					status: &owned.SettingLabels{Model: statusModel, Effort: "low", Mode: planName},
 				}
 				current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, session, true)
 			}
@@ -653,7 +658,7 @@ func TestStatusOfANewSessionComesBeforeItsFirstMessage(t *testing.T) {
 		return startedSession{session: &fakeSession{
 			mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
 			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-			status: &owned.Status{Model: statusModel, Effort: highLevel, Mode: autoName},
+			status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
 		}, err: nil}
 	}
 
@@ -710,7 +715,10 @@ func TestEndedAndPausedSessionsGetNoStatusMessage(t *testing.T) {
 						TopicName: statusTopicName, Status: status, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -726,10 +734,15 @@ func TestEndedAndPausedSessionsGetNoStatusMessage(t *testing.T) {
 			})
 			current.openQueue()
 
-			current.refreshStatuses()
+			current.refreshStatusLines()
 
-			if len(current.statuses.topics) != 0 || current.record(statusSessionID).StatusLine != nil {
-				t.Fatalf("statuses = %+v, want none", current.statuses.topics)
+			none := store.StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "",
+				Branch: "",
+			}
+			if len(current.statuses.messages) != 0 ||
+				current.record(statusSessionID).StatusLine != none {
+				t.Fatalf("statuses = %+v, want none", current.statuses.messages)
 			}
 		})
 	}
@@ -758,8 +771,8 @@ func TestOnlyTheLineOfThePinOfAStatusMessageIsDeleted(t *testing.T) {
 				TopicName: statusTopicName, Status: store.StatusPaused, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-				StatusLine: &store.StatusLine{
-					MessageID: 70, PinRequested: true, Text: statusModel, Model: statusModel,
+				StatusLine: store.StatusLine{
+					MessageID: 70, PinRequested: true, ShownText: statusModel, Model: statusModel,
 					Effort: "", Mode: "", Branch: "",
 				},
 			}},
@@ -811,8 +824,22 @@ func TestOnlyTheLineOfThePinOfAStatusMessageIsDeleted(t *testing.T) {
 func TestASessionThatStartsAgainEditsItsStatusMessage(t *testing.T) {
 	t.Parallel()
 
-	for _, status := range []store.SessionStatus{store.StatusPaused, store.StatusEnded} {
-		t.Run(string(status), func(t *testing.T) {
+	tests := []struct {
+		name           string
+		status         store.SessionStatus
+		desk           bool
+		conversationID string
+	}{
+		{name: "paused", status: store.StatusPaused, desk: false, conversationID: ""},
+		{name: "ended", status: store.StatusEnded, desk: false, conversationID: ""},
+		{
+			name: "ended at the desk", status: store.StatusEnded, desk: true,
+			conversationID: statusSessionID,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
 			fake := &fakeTelegram{
@@ -827,7 +854,7 @@ func TestASessionThatStartsAgainEditsItsStatusMessage(t *testing.T) {
 				session: &fakeSession{
 					mutex: sync.Mutex{}, id: statusSessionID, pid: 0, events: make(chan owned.Event),
 					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-					status: &owned.Status{Model: statusModel, Effort: highLevel, Mode: planName},
+					status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: planName},
 				},
 			}
 			folder := t.TempDir()
@@ -846,11 +873,11 @@ func TestASessionThatStartsAgainEditsItsStatusMessage(t *testing.T) {
 					}},
 					Sessions: []store.Session{{
 						ID: statusSessionID, Folder: folder, ChatID: statusChat, ThreadID: statusThread,
-						TopicName: statusTopicName, Status: status, StartedAt: time.Time{},
+						TopicName: statusTopicName, Status: test.status, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: &store.StatusLine{
-							MessageID: 70, PinRequested: true, Text: autoStatus, Model: statusModel,
+						Desk: test.desk, ConversationID: test.conversationID, WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
 							Effort: highLevel, Mode: autoName, Branch: "",
 						},
 					}},
@@ -931,8 +958,8 @@ func TestStoredStatusMessageWithNoRequestedPinIsPinnedOneTime(t *testing.T) {
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: desk, ConversationID: statusSessionID, WorkFolder: "", OwnerNamed: false,
-						StatusLine: &store.StatusLine{
-							MessageID: 70, PinRequested: false, Text: autoStatus, Model: statusModel,
+						StatusLine: store.StatusLine{
+							MessageID: 70, PinRequested: false, ShownText: autoStatus, Model: statusModel,
 							Effort: highLevel, Mode: autoName, Branch: "",
 						},
 					}},
@@ -968,15 +995,16 @@ func TestStoredStatusMessageWithNoRequestedPinIsPinnedOneTime(t *testing.T) {
 				current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, &fakeSession{
 					mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
 					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-					status: &owned.Status{Model: statusModel, Effort: highLevel, Mode: autoName},
+					status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
 				}, true)
 			}
 
-			current.refreshStatuses()
-			current.refreshStatuses()
+			current.refreshStatusLines()
+			current.refreshStatusLines()
 
 			current.sends.Close()
 			running.Wait()
+			current.applyStatusDeliveries()
 
 			pins := fake.all(methodPinMessage)
 
@@ -1011,7 +1039,9 @@ func TestStatusMessageThatArrivesWhileTgcStopsHasNoRequestedPin(t *testing.T) {
 				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-				StatusLine: nil,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -1030,17 +1060,210 @@ func TestStatusMessageThatArrivesWhileTgcStopsHasNoRequestedPin(t *testing.T) {
 	current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, &fakeSession{
 		mutex: sync.Mutex{}, id: statusSessionID, pid: 0, events: make(chan owned.Event),
 		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-		status: &owned.Status{Model: statusModel, Effort: highLevel, Mode: autoName},
+		status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
 	}, true)
-	current.refreshStatuses()
+	current.refreshStatusLines()
 	current.sends.Close()
 	current.sends.Run(t.Context())
 
 	current.applyStatusDeliveries()
 
 	line := current.record(statusSessionID).StatusLine
-	if line == nil || line.MessageID != 101 || line.PinRequested ||
+	if line.MessageID != 101 || line.PinRequested ||
 		len(fake.all(methodPinMessage)) != 0 {
 		t.Fatalf("status line = %+v, want a stored message with no requested pin", line)
+	}
+}
+
+func TestTheStatusMessageStaysWhenItsSessionEnds(t *testing.T) {
+	t.Parallel()
+
+	for _, desk := range []bool{false, true} {
+		t.Run(map[bool]string{false: "run by tgc", true: "at the desk"}[desk], func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			sessionID := statusSessionID
+			if desk {
+				sessionID = deskKey
+			}
+
+			stored := store.StatusLine{
+				MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
+				Effort: highLevel, Mode: autoName, Branch: "",
+			}
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0,
+					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked:          false, Projects: map[string]store.Project{},
+					Sessions: []store.Session{{
+						ID: sessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
+						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+						Desk: desk, ConversationID: statusSessionID, WorkFolder: "", OwnerNamed: false,
+						StatusLine: stored,
+					}},
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+				},
+				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil,
+				DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests:  nil,
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: nil,
+			})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			if desk {
+				current.recoverDesks(t.Context())
+				current.handleDeskEvent(t.Context(), attached.Event{
+					Questions: nil, Dialog: nil,
+					SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+					Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+					Kind: attached.EventEnd, Key: deskKey, SessionID: statusSessionID, Folder: "",
+					Name: "", ProcessID: 0, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+					Notice: attached.Notice{Line: "", Detail: ""},
+				})
+			} else {
+				current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, &fakeSession{
+					mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
+					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+					status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
+				}, true)
+				current.closeSession(
+					current.live[topicKey{chatID: statusChat, threadID: statusThread}],
+					"Session stopped.", nil,
+				)
+			}
+
+			current.refreshStatusLines()
+
+			current.sends.Close()
+			running.Wait()
+
+			found := current.record(sessionID)
+			if found.Status != store.StatusEnded || found.StatusLine != stored {
+				t.Fatalf("record = %+v, want an ended session with its status line", found)
+			}
+
+			if len(fake.all(methodDeletion)) != 0 || len(fake.all(methodEdit)) != 0 ||
+				len(fake.all(methodPinMessage)) != 0 {
+				t.Fatalf("calls = %+v, want the status message left as it is", fake.calls)
+			}
+		})
+	}
+}
+
+func TestPinThatStillWaitsWhenTgcStopsIsNotRequested(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
+				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
+				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 70, PinRequested: false, ShownText: autoStatus, Model: statusModel,
+					Effort: highLevel, Mode: autoName, Branch: "",
+				},
+			}},
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests:  nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+	})
+
+	current.openQueue()
+
+	for range 25 {
+		current.sendNotice(topicKey{chatID: statusChat, threadID: statusThread}, statusMarker)
+	}
+
+	current.adopt(topicKey{chatID: statusChat, threadID: statusThread}, &fakeSession{
+		mutex: sync.Mutex{}, id: statusSessionID, pid: 0, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: &owned.SettingLabels{Model: statusModel, Effort: highLevel, Mode: autoName},
+	}, true)
+	current.refreshStatusLines()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	deadline := time.After(waitForFinish)
+
+	for len(fake.all(methodSendMessage)) < 20 {
+		select {
+		case <-time.After(10 * time.Millisecond):
+		case <-deadline:
+			t.Fatalf("sends = %d, want the limit of the group", len(fake.all(methodSendMessage)))
+		}
+	}
+
+	current.sends.Close()
+	stop()
+	running.Wait()
+
+	current.applyStatusDeliveries()
+
+	line := current.record(statusSessionID).StatusLine
+	if line.PinRequested || len(fake.all(methodPinMessage)) != 0 {
+		t.Fatalf("status line = %+v, want no requested pin", line)
 	}
 }

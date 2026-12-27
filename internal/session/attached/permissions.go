@@ -343,7 +343,7 @@ func (d *Driver) awaitAnswer(
 
 func endedRequest(base Event, kind EventKind) Event {
 	base.Kind = kind
-	base.Status = nil
+	base.SettingLabels = owned.SettingLabels{Model: "", Effort: "", Mode: ""}
 
 	return base
 }

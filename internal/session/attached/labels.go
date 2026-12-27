@@ -5,7 +5,6 @@ import (
 	"io"
 	"maps"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -28,8 +27,8 @@ var modelID = regexp.MustCompile(
 	`^claude-([a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?(?:\[[^\]]*\])?$`,
 )
 
-type statusEntry struct {
-	status owned.Status
+type labelsEntry struct {
+	labels owned.SettingLabels
 	seeded bool
 }
 
@@ -49,7 +48,9 @@ func modelName(id string) string {
 	return name
 }
 
-func hookStatus(payload wire.Node, current owned.Status) owned.Status {
+func hookLabels(
+	payload wire.Node, current owned.SettingLabels,
+) owned.SettingLabels {
 	if payload.Key("agent_id").Text() != "" {
 		return current
 	}
@@ -66,44 +67,38 @@ func hookStatus(payload wire.Node, current owned.Status) owned.Status {
 	return current
 }
 
-func (d *Driver) statusAfter(key, cwd, sessionID string, payload wire.Node) *owned.Status {
-	d.seedStatus(key, cwd, sessionID)
+func (d *Driver) labelsAfter(
+	key, cwd, sessionID string, payload wire.Node,
+) owned.SettingLabels {
+	d.seedLabels(key, cwd, sessionID)
 
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	entry := d.statuses[key]
-	entry.status = hookStatus(payload, entry.status)
-	d.statuses[key] = entry
+	entry := d.labels[key]
+	entry.labels = hookLabels(payload, entry.labels)
+	d.labels[key] = entry
 
-	return known(entry.status)
+	return entry.labels
 }
 
-func known(status owned.Status) *owned.Status {
-	if status == (owned.Status{Model: "", Effort: "", Mode: ""}) {
-		return nil
-	}
-
-	return &status
-}
-
-func (d *Driver) statusOf(key string) *owned.Status {
+func (d *Driver) labelsOf(key string) owned.SettingLabels {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	return known(d.statuses[key].status)
+	return d.labels[key].labels
 }
 
-func (d *Driver) seedStatus(key, cwd, sessionID string) {
+func (d *Driver) seedLabels(key, cwd, sessionID string) {
 	d.mutex.Lock()
-	seeded := d.statuses[key].seeded
+	seeded := d.labels[key].seeded
 	d.mutex.Unlock()
 
 	if seeded {
 		return
 	}
 
-	started, found := d.conversationStatus(cwd, sessionID)
+	started, found := d.conversationLabels(cwd, sessionID)
 	if !found {
 		return
 	}
@@ -111,32 +106,28 @@ func (d *Driver) seedStatus(key, cwd, sessionID string) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	entry := d.statuses[key]
+	entry := d.labels[key]
 	entry.seeded = true
 
-	if entry.status.Model == "" {
-		entry.status.Model, entry.status.Effort = started.Model, started.Effort
+	if entry.labels.Model == "" {
+		entry.labels.Model, entry.labels.Effort = started.Model, started.Effort
 	}
 
-	if entry.status.Mode == "" {
-		entry.status.Mode = started.Mode
+	if entry.labels.Mode == "" {
+		entry.labels.Mode = started.Mode
 	}
 
-	d.statuses[key] = entry
+	d.labels[key] = entry
 }
 
-func (d *Driver) forgetEnded(key string, keepsTopic bool) {
-	if keepsTopic {
-		return
-	}
-
+func (d *Driver) forgetLabels(key string) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	delete(d.statuses, key)
+	delete(d.labels, key)
 }
 
-func (d *Driver) keepStatuses(pids []int) {
+func (d *Driver) keepLabels(pids []int) {
 	var keys []string
 
 	for _, pid := range pids {
@@ -148,22 +139,25 @@ func (d *Driver) keepStatuses(pids []int) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	maps.DeleteFunc(d.statuses, func(key string, _ statusEntry) bool {
+	maps.DeleteFunc(d.labels, func(key string, _ labelsEntry) bool {
 		return !slices.Contains(keys, key)
 	})
 }
 
-func (d *Driver) conversationStatus(cwd, sessionID string) (owned.Status, bool) {
-	root := filepath.Join(d.home, projectsDir)
+func (d *Driver) conversationLabels(cwd, sessionID string) (owned.SettingLabels, bool) {
+	none := owned.SettingLabels{Model: "", Effort: "", Mode: ""}
 
-	for _, name := range conversationFolders(root, cwd) {
-		tail, ok := tailOf(filepath.Join(root, name), sessionID+conversationExt)
-		if ok {
-			return recordedStatus(tail), true
-		}
+	folder, found := d.conversationFile(cwd, sessionID)
+	if !found {
+		return none, false
 	}
 
-	return owned.Status{Model: "", Effort: "", Mode: ""}, false
+	tail, ok := tailOf(folder, sessionID+conversationExt)
+	if !ok {
+		return none, false
+	}
+
+	return recordedLabels(tail), true
 }
 
 func tailOf(folder, name string) ([]byte, bool) {
@@ -200,8 +194,8 @@ func tailOf(folder, name string) ([]byte, bool) {
 	return data, true
 }
 
-func recordedStatus(tail []byte) owned.Status {
-	status := owned.Status{Model: "", Effort: "", Mode: ""}
+func recordedLabels(tail []byte) owned.SettingLabels {
+	labels := owned.SettingLabels{Model: "", Effort: "", Mode: ""}
 
 	for line := range bytes.Lines(tail) {
 		record, err := wire.Parse(line)
@@ -213,14 +207,14 @@ func recordedStatus(tail []byte) owned.Status {
 		case recordAssistant:
 			model := record.Path("message", keyModel).Text()
 			if model != "" && model != syntheticModel {
-				status.Model, status.Effort = modelName(model), record.Key("effort").Text()
+				labels.Model, labels.Effort = modelName(model), record.Key("effort").Text()
 			}
 		case recordMode, recordUser:
 			if mode := record.Key(keyPermissionMode).Text(); mode != "" {
-				status.Mode = owned.ModeLabel(mode)
+				labels.Mode = owned.ModeLabel(mode)
 			}
 		}
 	}
 
-	return status
+	return labels
 }

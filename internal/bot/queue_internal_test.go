@@ -2203,7 +2203,7 @@ func TestQueueSendsAnAnswerAndARequestBeforeAWaitingStatusEdit(t *testing.T) {
 	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
-	status := NewStatusMessage(1, 0, 50, func(int64, string) {})
+	status := NewStatusMessage(1, 0, 50, "", func(int64, string) {})
 
 	queue.UpdateStatus(status, textStatus)
 	_ = queue.enqueue(newItem(1, 0, []string{textAnswer}, levelMessage))
@@ -2226,7 +2226,7 @@ func TestQueueGivesOneEditWithTheLatestStatusAndTellsWhatItDelivered(t *testing.
 
 	var delivered []string
 
-	status := NewStatusMessage(1, 0, 50, func(messageID int64, text string) {
+	status := NewStatusMessage(1, 0, 50, "", func(messageID int64, text string) {
 		delivered = append(delivered, strconv.FormatInt(messageID, 10)+" "+text)
 	})
 
@@ -2251,7 +2251,7 @@ func TestQueueSendsTheFirstStatusSilentlyBeforeAMessageThatCameAfterIt(t *testin
 
 	var delivered []int64
 
-	status := NewStatusMessage(1, 5, 0, func(messageID int64, _ string) {
+	status := NewStatusMessage(1, 5, 0, "", func(messageID int64, _ string) {
 		delivered = append(delivered, messageID)
 	})
 
@@ -2275,7 +2275,7 @@ func TestQueueDoesNotRepeatAStatusEditThatTelegramRefuses(t *testing.T) {
 	}
 	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
-	status := NewStatusMessage(1, 0, 50, func(int64, string) {})
+	status := NewStatusMessage(1, 0, 50, "", func(int64, string) {})
 
 	queue.UpdateStatus(status, "one")
 	queue.process(t.Context())
@@ -2284,6 +2284,23 @@ func TestQueueDoesNotRepeatAStatusEditThatTelegramRefuses(t *testing.T) {
 
 	if texts := sent.texts(); len(texts) != 1 {
 		t.Fatalf("sent %q, want one try", texts)
+	}
+}
+
+func TestQueueDropsAWaitingStatusEditWhenTheShownTextComesBack(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+	status := NewStatusMessage(1, 0, 50, "one", func(int64, string) {})
+
+	changed := queue.UpdateStatus(status, textTwo)
+	back := queue.UpdateStatus(status, "one")
+	queue.process(t.Context())
+
+	if texts := sent.texts(); !changed || back || len(texts) != 0 {
+		t.Fatalf("sent %q, waits %t then %t, want no edit", texts, changed, back)
 	}
 }
 
@@ -2310,7 +2327,7 @@ func TestQueueCountsAPinAndADeletionInTheWindowAndReportsAFailure(t *testing.T) 
 	}
 	queue.order = []int64{1}
 
-	_ = queue.PinMessage(1, 5, 40)
+	_ = queue.PinMessage(1, 5, 40, func(error) {})
 	_ = queue.DeleteMessage(1, 41)
 	_ = queue.enqueue(newItem(1, 0, []string{textMessage}, levelMessage))
 

@@ -223,7 +223,7 @@ func Run(ctx context.Context, options Options) error {
 			current.sendMainPlain(text)
 		case <-lister.C:
 			current.listDesks(ctx)
-			current.refreshStatuses()
+			current.refreshStatusLines()
 			current.reloadSettings()
 		case <-ticker.C:
 			current.sweepDesks(ctx)

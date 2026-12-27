@@ -62,5 +62,5 @@ type Event struct {
 	Notice          Notice
 	Questions       []owned.Question
 	Dialog          *DialogResult
-	Status          *owned.Status
+	SettingLabels   owned.SettingLabels
 }

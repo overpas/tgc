@@ -1362,12 +1362,12 @@ func TestHandleKeepsTheStatusOfTheHookPayloadsOfADeskSession(t *testing.T) {
 	tests := []struct {
 		name     string
 		payloads []string
-		want     owned.Status
+		want     owned.SettingLabels
 	}{
 		{
 			name:     "a stop gives the model, the effort and the mode",
 			payloads: []string{opusStop},
-			want:     owned.Status{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
+			want:     owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
 		},
 		{
 			name: "a model with no effort removes the effort",
@@ -1376,7 +1376,7 @@ func TestHandleKeepsTheStatusOfTheHookPayloadsOfADeskSession(t *testing.T) {
 				`{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
 					`"tool_name":"Bash","model":"claude-haiku-4-5-20251001"}`,
 			},
-			want: owned.Status{Model: "Haiku 4.5", Effort: "", Mode: autoLabel},
+			want: owned.SettingLabels{Model: "Haiku 4.5", Effort: "", Mode: autoLabel},
 		},
 		{
 			name: "a prompt changes the mode only",
@@ -1385,7 +1385,7 @@ func TestHandleKeepsTheStatusOfTheHookPayloadsOfADeskSession(t *testing.T) {
 				`{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"/work/app",` +
 					`"prompt":"go","permission_mode":"acceptEdits"}`,
 			},
-			want: owned.Status{Model: opusStatus, Effort: highLevel, Mode: "Accept edits"},
+			want: owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: "Accept edits"},
 		},
 		{
 			name: "an event of a subagent changes nothing",
@@ -1395,7 +1395,7 @@ func TestHandleKeepsTheStatusOfTheHookPayloadsOfADeskSession(t *testing.T) {
 					`"tool_name":"Bash","agent_id":"a1","model":"claude-haiku-4-5",` +
 					`"permission_mode":"plan"}`,
 			},
-			want: owned.Status{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
+			want: owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
 		},
 		{
 			name: "an event with no values changes nothing",
@@ -1403,7 +1403,7 @@ func TestHandleKeepsTheStatusOfTheHookPayloadsOfADeskSession(t *testing.T) {
 				opusStop,
 				`{"hook_event_name":"PreCompact","session_id":"s1","cwd":"/work/app"}`,
 			},
-			want: owned.Status{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
+			want: owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
 		},
 	}
 
@@ -1444,8 +1444,8 @@ func TestHandleKeepsTheStatusOfTheHookPayloadsOfADeskSession(t *testing.T) {
 				last = event
 			}
 
-			if last.Status == nil || *last.Status != test.want {
-				t.Fatalf("status = %+v, want %+v", last.Status, test.want)
+			if last.SettingLabels != test.want {
+				t.Fatalf("status = %+v, want %+v", last.SettingLabels, test.want)
 			}
 		})
 	}
@@ -1465,7 +1465,7 @@ func TestSessionsStartsTheStatusFromTheEndOfTheConversationFile(t *testing.T) {
 	tests := []struct {
 		name  string
 		lines []string
-		want  owned.Status
+		want  owned.SettingLabels
 	}{
 		{
 			name: "the last answer and the last mode",
@@ -1475,7 +1475,7 @@ func TestSessionsStartsTheStatusFromTheEndOfTheConversationFile(t *testing.T) {
 				answer,
 				`{"type":"user","permissionMode":"auto","message":{"content":"go"}}`,
 			},
-			want: owned.Status{Model: sonnetName, Effort: lowLevel, Mode: "Auto"},
+			want: owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: "Auto"},
 		},
 		{
 			name: "no answer of a subagent and no made up answer",
@@ -1486,7 +1486,7 @@ func TestSessionsStartsTheStatusFromTheEndOfTheConversationFile(t *testing.T) {
 				`{"type":"assistant","message":{"model":"<synthetic>"}}`,
 				planRecord,
 			},
-			want: owned.Status{Model: sonnetName, Effort: lowLevel, Mode: "Plan"},
+			want: owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: "Plan"},
 		},
 		{
 			name: "only the end of a long file",
@@ -1495,7 +1495,7 @@ func TestSessionsStartsTheStatusFromTheEndOfTheConversationFile(t *testing.T) {
 				`{"type":"user","message":{"content":"` + strings.Repeat("x", 600*1024) + `"}}`,
 				answer,
 			},
-			want: owned.Status{Model: sonnetName, Effort: lowLevel, Mode: ""},
+			want: owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: ""},
 		},
 	}
 
@@ -1538,7 +1538,7 @@ func TestSessionsStartsTheStatusFromTheEndOfTheConversationFile(t *testing.T) {
 
 			got := New(home).Sessions(t.Context())
 
-			if len(got) != 1 || got[0].Status == nil || *got[0].Status != test.want {
+			if len(got) != 1 || got[0].SettingLabels != test.want {
 				t.Fatalf("Sessions() = %+v, want status %+v", got, test.want)
 			}
 		})
@@ -1595,10 +1595,10 @@ func TestSessionsDoesNotBringBackAValueOfTheFileOverAValueOfAHook(t *testing.T) 
 	first := driver.Sessions(t.Context())
 	second := driver.Sessions(t.Context())
 
-	want := owned.Status{Model: sonnetName, Effort: lowLevel, Mode: "Plan"}
+	want := owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: "Plan"}
 
-	if len(first) != 1 || len(second) != 1 || first[0].Status == nil || second[0].Status == nil ||
-		*first[0].Status != want || *second[0].Status != want {
+	if len(first) != 1 || len(second) != 1 ||
+		first[0].SettingLabels != want || second[0].SettingLabels != want {
 		t.Fatalf("Sessions() = %+v, then %+v, want status %+v", first, second, want)
 	}
 }
@@ -1678,7 +1678,7 @@ func TestTheStatusOfASessionIsDroppedWhenItEndsOrLeavesTheList(t *testing.T) {
 			}
 
 			event, ok := driver.Handle(context.Background(), stop)
-			if !ok || event.Status != nil {
+			if !ok || event.SettingLabels != (owned.SettingLabels{Model: "", Effort: "", Mode: ""}) {
 				t.Fatalf("event = %+v, want no status", event)
 			}
 		})

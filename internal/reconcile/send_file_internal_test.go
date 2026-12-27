@@ -102,14 +102,18 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 				{
 					ID: secondSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 2, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 			}
 
@@ -243,7 +247,10 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 				ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -332,9 +339,11 @@ func TestSendFileRequestsFindADeskSessionByItsConversationID(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: deskConversationID,
+		Folder: deskFolder,
+		Name:   deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})

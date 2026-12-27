@@ -278,7 +278,9 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 					TopicName: ownerTopicName, Status: store.StatusPaused, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: true,
-					StatusLine: nil,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				}}
 			} else {
 				current.handleUpdate(t.Context(), bot.Update{
@@ -357,7 +359,10 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 						TopicName: ownerTopicName, Status: store.StatusEnded, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: true,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -617,7 +622,9 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 				TopicName: ownerTopicName, Status: test.status, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-				StatusLine: nil,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}}
 
 			if test.live {

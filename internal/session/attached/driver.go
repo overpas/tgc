@@ -60,14 +60,14 @@ type Driver struct {
 	attachments map[int]attachment
 	prompts     *promptQueues
 	requests    *waitingRequests
-	statuses    map[string]statusEntry
+	labels      map[string]labelsEntry
 }
 
 func New(home string) *Driver {
 	driver := &Driver{
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
-		prompts: nil, requests: newWaitingRequests(), statuses: map[string]statusEntry{},
+		prompts: nil, requests: newWaitingRequests(), labels: map[string]labelsEntry{},
 	}
 
 	driver.prompts = newPromptQueues(defaultTiming(), driver.sessionRunning)
@@ -161,7 +161,7 @@ func (d *Driver) deskEvent(
 		Step: Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: found.placeholderName(), RequestID: "", InputKey: "",
 		Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil,
-		Status: d.statusAfter(found.key(), found.Cwd, sessionID, payload),
+		SettingLabels: d.labelsAfter(found.key(), found.Cwd, sessionID, payload),
 	}, found, true
 }
 
@@ -211,17 +211,24 @@ func (d *Driver) translate(
 
 		return base, true
 	case hookEnd:
-		d.forgetNotes(base.Key)
-
-		base.Kind = EventEnd
-
-		keepsTopic := found.HostSessionID != "" && payload.Key("reason").Text() == clearReason
-		d.forgetEnded(base.Key, keepsTopic)
-
-		return base, !keepsTopic
+		return d.endEvent(payload, found, base)
 	}
 
 	return dropped()
+}
+
+func (d *Driver) endEvent(payload wire.Node, found record, base Event) (Event, bool) {
+	d.forgetNotes(base.Key)
+
+	base.Kind = EventEnd
+
+	if found.HostSessionID != "" && payload.Key("reason").Text() == clearReason {
+		return base, false
+	}
+
+	d.forgetLabels(base.Key)
+
+	return base, true
 }
 
 func staysAtDesk(tool string) bool {

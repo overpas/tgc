@@ -133,7 +133,8 @@ func TestAskRequestOfADeskSessionWaitsForTheDecisionAndEndsWithIt(t *testing.T) 
 				Name: deskTitle, ProcessID: testPID, Text: "rm -rf build",
 				Step: Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: asked.RequestID, WorkFolder: testFolder, InputKey: asked.InputKey,
-				Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil, Status: nil,
+				Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 			}
 
 			if !reflect.DeepEqual(asked, want) || asked.RequestID == "" ||

@@ -238,7 +238,6 @@ func serviceFields() []string {
 	return []string{
 		"forum_topic_closed",
 		"forum_topic_reopened",
-		"pinned_message",
 		"message_auto_delete_timer_changed",
 		"chat_background_set",
 		"write_access_allowed",

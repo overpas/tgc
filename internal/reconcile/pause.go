@@ -133,6 +133,6 @@ func (l *loop) continueSession(
 	}
 
 	l.markRunning(paused.ID, live.session.ProcessID())
-	l.refreshStatus(topic)
+	l.refreshStatusLine(topic)
 	l.prompt(live, messageID, prompt)
 }

@@ -366,13 +366,13 @@ func TestSessionStatusFollowsTheModelWithoutARequestToClaudeCode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	started := session.Status()
+	started := session.SettingLabels()
 
 	_, sonnetErr := session.Change(SettingModel, "sonnet")
-	sonnet := session.Status()
+	sonnet := session.SettingLabels()
 
 	_, haikuErr := session.Change(SettingModel, "haiku")
-	haiku := session.Status()
+	haiku := session.SettingLabels()
 
 	session.Stop()
 
@@ -380,9 +380,9 @@ func TestSessionStatusFollowsTheModelWithoutARequestToClaudeCode(t *testing.T) {
 		t.Fatalf("changes = %v, %v", sonnetErr, haikuErr)
 	}
 
-	if started != (Status{Model: opusText, Effort: highEffort, Mode: dontAskText}) ||
-		sonnet != (Status{Model: "Sonnet 5.5", Effort: "low", Mode: dontAskText}) ||
-		haiku != (Status{Model: "Haiku 5.5", Effort: "", Mode: dontAskText}) {
+	if started != (SettingLabels{Model: opusText, Effort: highEffort, Mode: dontAskText}) ||
+		sonnet != (SettingLabels{Model: "Sonnet 5.5", Effort: "low", Mode: dontAskText}) ||
+		haiku != (SettingLabels{Model: "Haiku 5.5", Effort: "", Mode: dontAskText}) {
 		t.Fatalf("statuses = %+v, %+v, %+v", started, sonnet, haiku)
 	}
 

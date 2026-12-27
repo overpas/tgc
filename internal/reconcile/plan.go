@@ -159,7 +159,7 @@ func (l *loop) approvePlan(asked *pendingPlan) bool {
 
 	l.settlePlan(asked, approvalNote(approvedPrefix, label))
 	asked.target.AfterAnswer(false)
-	l.refreshStatus(asked.topic)
+	l.refreshStatusLine(asked.topic)
 
 	return true
 }

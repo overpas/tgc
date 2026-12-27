@@ -63,7 +63,7 @@ func (l *loop) restartSession(
 	}
 
 	l.markRunning(conversationID, live.session.ProcessID())
-	l.refreshStatus(topic)
+	l.refreshStatusLine(topic)
 
 	if ended.Desk {
 		l.sendNotice(topic, runsInTgcText)

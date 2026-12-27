@@ -164,7 +164,10 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 						TopicName: filesTopicName, Status: test.status, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
-						StatusLine: nil,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -909,9 +912,11 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 	})
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: deskConversationID,
+		Folder: deskFolder,
+		Name:   deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
@@ -950,14 +955,16 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 			Folder: deskFolder, WorkFolder: "", Name: deskName, ProcessID: 4242,
 			Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 			RequestID: "", InputKey: "", Notice: attached.Notice{Line: "", Detail: ""},
-			Questions: nil, Dialog: nil, Status: nil,
+			Questions: nil, Dialog: nil,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		},
 		{
 			Kind: attached.EventAnswer, Key: deskKey, Text: shortAnswer, SessionID: deskConversationID,
 			Folder: deskFolder, WorkFolder: "", Name: deskName, ProcessID: 4242,
 			Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 			RequestID: "", InputKey: "", Notice: attached.Notice{Line: "", Detail: ""},
-			Questions: nil, Dialog: nil, Status: nil,
+			Questions: nil, Dialog: nil,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		},
 	} {
 		current.applyDeskEvent(t.Context(), current.desks.sessions[deskKey], event)
@@ -1385,9 +1392,11 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 			})
 
 			current.handleListed(t.Context(), attached.Event{
-				Questions: nil, Dialog: nil, Status: nil,
-				Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: folder,
-				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventListed, Key: deskKey, SessionID: deskConversationID,
+				Folder: folder,
+				Name:   deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Notice: attached.Notice{Line: "", Detail: ""},
 			})
@@ -1402,7 +1411,7 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
-				Status: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 				Questions: []owned.Question{{
 					Header: pickHeader, Text: pickText, Multi: false, Options: nil,
 				}},

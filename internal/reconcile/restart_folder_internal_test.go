@@ -97,8 +97,9 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 
 			for _, step := range test.events {
 				events = append(events, attached.Event{
-					Questions: nil, Dialog: nil, Status: nil,
-					Kind: attached.EventNone, Key: deskKey, SessionID: step.conversation,
+					Questions: nil, Dialog: nil,
+					SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+					Kind:          attached.EventNone, Key: deskKey, SessionID: step.conversation,
 					Folder: deskFolder, WorkFolder: step.workFolder, Name: "", ProcessID: 0, Text: "",
 					Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 					RequestID: "", InputKey: "",
@@ -135,7 +136,10 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -151,8 +155,9 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 	})
 
 	current.followAtDesk(current.record(deskKey), attached.Event{
-		Questions: nil, Dialog: nil, Status: nil,
-		Kind: attached.EventNone, Key: deskKey, SessionID: "c1", Folder: deskFolder,
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventNone, Key: deskKey, SessionID: "c1", Folder: deskFolder,
 		WorkFolder: workFolder, Name: "", ProcessID: 0, Text: "",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 		RequestID: "", InputKey: "",
@@ -204,7 +209,9 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
 				ConversationID: conversationID, WorkFolder: workFolder, OwnerNamed: false,
-				StatusLine: nil,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -346,14 +353,21 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 							ID: conversationID, Folder: folder, ChatID: deskChat, ThreadID: otherThread,
 							TopicName: otherTopicName, Status: test.holder, StartedAt: ended, EndedAt: ended,
 							ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-							ConversationID: "", WorkFolder: "", OwnerNamed: false, StatusLine: nil,
+							ConversationID: "", WorkFolder: "", OwnerNamed: false,
+							StatusLine: store.StatusLine{
+								MessageID: 0, PinRequested: false, ShownText: "", Model: "",
+								Effort: "", Mode: "", Branch: "",
+							},
 						},
 						{
 							ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 							TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 							ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
 							ConversationID: conversationID, WorkFolder: "", OwnerNamed: false,
-							StatusLine: nil,
+							StatusLine: store.StatusLine{
+								MessageID: 0, PinRequested: false, ShownText: "", Model: "",
+								Effort: "", Mode: "", Branch: "",
+							},
 						},
 					},
 				},
