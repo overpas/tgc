@@ -115,12 +115,12 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		status  store.SessionStatus
-		words   string
-		caption string
-		want    string
-		named   bool
+		name     string
+		status   store.SessionStatus
+		words    string
+		caption  string
+		want     string
+		prompted bool
 	}{
 		{"a running session", store.StatusOpen, spokenWords, "", spokenWords, true},
 		{"a paused session", store.StatusPaused, spokenWords, "", spokenWords, true},
@@ -197,7 +197,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 			t.Cleanup(session.Stop)
 
 			if test.status == store.StatusOpen {
-				current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, test.named)
+				current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, test.prompted)
 			}
 
 			current.handleMessage(t.Context(), bot.Message{
@@ -220,7 +220,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 				return strings.HasPrefix(call.text(), noticeOpen+"Heard: ")
 			})
 
-			if !test.named {
+			if !test.prompted {
 				fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 					return call.name() == spokenWords
 				})

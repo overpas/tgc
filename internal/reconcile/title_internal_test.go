@@ -453,18 +453,17 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 	tests := []struct {
 		name      string
 		thread    int64
-		newName   string
 		wantName  string
 		wantMark  bool
 		wantSaves int
 		wantSent  []string
 	}{
 		{
-			"rename before the first message", 2, ownerName, ownerName, true, 1,
+			"rename before the first message", 2, ownerName, true, 1,
 			[]string{"send: " + greeting},
 		},
 		{
-			"unknown topic", 9, ownerName, newSessionTitle, false, 0,
+			"unknown topic", 9, newSessionTitle, false, 0,
 			[]string{"send: " + greeting, "title: " + greeting},
 		},
 	}
@@ -518,7 +517,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 
 			current.handleUpdate(t.Context(), bot.Update{
 				Message: nil, Callback: nil,
-				Rename: &bot.TopicRename{ChatID: 1, ThreadID: test.thread, Name: test.newName},
+				Rename: &bot.TopicRename{ChatID: 1, ThreadID: test.thread, Name: ownerName},
 			})
 
 			record := *current.record("a")
@@ -703,8 +702,8 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 			current.finishRename(topic, firstWords)
 			test.remove(current)
 
-			if len(current.renamedTopics) != 0 {
-				t.Fatalf("remembered renames = %v, want none", current.renamedTopics)
+			if len(current.renamedByTgc) != 0 {
+				t.Fatalf("remembered renames = %v, want none", current.renamedByTgc)
 			}
 		})
 	}

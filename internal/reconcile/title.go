@@ -75,7 +75,7 @@ func (l *loop) finishRename(topic topicKey, name string) {
 		return
 	}
 
-	l.renamedTopics[topic] = true
+	l.renamedByTgc[topic] = true
 
 	switch {
 	case !found.OwnerNamed:
@@ -100,7 +100,7 @@ func (l *loop) keepOwnerName(rename bot.TopicRename) {
 
 	l.saveState()
 
-	if l.renamedTopics[topic] {
+	if l.renamedByTgc[topic] {
 		l.queueRename(topic, rename.Name)
 	}
 }

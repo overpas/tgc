@@ -108,7 +108,7 @@ type loop struct {
 	keyToken       string
 	desks          deskTracker
 	probes         probeTracker
-	renamedTopics  map[topicKey]bool
+	renamedByTgc   map[topicKey]bool
 	inbox          chan sessionEvent
 	calls          chan func()
 	deletions      deletionTracker
@@ -149,7 +149,7 @@ func newLoop(options Options) *loop {
 		questions:      map[string]*pendingQuestion{},
 		plans:          map[string]*pendingPlan{},
 		pickers:        map[string]*picker{},
-		renamedTopics:  map[topicKey]bool{},
+		renamedByTgc:   map[topicKey]bool{},
 		lastButtonKey:  0,
 		keyToken:       rand.Text()[:keyTokenLength],
 		desks:          newDeskTracker(),
