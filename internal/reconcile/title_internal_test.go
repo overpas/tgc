@@ -503,6 +503,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 			}
 
 			current.handleUpdate(t.Context(), bot.Update{
+				PinLine: nil,
 				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 			})
@@ -559,6 +560,7 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 	current.openQueue()
 	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 	current.handleUpdate(t.Context(), bot.Update{
+		PinLine: nil,
 		Message: nil, Callback: nil, CreatedTopic: nil,
 		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 	})
@@ -626,6 +628,7 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 	current.openQueue()
 	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 	current.handleUpdate(t.Context(), bot.Update{
+		PinLine: nil,
 		Message: nil, Callback: nil, CreatedTopic: nil,
 		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 	})
@@ -735,6 +738,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 			})
 
 			current.handleUpdate(t.Context(), bot.Update{
+				PinLine: nil,
 				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: test.thread, Name: ownerName},
 			})
@@ -850,6 +854,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 
 			current.record("a").ID = test.newID
 			current.handleUpdate(t.Context(), bot.Update{
+				PinLine: nil,
 				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 			})
@@ -860,6 +865,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 
 			if test.secondName != "" {
 				current.handleUpdate(t.Context(), bot.Update{
+					PinLine: nil,
 					Message: nil, Callback: nil, CreatedTopic: nil,
 					Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: test.secondName},
 				})

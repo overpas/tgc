@@ -313,11 +313,11 @@ func TestReactSendsTheEmojiToSetAndAnEmptyListToClear(t *testing.T) {
 	}
 
 	wantSet := map[string]any{
-		"chat_id": float64(-1001), "message_id": float64(55),
+		keyChatID: float64(-1001), keyMessageID: float64(55),
 		"reaction": []any{map[string]any{"type": "emoji", "emoji": "👀"}},
 	}
 	wantCleared := map[string]any{
-		"chat_id": float64(-1001), "message_id": float64(55), "reaction": []any{},
+		keyChatID: float64(-1001), keyMessageID: float64(55), "reaction": []any{},
 	}
 
 	if !reflect.DeepEqual(bodies[0], wantSet) || !reflect.DeepEqual(bodies[1], wantCleared) {
@@ -654,5 +654,57 @@ func TestClearButtonsSendsAnEmptyKeyboardAndAcceptsAMessageThatNeedsNoChange(t *
 				t.Fatalf("clearButtons() = %v, call %s %s", err, path, body)
 			}
 		})
+	}
+}
+
+func TestPinIsSilentAndADeletionOfAGoneMessageSucceeds(t *testing.T) {
+	t.Parallel()
+
+	var mutex sync.Mutex
+
+	bodies := map[string]map[string]any{}
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, req *http.Request) {
+		data, _ := io.ReadAll(req.Body)
+
+		var body map[string]any
+
+		_ = json.Unmarshal(data, &body)
+
+		method := req.URL.Path[strings.LastIndex(req.URL.Path, "/")+1:]
+
+		mutex.Lock()
+		defer mutex.Unlock()
+
+		bodies[method] = body
+
+		if method == "deleteMessage" {
+			res.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(res, `{"ok":false,"error_code":400,`+
+				`"description":"Bad Request: message to delete not found"}`)
+
+			return
+		}
+
+		_, _ = io.WriteString(res, `{"ok":true,"result":true}`)
+	}))
+	defer server.Close()
+
+	client := New(server.URL, "123:tok", 7, nil)
+
+	pinErr := client.pin(t.Context(), -1001, 8)
+	deleteErr := client.deleteMessage(t.Context(), -1001, 9)
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	wantPin := map[string]any{
+		keyChatID: float64(-1001), keyMessageID: float64(8), "disable_notification": true,
+	}
+	wantDelete := map[string]any{keyChatID: float64(-1001), keyMessageID: float64(9)}
+
+	if pinErr != nil || deleteErr != nil || !reflect.DeepEqual(bodies["pinChatMessage"], wantPin) ||
+		!reflect.DeepEqual(bodies["deleteMessage"], wantDelete) {
+		t.Fatalf("pin = %v, delete = %v, bodies = %v", pinErr, deleteErr, bodies)
 	}
 }

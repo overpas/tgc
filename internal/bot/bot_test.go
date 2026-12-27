@@ -208,6 +208,7 @@ func TestPollGivesARenameOfATopicByTheOwnerAsItsOwnKind(t *testing.T) {
 		want []bot.Update
 	}{
 		{"rename", "7", `{"name":"Billing"}`, []bot.Update{{
+			PinLine: nil,
 			Message: nil, Callback: nil,
 			Rename:       &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: "Billing"},
 			CreatedTopic: nil,
@@ -462,6 +463,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
 "forum_topic_created":{"name":"Login bug","icon_color":1}`,
 			want: []bot.Update{{
+				PinLine: nil,
 				Message: nil, Callback: nil, Rename: nil,
 				CreatedTopic: &bot.CreatedTopic{ChatID: -1001, ThreadID: 5, Name: "Login bug"},
 			}},
@@ -477,6 +479,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,"text":"hello",
 "reply_to_message":{"forum_topic_created":{"name":"Login bug"}}`,
 			want: []bot.Update{{
+				PinLine: nil,
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: true, TopicName: "Login bug",
@@ -488,6 +491,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			name:    "a reply in the General topic",
 			message: `"from":{"id":7},"message_thread_id":5,"text":"hello"`,
 			want: []bot.Update{{
+				PinLine: nil,
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: false, TopicName: "",
@@ -549,5 +553,43 @@ func TestPollDropsServiceMessages(t *testing.T) {
 	if updates[0].Message.ID != 6 || updates[1].Message.ID != 7 {
 		t.Fatalf("Poll() = messages %d and %d, want 6 and 7",
 			updates[0].Message.ID, updates[1].Message.ID)
+	}
+}
+
+func TestPollGivesOnlyThePinLineOfTheBot(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		from string
+		want []bot.Update
+	}{
+		{"the bot", "123", []bot.Update{{
+			PinLine: &bot.PinLine{ChatID: -1001, MessageID: 9, PinnedID: 8},
+			Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil,
+		}}},
+		{"the owner", "7", []bot.Update{}},
+		{"another user", "99", []bot.Update{}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(res, `{"ok":true,"result":[{"update_id":1,"message":{`+
+					`"message_id":9,"message_thread_id":5,"from":{"id":`+test.from+`},`+
+					`"chat":{"id":-1001},"pinned_message":{"message_id":8}}}]}`)
+			}))
+			defer server.Close()
+
+			client := bot.New(server.URL, "123:tok", 7, nil)
+
+			updates, err := client.Poll(t.Context())
+
+			if err != nil || !reflect.DeepEqual(updates, test.want) {
+				t.Fatalf("Poll() = %+v, %v, want %+v", updates, err, test.want)
+			}
+		})
 	}
 }

@@ -85,6 +85,7 @@ func TestATopicThatTheOwnerCreatesIsASessionOfItsProject(t *testing.T) {
 	})
 
 	current.handleUpdate(t.Context(), bot.Update{
+		PinLine: nil,
 		Message: nil, Callback: nil, Rename: nil,
 		CreatedTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
 	})
@@ -173,6 +174,7 @@ func TestTheListShowsTheNameThatTheOwnerGaveTheTopic(t *testing.T) {
 	})
 
 	current.handleUpdate(t.Context(), bot.Update{
+		PinLine: nil,
 		Message: nil, Callback: nil, Rename: nil,
 		CreatedTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
 	})
@@ -280,6 +282,7 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 				}}
 			} else {
 				current.handleUpdate(t.Context(), bot.Update{
+					PinLine: nil,
 					Message: nil, Callback: nil, Rename: nil,
 					CreatedTopic: &bot.CreatedTopic{
 						ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
@@ -388,6 +391,7 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 			})
 
 			current.handleUpdate(t.Context(), bot.Update{
+				PinLine: nil,
 				Message: nil, Callback: nil, Rename: nil,
 				CreatedTopic: &bot.CreatedTopic{ChatID: test.chat, ThreadID: deskThread, Name: ownerTopicName},
 			})
@@ -1386,14 +1390,16 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 				}}
 			}
 
-			update := bot.Update{Message: &bot.Message{
+			update := bot.Update{PinLine: nil, Message: &bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: attachments, TopicMessage: true, TopicName: "",
 			}, Callback: nil, Rename: nil, CreatedTopic: nil}
 			if test.created {
-				update = bot.Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: &bot.CreatedTopic{
-					ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
-				}}
+				update = bot.Update{
+					PinLine: nil, Message: nil, Callback: nil, Rename: nil, CreatedTopic: &bot.CreatedTopic{
+						ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
+					},
+				}
 			}
 
 			current.handleUpdate(t.Context(), update)

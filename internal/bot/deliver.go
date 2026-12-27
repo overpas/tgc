@@ -23,6 +23,9 @@ const (
 	methodRename      = "editForumTopic"
 	methodReact       = "setMessageReaction"
 	methodMarkup      = "editMessageReplyMarkup"
+	methodPin         = "pinChatMessage"
+	methodUnsend      = "deleteMessage"
+	deleteMissing     = "message to delete not found"
 	editMissing       = "message to edit not found"
 	topicNotModified  = "topic_not_modified"
 	repliedMissing    = "message to be replied not found"
@@ -90,6 +93,26 @@ func (c *Client) clearButtons(ctx context.Context, chatID, messageID int64) erro
 	_, err := c.request(ctx, methodMarkup, params, callTimeout, retryQueued)
 
 	if refusedWith(err, notModifiedAnswer) || refusedWith(err, editMissing) {
+		return nil
+	}
+
+	return err
+}
+
+func (c *Client) pin(ctx context.Context, chatID, messageID int64) error {
+	params := map[string]any{
+		keyChatID: chatID, keyMessageID: messageID, "disable_notification": true,
+	}
+	_, err := c.request(ctx, methodPin, params, callTimeout, retryQueued)
+
+	return err
+}
+
+func (c *Client) deleteMessage(ctx context.Context, chatID, messageID int64) error {
+	params := map[string]any{keyChatID: chatID, keyMessageID: messageID}
+	_, err := c.request(ctx, methodUnsend, params, callTimeout, retryQueued)
+
+	if refusedWith(err, deleteMissing) {
 		return nil
 	}
 
