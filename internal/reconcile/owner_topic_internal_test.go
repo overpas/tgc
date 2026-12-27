@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -1145,6 +1146,161 @@ func TestARefusedFileInATopicWithNoSessionStartsNone(t *testing.T) {
 			if len(starter.started()) != 0 || len(current.state.Sessions) != 0 || len(sends) != 1 ||
 				sends[0].text() != noticeOpen+test.want+noticeClose {
 				t.Fatalf("starts = %+v, messages = %+v", starter.started(), sends)
+			}
+		})
+	}
+}
+
+func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		created    bool
+		text       string
+		file       bool
+		folderGone bool
+		want       string
+	}{
+		{
+			name: "creation and the folder is gone", created: true, text: "", file: false,
+			folderGone: true, want: " no longer exists." + tryAgainText,
+		},
+		{
+			name: "creation and the session does not start", created: true, text: "", file: false,
+			folderGone: false,
+			want:       "Cannot start the session: network down." + tryAgainText,
+		},
+		{
+			name: "text", created: false, text: loginTask, file: false, folderGone: false,
+			want: "Cannot start the session: network down." + lostMessageText + tryAgainText,
+		},
+		{
+			name: "file", created: false, text: "", file: true, folderGone: false,
+			want: "Cannot start the session: network down." + lostMessageText + tryAgainText,
+		},
+		{
+			name: "the new command", created: false, text: "/" + commandNew, file: false,
+			folderGone: false,
+			want:       "Cannot start the session: network down." + tryAgainText,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						folder: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: nil,
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+			starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: errNetwork}
+			current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+				session.id = sessionID
+
+				return starter.start(ctx, folder, sessionID, false)
+			}
+			current.startContinued = starter.start
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			if test.folderGone {
+				removeErr := os.Remove(folder)
+				if removeErr != nil {
+					t.Fatal(removeErr)
+				}
+			}
+
+			var attachments []bot.Attachment
+			if test.file {
+				attachments = []bot.Attachment{{
+					Kind: bot.AttachmentPhoto, FileID: "p1", Name: "", MIME: "", Size: 10,
+				}}
+			}
+
+			update := bot.Update{Message: &bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
+				AlbumID: "", Attachments: attachments, TopicMessage: true, TopicName: "",
+				TopicChange: false,
+			}, Callback: nil, NewTopic: nil}
+			if test.created {
+				update = bot.Update{Message: nil, Callback: nil, NewTopic: &bot.CreatedTopic{
+					ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
+				}}
+			}
+
+			current.handleUpdate(t.Context(), update)
+
+			note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.thread() == deskThread
+			})
+			if !strings.HasSuffix(note.text(), test.want+noticeClose) || len(current.state.Sessions) != 0 {
+				t.Fatalf("note = %q, sessions = %+v", note.text(), current.state.Sessions)
+			}
+
+			mkdirErr := os.MkdirAll(folder, 0o750)
+			if mkdirErr != nil {
+				t.Fatal(mkdirErr)
+			}
+
+			starter.err = nil
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: loginTask, Caption: "",
+				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: false,
+			})
+			current.sends.Close()
+			running.Wait()
+
+			if got := session.texts(); len(got) != 1 || got[0] != loginTask {
+				t.Fatalf("prompts = %q", got)
+			}
+
+			if closed := fake.all(closeTopicMethod); len(closed) != 0 {
+				t.Fatalf("closed = %+v", closed)
 			}
 		})
 	}
