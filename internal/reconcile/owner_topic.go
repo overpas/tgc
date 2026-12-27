@@ -20,6 +20,7 @@ const (
 const (
 	lostMessageText = " Your message did not reach a session."
 	tryAgainText    = " Write a message here to try again."
+	noSessionText   = "This topic has no session. Write a message here to start one."
 )
 
 func (l *loop) handleNewTopic(ctx context.Context, created bot.CreatedTopic) {
@@ -35,6 +36,32 @@ func (l *loop) handleNewTopic(ctx context.Context, created bot.CreatedTopic) {
 
 func (l *loop) hasNoSession(topic topicKey) bool {
 	return topic.threadID != 0 && !l.hasSession(topic) && !l.openings.holds(topic)
+}
+
+func (l *loop) emptyTopic(message bot.Message) (string, bool) {
+	folder, found := l.projectFolder(message.ChatID)
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+
+	return folder, found && message.TopicMessage && l.hasNoSession(topic)
+}
+
+func (l *loop) handleEmptyTopic(
+	ctx context.Context, folder string, message bot.Message, command string, isCommand bool,
+) {
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+
+	switch {
+	case message.TopicChange:
+	case message.Text == "":
+		l.sendNotice(topic, onlyTextAndFilesText)
+	case isCommand && isTopicCommand(command):
+		l.sendNotice(topic, noSessionText)
+	default:
+		live := l.startInTopic(ctx, folder, topic, message.TopicName, causeMessage)
+		if live != nil {
+			l.prompt(live, message.ID, plainPrompt(message.Text))
+		}
+	}
 }
 
 func (l *loop) startInTopic(

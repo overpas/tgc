@@ -127,7 +127,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	}
 
 	if isCommand && (command == commandNew || command == commandList) &&
-		l.handleListOrNew(ctx, command, reply) {
+		l.handleListOrNew(ctx, command, message) {
 		return
 	}
 
@@ -151,7 +151,8 @@ func (l *loop) listsAllProjects(chatID int64) bool {
 	return chatID == l.mainChat()
 }
 
-func (l *loop) handleListOrNew(ctx context.Context, command string, reply topicKey) bool {
+func (l *loop) handleListOrNew(ctx context.Context, command string, message bot.Message) bool {
+	reply := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 	folder, scoped := l.projectFolder(reply.chatID)
 
 	switch {
@@ -164,6 +165,12 @@ func (l *loop) handleListOrNew(ctx context.Context, command string, reply topicK
 	case command == commandList:
 		l.showList(reply, folder)
 	default:
+		if _, empty := l.emptyTopic(message); empty {
+			l.startInTopic(ctx, folder, reply, message.TopicName, causeCommand)
+
+			return true
+		}
+
 		_, err := os.Stat(folder)
 		if err != nil {
 			l.sendNotice(reply, folderGoneText(folder))
@@ -229,6 +236,12 @@ func (l *loop) handleOutsideSession(
 		if isCommand && isTopicCommand(command) {
 			l.sendNotice(topicKey{chatID: message.ChatID, threadID: 0}, onlyTopicText(command))
 		}
+
+		return
+	}
+
+	if folder, empty := l.emptyTopic(message); empty {
+		l.handleEmptyTopic(ctx, folder, message, command, isCommand)
 
 		return
 	}

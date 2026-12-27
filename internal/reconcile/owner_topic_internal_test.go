@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -15,8 +16,9 @@ import (
 )
 
 const (
-	ownerTopicName   = "Login bug"
-	closeTopicMethod = "closeForumTopic"
+	ownerTopicName    = "Login bug"
+	closeTopicMethod  = "closeForumTopic"
+	reopenTopicMethod = "reopenForumTopic"
 )
 
 func TestATopicThatTheOwnerCreatesIsASessionOfItsProject(t *testing.T) {
@@ -377,5 +379,556 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 				t.Fatalf("starts = %+v, sessions = %+v", got, current.state.Sessions)
 			}
 		})
+	}
+}
+
+func TestAMessageInATopicWithNoSessionStartsOne(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		text        string
+		topicName   string
+		wantPrompts []string
+		wantName    string
+	}{
+		{
+			name: "a text", text: loginTask, topicName: ownerTopicName,
+			wantPrompts: []string{loginTask}, wantName: ownerTopicName,
+		},
+		{
+			name: "a text in a topic with an unknown name", text: loginTask, topicName: "",
+			wantPrompts: []string{loginTask}, wantName: loginTask,
+		},
+		{
+			name: "the new command", text: "/" + commandNew, topicName: ownerTopicName,
+			wantPrompts: nil, wantName: ownerTopicName,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						folder: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: nil,
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+			starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+			current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+				session.id = sessionID
+
+				return starter.start(ctx, folder, sessionID, false)
+			}
+			current.startContinued = starter.start
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
+				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: test.topicName,
+				TopicChange: false,
+			})
+			current.sends.Close()
+			running.Wait()
+
+			record := current.recordAt(topicKey{chatID: deskChat, threadID: deskThread})
+			if record == nil || record.TopicName != test.wantName || !record.OwnerNamed {
+				t.Fatalf("record = %+v", record)
+			}
+
+			if got := session.texts(); !slices.Equal(got, test.wantPrompts) {
+				t.Fatalf("prompts = %q, want %q", got, test.wantPrompts)
+			}
+
+			sends := fake.all(methodSendMessage)
+			if len(sends) == 0 || sends[0].thread() != deskThread ||
+				!strings.HasPrefix(sends[0].text(), noticeOpen+"Session in "+folder+".") {
+				t.Fatalf("messages = %+v, want the status line first", sends)
+			}
+
+			if slices.ContainsFunc(sends, func(call telegramCall) bool {
+				return strings.Contains(call.text(), "Session started")
+			}) {
+				t.Fatalf("messages = %+v, want no link", sends)
+			}
+
+			if len(fake.all(methodCreateTopic)) != 0 || len(fake.all(editTopicMethod)) != 0 ||
+				len(fake.all(reopenTopicMethod)) != 1 {
+				t.Fatalf("made = %+v, renames = %+v, reopened = %+v", fake.all(methodCreateTopic),
+					fake.all(editTopicMethod), fake.all(reopenTopicMethod))
+			}
+		})
+	}
+}
+
+func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		status store.SessionStatus
+		desk   bool
+		live   bool
+	}{
+		{name: "a live session", status: store.StatusOpen, desk: false, live: true},
+		{name: "a session that paused", status: store.StatusPaused, desk: false, live: false},
+		{name: "a session that ended", status: store.StatusEnded, desk: false, live: false},
+		{name: "a session at the desk", status: store.StatusOpen, desk: true, live: false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						folder: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: nil,
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+			starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+			current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+				session.id = sessionID
+
+				return starter.start(ctx, folder, sessionID, false)
+			}
+			current.startContinued = starter.start
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.options.Account = &fakeAccount{
+				mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+				posts: nil, failOnPost: 0,
+			}
+			current.state.Sessions = []store.Session{{
+				ID: storedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread + 1,
+				TopicName: ownerTopicName, Status: test.status, StartedAt: time.Now(),
+				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+				Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			}}
+
+			if test.live {
+				current.adopt(topicKey{chatID: deskChat, threadID: deskThread + 1}, &fakeSession{
+					mutex: sync.Mutex{}, id: storedID, pid: 2, events: make(chan owned.Event),
+					closed: sync.Once{}, sent: nil, stops: 0,
+				}, true)
+			}
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread + 1, Text: "/" + commandNew,
+				Caption: "", AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "",
+				TopicChange: false,
+			})
+			current.sends.Close()
+			running.Wait()
+
+			if len(fake.all(methodCreateTopic)) != 1 || len(current.state.Sessions) != 2 {
+				t.Fatalf("made = %+v, sessions = %+v", fake.all(methodCreateTopic), current.state.Sessions)
+			}
+		})
+	}
+}
+
+func TestWhatStartsNoSessionInATopicWithNoSession(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		text   string
+		change bool
+		want   []string
+	}{
+		{name: "the stop command", text: "/" + commandStop, change: false, want: []string{noSessionText}},
+		{name: "the mode command", text: "/" + commandMode, change: false, want: []string{noSessionText}},
+		{name: "command model", text: "/" + commandModel, change: false, want: []string{noSessionText}},
+		{name: "command effort", text: "/" + commandEffort, change: false, want: []string{noSessionText}},
+		{name: "the desk command", text: "/" + commandDesk, change: false, want: []string{noSessionText}},
+		{name: "command close", text: "/" + commandClose, change: false, want: []string{noSessionText}},
+		{name: "sticker", text: "", change: false, want: []string{onlyTextAndFilesText}},
+		{name: "change of the topic", text: "", change: true, want: nil},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						folder: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: nil,
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+			starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+			current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+				session.id = sessionID
+
+				return starter.start(ctx, folder, sessionID, false)
+			}
+			current.startContinued = starter.start
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
+				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "",
+				TopicChange: test.change,
+			})
+			current.sends.Close()
+			running.Wait()
+
+			got := make([]string, 0, len(test.want))
+			for _, call := range fake.all(methodSendMessage) {
+				got = append(got, strings.TrimSuffix(strings.TrimPrefix(call.text(), noticeOpen), noticeClose))
+			}
+
+			if !slices.Equal(got, test.want) || len(starter.started()) != 0 {
+				t.Fatalf("messages = %q, starts = %+v", got, starter.started())
+			}
+		})
+	}
+}
+
+func TestAReplyInTheGeneralTopicStartsNoSessionThere(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	folder := t.TempDir()
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
+				folder: {
+					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+					Linked: true,
+				},
+			},
+			Sessions: nil,
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+	})
+	starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+	current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+		session.id = sessionID
+
+		return starter.start(ctx, folder, sessionID, false)
+	}
+	current.startContinued = starter.start
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: loginTask, Caption: "", AlbumID: "",
+		Attachments: nil, TopicMessage: false, TopicName: "", TopicChange: false,
+	})
+
+	if got := starter.started(); len(got) != 0 {
+		t.Fatalf("starts = %+v", got)
+	}
+}
+
+func TestNewAsAReplyInTheGeneralTopicMakesATopic(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	folder := t.TempDir()
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
+				folder: {
+					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+					Linked: true,
+				},
+			},
+			Sessions: nil,
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+	})
+	starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+	current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+		session.id = sessionID
+
+		return starter.start(ctx, folder, sessionID, false)
+	}
+	current.startContinued = starter.start
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.options.Account = &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandNew, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "", TopicChange: false,
+	})
+	current.sends.Close()
+	running.Wait()
+
+	if len(fake.all(methodCreateTopic)) != 1 {
+		t.Fatalf("made = %+v", fake.all(methodCreateTopic))
+	}
+}
+
+func TestAMirroredDeskPromptStartsNoSession(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	folder := t.TempDir()
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
+				folder: {
+					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+					Linked: true,
+				},
+			},
+			Sessions: nil,
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+	})
+	starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+	current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+		session.id = sessionID
+
+		return starter.start(ctx, folder, sessionID, false)
+	}
+	current.startContinued = starter.start
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.desks.mirrored[postedKey{chatID: deskChat, messageID: 11}] = true
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: loginTask, Caption: "", AlbumID: "",
+		Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: false,
+	})
+
+	if got := starter.started(); len(got) != 0 {
+		t.Fatalf("starts = %+v", got)
 	}
 }
