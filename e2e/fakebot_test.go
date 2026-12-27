@@ -289,9 +289,34 @@ func (f *fakeBotAPI) SayAlbumPart(
 
 	if threadID != 0 {
 		message["message_thread_id"] = threadID
+		message["is_topic_message"] = true
 	}
 
 	f.push(map[string]any{keyMessage: message})
+}
+
+func (f *fakeBotAPI) AddTopic() int {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	f.nextThread++
+
+	return f.nextThread
+}
+
+func (f *fakeBotAPI) CreateTopicByOwner(chatID int, name string) int {
+	threadID := f.AddTopic()
+
+	f.push(map[string]any{keyMessage: map[string]any{
+		keyMessageID:          threadID,
+		keyFrom:               map[string]any{"id": ownerID},
+		keyChat:               map[string]any{"id": chatID},
+		keyThread:             threadID,
+		"is_topic_message":    true,
+		"forum_topic_created": map[string]any{"name": name},
+	}})
+
+	return threadID
 }
 
 func (f *fakeBotAPI) RateLimitNextEdit() {
@@ -340,6 +365,7 @@ func (f *fakeBotAPI) SayWithID(chatID, threadID, fromID, messageID int, text str
 
 	if threadID != 0 {
 		message["message_thread_id"] = threadID
+		message["is_topic_message"] = true
 	}
 
 	f.push(map[string]any{keyMessage: message})
