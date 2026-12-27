@@ -112,7 +112,6 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 
 	answers := map[string]int{}
 	cleared := map[float64]int{}
-	progressAt, progresses := -1, 0
 
 	for index, call := range bot.Sequence() {
 		switch {
@@ -121,12 +120,6 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 		case call.Method == methodReact && call.Reaction() == reactionClear:
 			id, _ := call.Params[keyMessageID].(float64)
 			cleared[id] = index
-		case call.Method == methodSend && strings.HasPrefix(call.Text(), "<b>"):
-			progresses++
-
-			if progresses == 2 {
-				progressAt = index
-			}
 		}
 	}
 
@@ -137,14 +130,12 @@ func TestWaitingMessagesGetTheEyesThatGoAwayWhenTheirTurnStarts(t *testing.T) {
 		},
 		{cleared[12], answers["You said: second turn"]},
 		{cleared[13], answers["You said: third turn"]},
-		{cleared[12], progressAt},
 	}
 
 	for _, chain := range chains {
 		if !slices.IsSorted(chain) || slices.Contains(chain, 0) {
-			t.Fatalf("answers at %v, eyes cleared at %v, progress of the second turn at %d, want the "+
-				"turns in order and the eyes of a message gone before the progress of its turn",
-				answers, cleared, progressAt)
+			t.Fatalf("answers at %v, eyes cleared at %v, want the turns in order and the eyes of a "+
+				"message gone before the answer of its turn", answers, cleared)
 		}
 	}
 }

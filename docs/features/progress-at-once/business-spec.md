@@ -5,8 +5,9 @@
 When the owner writes to a session from Telegram, the topic can show nothing for a long time: a
 resume, a compaction or a slow first answer makes no progress message, and a message that waits
 for the current turn gets no sign. The owner then thinks that the session did not continue. After
-this feature, the topic shows at once that the session works on the message, shows a compaction,
-says after a restart that the session continues in the topic, and marks a message that waits.
+this feature, the topic shows a compaction, says after a restart that the session continues in the
+topic, and marks a message that waits. The feature also showed the progress message at once;
+[no progress without steps](../no-progress-without-steps/business-spec.md) replaces that part.
 
 ## Users and flows
 
@@ -14,36 +15,33 @@ The owner is the only user, as in [feature 1](../session-topic/business-spec.md)
 
 - A message to a working session:
   1. The owner writes a message in the topic of a session.
-  2. The progress message appears at once, before Claude does a step. In a session that tgc runs,
-     it has the Stop button.
+  2. The progress message appears with the first step of Claude. In a session that tgc runs, it has
+     the Stop button.
   3. When Claude Code compacts the conversation, the progress shows it as a step.
-  4. The answer comes, and the progress message stays as `Done`.
+  4. The answer comes, and the progress message, if there is one, stays as `Done`.
 - A message to an ended desk session:
   1. The owner writes in the topic of an ended desk session.
   2. The topic says that the session continues there and that the message went to it, then the
-     progress message appears.
+     progress message appears with the first step.
 - A message while a turn runs:
   1. The owner writes a second message while the session works on a turn.
   2. The message gets the 👀 reaction.
-  3. When the session takes the message, the 👀 goes away and the progress of its turn appears.
+  3. When the session takes the message, the 👀 goes away.
 
 ## Acceptance criteria
 
 The progress message:
 
-1. When tgc gives a message from the topic to a session that tgc runs, the progress message of
-   that turn appears at once, before the first step, with the header `Working · 0 steps · 0:00`
-   and the Stop button. Why: issue 28, item 1.
-2. A turn that ends with no step keeps its progress message after the answer as
-   `Done · 0 steps · m:ss`, as a turn with steps does. Why: the owner chose "Keep it as Done" on
-   the decision board.
+1. Replaced by criterion 1 of [no progress without
+   steps](../no-progress-without-steps/business-spec.md): the progress message appears with the first
+   step.
+2. Replaced by criterion 2 of [no progress without
+   steps](../no-progress-without-steps/business-spec.md): a turn with no step has no progress message.
 3. When Claude Code starts a compaction of the conversation during a turn, the progress shows the
    step `Compact conversation`. This applies to a compaction that the owner asks for and to an
    automatic one, also on a resume. Why: issue 28, item 1.
-4. Criteria 1 to 3 apply to each turn of a desk session too: its progress message appears when the
-   session takes the prompt, typed at the desk or sent from the topic, and a compaction shows as a
-   step. A desk progress message has no Stop button. Why: the owner chose "All desk turns" on the
-   decision board.
+4. Criterion 3 applies to each turn of a desk session too. A desk progress message has no Stop
+   button. Why: the owner chose "All desk turns" on the decision board.
 
 The restart note:
 
@@ -69,7 +67,7 @@ A message that waits:
 
 ## Scope
 
-- In: the progress at the prompt, the compaction step, the text of the restart note, the reaction
+- In: the compaction step, the text of the restart note, the reaction
   on a waiting message, for sessions that tgc runs and for desk sessions.
 - Out: the restart rules, the pinned status message of a topic (issue 29), question and plan
   buttons for desk sessions (issue 26), a Stop button for desk sessions.
@@ -105,9 +103,6 @@ macOS, where tgc runs, and the Telegram apps of the owner.
 
 Decision board: https://claude.ai/artifact/EckSq4zTD7LwUmKszSyzRf
 
-- Progress at the prompt: header `Working · 0 steps · 0:00`, the Stop button in a session that tgc
-  runs.
 - Compaction: the step line `Compact conversation` in the progress.
-- Turn with no step, after the answer: `Done · 0 steps · m:ss` above the answer.
 - Waiting message: 👀 on the message of the owner; it goes away when the message leaves the queue.
-- Restart of a desk session: the restart note line, then the progress message.
+- Restart of a desk session: the restart note line, then the progress message with the first step.

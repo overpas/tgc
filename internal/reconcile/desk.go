@@ -558,8 +558,6 @@ func (l *loop) deskPrompt(
 	desk.waiting = false
 	desk.changed = time.Now()
 
-	l.showDeskProgress(desk)
-
 	l.markPrompted(desk.key)
 }
 

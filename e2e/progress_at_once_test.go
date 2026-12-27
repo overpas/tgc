@@ -11,9 +11,7 @@ import (
 	"testing"
 )
 
-const stopButtonText = "Stop"
-
-func TestProgressAppearsAtOnceAndEndsDoneWithNoStep(t *testing.T) {
+func TestTurnWithNoStepShowsNoProgressMessage(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -103,38 +101,21 @@ func TestProgressAppearsAtOnceAndEndsDoneWithNoStep(t *testing.T) {
 
 	bot.Say(group, 501, ownerID, "slow answer")
 
-	progress := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == 501 && strings.Contains(call.Text(), "Working · 0 steps · 0:00")
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 501 && call.Text() == "You said: slow answer"
 	})
+
+	bot.Say(group, 501, ownerID, "hello")
 
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == "You said: slow answer"
+		return call.Thread() == 501 && call.Text() == textHello
 	})
 
-	bot.WaitCall(t, methodEdit, func(call fakeCall) bool {
-		return strings.Contains(call.Text(), "Done · 0 steps")
-	})
-
-	buttons := progress.Buttons()
-	if len(buttons) != 1 || len(buttons[0]) != 1 || buttons[0][0].Text != stopButtonText {
-		t.Fatalf("progress buttons = %v, want the Stop button", buttons)
-	}
-
-	progressAt, answerAt, doneAt := -1, -1, -1
-
-	for index, call := range bot.Sequence() {
-		switch {
-		case call.Method == methodSend && strings.Contains(call.Text(), "Working · 0 steps"):
-			progressAt = index
-		case call.Method == methodSend && call.Text() == "You said: slow answer":
-			answerAt = index
-		case call.Method == methodEdit && strings.Contains(call.Text(), "Done · 0 steps"):
-			doneAt = index
+	for _, call := range bot.Sequence() {
+		if (call.Method == methodSend || call.Method == methodEdit) &&
+			(strings.Contains(call.Text(), "Working ·") || strings.Contains(call.Text(), "Done ·") ||
+				strings.Contains(call.Text(), "Stopped ·")) {
+			t.Fatalf("%s = %q, want no progress for a turn with no step", call.Method, call.Text())
 		}
-	}
-
-	if progressAt < 0 || answerAt < progressAt || doneAt < answerAt {
-		t.Fatalf("progress at %d, answer at %d, done at %d, want that order",
-			progressAt, answerAt, doneAt)
 	}
 }

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func TestDeskTurnShowsTheProgressAtThePromptWithNoStopButton(t *testing.T) {
+func TestDeskProgressAppearsOnlyWithAStepAndHasNoStopButton(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -111,10 +111,6 @@ func TestDeskTurnShowsTheProgressAtThePromptWithNoStopButton(t *testing.T) {
 		return name == deskTopicName
 	})
 
-	progress := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 0 steps · 0:00")
-	})
-
 	stop := new(exec.Cmd)
 	stop.Path = binDir + "/tgc"
 	stop.Args = []string{stop.Path, hookVerb}
@@ -128,13 +124,44 @@ func TestDeskTurnShowsTheProgressAtThePromptWithNoStopButton(t *testing.T) {
 		return call.Thread() == deskThreadID && call.Text() == "Nothing to change."
 	})
 
-	done := bot.WaitCall(t, methodEdit, func(call fakeCall) bool {
-		return strings.Contains(call.Text(), "Done · 0 steps")
+	again := new(exec.Cmd)
+	again.Path = binDir + "/tgc"
+	again.Args = []string{again.Path, hookVerb}
+	again.Env = tgc.Env
+	again.Stdin = strings.NewReader(`{"hook_event_name":"UserPromptSubmit","session_id":"s1",` +
+		`"cwd":"` + project + `","prompt":"run the tests"}`)
+
+	againErr := again.Run()
+
+	step := new(exec.Cmd)
+	step.Path = binDir + "/tgc"
+	step.Args = []string{step.Path, hookVerb}
+	step.Env = tgc.Env
+	step.Stdin = strings.NewReader(`{"hook_event_name":"PreToolUse","session_id":"s1",` +
+		`"cwd":"` + project + `","tool_name":"Bash","tool_input":{"command":"go test"}}`)
+
+	stepErr := step.Run()
+
+	progress := bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == deskThreadID && strings.Contains(call.Text(), "Working · 1 step")
 	})
 
-	if promptErr != nil || stopErr != nil || len(progress.Buttons()) != 0 ||
-		done.Params[keyMessageID] == nil {
-		t.Fatalf("prompt hook = %v, stop hook = %v, buttons = %v, want a progress with no Stop button",
-			promptErr, stopErr, progress.Buttons())
+	for _, call := range bot.Sequence() {
+		if call.Method == methodSend && call.Text() == progress.Text() {
+			break
+		}
+
+		if (call.Method == methodSend || call.Method == methodEdit) &&
+			(strings.Contains(call.Text(), "Working ·") || strings.Contains(call.Text(), "Done ·") ||
+				strings.Contains(call.Text(), "Stopped ·")) {
+			t.Fatalf("%s = %q, want no progress for a turn with no step", call.Method, call.Text())
+		}
+	}
+
+	hookErr := errors.Join(promptErr, stopErr, againErr, stepErr)
+
+	if hookErr != nil || len(progress.Buttons()) != 0 {
+		t.Fatalf("hooks = %v, buttons = %v, want a progress with no Stop button",
+			hookErr, progress.Buttons())
 	}
 }

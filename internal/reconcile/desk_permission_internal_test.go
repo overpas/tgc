@@ -347,6 +347,20 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 		Step:   attached.Step{Tool: toolBash, Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
+
+	if current.desks.sessions[deskKey].turn == nil {
+		t.Fatal("the permission request opened no turn")
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
@@ -358,7 +372,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 	desk := current.desks.sessions[deskKey]
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return strings.Contains(call.text(), "Waits for you · 0 steps")
+		return strings.Contains(call.text(), waitsForYou)
 	})
 
 	deadline := time.After(waitForFinish)

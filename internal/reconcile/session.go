@@ -328,6 +328,10 @@ func (l *loop) sendMarkdownOr(reply topicKey, text, emptyNote string) {
 }
 
 func (l *loop) showProgress(current *turn, key topicKey, state bot.ProgressState) {
+	if len(current.steps) == 0 {
+		return
+	}
+
 	if current.progress == nil {
 		current.progress = bot.NewProgress(key.chatID, key.threadID, func(messageID int64) {
 			l.post(func() { l.recordProgress(key, current, messageID) })
@@ -352,7 +356,7 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 func (l *loop) settleProgress(id string, key topicKey, current *turn, state bot.ProgressState) {
 	l.clearProgress(id)
 
-	if current == nil || current.progress == nil {
+	if current == nil {
 		return
 	}
 

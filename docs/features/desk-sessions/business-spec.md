@@ -100,7 +100,8 @@ The content:
 17. The final answer of each turn comes as a new message with the formatting of feature 2, and it
     rings the phone.
 18. When Claude waits at the desk for a permission or an answer of the owner, the progress message
-    shows "Waits for you at the desk". It has no buttons.
+    shows "Waits for you at the desk". It has no buttons. A turn with [no
+    step](../no-progress-without-steps/business-spec.md) has no progress message.
 19. A turn that the owner stops at the desk shows Stopped, at the latest at the next prompt or at
     the end of the session.
 
