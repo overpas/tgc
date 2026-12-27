@@ -212,7 +212,7 @@ func (l *loop) saveProject(folder string, project store.Project) error {
 	return nil
 }
 
-func (l *loop) handleSessionEvent(item sessionEvent) {
+func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 	live := item.live
 	if live.closing {
 		return
@@ -220,7 +220,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 
 	switch item.event.Kind {
 	case owned.EventResult:
-		l.finishTurn(live, item.event)
+		l.finishTurn(ctx, live, item.event)
 	case owned.EventPermission:
 		l.askPermission(live, item.event.Request)
 	case owned.EventQuestion:
@@ -244,7 +244,7 @@ func (l *loop) handleSessionEvent(item sessionEvent) {
 	}
 }
 
-func (l *loop) finishTurn(live *liveSession, result owned.Event) {
+func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.Event) {
 	live.busy = false
 	live.changed = time.Now()
 
@@ -264,7 +264,7 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 		state = bot.ProgressStopped
 	default:
 		if !live.turn.onlyCompacted() || strings.TrimSpace(result.Text) != "" {
-			l.sendMarkdown(live.key, result.Text)
+			l.sendAnswer(ctx, live.key, live.turn, result.Text)
 		}
 
 		l.sendDroppedNote(live.key, dropped)
@@ -277,10 +277,18 @@ func (l *loop) finishTurn(live *liveSession, result owned.Event) {
 		live.queue = live.queue[1:]
 
 		l.unmarkWaitingMessage(live.key, next.messageID)
-		l.deliver(live, next.text)
+		l.deliver(live, next.prompt)
 	}
 
 	l.openWaiting(live)
+}
+
+func (l *loop) sendAnswer(ctx context.Context, topic topicKey, answered *turn, text string) {
+	l.sendMarkdown(topic, text)
+
+	if answered != nil {
+		l.speakAnswer(ctx, topic, answered.origin, text)
+	}
 }
 
 func (l *loop) sendMarkdown(reply topicKey, text string) {

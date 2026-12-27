@@ -17,8 +17,14 @@ func TestDueForDeletionNeedsAnEndedSessionPastItsKeepTime(t *testing.T) {
 
 	ended := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 
-	keep := store.Settings{Folders: 0, KeepDays: 14, KeepForever: false, OpensDesktopApp: false}
-	forever := store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, OpensDesktopApp: false}
+	keep := store.Settings{
+		Folders: 0, KeepDays: 14, KeepForever: false,
+		OpensDesktopApp: false, VoiceAnswers: false,
+	}
+	forever := store.Settings{
+		Folders: 0, KeepDays: 14, KeepForever: true,
+		OpensDesktopApp: false, VoiceAnswers: false,
+	}
 
 	tests := []struct {
 		name     string
@@ -78,12 +84,16 @@ func TestFinishedDeletionOfATopicDeletesTheFilesOfItsSession(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{ended},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.finishDeletion("ended-1", deskChat, nil)
@@ -126,12 +136,16 @@ func TestFinishedDeletionDeletesTheFilesOfADeskSessionThatMovedOn(t *testing.T) 
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{after},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.finishDeletion("local_k", deskChat, nil)
@@ -173,12 +187,16 @@ func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{inSecond},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.files.remember("local_k", []string{first, second})

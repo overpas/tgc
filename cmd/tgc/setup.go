@@ -11,6 +11,7 @@ import (
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/session/attached"
+	"github.com/overpas/tgc/internal/speech"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -77,7 +78,12 @@ func setup(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	return finishSetup(term, dir, addOn)
+	err = finishSetup(term, dir, addOn)
+	if err != nil {
+		return err
+	}
+
+	return offerVoice(ctx, term, speech.New(dir.VoicePath()))
 }
 
 func installAndStart(

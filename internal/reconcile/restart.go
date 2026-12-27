@@ -33,12 +33,12 @@ func (l *loop) handleEndedMessage(
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		route.deliver(message.Text)
+		route.deliver(plainPrompt(message.Text))
 	}
 }
 
 func (l *loop) restartSession(
-	ctx context.Context, ended store.Session, messageID int64, text string,
+	ctx context.Context, ended store.Session, messageID int64, prompt sessionPrompt,
 ) {
 	conversationID, prompted := ended.Conversation()
 
@@ -68,7 +68,7 @@ func (l *loop) restartSession(
 		l.sendNotice(topic, runsInTgcText)
 	}
 
-	l.prompt(live, messageID, text)
+	l.prompt(live, messageID, prompt)
 }
 
 func (l *loop) heldElsewhereText(conversationID string, found store.Session) string {

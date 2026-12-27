@@ -51,11 +51,15 @@ func TestAssistantTakesTheMessagesInOrderInOneProcessAndAnswersInTheMainChat(t *
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: assistantHome, SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		_ context.Context, folder, _ string, spec owned.AssistantSpec,
@@ -148,11 +152,15 @@ func TestAssistantThatCannotStartGivesTheReasonAndTheNextMessageTriesAgain(t *te
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -233,11 +241,15 @@ func TestAssistantThatEndsDropsTheWaitingMessagesAndTheNextMessageStartsItAgain(
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -321,11 +333,15 @@ func TestAssistantReportsAFailedTurnAndItsRequestsAreRefused(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.assistant.session = assistant
 	current.openQueue()
@@ -378,7 +394,7 @@ func TestMainChatMessagesThatAreNotTextForTheAssistantDoNotReachIt(t *testing.T)
 		{
 			name: "a file",
 			message: bot.Message{
-				ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "", Caption: "look", AlbumID: "",
+				ID: 11, ChatID: ownerChatID, ThreadID: 0, Text: "", Caption: "see this", AlbumID: "",
 				Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentDocument, FileID: "f", Name: "a.txt", MIME: "", Size: 1,
 				}},
@@ -432,11 +448,15 @@ func TestMainChatMessagesThatAreNotTextForTheAssistantDoNotReachIt(t *testing.T)
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil,
 				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: nil,
 			})
 			current.startAssistant = func(
 				context.Context, string, string, owned.AssistantSpec,
@@ -496,10 +516,14 @@ func TestSettingsValueDoesNotReachTheAssistant(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "", SettingsFiles: files,
+		SpeechEngine: nil,
 	})
 	current.assistant.session = assistant
 	current.openQueue()
@@ -555,11 +579,15 @@ func TestDeskEventsOfTheAssistantProcessAreIgnoredAlsoAfterItStops(t *testing.T)
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.assistant.session = assistant
 	event := attached.Event{
@@ -625,11 +653,15 @@ func TestShutdownStopsTheAssistantAndWritesNothingAboutIt(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -681,11 +713,15 @@ func TestModelCommandInTheMainChatStartsTheAssistantAndChangesItsModel(t *testin
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -765,11 +801,15 @@ func TestModelCommandWithANameInTheMainChatChangesTheModelAtOnce(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -830,11 +870,15 @@ func TestAssistantThatCannotBeReachedGivesTheReasonForEachMessage(t *testing.T) 
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,
@@ -924,11 +968,15 @@ func TestAssistantAnswerWithNoTextNamesTheAssistant(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 	current.startAssistant = func(
 		context.Context, string, string, owned.AssistantSpec,

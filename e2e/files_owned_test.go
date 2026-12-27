@@ -116,11 +116,12 @@ func TestPhotoWithCaptionReachesAnOwnedSessionAndRefusedFilesReachNothing(t *tes
 		return call.Thread() == filesThread && strings.HasPrefix(call.Text(), "You said: look at this")
 	})
 
-	bot.SayFile(group, filesThread, ownerID, photoMessage+1, "", "voice", map[string]any{
-		keyFileID: "voice-1", keyFileSize: 9,
+	bot.SayFile(group, filesThread, ownerID, photoMessage+1, "", voiceWord, map[string]any{
+		keyFileID: voiceFileID, keyFileSize: 9,
 	})
 	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
-		return call.Text() == noticeOpen+"Voice messages do not reach the session yet."+noticeClose
+		return call.Text() == noticeOpen+
+			"Voice messages are not turned on. Run tgc voice on, on the computer."+noticeClose
 	})
 
 	bot.SayFile(group, filesThread, ownerID, photoMessage+2, "", "document", map[string]any{

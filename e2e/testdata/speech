@@ -1,0 +1,36 @@
+#!/bin/sh
+for last; do :; done
+case "${0##*/}" in
+whisper-cli)
+	[ "$1" = --help ] && { echo "--vad"; exit 0; }
+	while [ $# -gt 0 ]; do
+		[ "$1" = -of ] && prefix=$2
+		shift
+	done
+	printf '{"result":{"language":"en"},"transcription":[{"text":" hello from my voice"}]}' >"$prefix.json"
+	;;
+afconvert | ffmpeg)
+	printf sound >"$last"
+	;;
+say)
+	[ "$2" = "?" ] && { echo "Samantha            en_US    # Hello"; exit 0; }
+	while [ $# -gt 0 ]; do
+		[ "$1" = -o ] && printf wave >"$2"
+		shift
+	done
+	;;
+espeak-ng)
+	case "$1" in --voices=*)
+		printf 'Pty Language\n 5 en\n'
+		exit 0
+		;;
+	esac
+	while [ $# -gt 0 ]; do
+		[ "$1" = -w ] && printf wave >"$2"
+		shift
+	done
+	;;
+brew)
+	exit 1
+	;;
+esac

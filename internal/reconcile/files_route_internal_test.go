@@ -71,7 +71,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 		{"answers a question", func(current *loop, live *liveSession, receipt *bot.Receipt) {
 			asked := newPendingQuestion(
 				live, live.key, liveTarget{requestAnswers: live.session}, "7", 7, "r1",
-				[]owned.Question{{Header: "Pick", Text: "Pick one", Multi: false, Options: nil}},
+				[]owned.Question{{Header: pickHeader, Text: pickText, Multi: false, Options: nil}},
 			)
 			asked.receipt = receipt
 			current.questions["7"] = asked
@@ -124,12 +124,16 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 						Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				DeskRelease:  nil,
 				FileRequests: nil, OwnerMessages: nil,
 				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -148,7 +152,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 			live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
 			receipt, err := current.sends.Send(bot.Outgoing{
-				ChatID: deskChat, ThreadID: deskThread, Text: "Pick one", Format: bot.FormatNotice,
+				ChatID: deskChat, ThreadID: deskThread, Text: pickText, Format: bot.FormatNotice,
 				Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
 			})
 			if err != nil {
@@ -208,12 +212,16 @@ func TestAFileInADeskTopicThatCannotTakeMessagesGetsTheNoticeAndSavesNothing(t *
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -294,12 +302,16 @@ func TestAFileInAnEndedDeskTopicWithoutAConversationSavesNothing(t *testing.T) {
 				Desk: true, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		DeskRelease:  nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()

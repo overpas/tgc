@@ -68,6 +68,7 @@ func TestListTextGroupsProjectsAndOrdersSessions(t *testing.T) {
 	got := listText(lines, now, store.Settings{
 		Folders: 0, KeepDays: 14, KeepForever: false,
 		OpensDesktopApp: false,
+		VoiceAnswers:    false,
 	},
 		true)
 
@@ -100,6 +101,7 @@ func TestListTextOfOneProjectHasNoProjectNameAndEndedHasNoDayWithNever(t *testin
 	got := listText(lines, now, store.Settings{
 		Folders: 0, KeepDays: 14, KeepForever: true,
 		OpensDesktopApp: false,
+		VoiceAnswers:    false,
 	},
 		false)
 
@@ -111,7 +113,10 @@ func TestListTextOfOneProjectHasNoProjectNameAndEndedHasNoDayWithNever(t *testin
 func TestListTextWithNoSessionsSaysSo(t *testing.T) {
 	t.Parallel()
 
-	settings := store.Settings{Folders: 0, KeepDays: 14, KeepForever: false, OpensDesktopApp: false}
+	settings := store.Settings{
+		Folders: 0, KeepDays: 14, KeepForever: false,
+		OpensDesktopApp: false, VoiceAnswers: false,
+	}
 
 	got := listText(nil, time.Now(), settings, true)
 
@@ -136,6 +141,7 @@ func TestListMarksADeskSession(t *testing.T) {
 	got := listText(lines, now, store.Settings{
 		Folders: 0, KeepDays: 14, KeepForever: true,
 		OpensDesktopApp: false,
+		VoiceAnswers:    false,
 	},
 		false)
 

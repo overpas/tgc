@@ -40,13 +40,17 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 			CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -139,13 +143,17 @@ func TestDeskMessageLosesItsEyesWhenTheDeskSessionEnds(t *testing.T) {
 			CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -216,13 +224,17 @@ func TestDeskMessageLosesItsEyesWhenTgcStops(t *testing.T) {
 			CommunityChannelID: 9, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			CommunityAccessHash: 0, MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -304,12 +316,16 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -334,9 +350,9 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 
 	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-	current.prompt(live, 21, "first")
-	current.prompt(live, 22, "second")
-	current.prompt(live, 23, "third")
+	current.prompt(live, 21, plainPrompt("first"))
+	current.prompt(live, 22, plainPrompt("second"))
+	current.prompt(live, 23, plainPrompt("third"))
 
 	current.pauseSession(live)
 
@@ -385,12 +401,16 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     "",
-		Out:      io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -415,8 +435,8 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 
 	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
-	current.prompt(live, 21, "first")
-	current.prompt(live, 22, "second")
+	current.prompt(live, 21, plainPrompt("first"))
+	current.prompt(live, 22, plainPrompt("second"))
 
 	current.closeSession(live, sessionEndedReason, nil)
 

@@ -68,6 +68,8 @@ func execute(args []string, term terminal) int {
 		err = start(ctx, term)
 	case "settings":
 		err = settings(term, args[1:])
+	case "voice":
+		err = voice(ctx, term, args[1:])
 	case "stop":
 		err = stopBackground(ctx, term)
 	case "status":
@@ -81,14 +83,7 @@ func execute(args []string, term terminal) int {
 	case "":
 		err = run(ctx, term)
 	default:
-		_, _ = fmt.Fprintf(
-			term.stderr,
-			"Unknown verb %q. "+
-				"Use setup, start, stop, status, settings, signout, update, uninstall, hook or version.\n",
-			verb,
-		)
-
-		return usageExit
+		return unknownVerb(term, verb)
 	}
 
 	if err != nil {
@@ -98,4 +93,16 @@ func execute(args []string, term terminal) int {
 	}
 
 	return 0
+}
+
+func unknownVerb(term terminal, verb string) int {
+	_, _ = fmt.Fprintf(
+		term.stderr,
+		"Unknown verb %q. "+
+			"Use setup, start, stop, status, settings, voice, signout, update, "+
+			"uninstall, hook or version.\n",
+		verb,
+	)
+
+	return usageExit
 }

@@ -15,12 +15,13 @@ type turn struct {
 	pendingText string
 	note        string
 	progress    *bot.Progress
+	origin      speechOrigin
 }
 
 func newTurn(number int, rows [][]bot.Button) *turn {
 	return &turn{
 		number: number, rows: rows, started: time.Now(), steps: nil, pendingText: "", note: "",
-		progress: nil,
+		progress: nil, origin: typed(),
 	}
 }
 

@@ -14,7 +14,11 @@ const (
 	signedOutText = "Signed out. The sign-in and the bot token are deleted from this computer. " +
 		"tgc no longer starts at login. The bot, the Community and the groups stay. " +
 		"Run tgc setup to sign in again."
-	updateRunText = " Run tgc update on this computer."
+	updateRunText     = " Run tgc update on this computer."
+	voiceOfferInstall = "A yes installs no program, names the missing ones " +
+		"and downloads the speech model"
+	voiceInstallHint = "The program whisper-cli is part of whisper.cpp, version 1.7.6 or later: " +
+		"https://github.com/ggml-org/whisper.cpp"
 )
 
 func updateSecretNotice(terminal) error {

@@ -243,7 +243,7 @@ func (l *loop) startForAssistant(ctx context.Context, project, task string) tool
 		return toolResult{text: text, failed: false}
 	}
 
-	l.prompt(live, 0, task)
+	l.prompt(live, 0, plainPrompt(task))
 
 	if !live.busy {
 		return toolResult{

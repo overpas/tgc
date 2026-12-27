@@ -121,7 +121,7 @@ func (l *loop) tellAssistant(ctx context.Context, messageID int64, text string) 
 
 	if l.assistant.busy {
 		l.assistant.queue = append(
-			l.assistant.queue, queuedPrompt{text: text, messageID: messageID},
+			l.assistant.queue, queuedPrompt{prompt: plainPrompt(text), messageID: messageID},
 		)
 
 		l.markWaitingMessage(l.mainTopic(), messageID)
@@ -149,7 +149,7 @@ func (l *loop) deliverWaiting() {
 		l.assistant.queue = l.assistant.queue[1:]
 
 		l.unmarkWaitingMessage(l.mainTopic(), next.messageID)
-		l.deliverToAssistant(next.text)
+		l.deliverToAssistant(next.prompt.text)
 	}
 }
 

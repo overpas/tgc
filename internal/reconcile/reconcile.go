@@ -55,6 +55,7 @@ type Options struct {
 	FileRequests    <-chan attached.FileRequest
 	OwnerMessages   <-chan string
 	SettingsFiles   SettingsFiles
+	SpeechEngine    speechEngine
 }
 
 type topicKey struct {
@@ -63,7 +64,7 @@ type topicKey struct {
 }
 
 type queuedPrompt struct {
-	text      string
+	prompt    sessionPrompt
 	messageID int64
 }
 
@@ -118,7 +119,7 @@ type loop struct {
 	openWindow     func(ctx context.Context, desktopApp bool, folder, conversationID string) error
 	openings       openingTracker
 	forwarders     sync.WaitGroup
-	downloads      sync.WaitGroup
+	mediaWork      sync.WaitGroup
 	files          fileTracker
 	albumWait      time.Duration
 	modeWait       time.Duration
@@ -162,7 +163,7 @@ func newLoop(options Options) *loop {
 		openWindow:     openDeskWindow,
 		openings:       newOpeningTracker(),
 		forwarders:     sync.WaitGroup{},
-		downloads:      sync.WaitGroup{},
+		mediaWork:      sync.WaitGroup{},
 		files:          newFileTracker(),
 		albumWait:      albumWait,
 		modeWait:       modeWait,
@@ -207,7 +208,7 @@ func Run(ctx context.Context, options Options) error {
 				current.handleUpdate(ctx, update)
 			}
 		case event := <-current.inbox:
-			current.handleSessionEvent(event)
+			current.handleSessionEvent(ctx, event)
 		case event := <-options.DeskEvents:
 			current.handleDeskEvent(ctx, event)
 		case call := <-current.calls:
@@ -319,7 +320,7 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	close(l.quit)
 	l.openings.openers.Wait()
 	l.forwarders.Wait()
-	l.downloads.Wait()
+	l.mediaWork.Wait()
 
 	stopWaiting := context.AfterFunc(stopCtx, stopSending)
 	defer stopWaiting()

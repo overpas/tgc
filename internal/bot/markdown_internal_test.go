@@ -44,6 +44,11 @@ func TestMarkdownRendersTelegramHTML(t *testing.T) {
 			"unclosed fence keeps the text", "```py\nprint(1)\nmore",
 			"<pre><code class=\"language-py\">print(1)\nmore</code></pre>",
 		},
+		{
+			"inline code in three backticks at the start of a line",
+			"```npm i``` installs\n\nThe end.",
+			"<code>npm i</code> installs\n\nThe end.",
+		},
 		{"unclosed bold keeps the text", "a **b c", "a **b c"},
 		{
 			"table with aligned columns",

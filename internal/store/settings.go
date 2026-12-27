@@ -21,6 +21,9 @@ const (
 	keepDaysName     = "keep-days"
 	keepDaysOldName  = "keep days"
 	keepNever        = "never"
+	voiceAnswersName = "voice-answers"
+	switchOn         = "on"
+	switchOff        = "off"
 	minKeepDays      = 1
 	maxKeepDays      = 365
 	openAtDeskName   = "open-at-desk"
@@ -55,6 +58,7 @@ type Settings struct {
 	KeepDays        int
 	KeepForever     bool
 	OpensDesktopApp bool
+	VoiceAnswers    bool
 }
 
 func (s Settings) DeletionDay(ended time.Time) (time.Time, bool) {
@@ -91,7 +95,7 @@ type setting struct {
 }
 
 func settingTable() []setting {
-	return []setting{foldersSetting(), keepDaysSetting(), openAtDeskSetting()}
+	return []setting{foldersSetting(), keepDaysSetting(), openAtDeskSetting(), voiceAnswersSetting()}
 }
 
 func foldersSetting() setting {
@@ -189,6 +193,34 @@ func openAtDeskSetting() setting {
 	}
 }
 
+func voiceAnswersSetting() setting {
+	return setting{
+		name:     voiceAnswersName,
+		oldNames: nil,
+		fallback: switchOff,
+		hint:     "Tap a value.",
+		common:   []string{switchOn, switchOff},
+		apply: func(target *Settings, value string) error {
+			if value != switchOn && value != switchOff {
+				return SettingError{Detail: fmt.Sprintf(
+					"%s must be %s or %s, not %q", voiceAnswersName, switchOn, switchOff, value,
+				)}
+			}
+
+			target.VoiceAnswers = value == switchOn
+
+			return nil
+		},
+		current: func(s Settings) string {
+			if s.VoiceAnswers {
+				return switchOn
+			}
+
+			return switchOff
+		},
+	}
+}
+
 func (e setting) answersTo(name string) bool {
 	return e.name == name || slices.Contains(e.oldNames, name)
 }
@@ -210,7 +242,10 @@ func emptySetting() setting {
 }
 
 func defaultSettings() Settings {
-	settings := Settings{Folders: 0, KeepDays: 0, KeepForever: false, OpensDesktopApp: false}
+	settings := Settings{
+		Folders: 0, KeepDays: 0, KeepForever: false,
+		OpensDesktopApp: false, VoiceAnswers: false,
+	}
 
 	for _, entry := range settingTable() {
 		_ = entry.apply(&settings, entry.fallback)

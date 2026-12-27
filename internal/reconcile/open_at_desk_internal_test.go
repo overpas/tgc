@@ -128,11 +128,15 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 					},
 					Sessions: []store.Session{record},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: true},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: true, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 			current.openWindow = opener.open
@@ -312,11 +316,15 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 					},
 					Sessions: sessions,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 			current.openWindow = opener.open
@@ -408,11 +416,15 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 				ConversationID: openedConvID, WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		AssistantFolder: "",
+		SpeechEngine:    nil,
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -523,11 +535,15 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 						ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 			current.openWindow = opener.open
@@ -626,11 +642,15 @@ func TestFailedOpeningKeepsTheStateOfTheSessionAndGivesTheCommand(t *testing.T) 
 						ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: errCannotContinue}
 			current.openWindow = opener.open
@@ -708,11 +728,15 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		AssistantFolder: "",
+		SpeechEngine:    nil,
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -791,11 +815,15 @@ func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		AssistantFolder: "",
+		SpeechEngine:    nil,
 	})
 	cancelled := make(chan error, 1)
 	current.openWindow = func(ctx context.Context, _ bool, _, _ string) error {
@@ -884,11 +912,15 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 				Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		AssistantFolder: "",
+		SpeechEngine:    nil,
 	})
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
@@ -920,7 +952,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 		})
 	}
 
-	current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+	current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 		Kind: owned.EventResult, Text: answer, Failed: false, Stopped: false,
 		Request: owned.Request{ID: "", Tool: "", Summary: ""},
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
@@ -929,7 +961,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 
 	afterFirst := []any{session.stopped(), len(current.openings.running)}
 
-	current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+	current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 		Kind: owned.EventResult, Text: secondAnswer, Failed: false, Stopped: false,
 		Request: owned.Request{ID: "", Tool: "", Summary: ""},
 		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
@@ -1031,11 +1063,15 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 						Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
@@ -1076,7 +1112,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 					Caption: "", AlbumID: "", Attachments: nil,
 				})
 			case byCrash:
-				current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 					Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
@@ -1092,7 +1128,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 			}
 
 			if test.name == byStop || test.name == byGone {
-				current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 					Kind: owned.EventResult, Text: "", Failed: false, Stopped: test.name == byStop,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
@@ -1173,11 +1209,15 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 						},
 					},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 
 			current.openQueue()
@@ -1214,7 +1254,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 					Caption: "", AlbumID: "", Attachments: nil,
 				})
 			case "crash":
-				current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 					Kind: owned.EventEnded, Text: "", Failed: false, Stopped: false,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
@@ -1286,11 +1326,15 @@ func TestTapOfTheDeskButtonOpensOnlyAnEndedSessionAndRemovesTheButtonAfterSucces
 						ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: test.err}
 			current.openWindow = opener.open
@@ -1358,11 +1402,15 @@ func TestTapOfTheOpenAtDeskButtonWhileTheTopicIsOpeningOpensNoSecondWindow(t *te
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		AssistantFolder: "",
+		SpeechEngine:    nil,
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -1435,11 +1483,15 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		AssistantFolder: "",
+		SpeechEngine:    nil,
 	})
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: nil, err: nil}
 	current.openWindow = opener.open
@@ -1537,11 +1589,15 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 						Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				AssistantFolder: "",
+				SpeechEngine:    nil,
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
@@ -1587,7 +1643,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 				current.handleMessage(t.Context(), message)
 			}
 
-			current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+			current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 				Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""},
 				Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
@@ -1608,7 +1664,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 			for range test.answers {
 				early = append(early, len(current.openings.running))
 
-				current.handleSessionEvent(sessionEvent{live: live, event: owned.Event{
+				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
 					Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
