@@ -26,6 +26,11 @@ In Claude Code:
 
 Type `/tgc:setup`, or ask Claude to set up TGC or to find out why it stopped.
 
+`tgc setup` adds the TGC add-on, a separate Claude Code plugin that also has the name `tgc`. After
+that, a copy of this plugin that you added on claude.ai does not load in terminal sessions on that
+computer. To use `/tgc:setup` there after the setup, install the plugin from the repository with the
+line above. `tgc status` in your terminal works with or without the plugin.
+
 Claude runs only checks that change nothing: `uname -sm`, `command -v tgc`, `tgc version` and
 `tgc status`. It shows you each other command, and you run it in your own terminal. Type your
 two-step password only in the terminal.

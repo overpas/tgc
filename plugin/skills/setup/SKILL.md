@@ -75,15 +75,24 @@ The user scans the QR code in Telegram (Settings > Devices > Link Desktop Device
 two-step password in the terminal.
 
 **Stopped.** When the status names a problem, explain it and show the fix that the status names.
-With no problem named, show `tgc start`.
+When neither a problem nor another line names a fix, show `tgc start`.
 
 **Another line that names a fix**, for example that a part is off or missing: explain it and show
 that fix, also when TGC runs.
 
 **An update is available.** Show `tgc update`.
 
-**Runs.** Say so. Sessions that were open during the setup take prompts from Telegram only after
-`/reload-plugins` or a new start. Then show the first steps:
+**Runs.** Say so. Before you name `/reload-plugins`, tell the user that a copy of this plugin that
+they added on claude.ai no longer loads in terminal sessions on this computer, because the TGC
+add-on has the same name, `tgc`. `tgc status` in their terminal always works. For `/tgc:setup` after
+the setup, they install the plugin from the repository:
+
+```text
+/plugin install tgc --marketplace overpas/tgc
+```
+
+Sessions that were open during the setup take prompts from Telegram only after `/reload-plugins` or
+a new start. Then show the first steps:
 
 1. Open the Community "Claude Code" in Telegram.
 2. Send `/new` in the Main chat to start a session.

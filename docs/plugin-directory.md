@@ -12,6 +12,8 @@ The marketplace in this repository works without the directory
 - A release of tgc with the Linux build is out, because the plugin names Linux as a supported
   system.
 - The add-on check is green on the branch that the directory follows.
+- The GitHub account with push access to the repository is connected on claude.ai, because the
+  portal refuses to create a submission without it.
 
 ## In the portal
 
@@ -34,8 +36,12 @@ The marketplace in this repository works without the directory
    | Is it intended for people under 18? | No. |
 
 6. Complete the compliance step, then submit for review.
+7. When the version passes the checks, select **Publish** on the page of the plugin. It is not live
+   before that.
 
-## After the listing
+## When the plugin changes
+
+This applies to the marketplace in this repository and to the directory.
 
 Raise `version` in the manifest of the plugin with each change of the plugin, because installed
 copies otherwise stay as they are.

@@ -74,9 +74,10 @@ curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | 
 
 </details>
 
-### The plugin for Claude Code
+### Guided setup in Claude Code
 
-A plugin guides the setup and helps when TGC stopped. In Claude Code, run:
+A plugin guides the setup and helps when TGC stopped. It is separate from the TGC add-on that
+`tgc setup` installs and `tgc uninstall` removes. In Claude Code, run:
 
 ```text
 /plugin install tgc --marketplace overpas/tgc
@@ -84,6 +85,11 @@ A plugin guides the setup and helps when TGC stopped. In Claude Code, run:
 
 Then type `/tgc:setup`. The plugin only helps with the setup and with problems: it does not replace
 the installer, and you run each command yourself.
+
+The add-on and this plugin both have the name `tgc`. So on a computer where `tgc setup` has added
+the add-on, a copy of this plugin that you added on claude.ai does not load in terminal sessions.
+To use `/tgc:setup` there after the setup, install the plugin with the line above. `tgc status`
+works with or without the plugin.
 
 To remove it, run `/plugin uninstall tgc@tgc` and `/plugin marketplace remove tgc`. A copy that you
 added on claude.ai is removed on claude.ai. `tgc uninstall` leaves this plugin.
