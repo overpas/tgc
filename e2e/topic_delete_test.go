@@ -389,6 +389,10 @@ func TestTopicDeletedByHandStopsItsRunningSession(t *testing.T) {
 			strings.HasSuffix(call.Text(), "/501"+noticeClose)
 	})
 
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == 501 && strings.HasPrefix(call.Text(), noticeOpen+"Session in ")
+	})
+
 	group := bot.Calls("createForumTopic")[0].Chat()
 
 	bot.DeleteTopicByHand(501)
