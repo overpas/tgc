@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -13,6 +14,15 @@ _SPEC = importlib.util.spec_from_file_location("changes", _SCRIPT)
 changes = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(changes)
 _GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+_BOTH_SYSTEMS = '["ubuntu-latest", "macos-latest"]'
+_MATRIX_CHECKS = [
+    "L1: Static analysis (ubuntu-latest)",
+    "L1: Static analysis (macos-latest)",
+    "L2: Unit tests (ubuntu-latest)",
+    "L2: Unit tests (macos-latest)",
+    "L2: E2E tests (ubuntu-latest)",
+    "L2: E2E tests (macos-latest)",
+]
 
 
 class ChangesTest(unittest.TestCase):
@@ -71,11 +81,135 @@ class ChangesTest(unittest.TestCase):
                 )
 
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(
-                    result.stdout.splitlines(),
-                    [f"{job}={'true' if job in want else 'false'}" for job in ("go", "kit", "setup")],
-                    result.stderr,
+                outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
+                self.assertEqual(outputs["static"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
+                self.assertEqual(outputs["unit"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
+                self.assertEqual(outputs["e2e"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
+                self.assertEqual(json.loads(outputs["stand_ins"]), [] if "go" in want else _MATRIX_CHECKS, result.stderr)
+                self.assertEqual(outputs["addon"], "true" if "go" in want else "false", result.stderr)
+                self.assertEqual(outputs["setup"], "true" if "setup" in want else "false", result.stderr)
+                self.assertEqual(outputs["kit"], "true" if "kit" in want else "false", result.stderr)
+
+    def test_a_later_push_reuses_a_pass_only_while_the_files_of_the_check_stay_the_same(self):
+        cases = [
+            ("no file", {}, [], True, True),
+            ("root doc", {"guide.md": "new"}, [], True, True),
+            ("doc in the docs folder", {"docs/plain.md": "new"}, [], True, True),
+            ("Go code", {"cmd/main.go": "package other\n"}, [], False, True),
+            ("deleted Go file", {}, ["cmd/extra.go"], False, True),
+            ("doc that a Go test reads", {"docs/sample.md": "new"}, [], False, True),
+            ("script", {"scripts/read.py": "new"}, [], True, False),
+            ("doc that a script reads", {"docs/notes.md": "new"}, [], True, False),
+            ("CI workflow", {".github/workflows/ci.yml": "new"}, [], False, False),
+            ("unknown file", {"Makefile": "new"}, [], False, False),
+        ]
+        for name, written, deleted, go_reused, kit_reused in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory) / "repo"
+                for folder in ("docs", "cmd", "scripts"):
+                    (root / folder).mkdir(parents=True)
+                (root / "docs/sample.md").write_text("sample\n", encoding="utf-8")
+                (root / "docs/plain.md").write_text("plain\n", encoding="utf-8")
+                (root / "docs/notes.md").write_text("notes\n", encoding="utf-8")
+                subprocess.run([*_GIT, "init", "-q"], cwd=root, check=True)
+                subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+                subprocess.run([*_GIT, "commit", "-qm", "base"], cwd=root, check=True)
+                subprocess.run([*_GIT, "tag", "base"], cwd=root, check=True)
+                (root / "cmd/main.go").write_text("package main\n", encoding="utf-8")
+                (root / "cmd/extra.go").write_text("package main\n", encoding="utf-8")
+                (root / "cmd/main_test.go").write_text('const sample = "../docs/sample.md"\n', encoding="utf-8")
+                (root / "scripts/read.py").write_text('NOTES = "docs/notes.md"\n', encoding="utf-8")
+                subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+                subprocess.run([*_GIT, "commit", "-qm", "first push"], cwd=root, check=True)
+                command = [sys.executable, str(_SCRIPT), "--repo", str(root), "--base", "base"]
+                first = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+                keys = dict(line.split("=", 1) for line in first.splitlines())
+                passed = Path(directory) / "passed.txt"
+                passed.write_text(
+                    f"passed-static-ubuntu-latest-{keys['go_key']}\n"
+                    f"passed-static-macos-latest-{keys['go_key']}\n"
+                    f"passed-unit-ubuntu-latest-{keys['go_key']}\n"
+                    f"passed-unit-macos-latest-{keys['go_key']}\n"
+                    f"passed-e2e-ubuntu-latest-{keys['go_key']}\n"
+                    f"passed-e2e-macos-latest-{keys['go_key']}\n"
+                    f"passed-addon-{keys['go_key']}\n"
+                    f"passed-kit-{keys['kit_key']}\n",
+                    encoding="utf-8",
                 )
+                for path, text in written.items():
+                    (root / path).parent.mkdir(parents=True, exist_ok=True)
+                    (root / path).write_text(text, encoding="utf-8")
+                for path in deleted:
+                    (root / path).unlink()
+                subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+                subprocess.run([*_GIT, "commit", "-qm", "later push", "--allow-empty"], cwd=root, check=True)
+
+                result = subprocess.run([*command, "--passed", str(passed)], capture_output=True, text=True)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
+                self.assertEqual(outputs["static"], "[]" if go_reused else _BOTH_SYSTEMS)
+                self.assertEqual(outputs["unit"], "[]" if go_reused else _BOTH_SYSTEMS)
+                self.assertEqual(outputs["e2e"], "[]" if go_reused else _BOTH_SYSTEMS)
+                self.assertEqual(json.loads(outputs["stand_ins"]), _MATRIX_CHECKS if go_reused else [])
+                self.assertEqual(outputs["addon"], "false" if go_reused else "true")
+                self.assertEqual(outputs["setup"], "false" if kit_reused else "true")
+                self.assertEqual(outputs["kit"], "false" if kit_reused else "true")
+
+    def test_a_check_that_did_not_pass_runs_again_on_its_system_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            root.mkdir()
+            subprocess.run([*_GIT, "init", "-q"], cwd=root, check=True)
+            subprocess.run([*_GIT, "commit", "-qm", "base", "--allow-empty"], cwd=root, check=True)
+            (root / "go.mod").write_text("module example\n", encoding="utf-8")
+            subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+            subprocess.run([*_GIT, "commit", "-qm", "push"], cwd=root, check=True)
+            command = [sys.executable, str(_SCRIPT), "--repo", str(root), "--base", "HEAD^1"]
+            first = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+            key = dict(line.split("=", 1) for line in first.splitlines())["go_key"]
+            passed = Path(directory) / "passed.txt"
+            passed.write_text(
+                f"passed-static-ubuntu-latest-{key}\npassed-unit-ubuntu-latest-{key}\npassed-unit-macos-latest-{key}\n",
+                encoding="utf-8",
+            )
+
+            result = subprocess.run([*command, "--passed", str(passed)], capture_output=True, text=True)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
+            self.assertEqual(outputs["static"], '["macos-latest"]')
+            self.assertEqual(outputs["unit"], "[]")
+            self.assertEqual(outputs["e2e"], _BOTH_SYSTEMS)
+            self.assertEqual(outputs["addon"], "true")
+            self.assertEqual(
+                json.loads(outputs["stand_ins"]),
+                ["L1: Static analysis (ubuntu-latest)", "L2: Unit tests (ubuntu-latest)", "L2: Unit tests (macos-latest)"],
+            )
+
+    def test_a_pass_of_the_kit_check_alone_does_not_cover_the_setup_tests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            (root / "scripts").mkdir(parents=True)
+            subprocess.run([*_GIT, "init", "-q"], cwd=root, check=True)
+            subprocess.run([*_GIT, "commit", "-qm", "base", "--allow-empty"], cwd=root, check=True)
+            (root / "scripts/x.py").write_text("x = 1\n", encoding="utf-8")
+            subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+            subprocess.run([*_GIT, "commit", "-qm", "script"], cwd=root, check=True)
+            (root / "AGENTS.md").write_text("guide\n", encoding="utf-8")
+            subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+            subprocess.run([*_GIT, "commit", "-qm", "guidelines"], cwd=root, check=True)
+            command = [sys.executable, str(_SCRIPT), "--repo", str(root), "--base"]
+            first = subprocess.run([*command, "HEAD^1"], check=True, capture_output=True, text=True).stdout
+            kit_only = dict(line.split("=", 1) for line in first.splitlines())
+            passed = Path(directory) / "passed.txt"
+            passed.write_text(f"passed-kit-{kit_only['kit_key']}\n", encoding="utf-8")
+
+            result = subprocess.run([*command, "HEAD~2", "--passed", str(passed)], capture_output=True, text=True)
+
+            self.assertEqual(kit_only["setup"], "false")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("setup=true", result.stdout.splitlines())
 
     def test_each_file_that_a_setup_test_reads_needs_the_setup_tests(self):
         read = set()
