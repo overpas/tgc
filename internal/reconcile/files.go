@@ -101,7 +101,8 @@ func (l *loop) absorbFiles(ctx context.Context, message bot.Message) bool {
 	work := l.files.topics[topic]
 
 	if work == nil {
-		if len(message.Attachments) == 0 || !l.hasSession(topic) {
+		_, empty := l.emptyTopic(message)
+		if len(message.Attachments) == 0 || !empty && !l.hasSession(topic) {
 			return false
 		}
 
@@ -177,6 +178,13 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 	}
 
 	first := work.group[0]
+
+	folder, empty := l.emptyTopic(first)
+	if empty && l.startInTopic(ctx, folder, topic, first.TopicName, causeMessage) == nil {
+		l.finishFiles(ctx, topic, work)
+
+		return
+	}
 
 	route := l.promptRoute(ctx, topic, first.ID)
 	if route.deliver == nil {

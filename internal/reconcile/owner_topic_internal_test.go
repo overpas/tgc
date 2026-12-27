@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -930,5 +932,220 @@ func TestAMirroredDeskPromptStartsNoSession(t *testing.T) {
 
 	if got := starter.started(); len(got) != 0 {
 		t.Fatalf("starts = %+v", got)
+	}
+}
+
+func TestFilesInATopicWithNoSessionStartOne(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		album string
+		parts int
+	}{
+		{name: "a photo", album: "", parts: 1},
+		{name: "an album of two parts", album: "g1", parts: 2},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						folder: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: nil,
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+			starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+			current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+				session.id = sessionID
+
+				return starter.start(ctx, folder, sessionID, false)
+			}
+			current.startContinued = starter.start
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.albumWait = 50 * time.Millisecond
+
+			for index := range test.parts {
+				current.handleMessage(t.Context(), bot.Message{
+					ID: int64(11 + index), ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "",
+					AlbumID: test.album, Attachments: []bot.Attachment{{
+						Kind: bot.AttachmentPhoto, FileID: "p1", Name: "", MIME: "", Size: 10,
+					}},
+					TopicMessage: true, TopicName: ownerTopicName, TopicChange: false,
+				})
+			}
+
+			for len(session.texts()) == 0 {
+				select {
+				case call := <-current.calls:
+					call()
+				case <-time.After(waitForFinish):
+					t.Fatalf("prompts = %q", session.texts())
+				}
+			}
+
+			record := current.recordAt(topicKey{chatID: deskChat, threadID: deskThread})
+			if record == nil || record.TopicName != ownerTopicName || len(starter.started()) != 1 {
+				t.Fatalf("record = %+v, starts = %+v", record, starter.started())
+			}
+
+			directory := filepath.Join(folder, ".tgc-files", strconv.FormatInt(deskChat, 10)+"_"+
+				strconv.FormatInt(deskThread, 10))
+			got := session.texts()
+
+			for index := range test.parts {
+				path := filepath.Join(directory, "photo-"+strconv.Itoa(11+index)+".jpg")
+				if len(got) != 1 || !strings.Contains(got[0], "[File from Telegram: "+path+"]") {
+					t.Fatalf("prompts = %q, want one with %s", got, path)
+				}
+			}
+		})
+	}
+}
+
+func TestARefusedFileInATopicWithNoSessionStartsNone(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		attachment bot.Attachment
+		want       string
+	}{
+		{
+			name: "voice message with speech off",
+			attachment: bot.Attachment{
+				Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
+			},
+			want: voiceOffText,
+		},
+		{
+			name: "file over the size limit",
+			attachment: bot.Attachment{
+				Kind: bot.AttachmentDocument, FileID: "big", Name: "dump.zip", MIME: "", Size: 21 * megabyte,
+			},
+			want: tooLargeText("dump.zip"),
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			folder := t.TempDir()
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{
+						folder: {
+							Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+							Linked: true,
+						},
+					},
+					Sessions: nil,
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+			starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+			current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+				session.id = sessionID
+
+				return starter.start(ctx, folder, sessionID, false)
+			}
+			current.startContinued = starter.start
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "", AlbumID: "",
+				Attachments: []bot.Attachment{test.attachment}, TopicMessage: true, TopicName: "",
+				TopicChange: false,
+			})
+			current.sends.Close()
+			running.Wait()
+
+			sends := fake.all(methodSendMessage)
+			if len(starter.started()) != 0 || len(current.state.Sessions) != 0 || len(sends) != 1 ||
+				sends[0].text() != noticeOpen+test.want+noticeClose {
+				t.Fatalf("starts = %+v, messages = %+v", starter.started(), sends)
+			}
+		})
 	}
 }
