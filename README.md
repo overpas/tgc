@@ -82,10 +82,10 @@ each session is a topic in that group.
 
 The sessions are of two kinds, and the commands in a topic depend on the kind.
 
-- **A session that TGC runs** (from `/new`, from a topic that you create, or started again from a closed topic): `/stop`,
-  `/mode`, `/model`, `/effort`, `/desk` and `/close` work in its topic. A question or a plan of
-  Claude shows buttons. When the session ends, the topic gets the command that continues it in the
-  terminal.
+- **A session that TGC runs** (from `/new`, from a topic that you create, or started again from a
+  closed topic): `/stop`, `/mode`, `/model`, `/effort`, `/desk` and `/close` work in its topic. A
+  question or a plan of Claude shows buttons. When the session ends, the topic gets the command that
+  continues it in the terminal.
 - **A session at the desk** (the terminal or the desktop app): the topic takes text and files, but
   no commands. A message that you send while Claude works waits for the end of the turn. A
   permission request takes the first answer, from the phone or from the desk. A question or a plan
