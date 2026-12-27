@@ -1,0 +1,12 @@
+{
+  "name": "tgc",
+  "description": "TGC: work with Claude Code on your computer from Telegram on your phone.",
+  "owner": { "name": "overpas" },
+  "plugins": [
+    {
+      "name": "tgc",
+      "source": "./plugin",
+      "description": "Work with Claude Code on your computer from Telegram on your phone: follow each session, send prompts and files, answer permission requests and questions, get files from Claude and start new sessions. Not an official Telegram app."
+    }
+  ]
+}
