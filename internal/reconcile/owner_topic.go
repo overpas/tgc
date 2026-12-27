@@ -43,7 +43,6 @@ func (l *loop) handleEmptyTopic(
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
-	case message.Service:
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && isTopicCommand(command):

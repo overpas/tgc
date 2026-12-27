@@ -439,7 +439,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "Login bug", Service: false,
+					Attachments: nil, TopicMessage: true, TopicName: "Login bug",
 				},
 				Callback: nil, CreatedTopic: nil,
 			}},
@@ -450,54 +450,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: false, TopicName: "", Service: false,
-				},
-				Callback: nil, CreatedTopic: nil,
-			}},
-		},
-		{
-			name: "a renamed topic",
-			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
-"forum_topic_edited":{"name":"Other"}`,
-			want: []bot.Update{{
-				Message: &bot.Message{
-					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
-				},
-				Callback: nil, CreatedTopic: nil,
-			}},
-		},
-		{
-			name:    "a closed topic",
-			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,"forum_topic_closed":{}`,
-			want: []bot.Update{{
-				Message: &bot.Message{
-					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
-				},
-				Callback: nil, CreatedTopic: nil,
-			}},
-		},
-		{
-			name: "a reopened topic",
-			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
-"forum_topic_reopened":{}`,
-			want: []bot.Update{{
-				Message: &bot.Message{
-					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
-				},
-				Callback: nil, CreatedTopic: nil,
-			}},
-		},
-		{
-			name: "a pinned message",
-			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
-"pinned_message":{"message_id":4}`,
-			want: []bot.Update{{
-				Message: &bot.Message{
-					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
+					Attachments: nil, TopicMessage: false, TopicName: "",
 				},
 				Callback: nil, CreatedTopic: nil,
 			}},
@@ -522,5 +475,39 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 				t.Fatalf("Poll() = %+v, %v, want %+v", updates, err, test.want)
 			}
 		})
+	}
+}
+
+func TestPollDropsServiceMessages(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(res, `{"ok":true,"result":[
+{"update_id":2,"message":{"message_id":2,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "forum_topic_edited":{"name":"renamed"}}},
+{"update_id":3,"message":{"message_id":3,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "forum_topic_closed":{}}},
+{"update_id":4,"message":{"message_id":4,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "forum_topic_reopened":{}}},
+{"update_id":5,"message":{"message_id":5,"from":{"id":7},"chat":{"id":7},
+ "pinned_message":{"message_id":2,"chat":{"id":7},"text":"hello"}}},
+{"update_id":6,"message":{"message_id":6,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "sticker":{"file_id":"st"}}},
+{"update_id":7,"message":{"message_id":7,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "text":"hello","reply_to_message":{"message_id":1,"forum_topic_created":{"name":"work"}}}}]}`)
+	}))
+	defer server.Close()
+
+	client := bot.New(server.URL, "123:tok", 7, nil)
+
+	updates, err := client.Poll(t.Context())
+
+	if err != nil || len(updates) != 2 {
+		t.Fatalf("Poll() = %d updates, %v, want the sticker and the reply", len(updates), err)
+	}
+
+	if updates[0].Message.ID != 6 || updates[1].Message.ID != 7 {
+		t.Fatalf("Poll() = messages %d and %d, want 6 and 7",
+			updates[0].Message.ID, updates[1].Message.ID)
 	}
 }

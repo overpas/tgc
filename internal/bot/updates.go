@@ -2,6 +2,7 @@ package bot
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -56,7 +57,6 @@ type Message struct {
 
 	TopicMessage bool
 	TopicName    string
-	Service      bool
 }
 
 type CreatedTopic struct {
@@ -122,6 +122,10 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 			}}, true
 		}
 
+		if isServiceMessage(message) {
+			return Update{Message: nil, Callback: nil, CreatedTopic: nil}, false
+		}
+
 		return Update{
 			Message: &Message{
 				ID:       message.Key("message_id").Int(),
@@ -135,7 +139,6 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 
 				TopicMessage: message.Key("is_topic_message").Bool(),
 				TopicName:    message.Path("reply_to_message", "forum_topic_created", "name").Text(),
-				Service:      isServiceMessage(message),
 			},
 			Callback:     nil,
 			CreatedTopic: nil,
@@ -161,15 +164,28 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 }
 
 func isServiceMessage(message wire.Node) bool {
-	for _, key := range []string{
-		"forum_topic_edited", "forum_topic_closed", "forum_topic_reopened", "pinned_message",
-	} {
-		if message.Key(key).Exists() {
-			return true
-		}
-	}
+	return slices.ContainsFunc(serviceFields(), func(field string) bool {
+		return message.Key(field).Exists()
+	})
+}
 
-	return false
+func serviceFields() []string {
+	return []string{
+		"forum_topic_edited",
+		"forum_topic_closed",
+		"forum_topic_reopened",
+		"pinned_message",
+		"message_auto_delete_timer_changed",
+		"chat_background_set",
+		"write_access_allowed",
+		"checklist_tasks_done",
+		"checklist_tasks_added",
+		"poll_option_added",
+		"poll_option_deleted",
+		"community_chat_added",
+		"community_chat_joined",
+		"community_chat_removed",
+	}
 }
 
 func attachmentsOf(message wire.Node) []Attachment {
