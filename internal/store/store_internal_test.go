@@ -531,6 +531,54 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 	}
 }
 
+func TestLoadStateKeepsTheMarkOfANameThatTheOwnerGave(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	var want State
+
+	want.OwnerID = 7
+	want.Sessions = []Session{{
+		ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Billing",
+		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: true, Desk: false,
+		ConversationID: "", WorkFolder: "", OwnerNamed: true,
+	}}
+
+	err := dir.SaveState(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _, loadErr := dir.LoadState()
+
+	if loadErr != nil || !slices.Equal(got.Sessions, want.Sessions) {
+		t.Fatalf("sessions = %+v, %v, want %+v", got.Sessions, loadErr, want.Sessions)
+	}
+}
+
+func TestLoadStateCountsASessionWithNoMarkAsNotNamedByTheOwner(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	err := os.WriteFile(filepath.Join(path, "state.json"), []byte(
+		`{"version":2,"sessions":[{"id":"a","threadId":3,"topicName":"Fix it","status":"open"}]}`,
+	), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _, loadErr := dir.LoadState()
+
+	if loadErr != nil || len(got.Sessions) != 1 || got.Sessions[0].OwnerNamed ||
+		got.Sessions[0].TopicName != "Fix it" {
+		t.Fatalf("sessions = %+v, %v, want one session with no mark", got.Sessions, loadErr)
+	}
+}
+
 func TestLoadStateKeepsTheConversationIDOfADeskSession(t *testing.T) {
 	t.Parallel()
 

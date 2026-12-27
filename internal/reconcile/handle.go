@@ -55,6 +55,10 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 	if update.Callback != nil {
 		l.handleCallback(ctx, *update.Callback)
 	}
+
+	if update.Rename != nil {
+		l.keepOwnerName(*update.Rename)
+	}
 }
 
 func (l *loop) sendNotice(target topicKey, text string) {
@@ -546,22 +550,57 @@ func (l *loop) renameTopic(live *liveSession, text string) {
 }
 
 func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
+	if found := l.record(sessionID); found != nil && found.OwnerNamed {
+		return
+	}
+
 	err := l.sends.RenameTopic(topic.chatID, topic.threadID, name, func(err error) {
 		if err != nil {
 			return
 		}
 
-		l.post(func() {
-			found := l.record(sessionID)
-			if found != nil {
-				found.TopicName = name
-
-				l.saveState()
-			}
-		})
+		l.post(func() { l.finishRename(sessionID, topic, name) })
 	})
 	if err != nil {
 		l.reportf("Cannot rename the topic: %v", err)
+	}
+}
+
+func (l *loop) finishRename(sessionID string, topic topicKey, name string) {
+	found := l.record(sessionID)
+
+	switch {
+	case found == nil:
+	case !found.OwnerNamed:
+		found.TopicName = name
+
+		l.saveState()
+	case found.TopicName != name:
+		err := l.sends.RenameTopic(topic.chatID, topic.threadID, found.TopicName, nil)
+		if err != nil {
+			l.reportf("Cannot rename the topic: %v", err)
+		}
+	}
+}
+
+func (l *loop) keepOwnerName(rename bot.TopicRename) {
+	if rename.Name == "" {
+		return
+	}
+
+	named := false
+
+	for index := range l.state.Sessions {
+		found := &l.state.Sessions[index]
+		if found.ChatID == rename.ChatID && found.ThreadID == rename.ThreadID {
+			found.TopicName = rename.Name
+			found.OwnerNamed = true
+			named = true
+		}
+	}
+
+	if named {
+		l.saveState()
 	}
 }
 
