@@ -177,7 +177,6 @@ Earlier features stay:
 
 - The header line of a question message is "Claude asks", with "1 of 2" only when the request has
   more than one question.
-- The first message of a session topic also shows the mode and the model of the session.
 - After a stop, Claude keeps the work that it did before the stop, as at the desk.
 - `/mode`, `/model` and `/effort` accept the name with any letter case.
 - The answer of a question with more than one choice is the list of the marked labels.

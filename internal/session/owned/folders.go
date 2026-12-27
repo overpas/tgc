@@ -14,8 +14,6 @@ import (
 )
 
 const (
-	worktreeMarker  = "/.git/worktrees/"
-	claudeWorktrees = "/.claude/worktrees/"
 	recordHeadLines = 200
 )
 
@@ -166,41 +164,6 @@ func sessionFolder(file string) string {
 	}
 
 	return ""
-}
-
-func RepositoryOf(folder string) string {
-	root, err := os.OpenRoot(folder)
-	if err != nil {
-		return removedWorktreeOwner(folder)
-	}
-
-	defer func() { _ = root.Close() }()
-
-	data, err := root.ReadFile(".git")
-	if err != nil {
-		return folder
-	}
-
-	target, found := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir:")
-	if !found {
-		return folder
-	}
-
-	repository, _, found := strings.Cut(strings.TrimSpace(target), worktreeMarker)
-	if !found || repository == "" {
-		return folder
-	}
-
-	return repository
-}
-
-func removedWorktreeOwner(folder string) string {
-	repository, name, found := strings.Cut(folder, claudeWorktrees)
-	if !found || repository == "" || name == "" || strings.Contains(name, "/") {
-		return folder
-	}
-
-	return repository
 }
 
 func IsTemporary(folder string) bool {

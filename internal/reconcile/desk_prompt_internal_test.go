@@ -14,6 +14,7 @@ import (
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/attached"
+	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -119,7 +120,8 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 	for _, key := range []string{deskKey, keyOther} {
 		current.handleListed(t.Context(), attached.Event{
 			Questions: nil, Dialog: nil,
-			Kind: attached.EventListed, Key: key, SessionID: "s-" + key, Folder: deskFolder,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+			Kind:          attached.EventListed, Key: key, SessionID: "s-" + key, Folder: deskFolder,
 			Name: key, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Notice: attached.Notice{Line: "", Detail: ""},
@@ -247,7 +249,8 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 
 			current.handleListed(t.Context(), attached.Event{
 				Questions: nil, Dialog: nil,
-				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Notice: attached.Notice{Line: "", Detail: ""},
@@ -333,7 +336,8 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingReaction(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -447,7 +451,8 @@ func TestDeskMessageThatWaitsGetsTheWaitingReactionAndNoNote(t *testing.T) {
 
 			current.handleListed(t.Context(), attached.Event{
 				Questions: nil, Dialog: nil,
-				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: test.listedBusy, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Notice: attached.Notice{Line: "", Detail: ""},
@@ -465,7 +470,8 @@ func TestDeskMessageThatWaitsGetsTheWaitingReactionAndNoNote(t *testing.T) {
 			for _, kind := range test.events {
 				current.handleDeskEvent(t.Context(), attached.Event{
 					Questions: nil, Dialog: nil,
-					Kind: kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
+					SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+					Kind:          kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 					ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 					Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 					Notice: attached.Notice{Line: "", Detail: ""},
@@ -559,7 +565,8 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -577,7 +584,8 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 	found := current.record(deskKey)
 	prompt := attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "  " + phoneText + "\n",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 		RequestID: "", WorkFolder: "", InputKey: "",
@@ -585,7 +593,8 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 	}
 	answer := attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -667,7 +676,8 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -702,7 +712,8 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: answerDone, Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -766,7 +777,8 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -846,7 +858,8 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -884,7 +897,8 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: phoneText, Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -947,7 +961,8 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -966,7 +981,9 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventEnd, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name:      deskName,
 		ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""}, Busy: false,
 		PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1098,6 +1115,10 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 						Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -1131,7 +1152,8 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 			for _, kind := range test.events {
 				current.handleDeskEvent(t.Context(), attached.Event{
 					Questions: nil, Dialog: nil,
-					Kind: kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
+					SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+					Kind:          kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 					ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 					Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "",
 					InputKey: "", Notice: attached.Notice{Line: "", Detail: ""},
@@ -1150,7 +1172,8 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 
 			current.handleListed(t.Context(), attached.Event{
 				Questions: nil, Dialog: nil,
-				Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Notice: attached.Notice{Line: "", Detail: ""},
@@ -1162,7 +1185,8 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 			})
 			current.handleDeskEvent(t.Context(), attached.Event{
 				Questions: nil, Dialog: nil,
-				Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: phoneText,
 				Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: "", WorkFolder: "", InputKey: "",
@@ -1178,7 +1202,8 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 
 			current.handleDeskEvent(t.Context(), attached.Event{
 				Questions: nil, Dialog: nil,
-				Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 				Name: deskName, ProcessID: 4242, Text: answerDone,
 				Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: "", WorkFolder: "", InputKey: "",
@@ -1237,6 +1262,9 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 				Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -1270,7 +1298,8 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 	for _, kind := range []attached.EventKind{attached.EventPrompt, attached.EventAnswer} {
 		current.handleDeskEvent(t.Context(), attached.Event{
 			Questions: nil, Dialog: nil,
-			Kind: kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+			Kind:          kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 			ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Notice: attached.Notice{Line: "", Detail: ""},
@@ -1280,7 +1309,8 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 	for _, busy := range []bool{false, true} {
 		current.handleListed(t.Context(), attached.Event{
 			Questions: nil, Dialog: nil,
-			Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+			Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 			Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 			Busy: busy, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Notice: attached.Notice{Line: "", Detail: ""},
@@ -1335,6 +1365,9 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
 				Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -1368,7 +1401,8 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 	for _, kind := range []attached.EventKind{attached.EventPrompt, attached.EventAnswer} {
 		current.handleDeskEvent(t.Context(), attached.Event{
 			Questions: nil, Dialog: nil,
-			Kind: kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+			Kind:          kind, Key: deskKey, SessionID: "s1", Folder: deskFolder, Name: deskName,
 			ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
 			Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 			Notice: attached.Notice{Line: "", Detail: ""},
@@ -1377,14 +1411,16 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventAnswer, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "second answer",
 		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 		RequestID: "", WorkFolder: "", InputKey: "",

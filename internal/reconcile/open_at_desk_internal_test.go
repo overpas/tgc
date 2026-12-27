@@ -102,6 +102,9 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: test.desk,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}
 
 			if test.desk {
@@ -160,7 +163,7 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 			if test.live {
 				opener.session = &fakeSession{
 					mutex: sync.Mutex{}, id: openedID, pid: 4400, events: make(chan owned.Event),
-					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 				}
 				current.adopt(topic, opener.session, true)
 
@@ -274,6 +277,9 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted, Desk: test.desk,
 				ConversationID: test.convID, WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}}
 
 			if test.holder {
@@ -282,6 +288,9 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 					TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 					ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
 					WorkFolder: "", OwnerNamed: false,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				})
 			}
 
@@ -345,7 +354,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: sessionID, pid: 4401, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 
 			t.Cleanup(session.Stop)
@@ -416,6 +425,9 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
 				ConversationID: openedConvID, WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -453,7 +465,8 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 	(<-current.calls)()
 
 	current.handleListed(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Questions:     nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
 		WorkFolder: "", InputKey: "", Kind: attached.EventListed, Key: openedConvID,
 		SessionID: openedConvID, Folder: folder, Name: deskName, ProcessID: 4242, Text: "",
 		Step: attached.Step{Tool: "", Detail: ""}, Notice: attached.Notice{Line: "", Detail: ""},
@@ -536,6 +549,10 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -645,6 +662,10 @@ func TestFailedOpeningKeepsTheStateOfTheSessionAndGivesTheCommand(t *testing.T) 
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -732,6 +753,9 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 				TopicName: endedTopicName, Status: store.StatusPaused, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -762,7 +786,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: openedID, pid: 4402, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 	current.startContinued = continuer.start
@@ -821,6 +845,9 @@ func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
 				TopicName: endedTopicName, Status: store.StatusPaused, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -919,6 +946,9 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: false,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -933,7 +963,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 	})
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: session, err: nil}
 	current.openWindow = opener.open
@@ -1071,6 +1101,10 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: false,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -1085,7 +1119,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: session, err: nil}
 			current.openWindow = opener.open
@@ -1212,12 +1246,20 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 							TopicName: endedTopicName, Status: test.status, StartedAt: time.Time{},
 							EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted,
 							Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+							StatusLine: store.StatusLine{
+								MessageID: 0, PinRequested: false, ShownText: "", Model: "",
+								Effort: "", Mode: "", Branch: "",
+							},
 						},
 						{
 							ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: 999,
 							TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: time.Time{},
 							EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 							Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+							StatusLine: store.StatusLine{
+								MessageID: 0, PinRequested: false, ShownText: "", Model: "",
+								Effort: "", Mode: "", Branch: "",
+							},
 						},
 					},
 				},
@@ -1247,7 +1289,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4404, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 
 			t.Cleanup(session.Stop)
@@ -1275,7 +1317,8 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 				}})
 			case "taken":
 				current.handOverToDesk(live, attached.Event{
-					Questions: nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
+					SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+					Questions:     nil, Dialog: nil, Busy: false, PlaceholderName: "", RequestID: "",
 					WorkFolder: "", InputKey: "", Kind: attached.EventListed, Key: deskKey,
 					SessionID: openedID, Folder: deskFolder, Name: deskName, ProcessID: 4242, Text: "",
 					Step: attached.Step{Tool: "", Detail: ""}, Notice: attached.Notice{Line: "", Detail: ""},
@@ -1337,6 +1380,10 @@ func TestTapOfTheDeskButtonOpensOnlyAnEndedSessionAndRemovesTheButtonAfterSucces
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -1413,6 +1460,9 @@ func TestTapOfTheOpenAtDeskButtonWhileTheTopicIsOpeningOpensNoSecondWindow(t *te
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -1494,6 +1544,9 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -1603,6 +1656,10 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -1617,7 +1674,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: session, err: nil}
 			current.openWindow = opener.open

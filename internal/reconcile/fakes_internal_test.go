@@ -339,6 +339,7 @@ type fakeSession struct {
 
 	titleErr error
 	sendErr  error
+	status   *owned.SettingLabels
 }
 
 func (s *fakeSession) ID() string {
@@ -347,6 +348,17 @@ func (s *fakeSession) ID() string {
 
 func (s *fakeSession) ProcessID() int {
 	return s.pid
+}
+
+func (s *fakeSession) SettingLabels() owned.SettingLabels {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	if s.status == nil {
+		return owned.SettingLabels{Model: "", Effort: "", Mode: ""}
+	}
+
+	return *s.status
 }
 
 func (s *fakeSession) Events() <-chan owned.Event {

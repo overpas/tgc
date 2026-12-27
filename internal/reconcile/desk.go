@@ -187,6 +187,8 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 			desk.busy = event.Busy && !desk.ignoresListedBusy
 		}
 
+		l.deskStatusLine(desk, event.SettingLabels)
+
 		return
 	}
 
@@ -208,6 +210,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	l.followProcess(desk, event.ProcessID)
 	l.followConversationAt(desk, event)
 	l.renameDesk(desk, desk.nameAfter(event))
+	l.deskStatusLine(desk, event.SettingLabels)
 
 	switch event.Kind {
 	case attached.EventNone, attached.EventListed:
@@ -471,6 +474,9 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		TopicName: title, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
 		Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	})
 
 	l.desks.relist(event.Key)

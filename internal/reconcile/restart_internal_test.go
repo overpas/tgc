@@ -105,6 +105,10 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -253,6 +257,10 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 						Status: store.StatusEnded, StartedAt: ended, EndedAt: ended, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
 						OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -327,7 +335,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: pid, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -349,6 +357,9 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
 				WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -436,7 +447,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: conversationID, pid: pid, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -458,6 +469,9 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
 				ConversationID: conversationID, WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -603,7 +617,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 
 			started := &fakeSession{
 				mutex: sync.Mutex{}, id: conversationID, pid: 4323, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -625,6 +639,10 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
 						ConversationID: conversationID, WorkFolder: workFolder, OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{

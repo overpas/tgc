@@ -45,6 +45,9 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -68,6 +71,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: nil,
 	}
 	live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -177,6 +181,10 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: test.prompted, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: test.ownerNamed,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -193,6 +201,7 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: test.sendErr,
+				status: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, test.prompted)
 
@@ -252,6 +261,10 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -275,6 +288,7 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: test.titleErr, sendErr: nil,
+				status: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -465,6 +479,10 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -497,6 +515,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 			}
 
 			current.handleUpdate(t.Context(), bot.Update{
+				PinLine: nil,
 				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 			})
@@ -538,6 +557,9 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -553,6 +575,7 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 	current.openQueue()
 	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 	current.handleUpdate(t.Context(), bot.Update{
+		PinLine: nil,
 		Message: nil, Callback: nil, CreatedTopic: nil,
 		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 	})
@@ -605,6 +628,9 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
 				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -620,6 +646,7 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 	current.openQueue()
 	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
 	current.handleUpdate(t.Context(), bot.Update{
+		PinLine: nil,
 		Message: nil, Callback: nil, CreatedTopic: nil,
 		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 	})
@@ -694,6 +721,10 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -717,6 +748,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				status: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -728,6 +760,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 			})
 
 			current.handleUpdate(t.Context(), bot.Update{
+				PinLine: nil,
 				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: test.thread, Name: ownerName},
 			})
@@ -802,6 +835,10 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -843,6 +880,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 
 			current.record("a").ID = test.newID
 			current.handleUpdate(t.Context(), bot.Update{
+				PinLine: nil,
 				Message: nil, Callback: nil, CreatedTopic: nil,
 				Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
 			})
@@ -853,6 +891,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 
 			if test.secondName != "" {
 				current.handleUpdate(t.Context(), bot.Update{
+					PinLine: nil,
 					Message: nil, Callback: nil, CreatedTopic: nil,
 					Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: test.secondName},
 				})
@@ -913,6 +952,10 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 						Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: false,
 						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{

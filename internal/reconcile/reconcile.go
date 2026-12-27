@@ -129,6 +129,7 @@ type loop struct {
 	sending        sync.WaitGroup
 	settings       settingsState
 	assistant      assistantState
+	statuses       *statusTracker
 	startAssistant func(
 		ctx context.Context, folder, sessionID string, spec owned.AssistantSpec,
 	) startedAssistant
@@ -174,6 +175,7 @@ func newLoop(options Options) *loop {
 		sending:        sync.WaitGroup{},
 		settings:       newSettingsState(options.Settings),
 		assistant:      newAssistantState(),
+		statuses:       newStatusTracker(),
 		startAssistant: startOwnedAssistant,
 	}
 }
@@ -221,6 +223,7 @@ func Run(ctx context.Context, options Options) error {
 			current.sendMainPlain(text)
 		case <-lister.C:
 			current.listDesks(ctx)
+			current.refreshStatusLines()
 			current.reloadSettings()
 		case <-ticker.C:
 			current.sweepDesks(ctx)
@@ -329,6 +332,8 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 
 	l.sends.Close()
 	l.sending.Wait()
+
+	l.applyStatusResults()
 
 	l.confirmPauses()
 }

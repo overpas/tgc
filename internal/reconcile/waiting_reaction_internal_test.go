@@ -68,7 +68,8 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -173,7 +174,8 @@ func TestDeskMessageLosesItsEyesWhenTheDeskSessionEnds(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -255,7 +257,8 @@ func TestDeskMessageLosesItsEyesWhenTgcStops(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: true, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -318,6 +321,9 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -347,7 +353,7 @@ func TestPausedSessionClearsTheEyesOfItsWaitingMessagesAndCountsThem(t *testing.
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 
 	t.Cleanup(session.Stop)
@@ -403,6 +409,9 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -432,7 +441,7 @@ func TestEndedSessionTellsThatItsWaitingMessagesWereNotSent(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: sessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 
 	t.Cleanup(session.Stop)

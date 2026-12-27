@@ -28,12 +28,18 @@ func TestRemoveReceivedFilesDeletesTheFolderOfReceivedFilesOfEachSessionOfTheSta
 			ID: "s1", Folder: project, ChatID: -100, ThreadID: 1, TopicName: "", Status: store.StatusEnded,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
 			Prompted: false, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			StatusLine: store.StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		},
 		{
 			ID: "local_k", Folder: project, ChatID: -100, ThreadID: 2, TopicName: "",
 			Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: true, ConversationID: "conversation-2",
 			WorkFolder: worktree, OwnerNamed: false,
+			StatusLine: store.StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		},
 	}
 

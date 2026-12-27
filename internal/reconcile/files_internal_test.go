@@ -41,11 +41,11 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 	firstFolder, secondFolder := t.TempDir(), t.TempDir()
 	first := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	second := &fakeSession{
 		mutex: sync.Mutex{}, id: "own-2", pid: 2, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 
 	current := newLoop(Options{
@@ -67,12 +67,18 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 				{
 					ID: "own-2", Folder: secondFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: "Two", Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 2, ProgressMessageID: 0, Prompted: true,
 					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					StatusLine: store.StatusLine{
+						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+					},
 				},
 			},
 		},
@@ -206,7 +212,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 
 			current := newLoop(Options{
@@ -227,6 +233,10 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 						TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -286,7 +296,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 
 	current := newLoop(Options{
@@ -307,6 +317,9 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -379,7 +392,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 
 	current := newLoop(Options{
@@ -400,6 +413,9 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
 				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+				},
 			}},
 		},
 		Settings: store.Settings{
@@ -482,7 +498,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 
 			current := newLoop(Options{
@@ -503,6 +519,10 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 						TopicName: "New session", Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: false,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -573,7 +593,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 			folder := t.TempDir()
 			started := &fakeSession{
 				mutex: sync.Mutex{}, id: "again-1", pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
@@ -595,6 +615,10 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 						TopicName: "Again", Status: status, StartedAt: time.Now(),
 						EndedAt: time.Now().AddDate(0, 0, -1), ProcessID: 0, ProgressMessageID: 0,
 						Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -707,8 +731,10 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingReaction(t *testing.T
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: deskConversationID,
+		Folder: deskFolder,
+		Name:   deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
@@ -809,8 +835,10 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: deskConversationID,
+		Folder: deskFolder,
+		Name:   deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: folder, InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})

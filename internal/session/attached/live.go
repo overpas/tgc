@@ -24,7 +24,10 @@ const (
 func (d *Driver) Sessions(ctx context.Context) []Event {
 	var found []Event
 
-	for _, pid := range owned.LiveRecordPIDs(d.home) {
+	pids := owned.LiveRecordPIDs(d.home)
+	d.keepLabels(pids)
+
+	for _, pid := range pids {
 		event, ok := d.listed(ctx, pid)
 		if ok {
 			found = append(found, event)
@@ -56,6 +59,8 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		return dropped()
 	}
 
+	d.seedLabels(live.key(), live.Cwd, live.SessionID)
+
 	return Event{
 		Kind: EventListed, Key: live.key(), SessionID: live.SessionID, Folder: folder,
 		WorkFolder: live.Cwd, Name: live.title(), ProcessID: pid, Text: "",
@@ -63,6 +68,7 @@ func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {
 		Busy: live.Status == busyStatus, PlaceholderName: live.placeholderName(),
 		RequestID: "", InputKey: "",
 		Notice: Notice{Line: "", Detail: ""}, Questions: nil, Dialog: nil,
+		SettingLabels: d.labelsOf(live.key()),
 	}, true
 }
 
@@ -118,16 +124,24 @@ func (d *Driver) checkedFolder(cwd, sessionID string) string {
 }
 
 func (d *Driver) conversationIn(cwd, sessionID string) bool {
+	_, found := d.conversationFile(cwd, sessionID)
+
+	return found
+}
+
+func (d *Driver) conversationFile(cwd, sessionID string) (string, bool) {
 	root := filepath.Join(d.home, projectsDir)
 
 	for _, name := range conversationFolders(root, cwd) {
-		info, err := os.Stat(filepath.Join(root, name, sessionID+conversationExt))
+		folder := filepath.Join(root, name)
+
+		info, err := os.Stat(filepath.Join(folder, sessionID+conversationExt))
 		if err == nil && info.Mode().IsRegular() {
-			return true
+			return folder, true
 		}
 	}
 
-	return false
+	return "", false
 }
 
 func conversationFolders(root, cwd string) []string {

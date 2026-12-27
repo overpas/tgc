@@ -64,6 +64,7 @@ func TestProgressTimeCountsFromTheStartOfTheTurnNotFromTheFirstStep(t *testing.T
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: "tgc-late-step", pid: 0, events: make(chan owned.Event),
 		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: nil,
 	}
 
 	t.Cleanup(session.Stop)

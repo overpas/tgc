@@ -17,6 +17,8 @@ const (
 	dontAskText     = "Don't ask"
 	acceptEditsText = "Accept edits"
 	opusText        = "Opus 5.5"
+	highEffort      = "high"
+	setModel        = "set_model"
 )
 
 const startAnswer = `{"type":"control_response","response":{"subtype":"success",` +
@@ -134,7 +136,7 @@ func TestSessionReportsEffortsAndMatchesNamesOfChoices(t *testing.T) {
 
 	session.Stop()
 
-	if efforts.Current != "high" || len(efforts.Choices) != 5 || !efforts.Choices[2].Current {
+	if efforts.Current != highEffort || len(efforts.Choices) != 5 || !efforts.Choices[2].Current {
 		t.Fatalf("efforts = %+v, want five levels with high current", efforts)
 	}
 
@@ -166,7 +168,7 @@ func TestSessionChangesModeModelAndEffort(t *testing.T) {
 			case getSettings:
 				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success","response":`+
 					`{"applied":{"model":"claude-opus-5-5","effort":null}}}}`+"\n")
-			case "set_model":
+			case setModel:
 				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success","response":`+
 					`{"model":"claude-sonnet-5-5"}}}`+"\n")
 			default:
@@ -213,7 +215,7 @@ func TestSessionChangesModeModelAndEffort(t *testing.T) {
 		`{"request":{"model":"sonnet","subtype":"set_model"},` +
 			`"request_id":"req_4","type":"control_request"}`,
 		`{"request":{"settings":{"effortLevel":"max"},"subtype":"apply_flag_settings"},` +
-			`"request_id":"req_5","type":"control_request"}`,
+			`"request_id":"req_6","type":"control_request"}`,
 	}
 
 	if !reflect.DeepEqual(sent, want) {
@@ -240,7 +242,7 @@ func TestSessionReportsTheRefusalOfAChangeAndKeepsTheValue(t *testing.T) {
 			case getSettings:
 				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success","response":`+
 					`{"applied":{"model":"claude-opus-5-5"}}}}`+"\n")
-			case "set_model":
+			case setModel:
 				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"error",`+
 					`"error":"Model not found","error_code":"not_found"}}`+"\n")
 			}
@@ -316,5 +318,80 @@ func TestSessionPrefersTheExactModelOverTheDefaultThatResolvesToTheSameModel(t *
 
 	if models.Current != opusText || !models.Choices[1].Current || models.Choices[0].Current {
 		t.Fatalf("models = %+v, want Opus current and not Default", models)
+	}
+}
+
+func TestSessionStatusFollowsTheModelWithoutARequestToClaudeCode(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+	lines := make(chan string, 16)
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		effort := highEffort
+
+		for scanner.Scan() {
+			lines <- scanner.Text()
+
+			node, _ := wire.Parse(scanner.Bytes())
+			head := `{"type":"control_response","response":{"request_id":"` +
+				node.Key("request_id").Text() + `",`
+
+			switch node.Path("request", "subtype").Text() {
+			case initializer:
+				_, _ = io.WriteString(stdoutWriter, startAnswer+"\n")
+			case getSettings:
+				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success","response":`+
+					`{"applied":{"model":"claude-opus-5-5","effort":"`+effort+`"}}}}`+"\n")
+			case setModel:
+				effort = "low"
+
+				_, _ = io.WriteString(stdoutWriter, head+`"subtype":"success"}}`+"\n")
+			}
+		}
+
+		close(lines)
+
+		_ = stdoutWriter.Close()
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	err := session.initialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	started := session.SettingLabels()
+
+	_, sonnetErr := session.Change(SettingModel, "sonnet")
+	sonnet := session.SettingLabels()
+
+	_, haikuErr := session.Change(SettingModel, "haiku")
+	haiku := session.SettingLabels()
+
+	session.Stop()
+
+	if sonnetErr != nil || haikuErr != nil {
+		t.Fatalf("changes = %v, %v", sonnetErr, haikuErr)
+	}
+
+	if started != (SettingLabels{Model: opusText, Effort: highEffort, Mode: dontAskText}) ||
+		sonnet != (SettingLabels{Model: "Sonnet 5.5", Effort: "low", Mode: dontAskText}) ||
+		haiku != (SettingLabels{Model: "Haiku 5.5", Effort: "", Mode: dontAskText}) {
+		t.Fatalf("statuses = %+v, %+v, %+v", started, sonnet, haiku)
+	}
+
+	requests := 0
+	for range lines {
+		requests++
+	}
+
+	if requests != 6 {
+		t.Fatalf("requests = %d, want only the start and the two changes with their settings", requests)
 	}
 }

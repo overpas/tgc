@@ -41,6 +41,12 @@ type SettingState struct {
 	Choices    []Choice
 }
 
+type SettingLabels struct {
+	Model  string
+	Effort string
+	Mode   string
+}
+
 type modelEntry struct {
 	value          string
 	resolved       string
@@ -132,6 +138,22 @@ func (s *Session) refreshSettings() error {
 	s.catalog.modelKey = s.catalog.valueOf(applied.Key(keyModel).Text())
 
 	return nil
+}
+
+func (s *Session) SettingLabels() SettingLabels {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	labels := SettingLabels{
+		Model: s.catalog.modelLabel(), Effort: "", Mode: ModeLabel(s.catalog.mode),
+	}
+
+	entry, found := s.catalog.currentEntry()
+	if found && entry.supportsEffort {
+		labels.Effort = s.catalog.effort
+	}
+
+	return labels
 }
 
 func (s *Session) Setting(setting Setting) (SettingState, error) {
@@ -304,6 +326,8 @@ func (s *Session) changeModel(key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+
+	_ = s.refreshSettings()
 
 	s.mutex.Lock()
 	defer s.mutex.Unlock()

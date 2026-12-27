@@ -56,8 +56,14 @@ type sender interface {
 	upload(ctx context.Context, chatID, threadID int64, file outgoingFile) (int64, error)
 	probeTopic(ctx context.Context, chatID, threadID int64) error
 	createTopic(ctx context.Context, chatID int64, name string) (int64, error)
+	messageChanger
+}
+
+type messageChanger interface {
 	react(ctx context.Context, chatID, messageID int64, emoji string) error
 	clearButtons(ctx context.Context, chatID, messageID int64) error
+	pin(ctx context.Context, chatID, messageID int64) error
+	deleteMessage(ctx context.Context, chatID, messageID int64) error
 }
 
 type itemKind int
@@ -73,6 +79,8 @@ const (
 	kindFile
 	kindReaction
 	kindClearButtons
+	kindPin
+	kindDeleteMessage
 )
 
 type Receipt struct {
@@ -103,7 +111,7 @@ type item struct {
 	formatted bool
 	rows      [][]Button
 	level     int
-	progress  *Progress
+	edited    *editedMessage
 	next      int
 	sending   bool
 	receipt   *Receipt
@@ -120,7 +128,7 @@ type item struct {
 
 func (i *item) topicCall() bool {
 	switch i.kind {
-	case kindMessage, kindFile, kindReaction, kindClearButtons:
+	case kindMessage, kindFile, kindReaction, kindClearButtons, kindPin, kindDeleteMessage:
 		return false
 	case kindCloseTopic, kindReopenTopic, kindRenameTopic, kindDeleteTopic, kindProbeTopic,
 		kindCreateTopic:
@@ -132,7 +140,7 @@ func (i *item) topicCall() bool {
 func newItem(chatID, threadID int64, parts []string, level int) *item {
 	return &item{
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
-		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
+		rows: nil, level: level, edited: nil, next: 0, sending: false, receipt: nil, editOf: nil,
 		replyTo: 0, silent: false, kind: kindMessage, finished: nil, created: nil, file: nil,
 		deadline: time.Time{}, messageID: 0,
 	}
@@ -142,8 +150,8 @@ func (i *item) target() int64 {
 	switch {
 	case i.editOf != nil:
 		return i.editOf.messageID()
-	case i.progress != nil:
-		return i.progress.messageID
+	case i.edited != nil:
+		return i.edited.messageID
 	}
 
 	return 0
@@ -160,14 +168,14 @@ func (i *item) delivery() delivery {
 		next.rows = i.rows
 	}
 
-	if i.progress != nil {
+	if i.edited != nil {
 		next.silent = true
 	}
 
 	return next
 }
 
-type Progress struct {
+type editedMessage struct {
 	chatID    int64
 	threadID  int64
 	messageID int64
@@ -175,13 +183,44 @@ type Progress struct {
 	sending   bool
 	lastCall  time.Time
 	pending   *item
-	onSent    func(messageID int64)
+	formatted bool
+	shownText string
+	delivered func(messageID int64, text string, first bool)
+}
+
+type Progress struct {
+	editedMessage
+}
+
+type StatusMessage struct {
+	editedMessage
+
+	latestText string
 }
 
 func NewProgress(chatID, threadID int64, onSent func(messageID int64)) *Progress {
 	return &Progress{
 		chatID: chatID, threadID: threadID, messageID: 0, failed: false, sending: false,
-		lastCall: time.Time{}, pending: nil, onSent: onSent,
+		lastCall: time.Time{}, pending: nil, formatted: true, shownText: "",
+		delivered: func(messageID int64, _ string, first bool) {
+			if first && onSent != nil {
+				onSent(messageID)
+			}
+		},
+	}
+}
+
+func NewStatusMessage(
+	chatID, threadID, messageID int64, shownText string,
+	delivered func(messageID int64, text string),
+) *StatusMessage {
+	return &StatusMessage{
+		latestText: shownText,
+		chatID:     chatID, threadID: threadID, messageID: messageID, failed: false, sending: false,
+		lastCall: time.Time{}, pending: nil, formatted: false, shownText: shownText,
+		delivered: func(messageID int64, text string, _ bool) {
+			delivered(messageID, text)
+		},
 	}
 }
 
@@ -287,7 +326,7 @@ func (c *chatQueue) readyAt(next *item, now time.Time) time.Time {
 
 	if next.level == levelProgress {
 		limit -= progressReserve
-		ready = later(ready, next.progress.lastCall.Add(progressGap))
+		ready = later(ready, next.edited.lastCall.Add(progressGap))
 	}
 
 	return later(ready, c.windowReady(limit, now))
@@ -301,11 +340,11 @@ func (c *chatQueue) remove(gone *item) {
 
 func (c *chatQueue) retry(limited *item) {
 	switch {
-	case limited.progress == nil:
-	case limited.progress.pending == nil:
-		limited.progress.pending = limited
-	case limited.progress.messageID == 0:
-		c.takePlace(limited, limited.progress.pending)
+	case limited.edited == nil:
+	case limited.edited.pending == nil:
+		limited.edited.pending = limited
+	case limited.edited.messageID == 0:
+		c.takePlace(limited, limited.edited.pending)
 	default:
 		c.remove(limited)
 	}
@@ -539,6 +578,23 @@ func (q *SendQueue) ClearButtons(chatID, messageID int64) error {
 	return q.enqueue(queued)
 }
 
+func (q *SendQueue) PinMessage(chatID, threadID, messageID int64, done func(error)) error {
+	queued := newItem(chatID, threadID, nil, levelMessage)
+	queued.kind = kindPin
+	queued.messageID = messageID
+	queued.finished = done
+
+	return q.enqueue(queued)
+}
+
+func (q *SendQueue) DeleteMessage(chatID, messageID int64) error {
+	queued := newItem(chatID, 0, nil, levelMessage)
+	queued.kind = kindDeleteMessage
+	queued.messageID = messageID
+
+	return q.enqueue(queued)
+}
+
 func (q *SendQueue) SendFile(
 	chatID, threadID int64, path, caption string, asPhoto bool, deadline time.Time, done func(error),
 ) error {
@@ -566,37 +622,29 @@ func (q *SendQueue) Update(
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
-	if q.closed || progress.failed {
+	q.update(&progress.editedMessage, markup, state.live(), rows)
+}
+
+func (q *SendQueue) UpdateStatus(status *StatusMessage, text string) {
+	q.mutex.Lock()
+	defer q.mutex.Unlock()
+
+	if text == status.latestText {
 		return
 	}
 
-	firstOrFinal := !state.live() || (progress.messageID == 0 && !progress.sending)
+	status.latestText = text
+	edited := &status.editedMessage
 
-	if waiting := progress.pending; waiting != nil {
-		waiting.parts[0] = markup
-		waiting.rows = rows
+	if waiting := edited.pending; waiting != nil && !edited.sending && text == edited.shownText {
+		q.chats[waiting.chatID].remove(waiting)
 
-		if firstOrFinal && waiting.level == levelProgress {
-			q.chats[waiting.chatID].remove(waiting)
-			waiting.level = levelMessage
-			q.add(waiting)
-		}
+		edited.pending = nil
 
 		return
 	}
 
-	level := levelProgress
-	if firstOrFinal {
-		level = levelMessage
-	}
-
-	queued := newItem(progress.chatID, progress.threadID, []string{markup}, level)
-	queued.formatted = true
-	queued.rows = rows
-	queued.progress = progress
-	progress.pending = queued
-
-	q.add(queued)
+	q.update(edited, text, true, nil)
 }
 
 func (q *SendQueue) Close() {
@@ -630,6 +678,42 @@ func (q *SendQueue) Run(ctx context.Context) {
 			return
 		}
 	}
+}
+
+func (q *SendQueue) update(
+	edited *editedMessage, text string, live bool, rows [][]Button,
+) {
+	if q.closed || edited.failed {
+		return
+	}
+
+	firstOrFinal := !live || (edited.messageID == 0 && !edited.sending)
+
+	if waiting := edited.pending; waiting != nil {
+		waiting.parts[0] = text
+		waiting.rows = rows
+
+		if firstOrFinal && waiting.level == levelProgress {
+			q.chats[waiting.chatID].remove(waiting)
+			waiting.level = levelMessage
+			q.add(waiting)
+		}
+
+		return
+	}
+
+	level := levelProgress
+	if firstOrFinal {
+		level = levelMessage
+	}
+
+	queued := newItem(edited.chatID, edited.threadID, []string{text}, level)
+	queued.formatted = edited.formatted
+	queued.rows = rows
+	queued.edited = edited
+	edited.pending = queued
+
+	q.add(queued)
 }
 
 func (q *SendQueue) enqueueFile(
@@ -680,7 +764,7 @@ func (q *SendQueue) flush(ctx context.Context) {
 
 	for _, chat := range q.chats {
 		for _, dropped := range chat.lists[levelProgress] {
-			dropped.progress.pending = nil
+			dropped.edited.pending = nil
 		}
 
 		chat.lists[levelProgress] = nil
@@ -775,11 +859,11 @@ func (q *SendQueue) process(ctx context.Context) (time.Duration, bool) {
 
 		next.sending = true
 
-		if next.progress != nil {
-			next.progress.sending = true
+		if next.edited != nil {
+			next.edited.sending = true
 
-			if next.progress.pending == next {
-				next.progress.pending = nil
+			if next.edited.pending == next {
+				next.edited.pending = nil
 			}
 		}
 
@@ -888,7 +972,7 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 
 			return messageID, err
 		}
-	case kindReaction, kindClearButtons:
+	case kindReaction, kindClearButtons, kindPin, kindDeleteMessage:
 		return q.messageChangeCall(next)
 	case kindMessage:
 	}
@@ -911,16 +995,27 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 func (q *SendQueue) messageChangeCall(next *item) func(context.Context) (int64, error) {
 	chatID, messageID := next.chatID, next.messageID
 
-	if next.kind == kindClearButtons {
-		return func(ctx context.Context) (int64, error) {
-			return 0, q.sender.clearButtons(ctx, chatID, messageID)
+	var change func(context.Context, int64, int64) error
+
+	switch next.kind {
+	case kindClearButtons:
+		change = q.sender.clearButtons
+	case kindPin:
+		change = q.sender.pin
+	case kindDeleteMessage:
+		change = q.sender.deleteMessage
+	case kindReaction:
+		emoji := next.parts[0]
+
+		change = func(ctx context.Context, chatID, messageID int64) error {
+			return q.sender.react(ctx, chatID, messageID, emoji)
 		}
+	case kindMessage, kindCloseTopic, kindReopenTopic, kindRenameTopic, kindDeleteTopic,
+		kindProbeTopic, kindCreateTopic, kindFile:
 	}
 
-	emoji := next.parts[0]
-
 	return func(ctx context.Context) (int64, error) {
-		return 0, q.sender.react(ctx, chatID, messageID, emoji)
+		return 0, change(ctx, chatID, messageID)
 	}
 }
 
@@ -966,8 +1061,8 @@ func (q *SendQueue) settle(
 ) {
 	done.sending = false
 
-	if done.progress != nil {
-		done.progress.sending = false
+	if done.edited != nil {
+		done.edited.sending = false
 	}
 
 	if waiting, limited := errors.AsType[*tooManyError](err); limited {
@@ -982,18 +1077,18 @@ func (q *SendQueue) settle(
 		chat.calls = append(chat.calls, now)
 	}
 
-	if done.progress != nil {
-		done.progress.lastCall = now
+	if done.edited != nil {
+		done.edited.lastCall = now
 	}
 
 	if err != nil {
-		if done.progress != nil {
-			done.progress.failed = true
+		if done.edited != nil {
+			done.edited.failed = true
 
-			if abandoned := done.progress.pending; abandoned != nil {
+			if abandoned := done.edited.pending; abandoned != nil {
 				chat.remove(abandoned)
 
-				done.progress.pending = nil
+				done.edited.pending = nil
 			}
 		}
 
@@ -1004,15 +1099,19 @@ func (q *SendQueue) settle(
 
 	done.next++
 
-	if done.progress != nil && done.progress.messageID == 0 {
-		done.progress.messageID = messageID
-
-		if done.progress.onSent != nil {
-			q.afterUnlock = append(q.afterUnlock, func() { done.progress.onSent(messageID) })
+	if edited := done.edited; edited != nil {
+		first := edited.messageID == 0
+		if first {
+			edited.messageID = messageID
 		}
+
+		id, text := edited.messageID, done.parts[done.next-1]
+		edited.shownText = text
+
+		q.afterUnlock = append(q.afterUnlock, func() { edited.delivered(id, text, first) })
 	}
 
-	if done.topicCall() || done.next == len(done.parts) {
+	if done.topicCall() || done.next >= len(done.parts) {
 		q.finish(chat, done, messageID, nil)
 	}
 }

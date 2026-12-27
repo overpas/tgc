@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -314,6 +315,9 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17, Prompted: true, Desk: false,
 			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		},
 		{
 			ID: "b", Folder: "/p", ChatID: -100, ThreadID: 4, TopicName: "Old",
@@ -321,6 +325,9 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false,
 			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		},
 	}
 
@@ -517,6 +524,9 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: true,
 		ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		StatusLine: StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}}
 
 	err := dir.SaveState(want)
@@ -545,6 +555,9 @@ func TestLoadStateKeepsTheConversationIDOfADeskSession(t *testing.T) {
 		EndedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conversation-1",
 		WorkFolder: "/p/sub", OwnerNamed: false,
+		StatusLine: StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}}
 
 	err := dir.SaveState(want)
@@ -726,16 +739,25 @@ func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
 			Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		}, "a", true},
 		{"session of tgc with no prompt", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
 			Prompted: false, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		}, "a", false},
 		{"desk session", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
 			Prompted: false, Desk: true, ConversationID: "b", WorkFolder: "", OwnerNamed: false,
+			StatusLine: StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		}, "b", true},
 	}
 
@@ -765,6 +787,9 @@ func TestLoadStateKeepsTheMarkOfATopicThatTheOwnerNamed(t *testing.T) {
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: false,
 		ConversationID: "", WorkFolder: "", OwnerNamed: true,
+		StatusLine: StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}}
 
 	err := dir.SaveState(want)
@@ -796,5 +821,64 @@ func TestLoadStateReadsASessionWithNoMarkOfTheOwnerName(t *testing.T) {
 	if loadErr != nil || len(got.Sessions) != 1 || got.Sessions[0].OwnerNamed ||
 		got.Sessions[0].TopicName != "Old" {
 		t.Fatalf("sessions = %+v, %v, want one record with no mark", got.Sessions, loadErr)
+	}
+}
+
+func TestLoadStateKeepsTheStatusLineOfASession(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	var want State
+
+	want.OwnerID = 7
+	want.Sessions = []Session{{
+		ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Status",
+		Status: StatusPaused, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
+		EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
+		ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		StatusLine: StatusLine{
+			MessageID: 12, PinRequested: true, ShownText: "Opus 5.6 · high · Auto · main", Model: "Opus 5.6",
+			Effort: "high", Mode: "Auto", Branch: "main",
+		},
+	}}
+
+	err := dir.SaveState(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _, loadErr := dir.LoadState()
+
+	if loadErr != nil || !reflect.DeepEqual(got.Sessions, want.Sessions) {
+		t.Fatalf("sessions = %+v, %v, want %+v", got.Sessions, loadErr, want.Sessions)
+	}
+}
+
+func TestLoadStateReadsAVersionTwoFileWithNoStatusLine(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	dir := Dir{path: path}
+
+	root, err := os.OpenRoot(path)
+	if err == nil {
+		err = root.WriteFile(stateFile, []byte(
+			`{"version":2,"ownerId":7,"sessions":[{"id":"a","folder":"/p","chatId":-100,`+
+				`"threadId":3,"topicName":"Status","status":"paused","prompted":true}]}`,
+		), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, found, loadErr := dir.LoadState()
+
+	if loadErr != nil || !found || len(got.Sessions) != 1 || got.Sessions[0].StatusLine != (StatusLine{
+		MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+	}) ||
+		got.Sessions[0].TopicName != "Status" || !got.Sessions[0].Prompted {
+		t.Fatalf("LoadState() = %+v, %v, %v, want the session with no status", got, found, loadErr)
 	}
 }

@@ -1347,3 +1347,361 @@ func TestHandleGivesTheDialogResultOfAQuestionAndTheModeAfterAPlan(t *testing.T)
 		})
 	}
 }
+
+func TestHandleKeepsTheStatusOfTheHookPayloadsOfADeskSession(t *testing.T) {
+	t.Parallel()
+
+	const (
+		opusStop = `{"hook_event_name":"Stop","session_id":"s1","cwd":"/work/app",` +
+			`"model":"claude-opus-5-6","effort":{"level":"high"},"permission_mode":"auto"}`
+		opusStatus = "Opus 5.6"
+		highLevel  = "high"
+		autoLabel  = "Auto"
+	)
+
+	tests := []struct {
+		name     string
+		payloads []string
+		want     owned.SettingLabels
+	}{
+		{
+			name:     "a stop gives the model, the effort and the mode",
+			payloads: []string{opusStop},
+			want:     owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
+		},
+		{
+			name: "a model with no effort removes the effort",
+			payloads: []string{
+				opusStop,
+				`{"hook_event_name":"PostToolUse","session_id":"s1","cwd":"/work/app",` +
+					`"tool_name":"Bash","model":"claude-haiku-4-5-20251001"}`,
+			},
+			want: owned.SettingLabels{Model: "Haiku 4.5", Effort: "", Mode: autoLabel},
+		},
+		{
+			name: "a prompt changes the mode only",
+			payloads: []string{
+				opusStop,
+				`{"hook_event_name":"UserPromptSubmit","session_id":"s1","cwd":"/work/app",` +
+					`"prompt":"go","permission_mode":"acceptEdits"}`,
+			},
+			want: owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: "Accept edits"},
+		},
+		{
+			name: "an event of a subagent changes nothing",
+			payloads: []string{
+				opusStop,
+				`{"hook_event_name":"PreToolUse","session_id":"s1","cwd":"/work/app",` +
+					`"tool_name":"Bash","agent_id":"a1","model":"claude-haiku-4-5",` +
+					`"permission_mode":"plan"}`,
+			},
+			want: owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
+		},
+		{
+			name: "an event with no values changes nothing",
+			payloads: []string{
+				opusStop,
+				`{"hook_event_name":"PreCompact","session_id":"s1","cwd":"/work/app"}`,
+			},
+			want: owned.SettingLabels{Model: opusStatus, Effort: highLevel, Mode: autoLabel},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			driver := New(home)
+
+			var last Event
+
+			for _, payload := range test.payloads {
+				wrapped, wrapErr := Wrap(testPID, []byte(payload))
+				if wrapErr != nil {
+					t.Fatal(wrapErr)
+				}
+
+				event, ok := driver.Handle(context.Background(), wrapped)
+				if !ok {
+					t.Fatalf("Handle(%s) gave no event", payload)
+				}
+
+				last = event
+			}
+
+			if last.SettingLabels != test.want {
+				t.Fatalf("status = %+v, want %+v", last.SettingLabels, test.want)
+			}
+		})
+	}
+}
+
+const (
+	planRecord = `{"type":"permission-mode","permissionMode":"plan"}`
+	sonnetName = "Sonnet 5.5"
+	lowLevel   = "low"
+)
+
+func TestSessionsStartsTheStatusFromTheEndOfTheConversationFile(t *testing.T) {
+	t.Parallel()
+
+	const answer = `{"type":"assistant","effort":"low","message":{"model":"claude-sonnet-5-5"}}`
+
+	tests := []struct {
+		name  string
+		lines []string
+		want  owned.SettingLabels
+	}{
+		{
+			name: "the last answer and the last mode",
+			lines: []string{
+				`{"type":"assistant","effort":"high","message":{"model":"claude-opus-5-6"}}`,
+				planRecord,
+				answer,
+				`{"type":"user","permissionMode":"auto","message":{"content":"go"}}`,
+			},
+			want: owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: "Auto"},
+		},
+		{
+			name: "no answer of a subagent and no made up answer",
+			lines: []string{
+				answer,
+				`{"type":"assistant","isSidechain":true,"effort":"max",` +
+					`"message":{"model":"claude-opus-5-6"}}`,
+				`{"type":"assistant","message":{"model":"<synthetic>"}}`,
+				planRecord,
+			},
+			want: owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: "Plan"},
+		},
+		{
+			name: "only the end of a long file",
+			lines: []string{
+				planRecord,
+				`{"type":"user","message":{"content":"` + strings.Repeat("x", 600*1024) + `"}}`,
+				answer,
+			},
+			want: owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: ""},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+			pid := os.Getpid()
+			record := fmt.Sprintf(
+				`{"pid":%d,"sessionId":"s1","hostSessionId":"local_x","cwd":"/work/app",`+
+					`"kind":"interactive"}`, pid,
+			)
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.MkdirAll(".claude/projects/-work-app", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(
+					".claude/sessions/"+strconv.Itoa(pid)+".json", []byte(record), 0o600,
+				)
+			}
+
+			if err == nil {
+				err = root.WriteFile(
+					".claude/projects/-work-app/s1.jsonl",
+					[]byte(strings.Join(test.lines, "\n")+"\n"), 0o600,
+				)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := New(home).Sessions(t.Context())
+
+			if len(got) != 1 || got[0].SettingLabels != test.want {
+				t.Fatalf("Sessions() = %+v, want status %+v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestSessionsDoesNotBringBackAValueOfTheFileOverAValueOfAHook(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	pid := os.Getpid()
+	record := fmt.Sprintf(
+		`{"pid":%d,"sessionId":"s1","hostSessionId":"local_x","cwd":"/work/app",`+
+			`"kind":"interactive"}`, pid,
+	)
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.MkdirAll(".claude/projects/-work-app", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/sessions/"+strconv.Itoa(pid)+".json", []byte(record), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wrapped, err := Wrap(pid, []byte(`{"hook_event_name":"UserPromptSubmit","session_id":"s1",`+
+		`"cwd":"/work/app","prompt":"go","permission_mode":"plan"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	driver := New(home)
+
+	_, accepted := driver.Handle(t.Context(), wrapped)
+	if !accepted {
+		t.Fatal("Handle() gave no event")
+	}
+
+	err = root.WriteFile(".claude/projects/-work-app/s1.jsonl", []byte(
+		`{"type":"assistant","effort":"low","message":{"model":"claude-sonnet-5-5"}}`+"\n"+
+			`{"type":"permission-mode","permissionMode":"auto"}`+"\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first := driver.Sessions(t.Context())
+	second := driver.Sessions(t.Context())
+
+	want := owned.SettingLabels{Model: sonnetName, Effort: lowLevel, Mode: "Plan"}
+
+	if len(first) != 1 || len(second) != 1 ||
+		first[0].SettingLabels != want || second[0].SettingLabels != want {
+		t.Fatalf("Sessions() = %+v, then %+v, want status %+v", first, second, want)
+	}
+}
+
+func TestTheStatusOfASessionIsDroppedWhenItEndsOrLeavesTheList(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		leave func(t *testing.T, driver *Driver, root *os.Root, end []byte)
+	}{
+		{
+			name: "the session ends",
+			leave: func(_ *testing.T, driver *Driver, _ *os.Root, end []byte) {
+				driver.Handle(context.Background(), end)
+			},
+		},
+		{
+			name: "the record is gone at a list",
+			leave: func(t *testing.T, driver *Driver, root *os.Root, _ []byte) {
+				t.Helper()
+
+				err := root.Rename(".claude/sessions/4242.json", "kept.json")
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				driver.Sessions(context.Background())
+
+				err = root.Rename("kept.json", ".claude/sessions/4242.json")
+				if err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+
+			root, err := os.OpenRoot(home)
+			if err == nil {
+				err = root.MkdirAll(".claude/sessions", 0o750)
+			}
+
+			if err == nil {
+				err = root.WriteFile(".claude/sessions/4242.json", []byte(deskRecord), 0o600)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			mode, err := Wrap(testPID, []byte(`{"hook_event_name":"UserPromptSubmit",`+
+				`"session_id":"s1","cwd":"/work/app","prompt":"go","permission_mode":"plan"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			end, err := Wrap(testPID, []byte(
+				`{"hook_event_name":"SessionEnd","session_id":"s1","cwd":"/work/app"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			driver := New(home)
+			driver.Handle(context.Background(), mode)
+
+			test.leave(t, driver, root, end)
+
+			stop, err := Wrap(testPID, []byte(stopPayload))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			event, ok := driver.Handle(context.Background(), stop)
+			if !ok || event.SettingLabels != (owned.SettingLabels{Model: "", Effort: "", Mode: ""}) {
+				t.Fatalf("event = %+v, want no status", event)
+			}
+		})
+	}
+}
+
+func TestModelNameShowsTheFamilyAndTheVersionOfAnID(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"claude-opus-5-6":            "Opus 5.6",
+		"claude-haiku-4-5-20251001":  "Haiku 4.5",
+		"claude-sonnet-5-6[1m]":      "Sonnet 5.6",
+		"claude-opus-4-20250514":     "Opus 4",
+		"claude-3-5-sonnet-20241022": "claude-3-5-sonnet-20241022",
+		"gateway/other":              "gateway/other",
+	}
+
+	for id, want := range tests {
+		got := modelName(id)
+
+		if got != want {
+			t.Errorf("modelName(%q) = %q, want %q", id, got, want)
+		}
+	}
+}

@@ -118,6 +118,10 @@ func TestTurnWithNoStepThatStopsFailsOrEndsLeavesOnlyTheNote(t *testing.T) {
 						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -148,6 +152,7 @@ func TestTurnWithNoStepThatStopsFailsOrEndsLeavesOnlyTheNote(t *testing.T) {
 				fakeSession: &fakeSession{
 					mutex: sync.Mutex{}, id: "tgc-no-step", pid: 0, events: make(chan owned.Event),
 					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+					status: nil,
 				},
 				interrupts: 0,
 			}

@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -79,7 +80,14 @@ type TopicRename struct {
 	Name     string
 }
 
+type PinLine struct {
+	ChatID    int64
+	MessageID int64
+	PinnedID  int64
+}
+
 type Update struct {
+	PinLine      *PinLine
 	Message      *Message
 	Callback     *Callback
 	Rename       *TopicRename
@@ -121,10 +129,11 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 
 	query := raw.Key("callback_query")
 	if !query.Exists() || query.Path("from", "id").Int() != c.ownerID {
-		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
+		return Update{PinLine: nil, Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
 	}
 
 	return Update{
+		PinLine: nil,
 		Message: nil,
 		Rename:  nil,
 		Callback: &Callback{
@@ -138,16 +147,47 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 	}, true
 }
 
+func (c *Client) botID() int64 {
+	number, _, _ := strings.Cut(c.token, ":")
+
+	id, err := strconv.ParseInt(number, 10, 64)
+	if err != nil {
+		return 0
+	}
+
+	return id
+}
+
+func (c *Client) acceptPinLine(message, pinned wire.Node) (Update, bool) {
+	sender := message.Path("from", "id").Int()
+	if sender == 0 || sender != c.botID() {
+		return Update{PinLine: nil, Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
+	}
+
+	return Update{
+		PinLine: &PinLine{
+			ChatID:    message.Path("chat", "id").Int(),
+			MessageID: message.Key("message_id").Int(),
+			PinnedID:  pinned.Key("message_id").Int(),
+		},
+		Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil,
+	}, true
+}
+
 func (c *Client) acceptMessage(message wire.Node) (Update, bool) {
+	if pinned := message.Key("pinned_message"); pinned.Exists() {
+		return c.acceptPinLine(message, pinned)
+	}
+
 	if message.Path("from", "id").Int() != c.ownerID {
-		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
+		return Update{PinLine: nil, Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
 	}
 
 	edited := message.Key("forum_topic_edited")
 	if edited.Exists() {
 		name := edited.Key("name").Text()
 
-		return Update{Message: nil, Callback: nil, CreatedTopic: nil, Rename: &TopicRename{
+		return Update{PinLine: nil, Message: nil, Callback: nil, CreatedTopic: nil, Rename: &TopicRename{
 			ChatID:   message.Path("chat", "id").Int(),
 			ThreadID: message.Key("message_thread_id").Int(),
 			Name:     name,
@@ -156,7 +196,7 @@ func (c *Client) acceptMessage(message wire.Node) (Update, bool) {
 
 	created := message.Key("forum_topic_created")
 	if created.Exists() {
-		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: &CreatedTopic{
+		return Update{PinLine: nil, Message: nil, Callback: nil, Rename: nil, CreatedTopic: &CreatedTopic{
 			ChatID:   message.Path("chat", "id").Int(),
 			ThreadID: message.Key("message_thread_id").Int(),
 			Name:     created.Key("name").Text(),
@@ -164,10 +204,11 @@ func (c *Client) acceptMessage(message wire.Node) (Update, bool) {
 	}
 
 	if isServiceMessage(message) {
-		return Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
+		return Update{PinLine: nil, Message: nil, Callback: nil, Rename: nil, CreatedTopic: nil}, false
 	}
 
 	return Update{
+		PinLine: nil,
 		Message: &Message{
 			ID:       message.Key("message_id").Int(),
 			ChatID:   message.Path("chat", "id").Int(),
@@ -197,7 +238,6 @@ func serviceFields() []string {
 	return []string{
 		"forum_topic_closed",
 		"forum_topic_reopened",
-		"pinned_message",
 		"message_auto_delete_timer_changed",
 		"chat_background_set",
 		"write_access_allowed",

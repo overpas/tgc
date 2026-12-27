@@ -60,6 +60,10 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 	if update.CreatedTopic != nil {
 		l.handleCreatedTopic(ctx, *update.CreatedTopic)
 	}
+
+	if update.PinLine != nil {
+		l.removePinLine(*update.PinLine)
+	}
 }
 
 func (l *loop) sendNotice(target topicKey, text string) {
@@ -120,6 +124,10 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	}
 
 	if message.ChatID == l.mainChat() && l.takeSettingsValue(message) {
+		return
+	}
+
+	if isCommand && l.handleStatusCommand(command, reply) {
 		return
 	}
 
@@ -294,6 +302,7 @@ func topicCommands() [][2]string {
 		{commandMode, "Change the mode of this session"},
 		{commandModel, "Change the model of this session"},
 		{commandEffort, "Change the effort of this session"},
+		{commandStatus, "Show the model, effort, mode and branch"},
 		{commandDesk, "Open this session at the desk"},
 		{commandClose, "End the session of this topic"},
 	}

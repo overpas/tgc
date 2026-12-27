@@ -22,6 +22,9 @@ func TestSaveMakesAnIgnoredFolderOnlyTheOwnerCanRead(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 
 	path, err := Save(session, "log.txt", func(destination io.Writer) error {
@@ -72,6 +75,9 @@ func TestSaveUsesTheWorkFolderOfASession(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 
 	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
@@ -89,6 +95,9 @@ func TestSaveRefusesASessionWithoutAFolder(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}, "a.txt", func(io.Writer) error { return nil })
 	if err == nil {
 		t.Fatal("Save() = nil, want an error")
@@ -104,6 +113,9 @@ func TestSaveKeepsAFileThatHasTheSameName(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 	paths := make([]string, 0, 3)
 
@@ -151,6 +163,9 @@ func TestSaveRemovesAFileThatFailsToWrite(t *testing.T) {
 			Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 			OwnerNamed: false,
+			StatusLine: store.StatusLine{
+				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+			},
 		}, "a.bin",
 		func(io.Writer) error { return failure },
 	)
@@ -195,12 +210,18 @@ func TestRemoveTopicDeletesTheFolderOfOneTopicAndTheEmptyRoot(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 	second := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 
 	for _, session := range []store.Session{first, second} {
@@ -232,12 +253,18 @@ func TestRemoveTopicDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 	after := store.Session{
 		ID: "conv-2", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 
 	_, err := Save(before, "a.txt", func(io.Writer) error { return nil })
@@ -268,6 +295,9 @@ func TestRemoveTopicAcceptsAFolderThatIsGone(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}, nil)
 	if err != nil {
 		t.Fatalf("RemoveTopic() = %v, want no error", err)
@@ -283,6 +313,9 @@ func TestDiscardRemovesTheFilesOfAGroup(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 
 	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
@@ -309,6 +342,9 @@ func TestRemoveTopicDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: true, ConversationID: "", WorkFolder: first,
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 	inSecond := inFirst
 	inSecond.WorkFolder = second
@@ -336,6 +372,9 @@ func TestDiscardRemovesTheEmptyFoldersAboveTheFiles(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 
 	path, err := Save(session, "a.txt", func(io.Writer) error { return nil })
@@ -360,6 +399,9 @@ func TestDiscardKeepsTheFolderOfAnotherFile(t *testing.T) {
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
 		OwnerNamed: false,
+		StatusLine: store.StatusLine{
+			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
+		},
 	}
 
 	kept, keptErr := Save(session, "a.txt", func(io.Writer) error { return nil })

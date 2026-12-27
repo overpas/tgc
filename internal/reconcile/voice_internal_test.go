@@ -147,7 +147,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
 			logged := new(bytes.Buffer)
@@ -164,6 +164,10 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 						TopicName: filesTopicName, Status: test.status, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
 					}},
 				},
 				Settings: store.Settings{
@@ -308,7 +312,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
@@ -389,7 +393,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
@@ -473,7 +477,7 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 	session := &answeringSession{
 		fakeSession: &fakeSession{
 			mutex: sync.Mutex{}, id: voiceSessionID, pid: 1, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 		},
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}
@@ -662,7 +666,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: "de", heard: nil, spoken: test.noVoice,
@@ -766,7 +770,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
@@ -909,8 +913,10 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 
 	current.handleListed(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: deskKey, SessionID: deskConversationID,
+		Folder: deskFolder,
+		Name:   deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
@@ -950,6 +956,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 			Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 			RequestID: "", InputKey: "", Notice: attached.Notice{Line: "", Detail: ""},
 			Questions: nil, Dialog: nil,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		},
 		{
 			Kind: attached.EventAnswer, Key: deskKey, Text: shortAnswer, SessionID: deskConversationID,
@@ -957,6 +964,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 			Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 			RequestID: "", InputKey: "", Notice: attached.Notice{Line: "", Detail: ""},
 			Questions: nil, Dialog: nil,
+			SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		},
 	} {
 		current.applyDeskEvent(t.Context(), current.desks.sessions[deskKey], event)
@@ -1016,7 +1024,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: test.language, heard: nil, spoken: nil,
@@ -1123,7 +1131,7 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
@@ -1219,7 +1227,7 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 	session := &answeringSession{
 		fakeSession: &fakeSession{
 			mutex: sync.Mutex{}, id: voiceSessionID, pid: 1, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 		},
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}
@@ -1385,8 +1393,10 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 
 			current.handleListed(t.Context(), attached.Event{
 				Questions: nil, Dialog: nil,
-				Kind: attached.EventListed, Key: deskKey, SessionID: deskConversationID, Folder: folder,
-				Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventListed, Key: deskKey, SessionID: deskConversationID,
+				Folder: folder,
+				Name:   deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
 				Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 				Notice: attached.Notice{Line: "", Detail: ""},
 			})
@@ -1401,6 +1411,7 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 			}
 
 			current.handleDeskEvent(t.Context(), attached.Event{
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 				Questions: []owned.Question{{
 					Header: pickHeader, Text: pickText, Multi: false, Options: nil,
 				}},

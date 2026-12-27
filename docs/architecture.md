@@ -88,6 +88,9 @@ functions: launchd on macOS, a systemd user unit on Linux
   session with a conversation its topic. The hooks report prompts, tool use, replies and requests.
   A permission request shows buttons in the topic, and the first answer wins, from the phone or
   from the desk. A message in the topic goes to the add-on, which submits it in the session.
+- **The status.** Each driver gives the status of its sessions to the loop, which keeps it in one
+  pinned message of the topic
+  ([decision 0030](decisions/0030-session-status-from-the-drivers.md)).
 - **An ended session.** Its topic closes, and tgc deletes it after the keep time. A message in the
   closed topic starts the session again as a session that tgc runs
   ([decision 0015](decisions/0015-ended-sessions-start-again-under-tgc.md)).
