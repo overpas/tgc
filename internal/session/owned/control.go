@@ -76,7 +76,7 @@ func (s *Session) callWithin(
 ) (wire.Node, error) {
 	answer := make(chan reply, 1)
 
-	err := s.send(request, pending{answer: answer, apply: apply})
+	err := s.sendRequest(request, pending{answer: answer, apply: apply})
 	if err != nil {
 		return wire.Node{}, err
 	}
@@ -95,11 +95,11 @@ func (s *Session) callWithin(
 	}
 }
 
-func (s *Session) ask(request map[string]any, apply func(wire.Node)) error {
-	return s.send(request, pending{answer: make(chan reply, 1), apply: apply})
+func (s *Session) requestWithoutWait(request map[string]any, apply func(wire.Node)) error {
+	return s.sendRequest(request, pending{answer: make(chan reply, 1), apply: apply})
 }
 
-func (s *Session) send(request map[string]any, waiting pending) error {
+func (s *Session) sendRequest(request map[string]any, waiting pending) error {
 	callID := s.nextCallID()
 
 	s.mutex.Lock()

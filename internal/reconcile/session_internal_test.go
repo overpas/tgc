@@ -173,7 +173,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
-		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
 		dropped: 0, openAtTurnEnd: nil,
 	}
 
@@ -255,7 +255,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
-		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
 		dropped: 0, openAtTurnEnd: nil,
 	}
 

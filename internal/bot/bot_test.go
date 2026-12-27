@@ -211,10 +211,7 @@ func TestPollGivesARenameOfATopicByTheOwnerAsItsOwnKind(t *testing.T) {
 			Message: nil, Callback: nil,
 			Rename: &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: "Billing"},
 		}}},
-		{"icon only", "7", `{"icon_custom_emoji_id":"x"}`, []bot.Update{{
-			Message: nil, Callback: nil,
-			Rename: &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: ""},
-		}}},
+		{"icon only", "7", `{"icon_custom_emoji_id":"x"}`, []bot.Update{}},
 		{"another user", "99", `{"name":"Billing"}`, []bot.Update{}},
 	}
 

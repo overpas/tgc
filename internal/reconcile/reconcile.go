@@ -69,17 +69,17 @@ type queuedPrompt struct {
 }
 
 type liveSession struct {
-	key     topicKey
-	id      string
-	changed time.Time
-	session runningSession
-	named   bool
-	busy    bool
-	closing bool
-	queue   []queuedPrompt
-	turn    *turn
-	turns   int
-	dropped int
+	key      topicKey
+	id       string
+	changed  time.Time
+	session  runningSession
+	prompted bool
+	busy     bool
+	closing  bool
+	queue    []queuedPrompt
+	turn     *turn
+	turns    int
+	dropped  int
 
 	openAtTurnEnd func()
 }
@@ -108,6 +108,7 @@ type loop struct {
 	keyToken       string
 	desks          deskTracker
 	probes         probeTracker
+	renamedTopics  map[topicKey]bool
 	inbox          chan sessionEvent
 	calls          chan func()
 	deletions      deletionTracker
@@ -148,6 +149,7 @@ func newLoop(options Options) *loop {
 		questions:      map[string]*pendingQuestion{},
 		plans:          map[string]*pendingPlan{},
 		pickers:        map[string]*picker{},
+		renamedTopics:  map[topicKey]bool{},
 		lastButtonKey:  0,
 		keyToken:       rand.Text()[:keyTokenLength],
 		desks:          newDeskTracker(),

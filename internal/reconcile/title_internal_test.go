@@ -260,7 +260,7 @@ func TestATitleRenamesOnlyAnOpenSessionAndIsCutToTheTelegramLimit(t *testing.T) 
 
 			live := &liveSession{
 				key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
-				session: nil, named: true, busy: false, closing: test.closing, queue: nil, turn: nil,
+				session: nil, prompted: true, busy: false, closing: test.closing, queue: nil, turn: nil,
 				turns: 0, dropped: 0, openAtTurnEnd: nil,
 			}
 
@@ -357,7 +357,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 
 			live := &liveSession{
 				key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
-				session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil,
+				session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil,
 				turns: 0, dropped: 0, openAtTurnEnd: nil,
 			}
 
@@ -447,7 +447,7 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 	}
 }
 
-func TestARenameByTheOwnerIsKeptWithNoMessageAndAnIconChangeSetsNoMark(t *testing.T) {
+func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -462,10 +462,6 @@ func TestARenameByTheOwnerIsKeptWithNoMessageAndAnIconChangeSetsNoMark(t *testin
 		{
 			"rename before the first message", 2, ownerName, ownerName, true, 1,
 			[]string{"send: " + greeting},
-		},
-		{
-			"icon change", 2, "", newSessionTitle, false, 0,
-			[]string{"send: " + greeting, "title: " + greeting},
 		},
 		{
 			"unknown topic", 9, ownerName, newSessionTitle, false, 0,
@@ -538,6 +534,121 @@ func TestARenameByTheOwnerIsKeptWithNoMessageAndAnIconChangeSetsNoMark(t *testin
 
 			if got := session.ordered(); !slices.Equal(got, test.wantSent) {
 				t.Fatalf("session got %q, want %q", got, test.wantSent)
+			}
+		})
+	}
+}
+
+func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		landedBefore bool
+		newID        string
+		secondName   string
+		want         string
+	}{
+		{"before the loop learns the name of the owner", true, "a", "", ownerName},
+		{"after a second rename by the owner", false, "a", "Invoices", "Invoices"},
+		{"after the id of the record changed", false, "c", "", ownerName},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{},
+					Sessions: []store.Session{{
+						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
+						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+						ProgressMessageID: 0, Prompted: false, Desk: false,
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					}},
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
+				},
+				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
+
+			current.setTopicName("a", topicKey{chatID: 1, threadID: 2}, generatedTitle)
+
+			var landed func()
+
+			select {
+			case landed = <-current.calls:
+			case <-time.After(15 * time.Second):
+				t.Fatal("the rename of tgc did not end")
+			}
+
+			if test.landedBefore {
+				landed()
+			}
+
+			current.record("a").ID = test.newID
+			current.handleUpdate(t.Context(), bot.Update{
+				Message: nil, Callback: nil,
+				Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
+			})
+
+			if !test.landedBefore {
+				landed()
+			}
+
+			if test.secondName != "" {
+				current.handleUpdate(t.Context(), bot.Update{
+					Message: nil, Callback: nil,
+					Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: test.secondName},
+				})
+			}
+
+			current.setTopicName("b", topicKey{chatID: 1, threadID: 2}, markerText)
+			fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
+				return call.name() == markerText
+			})
+
+			names := make([]string, 0, 4)
+
+			for _, call := range fake.all(editTopicMethod) {
+				names = append(names, call.name())
+			}
+
+			before := names[:slices.Index(names, markerText)]
+			if got := current.record(test.newID).TopicName; got != test.want ||
+				before[len(before)-1] != test.want {
+				t.Fatalf("name in the record = %q, topic names = %q, want %q last", got, names, test.want)
 			}
 		})
 	}

@@ -168,7 +168,7 @@ func (s *Session) Send(text string) error {
 }
 
 func (s *Session) RequestTitle(text string) error {
-	return s.ask(
+	return s.requestWithoutWait(
 		map[string]any{keySubtype: "generate_session_title", "description": text, "persist": true},
 		s.emitTitle,
 	)

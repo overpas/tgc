@@ -111,11 +111,13 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 
 		edited := message.Key("forum_topic_edited")
 		if edited.Exists() {
+			name := edited.Key("name").Text()
+
 			return Update{Message: nil, Callback: nil, Rename: &TopicRename{
 				ChatID:   message.Path("chat", "id").Int(),
 				ThreadID: message.Key("message_thread_id").Int(),
-				Name:     edited.Key("name").Text(),
-			}}, true
+				Name:     name,
+			}}, name != ""
 		}
 
 		return Update{

@@ -12,24 +12,24 @@ import (
 )
 
 const (
-	settingsLockFile = "settings.lock"
-	settingsLockWait = 2 * time.Second
-	settingsLockPoll = 10 * time.Millisecond
-	minFolders       = 1
-	maxFolders       = 100
-	foldersName      = "folders"
-	keepDaysName     = "keep-days"
-	keepDaysOldName  = "keep days"
-	keepNever        = "never"
-	voiceAnswersName = "voice-answers"
-	titlesName       = "readable-titles"
-	switchOn         = "on"
-	switchOff        = "off"
-	minKeepDays      = 1
-	maxKeepDays      = 365
-	openAtDeskName   = "open-at-desk"
-	openInTerminal   = "terminal"
-	openInDesktopApp = "desktop-app"
+	settingsLockFile   = "settings.lock"
+	settingsLockWait   = 2 * time.Second
+	settingsLockPoll   = 10 * time.Millisecond
+	minFolders         = 1
+	maxFolders         = 100
+	foldersName        = "folders"
+	keepDaysName       = "keep-days"
+	keepDaysOldName    = "keep days"
+	keepNever          = "never"
+	voiceAnswersName   = "voice-answers"
+	readableTitlesName = "readable-titles"
+	switchOn           = "on"
+	switchOff          = "off"
+	minKeepDays        = 1
+	maxKeepDays        = 365
+	openAtDeskName     = "open-at-desk"
+	openInTerminal     = "terminal"
+	openInDesktopApp   = "desktop-app"
 )
 
 var (
@@ -200,7 +200,7 @@ func openAtDeskSetting() setting {
 
 func readableTitlesSetting() setting {
 	return switchSetting(
-		titlesName, switchOn, "Tap a value or send on or off.",
+		readableTitlesName, switchOn, "Tap a value or send on or off.",
 		func(s *Settings) *bool { return &s.ReadableTitles },
 	)
 }

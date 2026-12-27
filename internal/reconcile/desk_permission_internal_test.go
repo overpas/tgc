@@ -1231,7 +1231,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 
 	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
 		key: topicKey{chatID: deskChat, threadID: 9}, id: deskKey, changed: time.Time{},
-		session: own, named: false, busy: false, closing: false, queue: nil, turn: nil,
+		session: own, prompted: false, busy: false, closing: false, queue: nil, turn: nil,
 		turns: 0, dropped: 0, openAtTurnEnd: nil,
 	}
 

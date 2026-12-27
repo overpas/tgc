@@ -68,19 +68,19 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 	return live
 }
 
-func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSession {
+func (l *loop) adopt(key topicKey, started runningSession, prompted bool) *liveSession {
 	live := &liveSession{
-		key:     key,
-		id:      started.ID(),
-		changed: time.Now(),
-		session: started,
-		named:   named,
-		busy:    false,
-		closing: false,
-		queue:   nil,
-		turn:    nil,
-		turns:   0,
-		dropped: 0,
+		key:      key,
+		id:       started.ID(),
+		changed:  time.Now(),
+		session:  started,
+		prompted: prompted,
+		busy:     false,
+		closing:  false,
+		queue:    nil,
+		turn:     nil,
+		turns:    0,
+		dropped:  0,
 
 		openAtTurnEnd: nil,
 	}

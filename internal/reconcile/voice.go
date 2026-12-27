@@ -31,7 +31,7 @@ type speechEngine interface {
 
 func spokenPrompt(caption, words, language string) sessionPrompt {
 	return sessionPrompt{
-		text: joinCaption(caption, words), title: words,
+		text: joinCaption(caption, words), ownText: words,
 		origin: speechOrigin{spoken: true, language: language},
 	}
 }
