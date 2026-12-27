@@ -99,7 +99,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 			session := &answeringSession{
 				fakeSession: &fakeSession{
 					mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-					closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 				},
 				notes: sync.Mutex{}, revised: nil, given: nil,
 			}

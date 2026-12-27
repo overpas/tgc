@@ -147,7 +147,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
 			logged := new(bytes.Buffer)
@@ -307,7 +307,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
@@ -387,7 +387,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
@@ -469,7 +469,7 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 	session := &answeringSession{
 		fakeSession: &fakeSession{
 			mutex: sync.Mutex{}, id: voiceSessionID, pid: 1, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 		},
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}
@@ -657,7 +657,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: "de", heard: nil, spoken: test.noVoice,
@@ -760,7 +760,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
@@ -1008,7 +1008,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: test.language, heard: nil, spoken: nil,
@@ -1114,7 +1114,7 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
@@ -1209,7 +1209,7 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 	session := &answeringSession{
 		fakeSession: &fakeSession{
 			mutex: sync.Mutex{}, id: voiceSessionID, pid: 1, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 		},
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}

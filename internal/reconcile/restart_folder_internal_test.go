@@ -230,7 +230,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 
 		started := &fakeSession{
 			mutex: sync.Mutex{}, id: conversationID, pid: 4330, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 		}
 
 		t.Cleanup(started.Stop)

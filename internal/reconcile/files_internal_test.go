@@ -41,11 +41,11 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 	firstFolder, secondFolder := t.TempDir(), t.TempDir()
 	first := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 	second := &fakeSession{
 		mutex: sync.Mutex{}, id: "own-2", pid: 2, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 
 	current := newLoop(Options{
@@ -203,7 +203,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 
 			current := newLoop(Options{
@@ -282,7 +282,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 
 	current := newLoop(Options{
@@ -374,7 +374,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 
 	current := newLoop(Options{
@@ -476,7 +476,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 
 			current := newLoop(Options{
@@ -566,7 +566,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 			folder := t.TempDir()
 			started := &fakeSession{
 				mutex: sync.Mutex{}, id: "again-1", pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 

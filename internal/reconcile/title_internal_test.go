@@ -67,7 +67,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 	live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -184,7 +184,7 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, test.prompted)
 
@@ -197,6 +197,135 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 
 			if got := session.ordered(); !slices.Equal(got, test.want) {
 				t.Fatalf("session got %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		titleErr   error
+		titles     []string
+		wantReport string
+	}{
+		{
+			"request that fails", io.ErrClosedPipe, nil,
+			"Cannot ask for a title: io: read/write on closed pipe\n",
+		},
+		{"title of white space", nil, []string{" \n\t "}, ""},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			var report strings.Builder
+
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+				SaveState: func(store.State) error { return nil },
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{},
+					Sessions: []store.Session{{
+						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
+						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+						ProgressMessageID: 0, Prompted: false, Desk: false,
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					}},
+				},
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
+				},
+				Home: "", Out: &report, DeskEvents: nil, DeskAlive: deskAlways,
+				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+			})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
+
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: test.titleErr,
+			}
+			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
+
+			t.Cleanup(func() {
+				session.Stop()
+				current.forwarders.Wait()
+				stop()
+				running.Wait()
+			})
+
+			current.handleMessage(t.Context(), bot.Message{
+				ID: 11, ChatID: 1, ThreadID: 2, Text: firstMessage, Caption: "", AlbumID: "",
+				Attachments: nil,
+			})
+
+			for _, title := range test.titles {
+				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
+					Kind: owned.EventTitle, Text: title, Failed: false, Stopped: false,
+					Request: owned.Request{ID: "", Tool: "", Summary: ""},
+					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
+				}})
+			}
+
+			select {
+			case call := <-current.calls:
+				call()
+			case <-time.After(15 * time.Second):
+				t.Fatal("the rename to the first words did not end")
+			}
+
+			current.queueRename(live.key, markerText)
+			current.sendNotice(live.key, markerText)
+			fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
+				return call.name() == markerText
+			})
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return strings.Contains(call.text(), markerText)
+			})
+
+			names := make([]string, 0, 2)
+
+			for _, call := range fake.all(editTopicMethod) {
+				names = append(names, call.name())
+			}
+
+			record := current.record("a").TopicName
+			if want := []string{firstWords, markerText}; record != firstWords || !slices.Equal(names, want) {
+				t.Fatalf("name in the record = %q, topic names = %q, want the first words", record, names)
+			}
+
+			notices := slices.DeleteFunc(fake.all(methodSendMessage), func(call telegramCall) bool {
+				return strings.Contains(call.text(), "Working")
+			})
+			if len(notices) != 1 {
+				t.Fatalf("messages in the topic = %+v, want only the marker", notices)
+			}
+
+			if got := report.String(); got != test.wantReport {
+				t.Fatalf("report = %q, want %q", got, test.wantReport)
 			}
 		})
 	}
@@ -506,7 +635,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 

@@ -336,6 +336,8 @@ type fakeSession struct {
 	sent   []string
 	stops  int
 	order  []string
+
+	titleErr error
 }
 
 func (s *fakeSession) ID() string {
@@ -366,7 +368,7 @@ func (s *fakeSession) RequestTitle(text string) error {
 
 	s.order = append(s.order, "title: "+text)
 
-	return nil
+	return s.titleErr
 }
 
 func (s *fakeSession) Interrupt() error {

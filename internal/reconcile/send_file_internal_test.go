@@ -153,11 +153,11 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 
 			first := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 			second := &fakeSession{
 				mutex: sync.Mutex{}, id: secondSessionID, pid: 2, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 			}
 
 			current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, first, true)
@@ -227,7 +227,7 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
 	}
 
 	current := newLoop(Options{
