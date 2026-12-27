@@ -815,3 +815,141 @@ func TestSessionReportsCancelAndStoppedResultAfterInterrupt(t *testing.T) {
 		t.Fatalf("results = %+v, %+v, want a stopped one, then a failed one", stopped, failed)
 	}
 }
+
+func TestSessionAsksForATitleOnItsPipeAndReportsItAsAnEvent(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+	lines := make(chan string, 8)
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+		}
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	t.Cleanup(func() {
+		_ = stdoutWriter.Close()
+
+		session.Stop()
+	})
+
+	err := session.RequestTitle("Why does the nightly invoice export duplicate rows?")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	line := <-lines
+
+	_, err = io.WriteString(stdoutWriter, `{"type":"control_response","response":{`+
+		`"subtype":"success","request_id":"req_1",`+
+		`"response":{"title":"Nightly invoice export duplicate rows"}}}`+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	event := <-session.Events()
+
+	want := `{"request":{"description":"Why does the nightly invoice export duplicate rows?",` +
+		`"persist":true,"subtype":"generate_session_title"},"request_id":"req_1",` +
+		`"type":"control_request"}`
+	if line != want {
+		t.Fatalf("line = %s, want %s", line, want)
+	}
+
+	if event.Kind != EventTitle || event.Text != "Nightly invoice export duplicate rows" {
+		t.Fatalf("event = %+v, want the title", event)
+	}
+}
+
+func TestSessionReportsNoTitleWhenNoneComes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		answer string
+	}{
+		{"null title", `"subtype":"success","request_id":"req_1","response":{"title":null}`},
+		{"empty title", `"subtype":"success","request_id":"req_1","response":{"title":""}`},
+		{"no title", `"subtype":"success","request_id":"req_1","response":{}`},
+		{"error", `"subtype":"error","request_id":"req_1","error":"unknown request"`},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			stdoutReader, stdoutWriter := io.Pipe()
+			stdinReader, stdinWriter := io.Pipe()
+
+			go func() { _, _ = io.Copy(io.Discard, stdinReader) }()
+
+			session := newSession(
+				"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+			)
+			t.Cleanup(session.Stop)
+
+			err := session.RequestTitle("hi")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_, err = io.WriteString(stdoutWriter,
+				`{"type":"control_response","response":{`+test.answer+"}}\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			_ = stdoutWriter.Close()
+
+			event := <-session.Events()
+
+			if event.Kind != EventEnded {
+				t.Fatalf("event = %+v, want only the end of the session", event)
+			}
+		})
+	}
+}
+
+func TestSessionSendsTheNextMessageWhileNoTitleAnswerComes(t *testing.T) {
+	t.Parallel()
+
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+	lines := make(chan string, 8)
+
+	go func() {
+		scanner := bufio.NewScanner(stdinReader)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+		}
+	}()
+
+	session := newSession(
+		"sid", "/work", stdinWriter, stdoutReader, func() error { return nil }, func() {},
+	)
+
+	t.Cleanup(func() {
+		_ = stdoutWriter.Close()
+
+		session.Stop()
+	})
+
+	titleErr := session.RequestTitle("hello")
+	sendErr := session.Send("next")
+
+	<-lines
+
+	second := <-lines
+
+	err := errors.Join(titleErr, sendErr)
+	if err != nil || second != `{"message":{"content":"next","role":"user"},"type":"user"}` {
+		t.Fatalf("second line = %s, %v", second, err)
+	}
+}

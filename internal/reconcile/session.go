@@ -240,7 +240,7 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 			live.turn.addStep(item.event.Step.Tool, item.event.Step.Detail)
 			l.showProgress(live.turn, live.key, bot.ProgressWorking)
 		}
-	case owned.EventToolCall:
+	case owned.EventToolCall, owned.EventTitle:
 	}
 }
 

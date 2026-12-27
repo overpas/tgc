@@ -177,7 +177,7 @@ func (l *loop) handleAssistantEvent(
 		}
 	case owned.EventEnded:
 		l.loseAssistant()
-	case owned.EventStep, owned.EventText, owned.EventCancel:
+	case owned.EventStep, owned.EventText, owned.EventCancel, owned.EventTitle:
 	}
 }
 
