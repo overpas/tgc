@@ -217,9 +217,7 @@ func (l *loop) startingRoute(ctx context.Context, message bot.Message) promptRou
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	if l.startInTopic(ctx, route.folder, topic, message.TopicName, causeMessage) == nil {
-		route.refusal = ""
-
-		return route
+		return refusedRoute("")
 	}
 
 	return l.promptRoute(ctx, message)

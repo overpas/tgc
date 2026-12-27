@@ -71,7 +71,7 @@ func (l *loop) promptRoute(ctx context.Context, message bot.Message) promptRoute
 
 	switch {
 	case empty && message.TopicMessage:
-		route := refusedRoute(notRunningText)
+		route := refusedRoute(emptyTopicText)
 		route.kind, route.folder = routeEmpty, folder
 
 		return route

@@ -86,7 +86,7 @@ func TestATopicThatTheOwnerCreatesIsASessionOfItsProject(t *testing.T) {
 
 	current.handleUpdate(t.Context(), bot.Update{
 		Message: nil, Callback: nil,
-		NewTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
+		CreatedTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
 	})
 	current.sends.Close()
 	running.Wait()
@@ -174,7 +174,7 @@ func TestTheListShowsTheNameThatTheOwnerGaveTheTopic(t *testing.T) {
 
 	current.handleUpdate(t.Context(), bot.Update{
 		Message: nil, Callback: nil,
-		NewTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
+		CreatedTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: 0, Text: "/" + commandList, Caption: "", AlbumID: "",
@@ -280,7 +280,7 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 			} else {
 				current.handleUpdate(t.Context(), bot.Update{
 					Message: nil, Callback: nil,
-					NewTopic: &bot.CreatedTopic{
+					CreatedTopic: &bot.CreatedTopic{
 						ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
 					},
 				})
@@ -383,7 +383,7 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 
 			current.handleUpdate(t.Context(), bot.Update{
 				Message: nil, Callback: nil,
-				NewTopic: &bot.CreatedTopic{ChatID: test.chat, ThreadID: deskThread, Name: ownerTopicName},
+				CreatedTopic: &bot.CreatedTopic{ChatID: test.chat, ThreadID: deskThread, Name: ownerTopicName},
 			})
 			current.sends.Close()
 			running.Wait()
@@ -412,6 +412,10 @@ func TestAMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 		},
 		{
 			name: "a text in a topic with an unknown name", text: loginTask, topicName: "",
+			wantPrompts: []string{loginTask}, wantName: loginTask,
+		},
+		{
+			name: "a text in a topic that tgc made", text: loginTask, topicName: newSessionTitle,
 			wantPrompts: []string{loginTask}, wantName: loginTask,
 		},
 		{
@@ -637,12 +641,30 @@ func TestWhatStartsNoSessionInATopicWithNoSession(t *testing.T) {
 		change bool
 		want   []string
 	}{
-		{name: "the stop command", text: "/" + commandStop, change: false, want: []string{noSessionText}},
-		{name: "the mode command", text: "/" + commandMode, change: false, want: []string{noSessionText}},
-		{name: "command model", text: "/" + commandModel, change: false, want: []string{noSessionText}},
-		{name: "command effort", text: "/" + commandEffort, change: false, want: []string{noSessionText}},
-		{name: "the desk command", text: "/" + commandDesk, change: false, want: []string{noSessionText}},
-		{name: "command close", text: "/" + commandClose, change: false, want: []string{noSessionText}},
+		{
+			name: "the stop command", text: "/" + commandStop,
+			change: false, want: []string{emptyTopicText},
+		},
+		{
+			name: "the mode command", text: "/" + commandMode,
+			change: false, want: []string{emptyTopicText},
+		},
+		{
+			name: "command model", text: "/" + commandModel,
+			change: false, want: []string{emptyTopicText},
+		},
+		{
+			name: "command effort", text: "/" + commandEffort,
+			change: false, want: []string{emptyTopicText},
+		},
+		{
+			name: "the desk command", text: "/" + commandDesk,
+			change: false, want: []string{emptyTopicText},
+		},
+		{
+			name: "command close", text: "/" + commandClose,
+			change: false, want: []string{emptyTopicText},
+		},
 		{name: "sticker", text: "", change: false, want: []string{onlyTextAndFilesText}},
 		{name: "change of the topic", text: "", change: true, want: nil},
 	}
@@ -1367,9 +1389,9 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: attachments, TopicMessage: true, TopicName: "",
 				Service: false,
-			}, Callback: nil, NewTopic: nil}
+			}, Callback: nil, CreatedTopic: nil}
 			if test.created {
-				update = bot.Update{Message: nil, Callback: nil, NewTopic: &bot.CreatedTopic{
+				update = bot.Update{Message: nil, Callback: nil, CreatedTopic: &bot.CreatedTopic{
 					ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
 				}}
 			}

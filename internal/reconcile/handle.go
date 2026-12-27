@@ -55,8 +55,8 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 		l.handleCallback(ctx, *update.Callback)
 	}
 
-	if update.NewTopic != nil {
-		l.handleNewTopic(ctx, *update.NewTopic)
+	if update.CreatedTopic != nil {
+		l.handleCreatedTopic(ctx, *update.CreatedTopic)
 	}
 }
 
@@ -250,7 +250,7 @@ func (l *loop) handleOutsideSession(
 	case routePaused:
 		l.handlePausedMessage(ctx, message, route, command, isCommand)
 	case routeEmpty:
-		l.handleEmptyTopic(ctx, route.folder, message, command, isCommand)
+		l.handleEmptyTopic(ctx, route, message, command, isCommand)
 	case routeNone, routeLive:
 		l.refuse(topic, route)
 	}

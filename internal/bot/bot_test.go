@@ -423,7 +423,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 "forum_topic_created":{"name":"Login bug","icon_color":1}`,
 			want: []bot.Update{{
 				Message: nil, Callback: nil,
-				NewTopic: &bot.CreatedTopic{ChatID: -1001, ThreadID: 5, Name: "Login bug"},
+				CreatedTopic: &bot.CreatedTopic{ChatID: -1001, ThreadID: 5, Name: "Login bug"},
 			}},
 		},
 		{
@@ -441,7 +441,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: true, TopicName: "Login bug", Service: false,
 				},
-				Callback: nil, NewTopic: nil,
+				Callback: nil, CreatedTopic: nil,
 			}},
 		},
 		{
@@ -452,7 +452,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: false, TopicName: "", Service: false,
 				},
-				Callback: nil, NewTopic: nil,
+				Callback: nil, CreatedTopic: nil,
 			}},
 		},
 		{
@@ -464,7 +464,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
-				Callback: nil, NewTopic: nil,
+				Callback: nil, CreatedTopic: nil,
 			}},
 		},
 		{
@@ -475,7 +475,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
-				Callback: nil, NewTopic: nil,
+				Callback: nil, CreatedTopic: nil,
 			}},
 		},
 		{
@@ -487,7 +487,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
-				Callback: nil, NewTopic: nil,
+				Callback: nil, CreatedTopic: nil,
 			}},
 		},
 		{
@@ -499,7 +499,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
-				Callback: nil, NewTopic: nil,
+				Callback: nil, CreatedTopic: nil,
 			}},
 		},
 	}

@@ -74,9 +74,9 @@ type Callback struct {
 }
 
 type Update struct {
-	Message  *Message
-	Callback *Callback
-	NewTopic *CreatedTopic
+	Message      *Message
+	Callback     *Callback
+	CreatedTopic *CreatedTopic
 }
 
 func (c *Client) Poll(ctx context.Context) ([]Update, error) {
@@ -110,12 +110,12 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 	message := raw.Key("message")
 	if message.Exists() {
 		if message.Path("from", "id").Int() != c.ownerID {
-			return Update{Message: nil, Callback: nil, NewTopic: nil}, false
+			return Update{Message: nil, Callback: nil, CreatedTopic: nil}, false
 		}
 
 		created := message.Key("forum_topic_created")
 		if created.Exists() {
-			return Update{Message: nil, Callback: nil, NewTopic: &CreatedTopic{
+			return Update{Message: nil, Callback: nil, CreatedTopic: &CreatedTopic{
 				ChatID:   message.Path("chat", "id").Int(),
 				ThreadID: message.Key("message_thread_id").Int(),
 				Name:     created.Key("name").Text(),
@@ -137,14 +137,14 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 				TopicName:    message.Path("reply_to_message", "forum_topic_created", "name").Text(),
 				Service:      isServiceMessage(message),
 			},
-			Callback: nil,
-			NewTopic: nil,
+			Callback:     nil,
+			CreatedTopic: nil,
 		}, true
 	}
 
 	query := raw.Key("callback_query")
 	if !query.Exists() || query.Path("from", "id").Int() != c.ownerID {
-		return Update{Message: nil, Callback: nil, NewTopic: nil}, false
+		return Update{Message: nil, Callback: nil, CreatedTopic: nil}, false
 	}
 
 	return Update{
@@ -156,7 +156,7 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 			MessageID: query.Path("message", "message_id").Int(),
 			Data:      query.Key("data").Text(),
 		},
-		NewTopic: nil,
+		CreatedTopic: nil,
 	}, true
 }
 
