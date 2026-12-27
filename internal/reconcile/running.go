@@ -75,6 +75,7 @@ type runningSession interface {
 	sessionSettings
 	ID() string
 	ProcessID() int
+	Status() owned.Status
 	Events() <-chan owned.Event
 	Send(text string) error
 	RequestTitle(text string) error

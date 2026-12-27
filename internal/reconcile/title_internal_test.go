@@ -68,6 +68,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: nil,
 	}
 	live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -193,6 +194,7 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: test.sendErr,
+				status: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, test.prompted)
 
@@ -275,6 +277,7 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: test.titleErr, sendErr: nil,
+				status: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -719,6 +722,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				status: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 

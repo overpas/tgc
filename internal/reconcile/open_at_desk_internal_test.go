@@ -160,7 +160,7 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 			if test.live {
 				opener.session = &fakeSession{
 					mutex: sync.Mutex{}, id: openedID, pid: 4400, events: make(chan owned.Event),
-					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 				}
 				current.adopt(topic, opener.session, true)
 
@@ -345,7 +345,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: sessionID, pid: 4401, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 
 			t.Cleanup(session.Stop)
@@ -762,7 +762,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 
 	started := &fakeSession{
 		mutex: sync.Mutex{}, id: openedID, pid: 4402, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 	current.startContinued = continuer.start
@@ -933,7 +933,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 	})
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 	}
 	opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: session, err: nil}
 	current.openWindow = opener.open
@@ -1085,7 +1085,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: session, err: nil}
 			current.openWindow = opener.open
@@ -1247,7 +1247,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4404, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 
 			t.Cleanup(session.Stop)
@@ -1617,7 +1617,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 			})
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: openedID, pid: 4403, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			opener := &fakeOpener{mutex: sync.Mutex{}, opened: nil, session: session, err: nil}
 			current.openWindow = opener.open
