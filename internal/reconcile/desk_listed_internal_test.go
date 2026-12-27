@@ -50,7 +50,7 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -173,7 +173,7 @@ func TestListedDeskSessionWithAMadeUpNameIsRenamedAtItsFirstPrompt(t *testing.T)
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -287,7 +287,7 @@ func TestDeskPromptAndFindOfOneSessionMakeOneTopicWithNoFollowedNote(t *testing.
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -409,7 +409,7 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -533,7 +533,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -629,7 +629,7 @@ func TestListedDeskSessionIsSkippedForAForgottenTopic(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -753,7 +753,7 @@ func TestListedDeskSessionsFromTheListGetTheirTopicsInOrderWhileTelegramMakesTgc
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -864,7 +864,7 @@ func TestListedDeskSessionsOfOneProjectWhoseGroupIsGoneShareOneNewGroup(t *testi
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -945,7 +945,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskHandOver: nil,
@@ -1022,7 +1022,7 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -1114,7 +1114,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -1232,7 +1232,7 @@ func TestDeskPromptThatCameWhileATopicFailedStartsItsOwnTopic(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,

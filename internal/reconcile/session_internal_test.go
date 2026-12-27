@@ -42,7 +42,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		Bot: nil, Account: account, SaveState: save, State: state,
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -92,7 +92,7 @@ func TestGroupForTheRootFolderMakesAGroupWithATitle(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -146,7 +146,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -173,11 +173,11 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
-		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
 		dropped: 0, openAtTurnEnd: nil,
 	}
 
-	current.renameTopic(live, "Fix the build")
+	current.applyFirstWords(live, "Fix the build")
 
 	fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 		return call.name() == "Fix the build"
@@ -228,7 +228,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -255,11 +255,11 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
-		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
 		dropped: 0, openAtTurnEnd: nil,
 	}
 
-	current.renameTopic(live, "Fix the build")
+	current.applyFirstWords(live, "Fix the build")
 
 	deadline := time.Now().Add(5 * time.Second)
 
@@ -327,7 +327,7 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false,
-					VoiceAnswers: false,
+					ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -351,7 +351,7 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "tgc-empty-result", pid: 0, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 
 			t.Cleanup(session.Stop)

@@ -37,7 +37,7 @@ func TestATopicThatTheOwnerCreatesIsASessionOfItsProject(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -56,7 +56,7 @@ func TestATopicThatTheOwnerCreatesIsASessionOfItsProject(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -85,7 +85,7 @@ func TestATopicThatTheOwnerCreatesIsASessionOfItsProject(t *testing.T) {
 	})
 
 	current.handleUpdate(t.Context(), bot.Update{
-		Message: nil, Callback: nil,
+		Message: nil, Callback: nil, Rename: nil,
 		CreatedTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
 	})
 	current.sends.Close()
@@ -125,7 +125,7 @@ func TestTheListShowsTheNameThatTheOwnerGaveTheTopic(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -144,7 +144,7 @@ func TestTheListShowsTheNameThatTheOwnerGaveTheTopic(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -173,7 +173,7 @@ func TestTheListShowsTheNameThatTheOwnerGaveTheTopic(t *testing.T) {
 	})
 
 	current.handleUpdate(t.Context(), bot.Update{
-		Message: nil, Callback: nil,
+		Message: nil, Callback: nil, Rename: nil,
 		CreatedTopic: &bot.CreatedTopic{ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName},
 	})
 	current.handleMessage(t.Context(), bot.Message{
@@ -222,7 +222,7 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -241,7 +241,7 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -279,7 +279,7 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 				}}
 			} else {
 				current.handleUpdate(t.Context(), bot.Update{
-					Message: nil, Callback: nil,
+					Message: nil, Callback: nil, Rename: nil,
 					CreatedTopic: &bot.CreatedTopic{
 						ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
 					},
@@ -295,6 +295,10 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 
 			if got := session.texts(); len(got) != 1 || got[0] != loginTask {
 				t.Fatalf("prompts = %q", got)
+			}
+
+			if got := session.ordered(); !slices.Equal(got, []string{"send: " + loginTask}) {
+				t.Fatalf("sent to the session = %q, want the prompt and no title request", got)
 			}
 
 			if renames := fake.all(editTopicMethod); len(renames) != 0 {
@@ -329,7 +333,7 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -353,7 +357,7 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -382,7 +386,7 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 			})
 
 			current.handleUpdate(t.Context(), bot.Update{
-				Message: nil, Callback: nil,
+				Message: nil, Callback: nil, Rename: nil,
 				CreatedTopic: &bot.CreatedTopic{ChatID: test.chat, ThreadID: deskThread, Name: ownerTopicName},
 			})
 			current.sends.Close()
@@ -438,7 +442,7 @@ func TestAMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -457,7 +461,7 @@ func TestAMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -551,7 +555,7 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -570,7 +574,7 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -612,7 +616,7 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 			if test.live {
 				current.adopt(topicKey{chatID: deskChat, threadID: deskThread + 1}, &fakeSession{
 					mutex: sync.Mutex{}, id: storedID, pid: 2, events: make(chan owned.Event),
-					closed: sync.Once{}, sent: nil, stops: 0,
+					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 				}, true)
 			}
 
@@ -679,7 +683,7 @@ func TestWhatStartsNoSessionInATopicWithNoSession(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -698,7 +702,7 @@ func TestWhatStartsNoSessionInATopicWithNoSession(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -758,7 +762,7 @@ func TestAReplyInTheGeneralTopicStartsNoSessionThere(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -777,7 +781,7 @@ func TestAReplyInTheGeneralTopicStartsNoSessionThere(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -828,7 +832,7 @@ func TestNewAsAReplyInTheGeneralTopicMakesATopic(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -847,7 +851,7 @@ func TestNewAsAReplyInTheGeneralTopicMakesATopic(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -905,7 +909,7 @@ func TestAMirroredDeskPromptStartsNoSession(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -924,7 +928,7 @@ func TestAMirroredDeskPromptStartsNoSession(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -990,7 +994,7 @@ func TestFilesInATopicWithNoSessionStartOne(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -1009,7 +1013,7 @@ func TestFilesInATopicWithNoSessionStartOne(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -1090,7 +1094,7 @@ func TestAVoiceMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 	folder := t.TempDir()
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	current := newLoop(Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -1109,7 +1113,7 @@ func TestAVoiceMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -1206,7 +1210,7 @@ func TestARefusedFileInATopicWithNoSessionStartsNone(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -1225,7 +1229,7 @@ func TestARefusedFileInATopicWithNoSessionStartsNone(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -1318,7 +1322,7 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 			folder := t.TempDir()
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
@@ -1337,7 +1341,7 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -1382,9 +1386,9 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 			update := bot.Update{Message: &bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: attachments, TopicMessage: true, TopicName: "",
-			}, Callback: nil, CreatedTopic: nil}
+			}, Callback: nil, Rename: nil, CreatedTopic: nil}
 			if test.created {
-				update = bot.Update{Message: nil, Callback: nil, CreatedTopic: &bot.CreatedTopic{
+				update = bot.Update{Message: nil, Callback: nil, Rename: nil, CreatedTopic: &bot.CreatedTopic{
 					ChatID: deskChat, ThreadID: deskThread, Name: ownerTopicName,
 				}}
 			}

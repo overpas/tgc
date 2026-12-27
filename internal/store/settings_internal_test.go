@@ -402,6 +402,45 @@ func TestAWrongVoiceAnswersValueSaysWhichValuesThereAre(t *testing.T) {
 	}
 }
 
+func TestTheReadableTitlesSettingIsOnUntilTheOwnerTurnsItOff(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		content string
+		want    bool
+	}{
+		{"no line", "", true},
+		{"on", "readable-titles: on\n", true},
+		{"off", "readable-titles: off\n", false},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			settings, err := ReadSettings(test.content)
+
+			if err != nil || settings.ReadableTitles != test.want {
+				t.Fatalf("readable titles = %v, %v, want %v", settings.ReadableTitles, err, test.want)
+			}
+		})
+	}
+}
+
+func TestAWrongReadableTitlesValueSaysWhichValuesThereAre(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+
+	_, err := dir.ChangeSetting("readable-titles", "maybe")
+
+	got, _ := SettingMessage(err)
+	if got != `readable-titles must be on or off, not "maybe"` {
+		t.Fatalf("message = %q", got)
+	}
+}
+
 func TestOpenAtDeskTakesTerminalOrDesktopAppAndRefusesAnotherValue(t *testing.T) {
 	t.Parallel()
 

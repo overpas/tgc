@@ -83,7 +83,7 @@ func TestDeskEventsWriteTheWorkFolderIntoTheRecord(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -140,7 +140,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -208,7 +208,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -230,7 +230,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 
 		started := &fakeSession{
 			mutex: sync.Mutex{}, id: conversationID, pid: 4330, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 		}
 
 		t.Cleanup(started.Stop)
@@ -358,7 +358,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: test.forever,
 					OpensDesktopApp: false,
-					VoiceAnswers:    false,
+					ReadableTitles:  false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,

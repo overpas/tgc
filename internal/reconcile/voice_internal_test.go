@@ -115,12 +115,12 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		status  store.SessionStatus
-		words   string
-		caption string
-		want    string
-		named   bool
+		name     string
+		status   store.SessionStatus
+		words    string
+		caption  string
+		want     string
+		prompted bool
 	}{
 		{"a running session", store.StatusOpen, spokenWords, "", spokenWords, true},
 		{"a paused session", store.StatusPaused, spokenWords, "", spokenWords, true},
@@ -147,7 +147,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
 			logged := new(bytes.Buffer)
@@ -168,7 +168,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: false, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: logged, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -197,7 +197,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 			t.Cleanup(session.Stop)
 
 			if test.status == store.StatusOpen {
-				current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, test.named)
+				current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, test.prompted)
 			}
 
 			current.handleMessage(t.Context(), bot.Message{
@@ -221,7 +221,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 				return strings.HasPrefix(call.text(), noticeOpen+"Heard: ")
 			})
 
-			if !test.named {
+			if !test.prompted {
 				fake.waitFor(t, editTopicMethod, func(call telegramCall) bool {
 					return call.name() == spokenWords
 				})
@@ -308,7 +308,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
@@ -321,7 +321,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: false, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -389,7 +389,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
@@ -406,7 +406,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: false, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -473,7 +473,7 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 	session := &answeringSession{
 		fakeSession: &fakeSession{
 			mutex: sync.Mutex{}, id: voiceSessionID, pid: 1, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 		},
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}
@@ -488,7 +488,7 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: false, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -662,7 +662,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: "de", heard: nil, spoken: test.noVoice,
@@ -678,7 +678,8 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
 				Settings: store.Settings{
-					Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: test.setting,
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					ReadableTitles: false, VoiceAnswers: test.setting,
 					OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -765,7 +766,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	engine := &fakeSpeech{
 		off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
@@ -782,7 +783,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: true, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -885,7 +886,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: true, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,
@@ -1015,7 +1016,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: test.language, heard: nil, spoken: nil,
@@ -1032,7 +1033,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: true, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -1122,7 +1123,7 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: voiceSessionID, pid: 5, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			engine := &fakeSpeech{
 				off: false, words: spokenWords, language: "en", heard: nil, spoken: nil,
@@ -1140,7 +1141,7 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: true, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -1218,7 +1219,7 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 	session := &answeringSession{
 		fakeSession: &fakeSession{
 			mutex: sync.Mutex{}, id: voiceSessionID, pid: 1, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0,
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 		},
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}
@@ -1233,7 +1234,7 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: false, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -1357,7 +1358,7 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: false, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,

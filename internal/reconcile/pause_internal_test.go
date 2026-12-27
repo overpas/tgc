@@ -37,7 +37,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -53,7 +53,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
-		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
+		session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
 		dropped: 0, openAtTurnEnd: nil,
 	}
 	current.live[live.key] = live
@@ -91,7 +91,7 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: &out,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -140,7 +140,7 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -179,7 +179,7 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,

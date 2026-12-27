@@ -198,6 +198,46 @@ func TestPollDropsUpdatesOfOtherUsers(t *testing.T) {
 	}
 }
 
+func TestPollGivesARenameOfATopicByTheOwnerAsItsOwnKind(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		from string
+		edit string
+		want []bot.Update
+	}{
+		{"rename", "7", `{"name":"Billing"}`, []bot.Update{{
+			Message: nil, Callback: nil,
+			Rename:       &bot.TopicRename{ChatID: -1001, ThreadID: 5, Name: "Billing"},
+			CreatedTopic: nil,
+		}}},
+		{"icon only", "7", `{"icon_custom_emoji_id":"x"}`, []bot.Update{}},
+		{"another user", "99", `{"name":"Billing"}`, []bot.Update{}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(res, `{"ok":true,"result":[{"update_id":10,"message":{`+
+					`"message_id":1,"message_thread_id":5,"from":{"id":`+test.from+`},`+
+					`"chat":{"id":-1001},"forum_topic_edited":`+test.edit+`}}]}`)
+			}))
+			defer server.Close()
+
+			client := bot.New(server.URL, "123:tok", 7, nil)
+
+			updates, err := client.Poll(t.Context())
+
+			if err != nil || !reflect.DeepEqual(updates, test.want) {
+				t.Fatalf("updates = %+v, %v, want %+v", updates, err, test.want)
+			}
+		})
+	}
+}
+
 func TestCallErrorHidesToken(t *testing.T) {
 	t.Parallel()
 
@@ -422,7 +462,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			message: `"from":{"id":7},"message_thread_id":5,"is_topic_message":true,
 "forum_topic_created":{"name":"Login bug","icon_color":1}`,
 			want: []bot.Update{{
-				Message: nil, Callback: nil,
+				Message: nil, Callback: nil, Rename: nil,
 				CreatedTopic: &bot.CreatedTopic{ChatID: -1001, ThreadID: 5, Name: "Login bug"},
 			}},
 		},
@@ -441,7 +481,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: true, TopicName: "Login bug",
 				},
-				Callback: nil, CreatedTopic: nil,
+				Callback: nil, Rename: nil, CreatedTopic: nil,
 			}},
 		},
 		{
@@ -452,7 +492,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
 					Attachments: nil, TopicMessage: false, TopicName: "",
 				},
-				Callback: nil, CreatedTopic: nil,
+				Callback: nil, Rename: nil, CreatedTopic: nil,
 			}},
 		},
 	}
@@ -484,7 +524,7 @@ func TestPollDropsServiceMessages(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
 		_, _ = io.WriteString(res, `{"ok":true,"result":[
 {"update_id":2,"message":{"message_id":2,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
- "forum_topic_edited":{"name":"renamed"}}},
+ "forum_topic_edited":{"icon_custom_emoji_id":"x"}}},
 {"update_id":3,"message":{"message_id":3,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
  "forum_topic_closed":{}}},
 {"update_id":4,"message":{"message_id":4,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
