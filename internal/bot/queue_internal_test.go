@@ -2295,12 +2295,12 @@ func TestQueueDropsAWaitingStatusEditWhenTheShownTextComesBack(t *testing.T) {
 	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
 	status := NewStatusMessage(1, 0, 50, "one", func(int64, string) {})
 
-	changed := queue.UpdateStatus(status, textTwo)
-	back := queue.UpdateStatus(status, "one")
+	queue.UpdateStatus(status, textTwo)
+	queue.UpdateStatus(status, "one")
 	queue.process(t.Context())
 
-	if texts := sent.texts(); !changed || back || len(texts) != 0 {
-		t.Fatalf("sent %q, waits %t then %t, want no edit", texts, changed, back)
+	if texts := sent.texts(); len(texts) != 0 {
+		t.Fatalf("sent %q, want no edit", texts)
 	}
 }
 

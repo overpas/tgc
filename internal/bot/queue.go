@@ -194,6 +194,8 @@ type Progress struct {
 
 type StatusMessage struct {
 	editedMessage
+
+	latestText string
 }
 
 func NewProgress(chatID, threadID int64, onSent func(messageID int64)) *Progress {
@@ -213,7 +215,8 @@ func NewStatusMessage(
 	delivered func(messageID int64, text string),
 ) *StatusMessage {
 	return &StatusMessage{
-		chatID: chatID, threadID: threadID, messageID: messageID, failed: false, sending: false,
+		latestText: shownText,
+		chatID:     chatID, threadID: threadID, messageID: messageID, failed: false, sending: false,
 		lastCall: time.Time{}, pending: nil, formatted: false, shownText: shownText,
 		delivered: func(messageID int64, text string, _ bool) {
 			delivered(messageID, text)
@@ -622,10 +625,15 @@ func (q *SendQueue) Update(
 	q.update(&progress.editedMessage, markup, state.live(), rows)
 }
 
-func (q *SendQueue) UpdateStatus(status *StatusMessage, text string) bool {
+func (q *SendQueue) UpdateStatus(status *StatusMessage, text string) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
+	if text == status.latestText {
+		return
+	}
+
+	status.latestText = text
 	edited := &status.editedMessage
 
 	if waiting := edited.pending; waiting != nil && !edited.sending && text == edited.shownText {
@@ -633,12 +641,10 @@ func (q *SendQueue) UpdateStatus(status *StatusMessage, text string) bool {
 
 		edited.pending = nil
 
-		return false
+		return
 	}
 
 	q.update(edited, text, true, nil)
-
-	return true
 }
 
 func (q *SendQueue) Close() {

@@ -19,66 +19,32 @@ const (
 
 type statusMessage struct {
 	sent    *bot.StatusMessage
-	waiting string
 	pinning bool
 }
 
-type statusDelivery struct {
-	topic     topicKey
-	message   *statusMessage
-	messageID int64
-	text      string
-}
-
-type pinResult struct {
-	topic   topicKey
-	message *statusMessage
-	dropped bool
-}
-
 type statusTracker struct {
-	messages  map[topicKey]*statusMessage
-	mutex     sync.Mutex
-	delivered []statusDelivery
-	pinned    []pinResult
+	messages map[topicKey]*statusMessage
+	mutex    sync.Mutex
+	results  []func()
 }
 
 func newStatusTracker() *statusTracker {
-	return &statusTracker{
-		messages: map[topicKey]*statusMessage{}, mutex: sync.Mutex{}, delivered: nil, pinned: nil,
-	}
+	return &statusTracker{messages: map[topicKey]*statusMessage{}, mutex: sync.Mutex{}, results: nil}
 }
 
-func (t *statusTracker) add(delivery statusDelivery) {
+func (t *statusTracker) add(result func()) {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 
-	t.delivered = append(t.delivered, delivery)
+	t.results = append(t.results, result)
 }
 
-func (t *statusTracker) take() []statusDelivery {
+func (t *statusTracker) take() []func() {
 	t.mutex.Lock()
 	defer t.mutex.Unlock()
 
-	taken := t.delivered
-	t.delivered = nil
-
-	return taken
-}
-
-func (t *statusTracker) addPin(result pinResult) {
-	t.mutex.Lock()
-	defer t.mutex.Unlock()
-
-	t.pinned = append(t.pinned, result)
-}
-
-func (t *statusTracker) takePins() []pinResult {
-	t.mutex.Lock()
-	defer t.mutex.Unlock()
-
-	taken := t.pinned
-	t.pinned = nil
+	taken := t.results
+	t.results = nil
 
 	return taken
 }
@@ -103,9 +69,9 @@ func statusText(line store.StatusLine) string {
 	}), separator)
 }
 
-func (l *loop) statusFolder(found store.Session, processID int) string {
-	if processID != 0 {
-		record, ok := owned.ReadLiveRecord(l.options.Home, processID)
+func (l *loop) statusFolder(found store.Session) string {
+	if found.ProcessID != 0 {
+		record, ok := owned.ReadLiveRecord(l.options.Home, found.ProcessID)
 		if ok && record.Cwd != "" {
 			return record.Cwd
 		}
@@ -121,14 +87,14 @@ func (l *loop) refreshStatusLine(topic topicKey) {
 	}
 
 	if live := l.live[topic]; live != nil {
-		l.updateStatusLine(found, live.session.SettingLabels(), live.session.ProcessID())
+		l.updateStatusLine(found, live.session.SettingLabels())
 
 		return
 	}
 
 	if l.desks.sessions[found.ID] != nil {
 		unchanged := owned.SettingLabels{Model: "", Effort: "", Mode: ""}
-		l.updateStatusLine(found, unchanged, found.ProcessID)
+		l.updateStatusLine(found, unchanged)
 	}
 }
 
@@ -148,14 +114,12 @@ func (l *loop) deskStatusLine(desk *deskSession, labels owned.SettingLabels) {
 		return
 	}
 
-	l.updateStatusLine(found, labels, found.ProcessID)
+	l.updateStatusLine(found, labels)
 }
 
-func (l *loop) updateStatusLine(
-	found *store.Session, labels owned.SettingLabels, processID int,
-) {
+func (l *loop) updateStatusLine(found *store.Session, labels owned.SettingLabels) {
 	line := mergedStatusLine(found.StatusLine, labels)
-	line.Branch = owned.BranchOf(l.statusFolder(*found, processID))
+	line.Branch = owned.BranchOf(l.statusFolder(*found))
 
 	if line != found.StatusLine {
 		found.StatusLine = line
@@ -175,22 +139,7 @@ func (l *loop) showStatusLine(found *store.Session) {
 		return
 	}
 
-	message := l.statusMessageOf(found)
-
-	expected := message.waiting
-	if expected == "" {
-		expected = line.ShownText
-	}
-
-	if text == expected {
-		return
-	}
-
-	message.waiting = text
-
-	if !l.sends.UpdateStatus(message.sent, text) {
-		message.waiting = ""
-	}
+	l.sends.UpdateStatus(l.statusMessageOf(found).sent, text)
 }
 
 func (l *loop) statusMessageOf(found *store.Session) *statusMessage {
@@ -199,14 +148,12 @@ func (l *loop) statusMessageOf(found *store.Session) *statusMessage {
 		return message
 	}
 
-	message := &statusMessage{sent: nil, waiting: "", pinning: false}
+	message := &statusMessage{sent: nil, pinning: false}
 	message.sent = bot.NewStatusMessage(
 		topic.chatID, topic.threadID, found.StatusLine.MessageID, found.StatusLine.ShownText,
 		func(delivered int64, text string) {
-			l.statuses.add(statusDelivery{
-				topic: topic, message: message, messageID: delivered, text: text,
-			})
-			l.post(l.applyStatusDeliveries)
+			l.statuses.add(func() { l.applyStatusDelivery(topic, message, delivered, text) })
+			l.post(l.applyStatusResults)
 		},
 	)
 	l.statuses.messages[topic] = message
@@ -214,28 +161,22 @@ func (l *loop) statusMessageOf(found *store.Session) *statusMessage {
 	return message
 }
 
-func (l *loop) applyStatusDeliveries() {
-	for _, delivery := range l.statuses.take() {
-		l.applyStatusDelivery(delivery)
-	}
-
-	for _, result := range l.statuses.takePins() {
-		l.applyPinResult(result)
+func (l *loop) applyStatusResults() {
+	for _, result := range l.statuses.take() {
+		result()
 	}
 }
 
-func (l *loop) applyStatusDelivery(delivery statusDelivery) {
-	found := l.recordAt(delivery.topic)
-	if found == nil || l.statuses.messages[delivery.topic] != delivery.message {
+func (l *loop) applyStatusDelivery(
+	topic topicKey, message *statusMessage, messageID int64, text string,
+) {
+	found := l.recordAt(topic)
+	if found == nil || l.statuses.messages[topic] != message {
 		return
 	}
 
-	found.StatusLine.MessageID = delivery.messageID
-	found.StatusLine.ShownText = delivery.text
-
-	if delivery.message.waiting == delivery.text {
-		delivery.message.waiting = ""
-	}
+	found.StatusLine.MessageID = messageID
+	found.StatusLine.ShownText = text
 
 	l.saveState()
 	l.pinStatusLine(found)
@@ -255,10 +196,10 @@ func (l *loop) pinStatusLine(found *store.Session) {
 	topic := topicKey{chatID: found.ChatID, threadID: found.ThreadID}
 
 	err := l.sends.PinMessage(topic.chatID, topic.threadID, line.MessageID, func(err error) {
-		l.statuses.addPin(pinResult{
-			topic: topic, message: message, dropped: errors.Is(err, context.Canceled),
-		})
-		l.post(l.applyStatusDeliveries)
+		dropped := errors.Is(err, context.Canceled)
+
+		l.statuses.add(func() { l.applyPinResult(topic, message, dropped) })
+		l.post(l.applyStatusResults)
 	})
 	if err != nil {
 		l.reportf("Cannot pin the status message: %v", err)
@@ -269,13 +210,13 @@ func (l *loop) pinStatusLine(found *store.Session) {
 	message.pinning = true
 }
 
-func (l *loop) applyPinResult(result pinResult) {
-	found := l.recordAt(result.topic)
-	if found == nil || l.statuses.messages[result.topic] != result.message || result.dropped {
+func (l *loop) applyPinResult(topic topicKey, message *statusMessage, dropped bool) {
+	found := l.recordAt(topic)
+	if found == nil || l.statuses.messages[topic] != message || dropped {
 		return
 	}
 
-	result.message.pinning = false
+	message.pinning = false
 	found.StatusLine.PinRequested = true
 
 	l.saveState()

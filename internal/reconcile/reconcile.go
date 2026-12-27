@@ -333,7 +333,7 @@ func (l *loop) shutdown(ctx context.Context, stopSending context.CancelFunc) {
 	l.sends.Close()
 	l.sending.Wait()
 
-	l.applyStatusDeliveries()
+	l.applyStatusResults()
 
 	l.confirmPauses()
 }
