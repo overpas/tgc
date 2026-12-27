@@ -74,6 +74,20 @@ curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | 
 
 </details>
 
+### The plugin for Claude Code
+
+A plugin guides the setup and helps when TGC stopped. In Claude Code, run:
+
+```text
+/plugin install tgc --marketplace overpas/tgc
+```
+
+Then type `/tgc:setup`. The plugin only helps with the setup and with problems: it does not replace
+the installer, and you run each command yourself.
+
+To remove it, run `/plugin uninstall tgc@tgc` and `/plugin marketplace remove tgc`. A copy that you
+added on claude.ai is removed on claude.ai. `tgc uninstall` leaves this plugin.
+
 ## Use it in Telegram
 
 The Community "Claude Code" holds your sessions: each project that has a session is a group, and
