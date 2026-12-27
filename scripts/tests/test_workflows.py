@@ -148,6 +148,17 @@ class WorkflowTest(unittest.TestCase):
         )
 
 
+class ReadmeTest(unittest.TestCase):
+    def test_warns_before_the_install_line_that_main_can_be_ahead_of_the_release(self):
+        text = (_ROOT / "README.md").read_text(encoding="utf-8")
+
+        before = text.split("releases/latest/download/install.sh")[0]
+
+        prose = " ".join(re.sub(r"(?m)^> ?", "", before).split())
+        self.assertIn("(https://github.com/overpas/tgc/releases/latest)", prose)
+        self.assertRegex(prose, r"`main` branch[^.]*not released yet")
+
+
 class PullRequestTemplateTest(unittest.TestCase):
     def test_no_line_starts_with_the_breaking_change_marker(self):
         for path in (_TEMPLATE, *sorted(_TYPE_TEMPLATES.glob("*.md"))):
