@@ -354,7 +354,7 @@ func (l *loop) endProgress(live *liveSession, state bot.ProgressState) {
 func (l *loop) settleProgress(id string, key topicKey, current *turn, state bot.ProgressState) {
 	l.clearProgress(id)
 
-	if current == nil || current.progress == nil {
+	if current == nil {
 		return
 	}
 
