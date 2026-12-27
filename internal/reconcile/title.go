@@ -66,6 +66,12 @@ func (l *loop) queueRename(topic topicKey, name string) {
 	})
 	if err != nil {
 		l.reportf("Cannot rename the topic: %v", err)
+
+		return
+	}
+
+	if l.recordAt(topic) != nil {
+		l.renamedByTgc[topic] = true
 	}
 }
 
@@ -74,8 +80,6 @@ func (l *loop) finishRename(topic topicKey, name string) {
 	if found == nil {
 		return
 	}
-
-	l.renamedByTgc[topic] = true
 
 	switch {
 	case !found.OwnerNamed:

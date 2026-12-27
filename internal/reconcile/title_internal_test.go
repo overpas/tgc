@@ -67,7 +67,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 
 	session := &fakeSession{
 		mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 	live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -137,20 +137,28 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 		off        bool
 		ownerNamed bool
 		text       string
+		sendErr    error
 		want       []string
 	}{
-		{"setting off", false, true, false, greeting, []string{"send: " + greeting}},
-		{"only a file", false, false, false, file, []string{"send: " + file}},
+		{"setting off", false, true, false, greeting, nil, []string{"send: " + greeting}},
+		{"only a file", false, false, false, file, nil, []string{"send: " + file}},
 		{
-			"file with a caption", false, false, false, "Look at this\n" + file,
+			"file with a caption", false, false, false, "Look at this\n" + file, nil,
 			[]string{"send: Look at this\n" + file, "title: Look at this"},
 		},
 		{
-			"long message", false, false, false, long,
+			"long message", false, false, false, long, nil,
 			[]string{"send: " + long, "title: " + strings.Repeat("é", 2000)},
 		},
-		{"session with a message already", true, false, false, greeting, []string{"send: " + greeting}},
-		{"topic that the owner named", false, false, true, greeting, []string{"send: " + greeting}},
+		{
+			"session with a message already", true, false, false, greeting, nil,
+			[]string{"send: " + greeting},
+		},
+		{"topic that the owner named", false, false, true, greeting, nil, []string{"send: " + greeting}},
+		{
+			"message that does not reach the session", false, false, false, greeting, io.ErrClosedPipe,
+			[]string{"send: " + greeting},
+		},
 	}
 
 	for _, test := range tests {
@@ -184,7 +192,7 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: test.sendErr,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, test.prompted)
 
@@ -266,7 +274,7 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: test.titleErr,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: test.titleErr, sendErr: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
@@ -576,6 +584,67 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 	}
 }
 
+func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{},
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
+				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
+				ProgressMessageID: 0, Prompted: false, Desk: false,
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			}},
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+	})
+
+	current.openQueue()
+	current.setTopicName(topicKey{chatID: 1, threadID: 2}, generatedTitle)
+	current.handleUpdate(t.Context(), bot.Update{
+		Message: nil, Callback: nil,
+		Rename: &bot.TopicRename{ChatID: 1, ThreadID: 2, Name: ownerName},
+	})
+	close(current.quit)
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(t.Context()) })
+
+	current.sends.Close()
+	running.Wait()
+
+	names := make([]string, 0, 2)
+
+	for _, call := range fake.all(editTopicMethod) {
+		names = append(names, call.name())
+	}
+
+	if want := []string{generatedTitle, ownerName}; !slices.Equal(names, want) {
+		t.Fatalf("topic names = %q, want %q", names, want)
+	}
+}
+
 func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 	t.Parallel()
 
@@ -601,11 +670,18 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
 			var saves []store.State
 
 			current := newLoop(Options{
 				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
-				Bot: nil, Account: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(state store.State) error {
 					saves = append(saves, state)
 
@@ -631,17 +707,26 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
-			current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+			current.openQueue()
+
+			runCtx, stop := context.WithCancel(context.Background())
+
+			var running sync.WaitGroup
+
+			running.Go(func() { current.sends.Run(runCtx) })
 
 			session := &fakeSession{
 				mutex: sync.Mutex{}, id: "a", pid: 7, events: make(chan owned.Event),
-				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			}
 			live := current.adopt(topicKey{chatID: 1, threadID: 2}, session, false)
 
 			t.Cleanup(func() {
 				session.Stop()
 				current.forwarders.Wait()
+				stop()
+				running.Wait()
 			})
 
 			current.handleUpdate(t.Context(), bot.Update{
@@ -653,11 +738,24 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 			saved := len(saves)
 			sentBefore := session.ordered()
 
+			current.sendNotice(topicKey{chatID: 1, threadID: test.thread}, markerText)
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.text() == noticeOpen+markerText+noticeClose
+			})
+
+			fake.mutex.Lock()
+			calls := slices.Clone(fake.calls)
+			fake.mutex.Unlock()
+
 			current.prompt(live, 11, plainPrompt(greeting))
 
 			if record.TopicName != test.wantName || record.OwnerNamed != test.wantMark ||
 				saved != test.wantSaves || len(sentBefore) != 0 {
 				t.Fatalf("record = %+v after %d saves with %q sent to the session", record, saved, sentBefore)
+			}
+
+			if len(calls) != 1 {
+				t.Fatalf("calls to Telegram = %+v, want only the marker", calls)
 			}
 
 			if got := session.ordered(); !slices.Equal(got, test.wantSent) {
@@ -793,8 +891,9 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 		{"deleted topic", func(current *loop) { current.dropTopic(topic) }},
 		{"gone chat", func(current *loop) { current.dropChat(topic.chatID) }},
 		{"end of a deletion", func(current *loop) { current.finishDeletion("a", topic.chatID, nil) }},
-		{"rename that lands after the removal", func(current *loop) {
+		{"rename after the removal", func(current *loop) {
 			current.forget("a")
+			current.queueRename(topic, generatedTitle)
 			current.finishRename(topic, generatedTitle)
 		}},
 	}
@@ -828,7 +927,8 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
 
-			current.finishRename(topic, firstWords)
+			current.sends = bot.NewSendQueue(nil, func(error) {}, func(int64, int64) {}, func(int64) {})
+			current.queueRename(topic, firstWords)
 			test.remove(current)
 
 			if len(current.renamedByTgc) != 0 {

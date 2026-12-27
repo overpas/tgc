@@ -1226,7 +1226,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 
 	own := &fakeSession{
 		mutex: sync.Mutex{}, id: deskKey, pid: 4242, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil,
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 	}
 
 	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
