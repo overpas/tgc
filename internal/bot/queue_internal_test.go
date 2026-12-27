@@ -2304,6 +2304,32 @@ func TestQueueDropsAWaitingStatusEditWhenTheShownTextComesBack(t *testing.T) {
 	}
 }
 
+func TestQueueSendsTheShownTextAgainWhenItComesBackWhileAnotherStatusEditIsSent(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	updating := &updatingSender{fakeSender: sent, during: nil}
+	queue := newSendQueue(updating, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+	status := NewStatusMessage(1, 0, 50, "one", func(int64, string) {})
+
+	updating.during = func() {
+		queue.UpdateStatus(status, "three")
+		queue.UpdateStatus(status, "one")
+
+		updating.during = func() {}
+	}
+
+	queue.UpdateStatus(status, textTwo)
+	queue.process(t.Context())
+	timeSource.Advance(3 * time.Second)
+	queue.process(t.Context())
+
+	if texts := sent.texts(); !slices.Equal(texts, []string{textTwo, "one"}) {
+		t.Fatalf("sent %q, want %q and then the text that was shown before", texts, textTwo)
+	}
+}
+
 func TestQueueCountsAPinAndADeletionInTheWindowAndReportsAFailure(t *testing.T) {
 	t.Parallel()
 
