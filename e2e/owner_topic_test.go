@@ -104,6 +104,31 @@ func TestATopicOfTheOwnerIsASessionOfItsProject(t *testing.T) {
 		return call.Thread() == leftover && strings.Contains(call.Text(), textHello)
 	})
 
+	stopErr := tgc.Process.Signal(os.Interrupt)
+	waitErr := tgc.Wait()
+	offline := bot.CreateTopicByOwner(group, "Made while tgc was stopped")
+
+	secondOut, secondOutErr := root.Create("out2.txt")
+	second := new(exec.Cmd)
+	second.Path = binDir + "/tgc"
+	second.Args = []string{second.Path}
+	second.Env = tgc.Env
+	second.Stdout = secondOut
+
+	err = errors.Join(stopErr, waitErr, secondOutErr, second.Start())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() {
+		_ = second.Process.Kill()
+		_ = second.Wait()
+	}()
+
+	bot.WaitCall(t, methodSend, func(call fakeCall) bool {
+		return call.Thread() == offline && strings.HasPrefix(call.Text(), noticeOpen+"Session in ")
+	})
+
 	if made, renames := bot.Calls("createForumTopic"), bot.Calls("editForumTopic"); len(made) != 1 ||
 		len(renames) != 0 {
 		t.Fatalf("topics made = %+v, renames = %+v", made, renames)
