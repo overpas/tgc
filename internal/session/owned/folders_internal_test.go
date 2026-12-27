@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -134,5 +135,104 @@ func TestFindFolderSeparatesGoneFromUnknown(t *testing.T) {
 
 	if !errors.Is(errGone, ErrFolderGone) || !errors.Is(errUnknown, ErrFolderUnknown) {
 		t.Fatalf("errors = %v, %v", errGone, errUnknown)
+	}
+}
+
+const (
+	repoName = "repo"
+	repoHead = "repo/.git/HEAD"
+)
+
+func TestBranchOfReadsTheBranchFromTheGitFiles(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		files map[string]string
+		from  string
+		want  string
+	}{
+		{
+			name:  "a repository",
+			files: map[string]string{repoHead: "ref: refs/heads/main\n"},
+			from:  repoName, want: "main",
+		},
+		{
+			name: "a subfolder and a branch with slashes",
+			files: map[string]string{
+				repoHead: "ref: refs/heads/feat/status\n", "repo/a/b/file": "",
+			},
+			from: "repo/a/b", want: "feat/status",
+		},
+		{
+			name: "a worktree with an absolute gitdir",
+			files: map[string]string{
+				repoHead:                        "ref: refs/heads/main\n",
+				"repo/.git/worktrees/tree/HEAD": "ref: refs/heads/fix-auth\n",
+				"tree/.git":                     "gitdir: ROOT/repo/.git/worktrees/tree\n",
+			},
+			from: "tree", want: "fix-auth",
+		},
+		{
+			name: "a relative gitdir",
+			files: map[string]string{
+				"modules/lib/HEAD": "ref: refs/heads/lib\n",
+				"lib/.git":         "gitdir: ../modules/lib\n",
+			},
+			from: "lib", want: "lib",
+		},
+		{
+			name:  "a detached head",
+			files: map[string]string{repoHead: "0123456789abcdef0123456789abcdef01234567\n"},
+			from:  repoName, want: "0123456",
+		},
+		{
+			name:  "the placeholder of the reftable storage",
+			files: map[string]string{repoHead: "ref: refs/heads/.invalid\n"},
+			from:  repoName, want: "",
+		},
+		{
+			name:  "another kind of reference",
+			files: map[string]string{repoHead: "ref: refs/remotes/origin/main\n"},
+			from:  repoName, want: "",
+		},
+		{
+			name:  "a git folder with no head",
+			files: map[string]string{"repo/.git/config": ""},
+			from:  repoName, want: "",
+		},
+		{
+			name:  "no repository",
+			files: map[string]string{"plain/file": ""},
+			from:  "plain", want: "",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+
+			for name, content := range test.files {
+				path := filepath.Join(root, name)
+
+				err := os.MkdirAll(filepath.Dir(path), 0o750)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				err = os.WriteFile(path, []byte(strings.ReplaceAll(content, "ROOT", root)), 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			got := BranchOf(filepath.Join(root, test.from))
+
+			if got != test.want {
+				t.Fatalf("BranchOf() = %q, want %q", got, test.want)
+			}
+		})
 	}
 }
