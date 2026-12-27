@@ -75,7 +75,7 @@ each session is a topic in that group.
 
 | Where | What you can do |
 |---|---|
-| Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. |
+| Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. A message in plain words goes to the [assistant](#the-assistant), and `/model` changes its model. |
 | A project group, each topic | `/new` starts a session in this project. `/list` shows the sessions of this project. |
 | A session topic | A message is a prompt. A [voice message](#voice-messages) is a prompt, once you turn voice messages on. A photo, a file or an album is a prompt with the path of each file. A permission request shows buttons. |
 | The closed topic of an ended session | A message starts that session again. |
@@ -83,12 +83,20 @@ each session is a topic in that group.
 The sessions are of two kinds, and the commands in a topic depend on the kind.
 
 - **A session that TGC runs** (from `/new`, or started again from a closed topic): `/stop`,
-  `/mode`, `/model`, `/effort` and `/close` work in its topic. A question or a plan of Claude shows
-  buttons. When the session ends, the topic gets the command that continues it in the terminal.
+  `/mode`, `/model`, `/effort`, `/desk` and `/close` work in its topic. A question or a plan of
+  Claude shows buttons. When the session ends, the topic gets the command that continues it in the
+  terminal.
 - **A session at the desk** (the terminal or the desktop app): the topic takes text and files, but
   no commands. A message that you send while Claude works waits for the end of the turn. A
   permission request takes the first answer, from the phone or from the desk. A question or a plan
   of Claude waits at the desk.
+
+`/desk` opens the session in a window on the computer, with all its conversation, and the topic
+follows it as a session at the desk. While Claude works on a turn, the window opens after it. After
+`/close`, the button "Open at desk" below the end note does the same. `/desk` also works in the
+topic of a paused or an ended session. The setting `open-at-desk` chooses a terminal or the Claude
+desktop app. On Linux, `terminal` works only when the desktop has a default terminal
+(`xdg-terminal-exec` or `x-terminal-emulator`).
 
 A line that starts with ⚙️ in italic is from TGC itself, not from Claude: for example in the place
 of a prompt that the desktop app sends for you ("Create PR", a CI event), or when a background task
@@ -103,6 +111,22 @@ Files:
 
 TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
 setting `keep-days` changes this: see [Settings](#settings).
+
+### The assistant
+
+Write in the Main chat what you want, for example "start a session in api and fix the login test"
+or "stop the session that runs the tests". The assistant is a Claude Code process that starts,
+lists and stops sessions, and does nothing else: it cannot read files, run commands or open web
+pages. It starts with the Haiku model at your first message, and it remembers the conversation
+until TGC stops.
+
+Its limits:
+
+- It does not get the conversations of your sessions, and it cannot send a message to a running
+  session or answer its questions. A session at the desk can be closed only at the desk.
+- It takes text only: no files and no voice messages.
+- It reads no Claude Code settings. If you sign in to Claude only through a settings file, for
+  example with a key helper, the assistant does not work.
 
 ## Voice messages
 
@@ -173,6 +197,7 @@ you in the Main chat when a line is bad.
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
 | `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
 | `voice-answers` | `on` or `off`: the answer to a [voice message](#voice-messages) comes as a voice message too, after the text. | off |
+| `open-at-desk` | Where `/desk` opens a session: `terminal` or `desktop-app`. | `terminal` |
 
 <details>
 <summary>Use your own picture</summary>

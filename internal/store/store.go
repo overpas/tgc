@@ -85,6 +85,14 @@ func (s Session) RunFolder() string {
 	return s.Folder
 }
 
+func (s Session) Conversation() (string, bool) {
+	if s.Desk {
+		return s.ConversationID, true
+	}
+
+	return s.ID, s.Prompted
+}
+
 type State struct {
 	Version             int                `json:"version"`
 	OwnerID             int64              `json:"ownerId"`
@@ -127,6 +135,10 @@ func Open() (Dir, error) {
 	}
 
 	return Dir{path: filepath.Join(base, "tgc")}, nil
+}
+
+func (d Dir) Path() string {
+	return d.path
 }
 
 func pictureFiles() []string {

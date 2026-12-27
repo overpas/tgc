@@ -76,7 +76,13 @@ functions: launchd on macOS, a systemd user unit on Linux
   starts a Claude Code process in that folder. The bot creates the topic, and the account creates
   the group first if the project has none. The driver has full control: prompts, stop, mode,
   model, permissions and questions. `/close` ends the process and gives the command that continues
-  the session in the terminal.
+  the session in the terminal. `/desk` ends the process and opens the session in a window on the
+  computer ([decision 0025](decisions/0025-a-window-at-the-desk.md)).
+- **The assistant.** A message in the Main chat that is not a command goes to one more Claude
+  Code process of the driver, which has only the tools of tgc and reads no settings. Its tool
+  calls come back as events, so tgc starts, lists and stops sessions on the same paths as the
+  commands of the owner, and its answer goes to the Main chat
+  ([decision 0026](decisions/0026-assistant-with-tools-over-the-session-pipe.md)).
 - **A desk session.** tgc reads the live-session records of Claude Code and gives each live
   session with a conversation its topic. The hooks report prompts, tool use, replies and requests.
   A permission request shows buttons in the topic, and the first answer wins, from the phone or
@@ -87,7 +93,7 @@ functions: launchd on macOS, a systemd user unit on Linux
 - **Voice messages.** A voice message takes the path of a file: the bot downloads the recording, a
   program of the computer turns it into words, the topic shows them, and the session gets them as a
   prompt. The answer of such a turn can come as a voice message too, made on the computer
-  ([decision 0025](decisions/0025-speech-through-programs-on-the-computer.md)).
+  ([decision 0027](decisions/0027-speech-through-programs-on-the-computer.md)).
 - **Files.** A file that you send goes through the bot to the folder `.tgc-files` of the project,
   and the session gets its path in the prompt. A file from Claude goes from the send tool of the
   add-on through the bot to the topic

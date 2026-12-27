@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/overpas/tgc/internal/shellword"
 	"github.com/overpas/tgc/internal/wire"
 )
 
@@ -38,6 +39,7 @@ const (
 	EventQuestion
 	EventPlan
 	EventCancel
+	EventToolCall
 )
 
 type Step struct {
@@ -71,6 +73,7 @@ type Event struct {
 	Request   Request
 	Step      Step
 	Questions []Question
+	Arguments map[string]string
 }
 
 type waiter struct {
@@ -98,6 +101,8 @@ type Session struct {
 	interrupted bool
 	compacting  bool
 	catalog     catalog
+	tools       []Tool
+	toolCalls   map[string]any
 }
 
 func newSession(
@@ -122,6 +127,8 @@ func newSession(
 		interrupted: false,
 		compacting:  false,
 		catalog:     catalog{models: nil, mode: "", prePlan: "", modelKey: "", effort: ""},
+		tools:       nil,
+		toolCalls:   map[string]any{},
 	}
 
 	session.queue = newEventQueue(session.quit)
@@ -141,9 +148,7 @@ func (s *Session) ProcessID() int {
 }
 
 func ResumeCommand(folder, sessionID string) string {
-	quoted := "'" + strings.ReplaceAll(folder, "'", `'\''`) + "'"
-
-	return "cd " + quoted + " && claude --resume " + sessionID
+	return "cd " + shellword.Quote(folder) + " && claude --resume " + sessionID
 }
 
 func (s *Session) Events() <-chan Event {
@@ -156,8 +161,8 @@ func (s *Session) Send(text string) error {
 	s.mutex.Unlock()
 
 	return s.write(map[string]any{
-		typeKey:   "user",
-		"message": map[string]any{"role": "user", "content": text},
+		typeKey:    "user",
+		keyMessage: map[string]any{"role": "user", "content": text},
 	})
 }
 
@@ -371,6 +376,7 @@ func (s *Session) handle(line []byte) {
 
 		s.mutex.Lock()
 		delete(s.waiting, requestID)
+		delete(s.toolCalls, requestID)
 		s.mutex.Unlock()
 
 		event := newEvent(EventCancel)
@@ -419,7 +425,14 @@ func (s *Session) noteCompaction(compacting bool) {
 
 func (s *Session) handleRequest(node wire.Node) {
 	request := node.Key(keyRequest)
-	if request.Key(keySubtype).Text() != "can_use_tool" {
+
+	switch request.Key(keySubtype).Text() {
+	case subtypeToolServer:
+		s.handleToolServer(node)
+
+		return
+	case "can_use_tool":
+	default:
 		return
 	}
 
@@ -484,8 +497,8 @@ func (s *Session) handleAssistant(node wire.Node) {
 
 	for _, block := range node.Path("message", "content").List() {
 		switch block.Key(typeKey).Text() {
-		case "text":
-			text := block.Key("text").Text()
+		case keyText:
+			text := block.Key(keyText).Text()
 			if strings.TrimSpace(text) == "" {
 				continue
 			}
@@ -561,7 +574,7 @@ func newEvent(kind EventKind) Event {
 	return Event{
 		Kind: kind, Text: "", Failed: false, Stopped: false,
 		Request: Request{ID: "", Tool: "", Summary: ""}, Step: Step{Tool: "", Detail: ""},
-		Questions: nil,
+		Questions: nil, Arguments: nil,
 	}
 }
 

@@ -40,14 +40,18 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 	options := Options{
 		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: account, SaveState: save, State: state,
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, VoiceAnswers: false},
-		Home:     "", Out: nil, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 0, KeepDays: 14, KeepForever: true,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "", Out: nil,
+		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	}
 	current := newLoop(options)
 
@@ -86,14 +90,18 @@ func TestGroupForTheRootFolderMakesAGroupWithATitle(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 0, KeepDays: 14, KeepForever: true, VoiceAnswers: false},
-		Home:     "", Out: nil, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 0, KeepDays: 14, KeepForever: true,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "", Out: nil,
+		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	_, err := current.groupFor(t.Context(), "/")
@@ -136,14 +144,18 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -162,7 +174,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
-		dropped: 0,
+		dropped: 0, openAtTurnEnd: nil,
 	}
 
 	current.renameTopic(live, "Fix the build")
@@ -214,14 +226,18 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 				ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -240,7 +256,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 		session: nil, named: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
-		dropped: 0,
+		dropped: 0, openAtTurnEnd: nil,
 	}
 
 	current.renameTopic(live, "Fix the build")
@@ -310,13 +326,14 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
 				Settings: store.Settings{
-					Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false,
+					Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false,
+					VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, AssistantFolder: "",
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -350,7 +367,7 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 			current.finishTurn(runCtx, live, owned.Event{
 				Kind: owned.EventResult, Request: owned.Request{ID: "", Tool: "", Summary: ""},
 				Questions: nil, Step: owned.Step{Tool: "", Detail: ""}, Text: "", Failed: false,
-				Stopped: false,
+				Stopped: false, Arguments: nil,
 			})
 			current.sendNotice(topic, "after the turn")
 

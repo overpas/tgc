@@ -69,7 +69,17 @@ func (l *loop) ownsProcess(processID int) bool {
 		}
 	}
 
+	if assistant := l.assistant.session; assistant != nil && assistant.ProcessID() == processID {
+		return true
+	}
+
 	return l.stopped.has(processID)
+}
+
+func (l *loop) markStopped(processID int) {
+	if processID != 0 {
+		l.stopped.add(processID)
+	}
 }
 
 func (l *loop) takeOverLive(event attached.Event) {
@@ -94,7 +104,7 @@ func (l *loop) handOverToDesk(live *liveSession, event attached.Event) {
 	l.sendNotice(live.key, continuesAtDeskText+droppedText(live.dropped))
 
 	if l.deskKeyTaken(live.id, event.Key) {
-		l.endRecorded(live.key.chatID, live.key.threadID, live.id, sessionEndedReason)
+		l.endRecorded(live.key.chatID, live.key.threadID, live.id, sessionEndedReason, nil)
 
 		return
 	}

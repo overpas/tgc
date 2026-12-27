@@ -188,7 +188,7 @@ func TestPollDropsUpdatesOfOtherUsers(t *testing.T) {
 	if len(updates) != 2 || updates[0].Message == nil || updates[0].Message.Text != greeting ||
 		updates[0].Message.ThreadID != 5 || updates[1].Callback == nil ||
 		updates[1].Callback.Data != "a:1" || updates[1].Callback.ChatID != -1001 ||
-		updates[1].Callback.ThreadID != 5 {
+		updates[1].Callback.ThreadID != 5 || updates[1].Callback.MessageID != 4 {
 		t.Fatalf("updates = %+v", updates)
 	}
 

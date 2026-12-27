@@ -26,6 +26,9 @@ const (
 	switchOff        = "off"
 	minKeepDays      = 1
 	maxKeepDays      = 365
+	openAtDeskName   = "open-at-desk"
+	openInTerminal   = "terminal"
+	openInDesktopApp = "desktop-app"
 )
 
 var (
@@ -51,10 +54,11 @@ func SettingMessage(err error) (string, bool) {
 }
 
 type Settings struct {
-	Folders      int
-	KeepDays     int
-	KeepForever  bool
-	VoiceAnswers bool
+	Folders         int
+	KeepDays        int
+	KeepForever     bool
+	OpensDesktopApp bool
+	VoiceAnswers    bool
 }
 
 func (s Settings) DeletionDay(ended time.Time) (time.Time, bool) {
@@ -91,7 +95,7 @@ type setting struct {
 }
 
 func settingTable() []setting {
-	return []setting{foldersSetting(), keepDaysSetting(), voiceAnswersSetting()}
+	return []setting{foldersSetting(), keepDaysSetting(), openAtDeskSetting(), voiceAnswersSetting()}
 }
 
 func foldersSetting() setting {
@@ -160,6 +164,35 @@ func keepDaysSetting() setting {
 	}
 }
 
+func openAtDeskSetting() setting {
+	return setting{
+		name:     openAtDeskName,
+		oldNames: nil,
+		fallback: openInTerminal,
+		hint:     fmt.Sprintf("Tap a value or send %s or %s.", openInTerminal, openInDesktopApp),
+		common:   []string{openInTerminal, openInDesktopApp},
+		apply: func(target *Settings, value string) error {
+			if value != openInTerminal && value != openInDesktopApp {
+				return SettingError{Detail: fmt.Sprintf(
+					"%s must be %s or %s, not %q",
+					openAtDeskName, openInTerminal, openInDesktopApp, value,
+				)}
+			}
+
+			target.OpensDesktopApp = value == openInDesktopApp
+
+			return nil
+		},
+		current: func(s Settings) string {
+			if s.OpensDesktopApp {
+				return openInDesktopApp
+			}
+
+			return openInTerminal
+		},
+	}
+}
+
 func voiceAnswersSetting() setting {
 	return setting{
 		name:     voiceAnswersName,
@@ -209,7 +242,10 @@ func emptySetting() setting {
 }
 
 func defaultSettings() Settings {
-	settings := Settings{Folders: 0, KeepDays: 0, KeepForever: false, VoiceAnswers: false}
+	settings := Settings{
+		Folders: 0, KeepDays: 0, KeepForever: false,
+		OpensDesktopApp: false, VoiceAnswers: false,
+	}
 
 	for _, entry := range settingTable() {
 		_ = entry.apply(&settings, entry.fallback)

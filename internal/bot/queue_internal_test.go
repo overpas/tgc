@@ -30,10 +30,12 @@ const (
 	textFile       = "upload "
 	textCreate     = "create the topic "
 	textReact      = "react "
-	textTwo        = "two"
-	textProgress   = "progress"
-	textThreadGone = "Bad Request: message thread not found"
-	textChatGone   = "Bad Request: chat not found"
+
+	textClearButtons = "clear the buttons"
+	textTwo          = "two"
+	textProgress     = "progress"
+	textThreadGone   = "Bad Request: message thread not found"
+	textChatGone     = "Bad Request: chat not found"
 )
 
 var errRefused = errors.New("refused")
@@ -206,6 +208,20 @@ func (f *fakeSender) react(_ context.Context, chatID, messageID int64, emoji str
 
 	f.calls = append(f.calls, delivery{
 		chatID: chatID, threadID: 0, messageID: messageID, text: textReact + emoji, formatted: false,
+		silent: false, replyTo: 0, rows: nil,
+	})
+
+	return f.failures[index]
+}
+
+func (f *fakeSender) clearButtons(_ context.Context, chatID, messageID int64) error {
+	f.mutex.Lock()
+	defer f.mutex.Unlock()
+
+	index := len(f.calls)
+
+	f.calls = append(f.calls, delivery{
+		chatID: chatID, threadID: 0, messageID: messageID, text: textClearButtons, formatted: false,
 		silent: false, replyTo: 0, rows: nil,
 	})
 
@@ -1358,6 +1374,26 @@ func TestQueueReportsTheMessageIDOfTheFirstProgressSend(t *testing.T) {
 
 	if len(reported) != 1 || reported[0] != progress.messageID || reported[0] == 0 {
 		t.Fatalf("reported %v, want the id of the first send once", reported)
+	}
+}
+
+func TestQueueRemovesTheButtonsOfAMessageByItsID(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 0}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	err := queue.ClearButtons(1, 77)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	if len(sent.calls) != 1 || sent.calls[0].messageID != 77 || sent.calls[0].chatID != 1 ||
+		sent.calls[0].text != textClearButtons {
+		t.Fatalf("calls = %+v, want the buttons of message 77 removed", sent.calls)
 	}
 }
 

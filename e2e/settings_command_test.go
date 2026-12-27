@@ -18,6 +18,7 @@ const (
 const (
 	keepThirty        = "keep-days: 30\n"
 	foldersKeepThirty = "folders: 10\nkeep-days: 30\n"
+	listKeepThirty    = "folders: 10\nkeep-days: 30\nopen-at-desk: terminal\nvoice-answers: off\n"
 )
 
 func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
@@ -51,7 +52,8 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 	}{
 		{
 			name: "list in an empty home", args: []string{settingsVerb},
-			wantOut: "folders: 10\nkeep-days: 14\nvoice-answers: off\n", wantFail: false, wantFile: "",
+			wantOut:  "folders: 10\nkeep-days: 14\nopen-at-desk: terminal\nvoice-answers: off\n",
+			wantFail: false, wantFile: "",
 		},
 		{
 			name: "change keep-days", args: []string{settingsVerb, keepDaysName, "30"},
@@ -59,8 +61,7 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 		},
 		{
 			name: "list after the change", args: []string{settingsVerb},
-			wantOut: foldersKeepThirty + "voice-answers: off\n", wantFail: false,
-			wantFile: keepThirty,
+			wantOut: listKeepThirty, wantFail: false, wantFile: keepThirty,
 		},
 		{
 			name: "bad value", args: []string{settingsVerb, keepDaysName, "400"},
@@ -69,7 +70,7 @@ func TestSettingsCommandListsChangesAndRefusesOnTheMac(t *testing.T) {
 		},
 		{
 			name: "unknown name", args: []string{settingsVerb, "nope", "1"},
-			wantOut: "folders, keep-days, voice-answers", wantFail: true, wantFile: keepThirty,
+			wantOut: "folders, keep-days, open-at-desk, voice-answers", wantFail: true, wantFile: keepThirty,
 		},
 		{
 			name: "one word after the verb", args: []string{settingsVerb, keepDaysName},

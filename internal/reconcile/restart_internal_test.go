@@ -107,13 +107,16 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 						Desk: test.desk, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				DeskRelease: nil,
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				DeskRelease:  nil,
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -250,13 +253,16 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				DeskRelease: nil,
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				DeskRelease:  nil,
+				SpeechEngine: nil,
 			})
 
 			current.startContinued = continuer.start
@@ -342,12 +348,15 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 				WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.startContinued = continuer.start
@@ -447,12 +456,15 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 				ConversationID: conversationID, WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
 	})
 
 	current.startContinued = continuer.start
@@ -483,7 +495,8 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 
 	current.handleSessionEvent(t.Context(), sessionEvent{
 		live: current.live[topic], event: owned.Event{
-			Kind: owned.EventResult, Text: answer, Failed: false, Stopped: false,
+			Arguments: nil,
+			Kind:      owned.EventResult, Text: answer, Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""},
 			Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
 		},
@@ -611,13 +624,16 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 						ConversationID: conversationID, WorkFolder: workFolder,
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				DeskRelease: nil,
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				DeskRelease:  nil,
+				SpeechEngine: nil,
 			})
 
 			current.startContinued = continuer.start

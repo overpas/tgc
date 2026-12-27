@@ -15,7 +15,7 @@
   (board, engine). Enforced by: a unit test of the loop.
 - No test runs a real speech program or downloads a real model. Source: user (decision 0005).
   Enforced by: the e2e stand-ins.
-- The invariants of [0025](../../decisions/0025-speech-through-programs-on-the-computer.md) and
+- The invariants of [0027](../../decisions/0027-speech-through-programs-on-the-computer.md) and
   [0016](../../decisions/0016-files-through-the-bot-and-the-add-on.md) apply.
 
 ## Approach
@@ -46,7 +46,7 @@ Names, file formats, wait times, the exact lines of the terminal and the cut of 
 
 ## Decisions
 
-- [0025. Speech through programs on the computer](../../decisions/0025-speech-through-programs-on-the-computer.md)
+- [0027. Speech through programs on the computer](../../decisions/0027-speech-through-programs-on-the-computer.md)
 
 ## Risks
 

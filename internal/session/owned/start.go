@@ -14,31 +14,64 @@ const (
 	versionBits = 0x40
 	variantMask = 0x3f
 	variantBits = 0x80
+	resumeFlag  = "--resume"
 )
 
 func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
-	return launch(ctx, folder, false, sessionID)
+	return launch(ctx, folder, sessionID, sessionArgs(false, sessionID), nil)
 }
 
 func Continue(ctx context.Context, folder, sessionID string, prompted bool) (*Session, error) {
-	return launch(ctx, folder, prompted, sessionID)
+	return launch(ctx, folder, sessionID, sessionArgs(prompted, sessionID), nil)
 }
 
-func identityArgs(resume bool, sessionID string) []string {
-	if resume {
-		return []string{"--resume", sessionID}
+func StartAssistant(
+	ctx context.Context, folder, sessionID string, spec AssistantSpec,
+) (*Session, error) {
+	args, err := assistantArgs(sessionID, spec)
+	if err != nil {
+		return nil, err
 	}
 
-	return []string{"--session-id", sessionID}
+	session, err := launch(ctx, folder, sessionID, args, spec.Tools)
+	if err != nil {
+		return nil, err
+	}
+
+	session.setStartModel(assistantModel)
+
+	return session, nil
+}
+
+func sessionArgs(resume bool, sessionID string, extra ...string) []string {
+	identity := "--session-id"
+	if resume {
+		identity = resumeFlag
+	}
+
+	return append([]string{
+		"-p",
+		"--input-format", "stream-json",
+		"--output-format", "stream-json",
+		"--verbose",
+		"--permission-prompt-tool", "stdio",
+		identity, sessionID,
+	}, extra...)
 }
 
 func CheckClaude() error {
-	_, err := exec.LookPath(program)
+	_, err := findClaude()
+
+	return err
+}
+
+func findClaude() (string, error) {
+	path, err := exec.LookPath(program)
 	if err != nil {
-		return fmt.Errorf("find claude on the PATH: %w", err)
+		return "", fmt.Errorf("find claude on the PATH: %w", err)
 	}
 
-	return nil
+	return path, nil
 }
 
 func ClaudeCommand(ctx context.Context, args ...string) *exec.Cmd {
@@ -48,20 +81,15 @@ func ClaudeCommand(ctx context.Context, args ...string) *exec.Cmd {
 	return command
 }
 
-func launch(ctx context.Context, folder string, resume bool, sessionID string) (*Session, error) {
+func launch(
+	ctx context.Context, folder, sessionID string, args []string, tools []Tool,
+) (*Session, error) {
 	err := CheckClaude()
 	if err != nil {
 		return nil, err
 	}
 
-	cmd := ClaudeCommand(
-		context.WithoutCancel(ctx), "-p",
-		"--input-format", "stream-json",
-		"--output-format", "stream-json",
-		"--verbose",
-		"--permission-prompt-tool", "stdio",
-	)
-	cmd.Args = append(cmd.Args, identityArgs(resume, sessionID)...)
+	cmd := ClaudeCommand(context.WithoutCancel(ctx), args...)
 	cmd.Dir = folder
 	cmd.SysProcAttr = new(syscall.SysProcAttr)
 	cmd.SysProcAttr.Setpgid = true
@@ -85,6 +113,8 @@ func launch(ctx context.Context, folder string, resume bool, sessionID string) (
 
 	session := newSession(sessionID, folder, stdin, stdout, cmd.Wait, kill)
 	session.pid = cmd.Process.Pid
+
+	session.serveTools(tools)
 
 	err = session.initialize()
 	if err != nil {

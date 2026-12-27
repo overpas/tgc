@@ -62,12 +62,16 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 						Desk: test.desk, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -94,7 +98,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 					Notice: attached.Notice{Line: "", Detail: ""},
 				})
 			} else {
-				current.endRecorded(deskChat, deskThread, deskKey, "Session ended.")
+				current.endRecorded(deskChat, deskThread, deskKey, "Session ended.", nil)
 			}
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

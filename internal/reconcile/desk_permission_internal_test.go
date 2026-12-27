@@ -79,8 +79,12 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil,
 				DeskAllow: func(id string) error {
 					answered = append(answered, id+":true:")
@@ -93,13 +97,13 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 					return nil
 				},
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease: func(id string) error {
 					released = append(released, id)
 
 					return nil
 				},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -188,7 +192,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 			}
 
 			tap := bot.Callback{
-				ID: "cb1", ChatID: deskChat, ThreadID: deskThread, Data: buttons[test.button],
+				ID: "cb1", ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: buttons[test.button],
 			}
 
 			current.handleCallback(t.Context(), tap)
@@ -205,7 +209,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 			})
 
 			current.handleCallback(t.Context(), bot.Callback{
-				ID: "cb2", ChatID: deskChat, ThreadID: deskThread, Data: buttons[test.button],
+				ID: "cb2", ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: buttons[test.button],
 			})
 
 			fake.waitFor(t, "answerCallbackQuery", func(call telegramCall) bool {
@@ -249,8 +253,12 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
@@ -263,13 +271,13 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 			return nil
 		},
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -412,8 +420,12 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
@@ -426,13 +438,13 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 			return nil
 		},
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -569,8 +581,12 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil,
 				DeskAllow: func(id string) error {
 					answered = append(answered, id)
@@ -583,13 +599,13 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 					return nil
 				},
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease: func(id string) error {
 					released = append(released, id)
 
 					return nil
 				},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -723,8 +739,12 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
@@ -737,13 +757,13 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 			return nil
 		},
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -877,8 +897,12 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil,
 				DeskAllow: func(id string) error {
 					answered = append(answered, id+":true:")
@@ -891,13 +915,13 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 					return nil
 				},
 				FileRequests:  nil,
-				SpeechEngine:  nil,
-				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease: func(id string) error {
 					released = append(released, id)
 
 					return nil
 				},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -1021,8 +1045,12 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
@@ -1035,13 +1063,13 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 			return nil
 		},
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -1156,8 +1184,12 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
@@ -1170,13 +1202,13 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 			return nil
 		},
 		FileRequests:  nil,
-		SpeechEngine:  nil,
-		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		DeskRelease: func(id string) error {
 			released = append(released, id)
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -1200,7 +1232,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
 		key: topicKey{chatID: deskChat, threadID: 9}, id: deskKey, changed: time.Time{},
 		session: own, named: false, busy: false, closing: false, queue: nil, turn: nil,
-		turns: 0, dropped: 0,
+		turns: 0, dropped: 0, openAtTurnEnd: nil,
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{

@@ -61,9 +61,13 @@ func (l *loop) sendNotice(target topicKey, text string) {
 }
 
 func (l *loop) sendNoticeReceipt(target topicKey, text string) *bot.Receipt {
+	return l.sendNoticeRows(target, text, nil)
+}
+
+func (l *loop) sendNoticeRows(target topicKey, text string, rows [][]bot.Button) *bot.Receipt {
 	return l.sendOutgoing(bot.Outgoing{
 		ChatID: target.chatID, ThreadID: target.threadID, Text: text,
-		Format: bot.FormatNotice, Urgent: false, Silent: false, ReplyTo: 0, Rows: nil,
+		Format: bot.FormatNotice, Urgent: false, Silent: false, ReplyTo: 0, Rows: rows,
 	})
 }
 
@@ -123,11 +127,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 	}
 
 	if message.ChatID == l.mainChat() {
-		if isTopicCommand(command) {
-			l.sendNotice(reply, onlyTopicText(command))
-		} else {
-			l.sendNotice(reply, helpText)
-		}
+		l.handleMainMessage(ctx, message, command, isCommand)
 
 		return
 	}
@@ -139,7 +139,7 @@ func (l *loop) routeMessage(ctx context.Context, message bot.Message) {
 		return
 	}
 
-	l.handleTopicMessage(live, message, command, isCommand)
+	l.handleTopicMessage(ctx, live, message, command, isCommand)
 }
 
 func (l *loop) listsAllProjects(chatID int64) bool {
@@ -187,7 +187,7 @@ func (l *loop) projectFolder(chatID int64) (string, bool) {
 }
 
 func (l *loop) handleTopicMessage(
-	live *liveSession, message bot.Message, command string, isCommand bool,
+	ctx context.Context, live *liveSession, message bot.Message, command string, isCommand bool,
 ) {
 	setting, isPicker := settingOf(command)
 
@@ -195,11 +195,13 @@ func (l *loop) handleTopicMessage(
 	case message.Text == "":
 		l.sendNotice(topicKey{chatID: message.ChatID, threadID: message.ThreadID}, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
-		l.closeSession(live, sessionEndedReason)
+		l.closeSession(live, sessionEndedReason, l.openAtDeskRows(live.id, live.key))
 	case isCommand && command == commandStop:
 		l.stopTurn(live)
+	case isCommand && command == commandDesk:
+		l.openAtDesk(ctx, live.key, 0)
 	case isCommand && isPicker:
-		l.showPicker(live, setting, commandArgs(message.Text))
+		l.showPicker(live.key, live.session, setting, commandArgs(message.Text))
 	default:
 		l.handleFreeText(live, message.ID, plainPrompt(message.Text))
 	}
@@ -231,18 +233,18 @@ func (l *loop) handleOutsideSession(
 
 	switch route.kind {
 	case routeEnded:
-		l.handleEndedMessage(message, route, command, isCommand)
+		l.handleEndedMessage(ctx, message, route, command, isCommand)
 	case routeDesk:
-		l.handleDeskMessage(message, route)
+		l.handleDeskMessage(message, route, command, isCommand)
 	case routePaused:
-		l.handlePausedMessage(message, route, command, isCommand)
+		l.handlePausedMessage(ctx, message, route, command, isCommand)
 	case routeNone, routeLive:
 		l.refuse(topic, route)
 	}
 }
 
 func (l *loop) handlePausedMessage(
-	message bot.Message, route promptRoute, command string, isCommand bool,
+	ctx context.Context, message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
@@ -250,7 +252,12 @@ func (l *loop) handlePausedMessage(
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandClose:
-		l.endRecorded(route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason)
+		l.endRecorded(
+			route.session.ChatID, route.session.ThreadID, route.session.ID, sessionEndedReason,
+			l.openAtDeskRows(route.session.ID, topic),
+		)
+	case isCommand && command == commandDesk:
+		l.openAtDesk(ctx, topic, 0)
 	case isCommand:
 		l.sendNotice(topic, pausedCommandText)
 	default:
@@ -272,6 +279,7 @@ func topicCommands() [][2]string {
 		{commandMode, "Change the mode of this session"},
 		{commandModel, "Change the model of this session"},
 		{commandEffort, "Change the effort of this session"},
+		{commandDesk, "Open this session at the desk"},
 		{commandClose, "End the session of this topic"},
 	}
 }
@@ -319,20 +327,11 @@ func (l *loop) showFolders(reply topicKey) {
 		return
 	}
 
-	counts := map[string]int{}
-	for _, folder := range folders {
-		counts[filepath.Base(folder)]++
-	}
-
+	labels := folderLabels(folders)
 	rows := make([][]bot.Button, 0, len(folders))
 
 	for _, folder := range folders {
-		label := filepath.Base(folder)
-		if counts[label] > 1 {
-			label = filepath.Join(filepath.Base(filepath.Dir(folder)), label)
-		}
-
-		rows = append(rows, []bot.Button{{Text: label, Data: folderPrefix + folderHash(folder)}})
+		rows = append(rows, []bot.Button{{Text: labels[folder], Data: folderPrefix + folderHash(folder)}})
 	}
 
 	_, err = l.sends.Send(bot.Outgoing{
@@ -345,6 +344,26 @@ func (l *loop) showFolders(reply topicKey) {
 	}
 }
 
+func folderLabels(folders []string) map[string]string {
+	counts := map[string]int{}
+	for _, folder := range folders {
+		counts[filepath.Base(folder)]++
+	}
+
+	labels := make(map[string]string, len(folders))
+
+	for _, folder := range folders {
+		label := filepath.Base(folder)
+		if counts[label] > 1 {
+			label = filepath.Join(filepath.Base(filepath.Dir(folder)), label)
+		}
+
+		labels[folder] = label
+	}
+
+	return labels
+}
+
 func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 	l.endWaitOnForeignTap(callback)
 
@@ -354,8 +373,12 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 
 		reply := topicKey{chatID: callback.ChatID, threadID: callback.ThreadID}
 
-		folder, found := l.findFolder(strings.TrimPrefix(callback.Data, folderPrefix), reply)
-		if found {
+		hash := strings.TrimPrefix(callback.Data, folderPrefix)
+
+		folder, failure := l.findFolder(
+			func(folder string) bool { return folderHash(folder) == hash }, reply,
+		)
+		if failure == "" {
 			l.startSession(ctx, folder, reply)
 		}
 	case strings.HasPrefix(callback.Data, allowPrefix):
@@ -372,6 +395,8 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 		l.tapPicker(ctx, callback)
 	case strings.HasPrefix(callback.Data, settingsPrefix):
 		l.tapSettings(ctx, callback)
+	case strings.HasPrefix(callback.Data, openAtDeskPrefix):
+		l.tapOpenAtDesk(ctx, callback)
 	default:
 		l.answer(ctx, callback.ID, "")
 	}

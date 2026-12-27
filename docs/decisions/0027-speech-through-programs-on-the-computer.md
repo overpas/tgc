@@ -1,4 +1,4 @@
-# 0025. Speech through programs on the computer
+# 0027. Speech through programs on the computer
 
 - Status: proposed
 - Date: 2026-12-26

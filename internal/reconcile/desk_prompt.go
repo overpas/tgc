@@ -24,7 +24,9 @@ type handedText struct {
 	origin       speechOrigin
 }
 
-func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
+func (l *loop) handleDeskMessage(
+	message bot.Message, route promptRoute, command string, isCommand bool,
+) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 	text := strings.TrimSpace(message.Text)
 
@@ -33,6 +35,8 @@ func (l *loop) handleDeskMessage(message bot.Message, route promptRoute) {
 		l.refuse(topic, route)
 	case text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
+	case isCommand && command == commandDesk:
+		l.sendNotice(topic, alreadyAtDeskText)
 	case strings.HasPrefix(text, "/"):
 		l.sendNotice(topic, deskCommandText)
 	case route.deliver == nil:

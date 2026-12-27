@@ -70,17 +70,20 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -103,6 +106,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -184,17 +188,18 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	prefix := strings.TrimSuffix(buttons[sweetOption], "0:0")
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[sweetOption],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[sweetOption],
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Claude asks · 2 of 2\n\nFlavor: Sweet")
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:0",
+		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: prefix + "1:0",
 	})
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapThird, ChatID: deskChat, ThreadID: deskThread, Data: prefix + "1:d",
+		ID: deskTapThird, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: prefix + "1:d",
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return call.text() == askedBoth
@@ -204,7 +209,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: tapFourth, ChatID: deskChat, ThreadID: deskThread, Data: buttons[sweetOption],
+		ID: tapFourth, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: buttons[sweetOption],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == questionClosed
@@ -241,17 +246,20 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -274,6 +282,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -340,7 +349,8 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[approveButton],
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return strings.Contains(call.text(), workingProgress)
@@ -362,7 +372,8 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapSecond, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[approveButton],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == planClosed
@@ -398,17 +409,20 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -431,6 +445,7 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -495,7 +510,8 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: buttons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: buttons[approveButton],
 	})
 
 	for len(current.desks.approved) > 0 {
@@ -540,17 +556,20 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -573,6 +592,7 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -635,7 +655,8 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[keepButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: planButtons[keepButton],
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -689,17 +710,20 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -722,6 +746,7 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -812,17 +837,20 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -845,6 +873,7 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -942,13 +971,15 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	current.dropTopic(topicKey{chatID: deskChat, threadID: deskThread})
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: questionButtons[sweetOption],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: questionButtons[sweetOption],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == questionClosed
 	})
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: planButtons[approveButton],
 	})
 	fake.waitFor(t, callbackMethod, func(call telegramCall) bool {
 		return call.text() == planClosed
@@ -996,17 +1027,20 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1029,6 +1063,7 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -1091,7 +1126,8 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	}
 
 	current.handleCallback(t.Context(), bot.Callback{
-		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: planButtons[approveButton],
+		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
+		Data: planButtons[approveButton],
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -1141,17 +1177,20 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1174,6 +1213,7 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -1281,17 +1321,20 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1314,6 +1357,7 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -1410,17 +1454,20 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1443,6 +1490,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()
@@ -1582,17 +1630,20 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SpeechEngine:  nil,
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -1615,6 +1666,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 
 					return nil
 				},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -1697,7 +1749,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 
@@ -1792,17 +1844,20 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SpeechEngine:  nil,
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -1825,6 +1880,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 
 					return nil
 				},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -1884,20 +1940,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 				return strings.HasPrefix(call.text(), "Claude asks")
 			})
 
-			buttons := map[string]string{}
-			markup, _ := sent.params["reply_markup"].(map[string]any)
-			rows, _ := markup["inline_keyboard"].([]any)
-
-			for _, row := range rows {
-				cells, _ := row.([]any)
-
-				for _, cell := range cells {
-					button, _ := cell.(map[string]any)
-					label, _ := button["text"].(string)
-					data, _ := button["callback_data"].(string)
-					buttons[label] = data
-				}
-			}
+			buttons := sent.buttons()
 
 			if test.stop {
 				current.releaseDesks()
@@ -1911,7 +1954,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 
@@ -1993,17 +2036,20 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SpeechEngine:  nil,
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -2026,6 +2072,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 
 					return nil
 				},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -2095,7 +2142,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 
@@ -2176,17 +2223,20 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			)
 
 			current := newLoop(Options{
-				SpeechEngine:  nil,
-				SettingsFiles: absentSettingsFiles{},
-				Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, VoiceAnswers: false,
+				},
+				Home: "",
+				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -2209,6 +2259,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 
 					return nil
 				},
+				SpeechEngine: nil,
 			})
 
 			current.openQueue()
@@ -2278,7 +2329,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 
 			for _, data := range buttons {
 				current.handleCallback(t.Context(), bot.Callback{
-					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, Data: data,
+					ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0, Data: data,
 				})
 			}
 
@@ -2320,17 +2371,20 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	)
 
 	current := newLoop(Options{
-		SpeechEngine:  nil,
-		SettingsFiles: absentSettingsFiles{},
-		Bot:           bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: "",
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -2353,6 +2407,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 
 			return nil
 		},
+		SpeechEngine: nil,
 	})
 
 	current.openQueue()

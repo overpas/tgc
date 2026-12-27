@@ -166,14 +166,18 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 						Desk: false, ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     t.TempDir(), Out: logged, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					VoiceAnswers: false, OpensDesktopApp: false,
+				},
+				Home: t.TempDir(), Out: logged, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				SpeechEngine: &fakeSpeech{
 					off: false, words: test.words, language: "en", heard: nil, spoken: nil, listen: nil,
 					voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 				},
+				AssistantFolder: "",
 			})
 			current.startContinued = continuer.start
 
@@ -314,11 +318,15 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					VoiceAnswers: false, OpensDesktopApp: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				SpeechEngine: test.speech,
+				SpeechEngine:    test.speech,
+				AssistantFolder: "",
 			})
 
 			current.openQueue()
@@ -394,10 +402,14 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			VoiceAnswers: false, OpensDesktopApp: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: engine,
+		AssistantFolder: "",
 	})
 
 	current.openQueue()
@@ -470,14 +482,18 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			VoiceAnswers: false, OpensDesktopApp: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: &fakeSpeech{
 			off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
 			voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 		},
+		AssistantFolder: "",
 	})
 
 	current.openQueue()
@@ -551,88 +567,80 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 	}{
 		{
 			name: "a spoken prompt", spoken: true, setting: true,
-			result: owned.Event{
+			noVoice: nil, notice: "", caption: "", made: 1, sent: 1, result: owned.Event{
 				Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: nil, notice: "", caption: "", made: 1, sent: 1,
 		},
 		{
 			name: "a long answer", spoken: true, setting: true,
+			noVoice: nil, notice: "", caption: "The rest is in the text.", made: 1, sent: 1,
 			result: owned.Event{
 				Kind: owned.EventResult, Text: longAnswer, Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: nil, notice: "", caption: "The rest is in the text.", made: 1, sent: 1,
 		},
 		{
 			name: "a typed prompt", spoken: false, setting: true,
-			result: owned.Event{
+			noVoice: nil, notice: "", caption: "", made: 0, sent: 0, result: owned.Event{
 				Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: nil, notice: "", caption: "", made: 0, sent: 0,
 		},
 		{
 			name: "the setting is off", spoken: true, setting: false,
-			result: owned.Event{
+			noVoice: nil, notice: "", caption: "", made: 0, sent: 0, result: owned.Event{
 				Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: nil, notice: "", caption: "", made: 0, sent: 0,
 		},
 		{
 			name: "a stopped turn", spoken: true, setting: true,
-			result: owned.Event{
+			noVoice: nil, notice: "", caption: "", made: 0, sent: 0, result: owned.Event{
 				Kind: owned.EventResult, Text: "", Failed: false, Stopped: true,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: nil, notice: "", caption: "", made: 0, sent: 0,
 		},
 		{
 			name: "a failed turn", spoken: true, setting: true,
-			result: owned.Event{
+			noVoice: nil, notice: "", caption: "", made: 0, sent: 0, result: owned.Event{
 				Kind: owned.EventResult, Text: "broken", Failed: true, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: nil, notice: "", caption: "", made: 0, sent: 0,
 		},
 		{
 			name: "nothing to speak", spoken: true, setting: true,
-			result: owned.Event{
+			noVoice: nil, notice: "", caption: "", made: 0, sent: 0, result: owned.Event{
 				Kind: owned.EventResult, Text: "```\ncode\n```", Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: nil, notice: "", caption: "", made: 0, sent: 0,
 		},
 		{
 			name: "no voice for the language", spoken: true, setting: true,
+			noVoice: speech.NoVoiceError{Language: "German"}, caption: "", made: 1, sent: 0,
+			notice: "The computer has no voice for German, so this answer is only text.",
 			result: owned.Event{
 				Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: speech.NoVoiceError{Language: "German"},
-			notice:  "The computer has no voice for German, so this answer is only text.",
-			caption: "", made: 1, sent: 0,
 		},
 		{
 			name: "the voice fails", spoken: true, setting: true,
+			noVoice: errBroken, caption: "", made: 1, sent: 0,
+			notice: "The voice answer failed: whisper-cli failed: exit status 1.",
 			result: owned.Event{
 				Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 				Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-				Questions: nil,
+				Questions: nil, Arguments: nil,
 			},
-			noVoice: errBroken,
-			notice:  "The voice answer failed: whisper-cli failed: exit status 1.",
-			caption: "", made: 1, sent: 0,
 		},
 	}
 
@@ -666,11 +674,12 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: test.setting,
+					OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				SpeechEngine: engine,
+				SpeechEngine: engine, AssistantFolder: "",
 			})
 
 			current.openQueue()
@@ -765,10 +774,14 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			VoiceAnswers: true, OpensDesktopApp: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: engine,
+		AssistantFolder: "",
 	})
 
 	current.openQueue()
@@ -809,14 +822,14 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		live: live, event: owned.Event{
 			Kind: owned.EventResult, Text: "typed answer", Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-			Questions: nil,
+			Questions: nil, Arguments: nil,
 		},
 	})
 	current.handleSessionEvent(t.Context(), sessionEvent{
 		live: live, event: owned.Event{
 			Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 			Request: owned.Request{ID: "", Tool: "", Summary: ""}, Step: owned.Step{Tool: "", Detail: ""},
-			Questions: nil,
+			Questions: nil, Arguments: nil,
 		},
 	})
 
@@ -863,10 +876,14 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
-		Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			VoiceAnswers: true, OpensDesktopApp: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, SpeechEngine: engine,
+		AssistantFolder: "",
 	})
 
 	current.openQueue()
@@ -1005,11 +1022,15 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					VoiceAnswers: true, OpensDesktopApp: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				SpeechEngine: engine,
+				SpeechEngine:    engine,
+				AssistantFolder: "",
 			})
 
 			current.openQueue()
@@ -1050,6 +1071,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 					Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 					Request: owned.Request{ID: "", Tool: "", Summary: ""},
 					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+					Arguments: nil,
 				},
 			})
 			current.mediaWork.Wait()
@@ -1107,11 +1129,15 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: true},
-				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					VoiceAnswers: true, OpensDesktopApp: false,
+				},
+				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
-				SpeechEngine: engine,
+				SpeechEngine:    engine,
+				AssistantFolder: "",
 			})
 
 			current.openQueue()
@@ -1146,6 +1172,7 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 						Kind: owned.EventResult, Text: shortAnswer, Failed: false, Stopped: false,
 						Request: owned.Request{ID: "", Tool: "", Summary: ""},
 						Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil,
+						Arguments: nil,
 					},
 				})
 			}
@@ -1194,14 +1221,18 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			VoiceAnswers: false, OpensDesktopApp: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: &fakeSpeech{
 			off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
 			voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 		},
+		AssistantFolder: "",
 	})
 
 	current.openQueue()
@@ -1313,14 +1344,18 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: false},
-				Home:     "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					VoiceAnswers: false, OpensDesktopApp: false,
+				},
+				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests: nil, OwnerMessages: nil, SettingsFiles: absentSettingsFiles{},
 				SpeechEngine: &fakeSpeech{
 					off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
 					voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 				},
+				AssistantFolder: "",
 			})
 
 			current.openQueue()

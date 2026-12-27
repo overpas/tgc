@@ -598,3 +598,61 @@ func TestUploadSendsAVoiceMessageWithItsCaption(t *testing.T) {
 		t.Fatalf("upload() = %d, %v to %q, %v, %q", messageID, err, path, fields, content)
 	}
 }
+
+func TestClearButtonsSendsAnEmptyKeyboardAndAcceptsAMessageThatNeedsNoChange(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		answer string
+		fails  bool
+	}{
+		{"removed", `{"ok":true,"result":true}`, false},
+		{
+			"not modified",
+			`{"ok":false,"error_code":400,"description":"Bad Request: message is not modified"}`, false,
+		},
+		{
+			"message gone",
+			`{"ok":false,"error_code":400,"description":"Bad Request: message to edit not found"}`, false,
+		},
+		{
+			"another refusal",
+			`{"ok":false,"error_code":400,"description":"Bad Request: not enough rights"}`, true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			var mutex sync.Mutex
+
+			var path, body string
+
+			server := httptest.NewServer(http.HandlerFunc(
+				func(res http.ResponseWriter, req *http.Request) {
+					data, _ := io.ReadAll(req.Body)
+
+					mutex.Lock()
+					defer mutex.Unlock()
+
+					path, body = req.URL.Path, string(data)
+
+					_, _ = io.WriteString(res, test.answer)
+				}))
+			defer server.Close()
+
+			err := New(server.URL, "123:tok", 7, nil).clearButtons(t.Context(), -1001, 9)
+
+			mutex.Lock()
+			defer mutex.Unlock()
+
+			want := `{"chat_id":-1001,"message_id":9,"reply_markup":{"inline_keyboard":[]}}`
+			if (err != nil) != test.fails || path != "/bot123:tok/editMessageReplyMarkup" ||
+				body != want {
+				t.Fatalf("clearButtons() = %v, call %s %s", err, path, body)
+			}
+		})
+	}
+}
