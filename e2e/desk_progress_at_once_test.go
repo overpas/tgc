@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func TestDeskTurnShowsTheProgressAtThePromptWithNoStopButton(t *testing.T) {
+func TestDeskProgressAppearsOnlyWithAStepAndHasNoStopButton(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()

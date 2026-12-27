@@ -141,6 +141,15 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: []owned.Question{
 			{
 				Header: flavorHeader, Text: flavorText, Multi: false,
@@ -159,15 +168,6 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
 		Step:   attached.Step{Tool: toolQuestion, Detail: ""},
-		Notice: attached.Notice{Line: "", Detail: ""},
-	})
-
-	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
-		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "",
-		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
@@ -190,7 +190,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 		}
 	}
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), waitingProgress)
 	})
 
@@ -327,19 +327,19 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
-		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: planBody,
-		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
-		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "",
-		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
@@ -362,7 +362,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 		}
 	}
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
 		return strings.Contains(call.text(), waitingProgress)
 	})
 
@@ -646,19 +646,19 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
-		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: planBody,
-		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
-		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "",
-		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
@@ -680,6 +680,10 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 			planButtons[label] = data
 		}
 	}
+
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), waitingProgress)
+	})
 
 	current.handleCallback(t.Context(), bot.Callback{
 		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,
@@ -810,15 +814,6 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
-		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: planBody,
-		Step:   attached.Step{Tool: toolPlan, Detail: ""},
-		Notice: attached.Notice{Line: "", Detail: ""},
-	})
-
-	current.handleDeskEvent(t.Context(), attached.Event{
-		Questions: nil, Dialog: nil,
 		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "",
@@ -826,8 +821,21 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.Contains(call.text(), planBody)
+	})
+
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), waitingProgress)
 	})
 
 	current.handleMessage(t.Context(), bot.Message{
@@ -1137,19 +1145,19 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
-		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: planBody,
-		Step:   attached.Step{Tool: toolPlan, Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
-		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
-		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
-		Name: deskName, ProcessID: 4242, Text: "",
-		Step:   attached.Step{Tool: toolBash, Detail: stepMake},
+		Busy: false, PlaceholderName: "", RequestID: planRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventPlan, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: planBody,
+		Step:   attached.Step{Tool: toolPlan, Detail: ""},
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
@@ -1171,6 +1179,10 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 			planButtons[label] = data
 		}
 	}
+
+	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
+		return strings.Contains(call.text(), waitingProgress)
+	})
 
 	current.handleCallback(t.Context(), bot.Callback{
 		ID: deskTapFirst, ChatID: deskChat, ThreadID: deskThread, MessageID: 0,

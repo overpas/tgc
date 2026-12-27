@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-func TestProgressAppearsAtOnceAndEndsDoneWithNoStep(t *testing.T) {
+func TestTurnWithNoStepShowsNoProgressMessage(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()

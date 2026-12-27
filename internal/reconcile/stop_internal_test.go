@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/owned"
@@ -56,19 +57,19 @@ func (s *interruptCountingSession) Interrupt() error {
 	return nil
 }
 
-func TestTurnWithNoStepThatStopsOrFailsLeavesOnlyTheNote(t *testing.T) {
+func TestTurnWithNoStepThatStopsFailsOrEndsLeavesOnlyTheNote(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
 		name       string
 		command    string
-		result     owned.Event
+		result     *owned.Event
 		note       string
 		interrupts int
 	}{
 		{
 			name: "stopped", command: stopCommandText,
-			result: owned.Event{
+			result: &owned.Event{
 				Kind: owned.EventResult, Request: owned.Request{ID: "", Tool: "", Summary: ""},
 				Questions: nil, Step: owned.Step{Tool: "", Detail: ""}, Text: "", Failed: false,
 				Stopped: true, Arguments: nil,
@@ -77,12 +78,16 @@ func TestTurnWithNoStepThatStopsOrFailsLeavesOnlyTheNote(t *testing.T) {
 		},
 		{
 			name: "failed", command: "",
-			result: owned.Event{
+			result: &owned.Event{
 				Kind: owned.EventResult, Request: owned.Request{ID: "", Tool: "", Summary: ""},
 				Questions: nil, Step: owned.Step{Tool: "", Detail: ""}, Text: "Boom", Failed: true,
 				Stopped: false, Arguments: nil,
 			},
 			note: "Error: Boom", interrupts: 0,
+		},
+		{
+			name: "ended", command: "/" + commandClose, result: nil,
+			note: sessionEndedReason, interrupts: 0,
 		},
 	}
 
@@ -108,7 +113,12 @@ func TestTurnWithNoStepThatStopsOrFailsLeavesOnlyTheNote(t *testing.T) {
 				State: store.State{
 					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
-					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+					MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
+						ID: "tgc-no-step", Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
+						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
+						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+					}},
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false,
@@ -153,10 +163,13 @@ func TestTurnWithNoStepThatStopsOrFailsLeavesOnlyTheNote(t *testing.T) {
 					ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: testCase.command, Caption: "",
 					AlbumID: "", Attachments: nil,
 					TopicMessage: false, TopicName: "",
-				}, commandStop, true)
+				}, strings.TrimPrefix(testCase.command, "/"), true)
 			}
 
-			current.finishTurn(runCtx, live, testCase.result)
+			if testCase.result != nil {
+				current.finishTurn(runCtx, live, *testCase.result)
+			}
+
 			current.sendNotice(topic, "after the turn")
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -165,7 +178,7 @@ func TestTurnWithNoStepThatStopsOrFailsLeavesOnlyTheNote(t *testing.T) {
 
 			calls := append(fake.all(methodSendMessage), fake.all("editMessageText")...)
 			noted := slices.ContainsFunc(calls, func(call telegramCall) bool {
-				return call.text() == noticeOpen+testCase.note+noticeClose
+				return strings.HasPrefix(call.text(), noticeOpen+testCase.note)
 			})
 			progressed := slices.ContainsFunc(calls, func(call telegramCall) bool {
 				return strings.Contains(call.text(), " steps · ")
