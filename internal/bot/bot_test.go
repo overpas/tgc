@@ -439,7 +439,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "Login bug", TopicChange: false,
+					Attachments: nil, TopicMessage: true, TopicName: "Login bug", Service: false,
 				},
 				Callback: nil, NewTopic: nil,
 			}},
@@ -450,7 +450,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: greeting, Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: false, TopicName: "", TopicChange: false,
+					Attachments: nil, TopicMessage: false, TopicName: "", Service: false,
 				},
 				Callback: nil, NewTopic: nil,
 			}},
@@ -462,7 +462,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
 				Callback: nil, NewTopic: nil,
 			}},
@@ -473,7 +473,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
 				Callback: nil, NewTopic: nil,
 			}},
@@ -485,7 +485,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
 				Callback: nil, NewTopic: nil,
 			}},
@@ -497,7 +497,7 @@ func TestPollReadsTheTopicsOfTheOwner(t *testing.T) {
 			want: []bot.Update{{
 				Message: &bot.Message{
 					ID: 1, ChatID: -1001, ThreadID: 5, Text: "", Caption: "", AlbumID: "",
-					Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: true,
+					Attachments: nil, TopicMessage: true, TopicName: "", Service: true,
 				},
 				Callback: nil, NewTopic: nil,
 			}},

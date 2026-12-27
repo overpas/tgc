@@ -88,7 +88,7 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, "setMessageReaction", func(call telegramCall) bool {
@@ -98,7 +98,7 @@ func TestDeskMessageLosesItsEyesWhenItsHandOverIsRefused(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	port.finish(0, attached.PromptFailed)
@@ -193,7 +193,7 @@ func TestDeskMessageLosesItsEyesWhenTheDeskSessionEnds(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	current.endDesk(current.desks.sessions[deskKey])
@@ -275,7 +275,7 @@ func TestDeskMessageLosesItsEyesWhenTgcStops(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: phoneText,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	current.releaseDesks()

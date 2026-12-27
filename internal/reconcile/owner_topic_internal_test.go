@@ -178,12 +178,23 @@ func TestTheListShowsTheNameThatTheOwnerGaveTheTopic(t *testing.T) {
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: 0, Text: "/" + commandList, Caption: "", AlbumID: "",
-		Attachments: nil, TopicMessage: false, TopicName: "", TopicChange: false,
+		Attachments: nil, TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.thread() == 0 && strings.Contains(call.text(), ownerTopicName)
 	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "", Service: false,
+	})
+	current.sends.Close()
+	running.Wait()
+
+	if closed := fake.all(closeTopicMethod); len(closed) != 1 || closed[0].thread() != deskThread {
+		t.Fatalf("closed = %+v, want the topic of the owner", closed)
+	}
 }
 
 func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
@@ -277,7 +288,7 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: loginTask, Caption: "",
-				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: false,
+				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "", Service: false,
 			})
 			current.sends.Close()
 			running.Wait()
@@ -473,7 +484,7 @@ func TestAMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: test.topicName,
-				TopicChange: false,
+				Service: false,
 			})
 			current.sends.Close()
 			running.Wait()
@@ -605,7 +616,7 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread + 1, Text: "/" + commandNew,
 				Caption: "", AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "",
-				TopicChange: false,
+				Service: false,
 			})
 			current.sends.Close()
 			running.Wait()
@@ -700,7 +711,7 @@ func TestWhatStartsNoSessionInATopicWithNoSession(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "",
-				TopicChange: test.change,
+				Service: test.change,
 			})
 			current.sends.Close()
 			running.Wait()
@@ -779,7 +790,7 @@ func TestAReplyInTheGeneralTopicStartsNoSessionThere(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: loginTask, Caption: "", AlbumID: "",
-		Attachments: nil, TopicMessage: false, TopicName: "", TopicChange: false,
+		Attachments: nil, TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	if got := starter.started(); len(got) != 0 {
@@ -854,7 +865,7 @@ func TestNewAsAReplyInTheGeneralTopicMakesATopic(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandNew, Caption: "",
-		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "", TopicChange: false,
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "", Service: false,
 	})
 	current.sends.Close()
 	running.Wait()
@@ -928,7 +939,7 @@ func TestAMirroredDeskPromptStartsNoSession(t *testing.T) {
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: loginTask, Caption: "", AlbumID: "",
-		Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: false,
+		Attachments: nil, TopicMessage: true, TopicName: "", Service: false,
 	})
 
 	if got := starter.started(); len(got) != 0 {
@@ -1017,7 +1028,7 @@ func TestFilesInATopicWithNoSessionStartOne(t *testing.T) {
 					AlbumID: test.album, Attachments: []bot.Attachment{{
 						Kind: bot.AttachmentPhoto, FileID: "p1", Name: "", MIME: "", Size: 10,
 					}},
-					TopicMessage: true, TopicName: ownerTopicName, TopicChange: false,
+					TopicMessage: true, TopicName: ownerTopicName, Service: false,
 				})
 			}
 
@@ -1046,6 +1057,97 @@ func TestFilesInATopicWithNoSessionStartOne(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAVoiceMessageInATopicWithNoSessionStartsOne(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	folder := t.TempDir()
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: filesSessionID, pid: 1, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{
+				folder: {
+					Group:  store.Group{ChannelID: 701, AccessHash: 9, BotAdded: true},
+					Linked: true,
+				},
+			},
+			Sessions: nil,
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, VoiceAnswers: false,
+		},
+		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
+		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+		SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: &fakeSpeech{
+			off: false, words: spokenWords, language: "en", heard: nil, spoken: nil, listen: nil,
+			voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
+		},
+	})
+	starter := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
+	current.startNew = func(ctx context.Context, folder, sessionID string) startedSession {
+		session.id = sessionID
+
+		return starter.start(ctx, folder, sessionID, false)
+	}
+	current.startContinued = starter.start
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "", AlbumID: "",
+		Attachments: []bot.Attachment{{
+			Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
+		}},
+		TopicMessage: true, TopicName: ownerTopicName, Service: false,
+	})
+
+	for len(session.texts()) == 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the words never reached the session")
+		}
+	}
+
+	record := current.recordAt(topicKey{chatID: deskChat, threadID: deskThread})
+	if record == nil || record.TopicName != ownerTopicName || len(starter.started()) != 1 {
+		t.Fatalf("record = %+v, starts = %+v", record, starter.started())
+	}
+
+	if got := session.texts(); len(got) != 1 || got[0] != spokenWords {
+		t.Fatalf("prompts = %q, want %q", got, spokenWords)
 	}
 }
 
@@ -1137,7 +1239,7 @@ func TestARefusedFileInATopicWithNoSessionStartsNone(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "", AlbumID: "",
 				Attachments: []bot.Attachment{test.attachment}, TopicMessage: true, TopicName: "",
-				TopicChange: false,
+				Service: false,
 			})
 			current.sends.Close()
 			running.Wait()
@@ -1264,7 +1366,7 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 			update := bot.Update{Message: &bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: attachments, TopicMessage: true, TopicName: "",
-				TopicChange: false,
+				Service: false,
 			}, Callback: nil, NewTopic: nil}
 			if test.created {
 				update = bot.Update{Message: nil, Callback: nil, NewTopic: &bot.CreatedTopic{
@@ -1290,7 +1392,7 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: loginTask, Caption: "",
-				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "", TopicChange: false,
+				AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "", Service: false,
 			})
 			current.sends.Close()
 			running.Wait()

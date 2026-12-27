@@ -137,7 +137,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text,
 				Caption: "", AlbumID: "", Attachments: nil,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 			current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
@@ -285,7 +285,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 				Caption: "", AlbumID: "", Attachments: nil,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 
 			answer := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -385,7 +385,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: text,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	current.deleteDue()
@@ -495,7 +495,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: text,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	current.handleSessionEvent(t.Context(), sessionEvent{
@@ -526,7 +526,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	listing := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -662,7 +662,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 				Caption: "", AlbumID: "", Attachments: nil,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 
 			var wantCalls []continueCall

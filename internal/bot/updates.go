@@ -56,7 +56,7 @@ type Message struct {
 
 	TopicMessage bool
 	TopicName    string
-	TopicChange  bool
+	Service      bool
 }
 
 type CreatedTopic struct {
@@ -135,7 +135,7 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 
 				TopicMessage: message.Key("is_topic_message").Bool(),
 				TopicName:    message.Path("reply_to_message", "forum_topic_created", "name").Text(),
-				TopicChange:  changesTopic(message),
+				Service:      isServiceMessage(message),
 			},
 			Callback: nil,
 			NewTopic: nil,
@@ -160,7 +160,7 @@ func (c *Client) accept(raw wire.Node) (Update, bool) {
 	}, true
 }
 
-func changesTopic(message wire.Node) bool {
+func isServiceMessage(message wire.Node) bool {
 	for _, key := range []string{
 		"forum_topic_edited", "forum_topic_closed", "forum_topic_reopened", "pinned_message",
 	} {

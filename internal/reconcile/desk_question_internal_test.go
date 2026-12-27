@@ -669,7 +669,7 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: typedChange, Caption: "",
 		AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, "marker")
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -797,7 +797,7 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: typedChange, Caption: "",
 		AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -1285,7 +1285,7 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: typedChange, Caption: "",
 		AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
@@ -1419,7 +1419,7 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: typedChange, Caption: "",
 		AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, "marker")
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1549,7 +1549,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "My own answer", Caption: "",
 		AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 	fake.waitFor(t, updateMethod, func(call telegramCall) bool {
 		return call.text() == "Claude asked\n\nFlavor: My own answer"
@@ -1558,7 +1558,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: "Next prompt", Caption: "",
 		AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	offers := port.taken()

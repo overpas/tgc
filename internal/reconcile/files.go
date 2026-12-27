@@ -101,8 +101,10 @@ func (l *loop) absorbFiles(ctx context.Context, message bot.Message) bool {
 	work := l.files.topics[topic]
 
 	if work == nil {
-		_, empty := l.emptyTopic(message)
-		if len(message.Attachments) == 0 || !empty && !l.hasSession(topic) {
+		_, empty := l.emptyTopicFolder(topic)
+		startable := empty && message.TopicMessage
+
+		if len(message.Attachments) == 0 || !startable && !l.hasSession(topic) {
 			return false
 		}
 
@@ -134,10 +136,6 @@ func (l *loop) absorbFiles(ctx context.Context, message bot.Message) bool {
 	work.later = append(work.later, message)
 
 	return true
-}
-
-func (l *loop) hasSession(topic topicKey) bool {
-	return l.live[topic] != nil || l.recordAt(topic) != nil
 }
 
 func (l *loop) armAlbum(ctx context.Context, topic topicKey, work *fileTopic) {
@@ -179,14 +177,7 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 
 	first := work.group[0]
 
-	folder, empty := l.emptyTopic(first)
-	if empty && l.startInTopic(ctx, folder, topic, first.TopicName, causeMessage) == nil {
-		l.finishFiles(ctx, topic, work)
-
-		return
-	}
-
-	route := l.promptRoute(ctx, topic, first.ID)
+	route := l.startingRoute(ctx, first)
 	if route.deliver == nil {
 		l.refuse(topic, route)
 		l.finishFiles(ctx, topic, work)
@@ -217,6 +208,23 @@ func (l *loop) processFiles(ctx context.Context, topic topicKey, work *fileTopic
 	})
 }
 
+func (l *loop) startingRoute(ctx context.Context, message bot.Message) promptRoute {
+	route := l.promptRoute(ctx, message)
+	if route.kind != routeEmpty {
+		return route
+	}
+
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+
+	if l.startInTopic(ctx, route.folder, topic, message.TopicName, causeMessage) == nil {
+		route.refusal = ""
+
+		return route
+	}
+
+	return l.promptRoute(ctx, message)
+}
+
 func (l *loop) deliverFetched(
 	ctx context.Context, topic topicKey, work *fileTopic, failure string,
 	discard func(), hand func(route promptRoute),
@@ -229,7 +237,7 @@ func (l *loop) deliverFetched(
 		return
 	}
 
-	route := l.promptRoute(ctx, topic, work.group[0].ID)
+	route := l.promptRoute(ctx, work.group[0])
 	if route.deliver == nil {
 		discard()
 		l.refuse(topic, route)

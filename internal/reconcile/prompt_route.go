@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 
+	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -14,6 +15,7 @@ const (
 	routeEnded
 	routeDesk
 	routePaused
+	routeEmpty
 )
 
 type promptRoute struct {
@@ -22,6 +24,7 @@ type promptRoute struct {
 	deliver    func(prompt sessionPrompt) bool
 	refusal    string
 	refusesAll bool
+	folder     string
 }
 
 func (l *loop) refuse(topic topicKey, route promptRoute) {
@@ -30,8 +33,17 @@ func (l *loop) refuse(topic topicKey, route promptRoute) {
 	}
 }
 
-func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64) promptRoute {
+func refusedRoute(refusal string) promptRoute {
 	var none store.Session
+
+	return promptRoute{
+		kind: routeNone, session: none, deliver: nil, refusal: refusal, refusesAll: false, folder: "",
+	}
+}
+
+func (l *loop) promptRoute(ctx context.Context, message bot.Message) promptRoute {
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+	messageID := message.ID
 
 	if live := l.live[topic]; live != nil {
 		var session store.Session
@@ -41,7 +53,7 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 		}
 
 		return promptRoute{
-			kind: routeLive, session: session, refusal: "", refusesAll: false,
+			kind: routeLive, session: session, refusal: "", refusesAll: false, folder: "",
 			deliver: func(prompt sessionPrompt) bool {
 				l.handleFreeText(live, messageID, prompt)
 
@@ -51,25 +63,27 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 	}
 
 	if l.openings.holds(topic) {
-		return promptRoute{
-			kind: routeNone, session: none, deliver: nil, refusal: openingText, refusesAll: false,
-		}
+		return refusedRoute(openingText)
 	}
 
 	found := l.recordAt(topic)
+	folder, empty := l.emptyTopicFolder(topic)
 
 	switch {
+	case empty && message.TopicMessage:
+		route := refusedRoute(notRunningText)
+		route.kind, route.folder = routeEmpty, folder
+
+		return route
 	case found == nil:
-		return promptRoute{
-			kind: routeNone, session: none, deliver: nil, refusal: notRunningText, refusesAll: false,
-		}
+		return refusedRoute(notRunningText)
 	case found.Status == store.StatusEnded:
 		return l.endedRoute(ctx, *found, messageID)
 	case found.Desk:
 		return l.deskRoute(ctx, *found, messageID)
 	case found.Status == store.StatusPaused:
 		return promptRoute{
-			kind: routePaused, session: *found, refusal: "", refusesAll: false,
+			kind: routePaused, session: *found, refusal: "", refusesAll: false, folder: "",
 			deliver: func(prompt sessionPrompt) bool {
 				l.continueSession(ctx, *found, messageID, prompt)
 
@@ -78,14 +92,12 @@ func (l *loop) promptRoute(ctx context.Context, topic topicKey, messageID int64)
 		}
 	}
 
-	return promptRoute{
-		kind: routeNone, session: none, deliver: nil, refusal: notRunningText, refusesAll: false,
-	}
+	return refusedRoute(notRunningText)
 }
 
 func (l *loop) endedRoute(ctx context.Context, ended store.Session, messageID int64) promptRoute {
 	route := promptRoute{
-		kind: routeEnded, session: ended, deliver: nil, refusal: "", refusesAll: false,
+		kind: routeEnded, session: ended, deliver: nil, refusal: "", refusesAll: false, folder: "",
 	}
 
 	switch {
@@ -110,7 +122,7 @@ func (l *loop) endedRoute(ctx context.Context, ended store.Session, messageID in
 
 func (l *loop) deskRoute(ctx context.Context, found store.Session, messageID int64) promptRoute {
 	route := promptRoute{
-		kind: routeDesk, session: found, deliver: nil, refusal: "", refusesAll: false,
+		kind: routeDesk, session: found, deliver: nil, refusal: "", refusesAll: false, folder: "",
 	}
 
 	desk := l.desks.sessions[found.ID]

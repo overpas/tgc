@@ -133,12 +133,12 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 900001, ChatID: deskChat, ThreadID: deskThread, Text: promptFixIt,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 3, ChatID: deskChat, ThreadID: deskThread, Text: "hello from the phone",
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -148,7 +148,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -958,7 +958,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 3, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	working := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -975,7 +975,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -992,7 +992,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 5, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1009,7 +1009,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 6, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1092,7 +1092,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		current.handleMessage(t.Context(), bot.Message{
 			ID: int64(10 + index), ChatID: deskChat, ThreadID: deskThread, Text: text,
 			Caption: "", AlbumID: "", Attachments: nil,
-			TopicMessage: false, TopicName: "", TopicChange: false,
+			TopicMessage: false, TopicName: "", Service: false,
 		})
 	}
 
@@ -2238,12 +2238,12 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 77, ChatID: deskChat, ThreadID: deskThread, Text: promptFixIt,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 78, ChatID: deskChat, ThreadID: deskThread, Text: "hello from the phone",
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

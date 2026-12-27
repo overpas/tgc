@@ -14,7 +14,6 @@ import (
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
-	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -165,7 +164,7 @@ func (l *loop) handleListOrNew(ctx context.Context, command string, message bot.
 	case command == commandList:
 		l.showList(reply, folder)
 	default:
-		if _, empty := l.emptyTopic(message); empty {
+		if _, empty := l.emptyTopicFolder(reply); empty && message.TopicMessage {
 			l.startInTopic(ctx, folder, reply, message.TopicName, causeCommand)
 
 			return true
@@ -240,14 +239,8 @@ func (l *loop) handleOutsideSession(
 		return
 	}
 
-	if folder, empty := l.emptyTopic(message); empty {
-		l.handleEmptyTopic(ctx, folder, message, command, isCommand)
-
-		return
-	}
-
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
-	route := l.promptRoute(ctx, topic, message.ID)
+	route := l.promptRoute(ctx, message)
 
 	switch route.kind {
 	case routeEnded:
@@ -256,6 +249,8 @@ func (l *loop) handleOutsideSession(
 		l.handleDeskMessage(message, route, command, isCommand)
 	case routePaused:
 		l.handlePausedMessage(ctx, message, route, command, isCommand)
+	case routeEmpty:
+		l.handleEmptyTopic(ctx, route.folder, message, command, isCommand)
 	case routeNone, routeLive:
 		l.refuse(topic, route)
 	}
@@ -619,14 +614,6 @@ func nameFromPrompt(text string) string {
 
 func cleanTopicName(text string) string {
 	return truncate(strings.Join(strings.Fields(text), " "), titleLimit)
-}
-
-func shownName(found store.Session) string {
-	if found.TopicName == "" {
-		return newSessionTitle
-	}
-
-	return found.TopicName
 }
 
 func folderTitle(folder string) string {

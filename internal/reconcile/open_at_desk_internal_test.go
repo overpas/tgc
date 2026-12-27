@@ -170,7 +170,7 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 
 			(<-current.calls)()
@@ -361,7 +361,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 
 			want := test.answer
@@ -447,7 +447,7 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	(<-current.calls)()
@@ -570,7 +570,7 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 
 			(<-current.calls)()
@@ -585,7 +585,7 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: test.text,
 				Caption: "", AlbumID: "", Attachments: attachments,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -676,7 +676,7 @@ func TestFailedOpeningKeepsTheStateOfTheSessionAndGivesTheCommand(t *testing.T) 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
-				TopicMessage: false, TopicName: "", TopicChange: false,
+				TopicMessage: false, TopicName: "", Service: false,
 			})
 
 			(<-current.calls)()
@@ -773,7 +773,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	(<-current.calls)()
@@ -783,7 +783,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	got := []any{started.texts(), len(current.openings.topics)}
@@ -856,7 +856,7 @@ func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 
 	done := make(chan struct{})
@@ -958,7 +958,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 		current.handleMessage(t.Context(), bot.Message{
 			ID: int64(11 + index), ChatID: deskChat, ThreadID: deskThread, Text: text,
 			Caption: "", AlbumID: "", Attachments: nil,
-			TopicMessage: false, TopicName: "", TopicChange: false,
+			TopicMessage: false, TopicName: "", Service: false,
 		})
 	}
 
@@ -1110,7 +1110,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 				current.handleMessage(t.Context(), bot.Message{
 					ID: int64(11 + index), ChatID: deskChat, ThreadID: deskThread, Text: text,
 					Caption: "", AlbumID: "", Attachments: nil,
-					TopicMessage: false, TopicName: "", TopicChange: false,
+					TopicMessage: false, TopicName: "", Service: false,
 				})
 			}
 
@@ -1121,7 +1121,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 				current.handleMessage(t.Context(), bot.Message{
 					ID: 20, ChatID: deskChat, ThreadID: deskThread, Text: "/" + command,
 					Caption: "", AlbumID: "", Attachments: nil,
-					TopicMessage: false, TopicName: "", TopicChange: false,
+					TopicMessage: false, TopicName: "", Service: false,
 				})
 			case byCrash:
 				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
@@ -1264,7 +1264,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 				current.handleMessage(t.Context(), bot.Message{
 					ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose,
 					Caption: "", AlbumID: "", Attachments: nil,
-					TopicMessage: false, TopicName: "", TopicChange: false,
+					TopicMessage: false, TopicName: "", Service: false,
 				})
 			case "crash":
 				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
@@ -1525,7 +1525,7 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	})
 	(<-current.calls)()
 
@@ -1553,12 +1553,12 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 		Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentVoice, FileID: "voice-1", Name: "", MIME: "", Size: 1,
 		}},
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	}
 	textBehind := bot.Message{
 		ID: 15, ChatID: deskChat, ThreadID: deskThread, Text: waiting,
 		Caption: "", AlbumID: "", Attachments: nil,
-		TopicMessage: false, TopicName: "", TopicChange: false,
+		TopicMessage: false, TopicName: "", Service: false,
 	}
 
 	tests := []struct {
@@ -1641,12 +1641,12 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 				{
 					ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 					Caption: "", AlbumID: "", Attachments: nil,
-					TopicMessage: false, TopicName: "", TopicChange: false,
+					TopicMessage: false, TopicName: "", Service: false,
 				},
 				{
 					ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 					Caption: "", AlbumID: "", Attachments: nil,
-					TopicMessage: false, TopicName: "", TopicChange: false,
+					TopicMessage: false, TopicName: "", Service: false,
 				},
 				{
 					ID: 13, ChatID: deskChat, ThreadID: deskThread, Text: "",
@@ -1654,7 +1654,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 						Kind: bot.AttachmentDocument, FileID: test.fileID, Name: attachmentName,
 						MIME: "", Size: 1,
 					}},
-					TopicMessage: false, TopicName: "", TopicChange: false,
+					TopicMessage: false, TopicName: "", Service: false,
 				},
 			}
 

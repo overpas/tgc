@@ -17,7 +17,7 @@ import (
 func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) *liveSession {
 	sessionID, err := owned.NewID()
 	if err != nil {
-		l.sendNotice(reply, "Cannot start the session: "+err.Error())
+		l.sendNotice(reply, startFailureText(err.Error()))
 
 		return nil
 	}
@@ -37,7 +37,7 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 			return nil
 		}
 
-		failure := "Cannot start the session: " + err.Error()
+		failure := startFailureText(err.Error())
 
 		l.sendNotice(topic, failure)
 		l.closeTopic(chatID, threadID)
@@ -51,13 +51,8 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 	return live
 }
 
-func newRecord(sessionID, folder string, topic topicKey, name string) store.Session {
-	return store.Session{
-		ID: sessionID, Folder: folder, ChatID: topic.chatID, ThreadID: topic.threadID,
-		TopicName: name, Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
-		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "", WorkFolder: "", OwnerNamed: false,
-	}
+func startFailureText(reason string) string {
+	return "Cannot start the session: " + strings.TrimSuffix(reason, ".") + "."
 }
 
 func (l *loop) launchSession(ctx context.Context, record store.Session) (*liveSession, error) {

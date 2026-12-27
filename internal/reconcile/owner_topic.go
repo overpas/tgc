@@ -3,7 +3,6 @@ package reconcile
 import (
 	"context"
 	"os"
-	"strings"
 
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/session/owned"
@@ -26,23 +25,16 @@ const (
 func (l *loop) handleNewTopic(ctx context.Context, created bot.CreatedTopic) {
 	topic := topicKey{chatID: created.ChatID, threadID: created.ThreadID}
 
-	folder, found := l.projectFolder(topic.chatID)
-	if !found || !l.hasNoSession(topic) {
-		return
+	folder, empty := l.emptyTopicFolder(topic)
+	if empty {
+		l.startInTopic(ctx, folder, topic, created.Name, causeCreation)
 	}
-
-	l.startInTopic(ctx, folder, topic, created.Name, causeCreation)
 }
 
-func (l *loop) hasNoSession(topic topicKey) bool {
-	return topic.threadID != 0 && !l.hasSession(topic) && !l.openings.holds(topic)
-}
+func (l *loop) emptyTopicFolder(topic topicKey) (string, bool) {
+	folder, found := l.projectFolder(topic.chatID)
 
-func (l *loop) emptyTopic(message bot.Message) (string, bool) {
-	folder, found := l.projectFolder(message.ChatID)
-	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
-
-	return folder, found && message.TopicMessage && l.hasNoSession(topic)
+	return folder, found && topic.threadID != 0 && !l.hasSession(topic) && !l.openings.holds(topic)
 }
 
 func (l *loop) handleEmptyTopic(
@@ -51,7 +43,7 @@ func (l *loop) handleEmptyTopic(
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 
 	switch {
-	case message.TopicChange:
+	case message.Service:
 	case message.Text == "":
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && isTopicCommand(command):
@@ -101,7 +93,7 @@ func (l *loop) startInTopic(
 }
 
 func failedStartText(reason string, cause startCause) string {
-	text := "Cannot start the session: " + strings.TrimSuffix(reason, ".") + "."
+	text := startFailureText(reason)
 	if cause == causeMessage {
 		text += lostMessageText
 	}
