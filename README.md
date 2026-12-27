@@ -14,6 +14,12 @@ TGC uses the Telegram API and is not an official Telegram app.
 
 ## Install
 
+> [!NOTE]
+> The README on the `main` branch describes the development version, which can have features that
+> are not released yet. The install line installs the latest release. The
+> [notes of the latest release](https://github.com/overpas/tgc/releases/latest) link to the README of
+> that version.
+
 You need Claude Code, a Telegram account and one of these:
 
 - macOS 13 or later.

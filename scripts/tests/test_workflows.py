@@ -1,6 +1,10 @@
 import importlib.util
+import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
+import textwrap
 import unittest
 
 
@@ -66,6 +70,25 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("workflow_dispatch:", text)
         self.assertNotIn("push:", text)
         self.assertNotIn("--generate-notes", text)
+
+    def test_the_release_notes_link_the_readme_of_the_release(self):
+        step = re.search(
+            r"(?ms)^      - name: [^\n]* to the notes\n.*?^        run: \|\n(.*?)(?=^      - )",
+            _release_jobs()["plan"],
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            env = {
+                "PATH": os.environ["PATH"],
+                "RUNNER_TEMP": temp,
+                "PLAN_TAG": "v9.8.7",
+                "GITHUB_SERVER_URL": "https://github.com",
+                "GITHUB_REPOSITORY": "overpas/tgc",
+            }
+
+            subprocess.run(["bash", "-c", textwrap.dedent(step.group(1))], env=env, check=True)
+
+            notes = (Path(temp) / "notes.md").read_text(encoding="utf-8")
+        self.assertIn("(https://github.com/overpas/tgc/blob/v9.8.7/README.md)", notes)
 
     def test_a_dry_run_publishes_nothing(self):
         jobs = _release_jobs()
@@ -146,6 +169,17 @@ class WorkflowTest(unittest.TestCase):
             " && github.run_attempt == '1'\n",
             text,
         )
+
+
+class ReadmeTest(unittest.TestCase):
+    def test_warns_before_the_install_line_that_main_can_be_ahead_of_the_release(self):
+        text = (_ROOT / "README.md").read_text(encoding="utf-8")
+
+        before = text.split("releases/latest/download/install.sh")[0]
+
+        prose = " ".join(re.sub(r"(?m)^> ?", "", before).split())
+        self.assertIn("(https://github.com/overpas/tgc/releases/latest)", prose)
+        self.assertRegex(prose, r"`main` branch[^.]*not released yet")
 
 
 class PullRequestTemplateTest(unittest.TestCase):

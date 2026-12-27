@@ -16,6 +16,7 @@ KIT = "kit"
 ALL = frozenset({GO, SETUP, KIT})
 DOC = re.compile(r"\.github/ISSUE_TEMPLATE/.+|(docs/.+|(?!(AGENTS|CLAUDE)\.md$)[^/]+)\.md")
 RULES = (
+    (re.compile(r"README\.md"), frozenset({SETUP})),
     (DOC, frozenset()),
     (re.compile(r"(AGENTS|CLAUDE)\.md|\.claude/(skills|agents)/.+"), frozenset({KIT})),
     (re.compile(r"\.claude/.+|\.agent-kit/.+|scripts/(?!ci/).+"), frozenset({SETUP, KIT})),
