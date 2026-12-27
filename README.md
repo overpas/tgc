@@ -73,6 +73,10 @@ curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | 
 The Community "Claude Code" holds your sessions: each project that has a session is a group, and
 each session is a topic in that group.
 
+After the first message of a session that TGC runs, its topic gets a short generated title. Each
+title is one small call to your Claude account, and the setting `readable-titles` turns the titles
+off. A name that you give to a topic stays.
+
 | Where | What you can do |
 |---|---|
 | Main chat (the chat of the bot) | `/new` starts a session in a recent project. `/list` shows all sessions and their state. `/settings` shows and changes the settings. A message in plain words goes to the [assistant](#the-assistant), and `/model` changes its model. |
@@ -196,6 +200,7 @@ you in the Main chat when a line is bad.
 |---|---|---|
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
 | `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
+| `readable-titles` | `on` or `off`: the topic of a new session gets a short generated title after its first message. | on |
 | `voice-answers` | `on` or `off`: the answer to a [voice message](#voice-messages) comes as a voice message too, after the text. | off |
 | `open-at-desk` | Where `/desk` opens a session: `terminal` or `desktop-app`. | `terminal` |
 
