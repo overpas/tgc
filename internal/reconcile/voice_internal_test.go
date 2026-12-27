@@ -168,7 +168,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: false, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: logged, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -320,7 +320,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: false, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -404,7 +404,7 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: false, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -484,7 +484,7 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: false, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -673,7 +673,8 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
 				Settings: store.Settings{
-					Folders: 10, KeepDays: 14, KeepForever: false, VoiceAnswers: test.setting,
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					ReadableTitles: false, VoiceAnswers: test.setting,
 					OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -776,7 +777,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: true, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -878,7 +879,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: true, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,
@@ -1024,7 +1025,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: true, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -1131,7 +1132,7 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: true, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: true, OpensDesktopApp: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -1223,7 +1224,7 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			VoiceAnswers: false, OpensDesktopApp: false,
+			ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -1346,7 +1347,7 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					VoiceAnswers: false, OpensDesktopApp: false,
+					ReadableTitles: false, VoiceAnswers: false, OpensDesktopApp: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil,

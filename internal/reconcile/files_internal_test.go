@@ -78,7 +78,7 @@ func TestFilesGoOnlyToTheSessionOfTheirTopicAndTextWaitsBehindThem(t *testing.T)
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -228,7 +228,7 @@ func TestMessagesThatDoNotReachTheSessionGetTheirAnswers(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -307,7 +307,7 @@ func TestAnAlbumGoesAsOnePromptWithTheCaptionAndACaptionIsNeverACommand(t *testi
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -399,7 +399,7 @@ func TestAFileThatCannotBeDownloadedGetsItsAnswerAndSendsNothing(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -501,7 +501,7 @@ func TestTheFirstPromptNamesTheTopicFromTheCaptionOrTheFirstFileName(t *testing.
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -592,7 +592,7 @@ func TestAFileInAnEndedOrPausedTopicStartsTheSessionAgainWithTheFile(t *testing.
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false,
-					OpensDesktopApp: false, VoiceAnswers: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
@@ -673,7 +673,7 @@ func TestAFileInADeskTopicGoesThroughTheAddOnWithTheWaitingReaction(t *testing.T
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
@@ -774,7 +774,7 @@ func TestAFileThatTheAddOnRefusesIsNotKept(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,

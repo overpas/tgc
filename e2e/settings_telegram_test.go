@@ -14,7 +14,7 @@ import (
 
 const (
 	settingsListText = "Settings\nfolders: 10\nkeep-days: 14\n" +
-		"open-at-desk: terminal\nvoice-answers: off"
+		"open-at-desk: terminal\nreadable-titles: on\nvoice-answers: off"
 	settingsFilePath    = tgcFolderPath + "/settings"
 	keepDaysBadText     = `keep-days must be a whole number from 1 to 365, or never, not "400"`
 	keepDaysValuesText  = "keep-days: 14\nTap a value or send a whole number from 1 to 365, or never."

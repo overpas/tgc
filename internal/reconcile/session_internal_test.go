@@ -42,7 +42,7 @@ func TestGroupForContinuesFromStepsThatAreDone(t *testing.T) {
 		Bot: nil, Account: account, SaveState: save, State: state,
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -92,7 +92,7 @@ func TestGroupForTheRootFolderMakesAGroupWithATitle(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 0, KeepDays: 14, KeepForever: true,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
@@ -146,7 +146,7 @@ func TestRenameOfASessionTopicWaitsOutALimitAndStillRenames(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -228,7 +228,7 @@ func TestRefusedRenameOfASessionTopicKeepsTheOldNameInTheRecord(t *testing.T) {
 		},
 		Settings: store.Settings{
 			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, VoiceAnswers: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
@@ -327,7 +327,7 @@ func TestTurnWithAnEmptyResultSendsNoNoteOnlyAfterACompaction(t *testing.T) {
 				},
 				Settings: store.Settings{
 					Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false,
-					VoiceAnswers: false,
+					ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
