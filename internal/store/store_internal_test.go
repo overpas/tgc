@@ -817,7 +817,7 @@ func TestLoadStateKeepsTheStatusLineOfASession(t *testing.T) {
 		EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
 		ConversationID: "", WorkFolder: "", OwnerNamed: false,
 		StatusLine: &StatusLine{
-			MessageID: 12, Text: "Opus 5.6 · high · Auto · main", Model: "Opus 5.6",
+			MessageID: 12, PinRequested: true, Text: "Opus 5.6 · high · Auto · main", Model: "Opus 5.6",
 			Effort: "high", Mode: "Auto", Branch: "main",
 		},
 	}}

@@ -61,12 +61,13 @@ const (
 )
 
 type StatusLine struct {
-	MessageID int64  `json:"messageId,omitempty"`
-	Text      string `json:"text,omitempty"`
-	Model     string `json:"model,omitempty"`
-	Effort    string `json:"effort,omitempty"`
-	Mode      string `json:"mode,omitempty"`
-	Branch    string `json:"branch,omitempty"`
+	MessageID    int64  `json:"messageId,omitempty"`
+	PinRequested bool   `json:"pinRequested,omitempty"`
+	Text         string `json:"text,omitempty"`
+	Model        string `json:"model,omitempty"`
+	Effort       string `json:"effort,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	Branch       string `json:"branch,omitempty"`
 }
 
 type Session struct {

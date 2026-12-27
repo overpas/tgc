@@ -62,7 +62,7 @@ func statusLineOf(found store.Session) store.StatusLine {
 	}
 
 	return store.StatusLine{
-		MessageID: 0, Text: "", Model: "", Effort: "", Mode: "", Branch: "",
+		MessageID: 0, PinRequested: false, Text: "", Model: "", Effort: "", Mode: "", Branch: "",
 	}
 }
 
@@ -149,6 +149,7 @@ func (l *loop) updateStatus(found *store.Session, status *owned.Status, processI
 		l.saveState()
 	}
 
+	l.pinStatus(found)
 	l.showStatus(topicKey{chatID: found.ChatID, threadID: found.ThreadID}, line)
 }
 
@@ -206,7 +207,6 @@ func (l *loop) applyStatusDelivery(delivery statusDelivery) {
 	}
 
 	line := statusLineOf(*found)
-	first := line.MessageID == 0
 	line.MessageID, line.Text = delivery.messageID, delivery.text
 	found.StatusLine = &line
 
@@ -215,15 +215,26 @@ func (l *loop) applyStatusDelivery(delivery statusDelivery) {
 	}
 
 	l.saveState()
+	l.pinStatus(found)
+}
 
-	if !first {
+func (l *loop) pinStatus(found *store.Session) {
+	line := statusLineOf(*found)
+	if line.MessageID == 0 || line.PinRequested {
 		return
 	}
 
-	err := l.sends.PinMessage(delivery.topic.chatID, delivery.topic.threadID, delivery.messageID)
+	err := l.sends.PinMessage(found.ChatID, found.ThreadID, line.MessageID)
 	if err != nil {
 		l.reportf("Cannot pin the status message: %v", err)
+
+		return
 	}
+
+	line.PinRequested = true
+	found.StatusLine = &line
+
+	l.saveState()
 }
 
 func (l *loop) removePinLine(line bot.PinLine) {
