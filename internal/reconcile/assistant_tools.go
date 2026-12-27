@@ -262,6 +262,7 @@ func (l *loop) stopForAssistant(id string) toolResult {
 	}
 
 	stopped := *found
+	topic := topicKey{chatID: stopped.ChatID, threadID: stopped.ThreadID}
 	name := fmt.Sprintf(
 		"the session %q of the project %s", stopped.TopicName, l.projectLabels()[stopped.Folder],
 	)
@@ -274,13 +275,20 @@ func (l *loop) stopForAssistant(id string) toolResult {
 			text:   "Not stopped: " + name + " is at the desk and can be closed only at the desk.",
 			failed: true,
 		}
+	case l.openings.holds(topic):
+		return toolResult{
+			text:   "Not stopped: " + name + " is opening at the desk.",
+			failed: true,
+		}
 	}
 
-	live := l.live[topicKey{chatID: stopped.ChatID, threadID: stopped.ThreadID}]
+	rows := l.openAtDeskRows(stopped.ID, topic)
+
+	live := l.live[topic]
 	if live != nil {
-		l.closeSession(live, sessionEndedReason)
+		l.closeSession(live, sessionEndedReason, rows)
 	} else {
-		l.endRecorded(stopped.ChatID, stopped.ThreadID, stopped.ID, sessionEndedReason)
+		l.endRecorded(stopped.ChatID, stopped.ThreadID, stopped.ID, sessionEndedReason, rows)
 	}
 
 	return toolResult{text: "Stopped " + name + ".", failed: false}

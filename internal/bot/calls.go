@@ -8,6 +8,8 @@ const (
 	keyThreadID  = "message_thread_id"
 	keyName      = "name"
 	keyMessageID = "message_id"
+	keyMarkup    = "reply_markup"
+	keyKeyboard  = "inline_keyboard"
 )
 
 type Button struct {
@@ -27,7 +29,7 @@ func keyboard(rows [][]Button) map[string]any {
 		lines = append(lines, line)
 	}
 
-	return map[string]any{"inline_keyboard": lines}
+	return map[string]any{keyKeyboard: lines}
 }
 
 func (c *Client) Answer(ctx context.Context, callbackID, text string) error {

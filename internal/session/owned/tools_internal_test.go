@@ -211,7 +211,7 @@ func TestUsualSessionProcessGetsNoAssistantArguments(t *testing.T) {
 		identity string
 	}{
 		{name: "a new session", resume: false, identity: "--session-id"},
-		{name: "a continued session", resume: true, identity: "--resume"},
+		{name: "a continued session", resume: true, identity: resumeFlag},
 	}
 
 	for _, test := range tests {

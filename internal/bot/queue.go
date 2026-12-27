@@ -57,6 +57,7 @@ type sender interface {
 	probeTopic(ctx context.Context, chatID, threadID int64) error
 	createTopic(ctx context.Context, chatID int64, name string) (int64, error)
 	react(ctx context.Context, chatID, messageID int64, emoji string) error
+	clearButtons(ctx context.Context, chatID, messageID int64) error
 }
 
 type itemKind int
@@ -71,6 +72,7 @@ const (
 	kindCreateTopic
 	kindFile
 	kindReaction
+	kindClearButtons
 )
 
 type Receipt struct {
@@ -113,11 +115,18 @@ type item struct {
 	created   func(threadID int64, err error)
 	file      *outgoingFile
 	deadline  time.Time
-	reactTo   int64
+	messageID int64
 }
 
 func (i *item) topicCall() bool {
-	return i.kind != kindMessage && i.kind != kindFile && i.kind != kindReaction
+	switch i.kind {
+	case kindMessage, kindFile, kindReaction, kindClearButtons:
+		return false
+	case kindCloseTopic, kindReopenTopic, kindRenameTopic, kindDeleteTopic, kindProbeTopic,
+		kindCreateTopic:
+	}
+
+	return true
 }
 
 func newItem(chatID, threadID int64, parts []string, level int) *item {
@@ -125,7 +134,7 @@ func newItem(chatID, threadID int64, parts []string, level int) *item {
 		chatID: chatID, threadID: threadID, parts: parts, formatted: false,
 		rows: nil, level: level, progress: nil, next: 0, sending: false, receipt: nil, editOf: nil,
 		replyTo: 0, silent: false, kind: kindMessage, finished: nil, created: nil, file: nil,
-		deadline: time.Time{}, reactTo: 0,
+		deadline: time.Time{}, messageID: 0,
 	}
 }
 
@@ -517,9 +526,17 @@ func (q *SendQueue) ClearReaction(chatID, messageID int64) error {
 func reactionItem(chatID, messageID int64, emoji string) *item {
 	queued := newItem(chatID, 0, []string{emoji}, levelMessage)
 	queued.kind = kindReaction
-	queued.reactTo = messageID
+	queued.messageID = messageID
 
 	return queued
+}
+
+func (q *SendQueue) ClearButtons(chatID, messageID int64) error {
+	queued := newItem(chatID, 0, []string{""}, levelMessage)
+	queued.kind = kindClearButtons
+	queued.messageID = messageID
+
+	return q.enqueue(queued)
 }
 
 func (q *SendQueue) SendFile(
@@ -850,12 +867,8 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 
 			return messageID, err
 		}
-	case kindReaction:
-		chatID, messageID, emoji := next.chatID, next.reactTo, next.parts[0]
-
-		return func(ctx context.Context) (int64, error) {
-			return 0, q.sender.react(ctx, chatID, messageID, emoji)
-		}
+	case kindReaction, kindClearButtons:
+		return q.messageChangeCall(next)
 	case kindMessage:
 	}
 
@@ -871,6 +884,22 @@ func (q *SendQueue) callFor(next *item) func(context.Context) (int64, error) {
 
 	return func(ctx context.Context) (int64, error) {
 		return q.sender.deliver(ctx, request)
+	}
+}
+
+func (q *SendQueue) messageChangeCall(next *item) func(context.Context) (int64, error) {
+	chatID, messageID := next.chatID, next.messageID
+
+	if next.kind == kindClearButtons {
+		return func(ctx context.Context) (int64, error) {
+			return 0, q.sender.clearButtons(ctx, chatID, messageID)
+		}
+	}
+
+	emoji := next.parts[0]
+
+	return func(ctx context.Context) (int64, error) {
+		return 0, q.sender.react(ctx, chatID, messageID, emoji)
 	}
 }
 

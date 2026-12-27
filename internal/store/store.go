@@ -84,6 +84,14 @@ func (s Session) RunFolder() string {
 	return s.Folder
 }
 
+func (s Session) Conversation() (string, bool) {
+	if s.Desk {
+		return s.ConversationID, true
+	}
+
+	return s.ID, s.Prompted
+}
+
 type State struct {
 	Version             int                `json:"version"`
 	OwnerID             int64              `json:"ownerId"`

@@ -712,3 +712,42 @@ func TestLoadReleaseCheckOfANewFolderIsEmpty(t *testing.T) {
 		t.Fatalf("LoadReleaseCheck() = %+v, %v, want an empty check", got, err)
 	}
 }
+
+func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		session  Session
+		id       string
+		prompted bool
+	}{
+		{"session of tgc", Session{
+			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
+			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
+			Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+		}, "a", true},
+		{"session of tgc with no prompt", Session{
+			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
+			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
+			Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
+		}, "a", false},
+		{"desk session", Session{
+			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
+			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
+			Prompted: false, Desk: true, ConversationID: "b", WorkFolder: "",
+		}, "b", true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			id, prompted := test.session.Conversation()
+
+			if id != test.id || prompted != test.prompted {
+				t.Fatalf("Conversation() = %q %v, want %q %v", id, prompted, test.id, test.prompted)
+			}
+		})
+	}
+}

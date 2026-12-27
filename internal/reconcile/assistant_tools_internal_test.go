@@ -73,7 +73,7 @@ func TestAssistantReadsEveryRecentProjectAlsoBeyondTheFoldersSetting(t *testing.
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 1, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 1, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
@@ -148,7 +148,7 @@ func TestAssistantTellsProjectsOfTheSameNameApartByTheParentFolder(t *testing.T)
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
@@ -206,7 +206,7 @@ func TestAssistantReadsTheSessionsAndCanPostTheirList(t *testing.T) {
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
 			}},
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 		Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
@@ -296,7 +296,7 @@ func TestAssistantStartsASessionInARecentProjectAndGivesItTheTask(t *testing.T) 
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
@@ -397,7 +397,7 @@ func TestAssistantSaysThatTheTaskDidNotReachTheNewSession(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
-		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+		Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 		Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
@@ -529,7 +529,7 @@ func TestAssistantStartsASessionByTheNameOfARecentProject(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil,
@@ -650,7 +650,7 @@ func TestAssistantStartsNothingWhenTheProjectCannotStart(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 				Home:     home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil,
@@ -695,7 +695,7 @@ func TestAssistantStartsNothingWhenTheProjectCannotStart(t *testing.T) {
 	}
 }
 
-func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.T) {
+func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrOpeningOrEnded(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -704,17 +704,18 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.
 		status  store.SessionStatus
 		desk    bool
 		running bool
+		opening bool
 		want    toolAnswer
 		closed  int
 	}{
 		{
 			name: "an unknown session", id: "other", status: store.StatusOpen, desk: false,
-			running: false, closed: 0,
+			running: false, opening: false, closed: 0,
 			want: toolAnswer{id: callID, text: "No session has this id.", failed: true},
 		},
 		{
 			name: "a session at the desk", id: storedID, status: store.StatusOpen, desk: true,
-			running: false, closed: 0,
+			running: false, opening: false, closed: 0,
 			want: toolAnswer{
 				id: callID, failed: true,
 				text: `Not stopped: the session "Fix tests" of the project api is at the desk ` +
@@ -723,7 +724,7 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.
 		},
 		{
 			name: "an ended session", id: storedID, status: store.StatusEnded, desk: true,
-			running: false, closed: 0,
+			running: false, opening: false, closed: 0,
 			want: toolAnswer{
 				id: callID, failed: false,
 				text: `Already ended: the session "Fix tests" of the project api.`,
@@ -731,13 +732,21 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.
 		},
 		{
 			name: "a running session", id: storedID, status: store.StatusOpen, desk: false,
-			running: true, closed: 1,
+			running: true, opening: false, closed: 1,
 			want: toolAnswer{id: callID, text: stoppedReply, failed: false},
 		},
 		{
 			name: "a paused session", id: storedID, status: store.StatusPaused, desk: false,
-			running: false, closed: 1,
+			running: false, opening: false, closed: 1,
 			want: toolAnswer{id: callID, text: stoppedReply, failed: false},
+		},
+		{
+			name: "a session that opens at the desk", id: storedID, status: store.StatusPaused,
+			desk: false, running: false, opening: true, closed: 0,
+			want: toolAnswer{
+				id: callID, failed: true,
+				text: `Not stopped: the session "Fix tests" of the project api is opening at the desk.`,
+			},
 		},
 	}
 
@@ -775,7 +784,7 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.
 						ConversationID: "", WorkFolder: "",
 					}},
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil,
@@ -785,6 +794,14 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.
 
 			if test.running {
 				current.adopt(topicKey{chatID: -100, threadID: 5}, session, true)
+			}
+
+			if test.opening {
+				topic := topicKey{chatID: -100, threadID: 5}
+				current.openings.topics[topic] = &deskOpening{
+					topic: topic, folder: "", conversationID: storedID, buttonMessage: 0,
+					cancel: nil, until: time.Now().Add(time.Hour),
+				}
 			}
 
 			current.openQueue()
@@ -810,6 +827,9 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrEnded(t *testing.
 			})
 
 			if test.closed > 0 {
+				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+					return call.buttons()[openAtDeskButton] == openAtDeskPrefix+"5"
+				})
 				fake.waitFor(t, methodClose, func(call telegramCall) bool { return call.thread() == 5 })
 			}
 
@@ -853,7 +873,7 @@ func TestAssistantGetsAFailureForAnUnknownToolOrAMissingArgument(t *testing.T) {
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
-				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false},
+				Settings: store.Settings{Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false},
 				Home:     t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
 				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil,

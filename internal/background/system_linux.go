@@ -6,49 +6,29 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
-)
 
-const (
-	systemctlPath  = "/usr/bin/systemctl"
-	systemctlAlt   = "/bin/systemctl"
-	notifySendPath = "/usr/bin/notify-send"
-	notifySendAlt  = "/bin/notify-send"
+	"github.com/overpas/tgc/internal/systemprogram"
 )
 
 var errNoProgram = errors.New("the program is missing")
 
-func exists(path string) bool {
-	_, err := os.Stat(path)
-
-	return err == nil
-}
-
 func systemctl(ctx context.Context, args ...string) (result, error) {
-	switch {
-	case exists(systemctlPath):
-		return call(ctx, systemctlPath, scoped(args)...)
-	case exists(systemctlAlt):
-		return call(ctx, systemctlAlt, scoped(args)...)
+	path, found := systemprogram.Find("systemctl")
+	if !found {
+		return result{}, fmt.Errorf("%w: systemctl", errNoProgram)
 	}
 
-	return result{}, fmt.Errorf("%w: %s", errNoProgram, systemctlPath)
+	return call(ctx, path, scoped(args)...)
 }
 
 func Notify(ctx context.Context, message string) error {
-	var command *exec.Cmd
-
-	switch {
-	case exists(notifySendPath):
-		command = exec.CommandContext(ctx, notifySendPath)
-	case exists(notifySendAlt):
-		command = exec.CommandContext(ctx, notifySendAlt)
-	default:
-		return fmt.Errorf("%w: %s", errNoProgram, notifySendPath)
+	path, found := systemprogram.Find("notify-send")
+	if !found {
+		return fmt.Errorf("%w: notify-send", errNoProgram)
 	}
 
-	command.Args = append(command.Args, "--app-name", "tgc", "--", "tgc", message)
+	command := notification(ctx, path, message)
 
 	err := command.Run()
 	if err != nil {
@@ -56,4 +36,11 @@ func Notify(ctx context.Context, message string) error {
 	}
 
 	return nil
+}
+
+func notification(ctx context.Context, path, message string) *exec.Cmd {
+	command := exec.CommandContext(ctx, path)
+	command.Args = append(command.Args, "--app-name", "tgc", "--", "tgc", message)
+
+	return command
 }

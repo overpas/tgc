@@ -14,6 +14,7 @@ const (
 	versionBits = 0x40
 	variantMask = 0x3f
 	variantBits = 0x80
+	resumeFlag  = "--resume"
 )
 
 func Start(ctx context.Context, folder, sessionID string) (*Session, error) {
@@ -45,7 +46,7 @@ func StartAssistant(
 func sessionArgs(resume bool, sessionID string, extra ...string) []string {
 	identity := "--session-id"
 	if resume {
-		identity = "--resume"
+		identity = resumeFlag
 	}
 
 	return append([]string{
@@ -59,12 +60,18 @@ func sessionArgs(resume bool, sessionID string, extra ...string) []string {
 }
 
 func CheckClaude() error {
-	_, err := exec.LookPath(program)
+	_, err := findClaude()
+
+	return err
+}
+
+func findClaude() (string, error) {
+	path, err := exec.LookPath(program)
 	if err != nil {
-		return fmt.Errorf("find claude on the PATH: %w", err)
+		return "", fmt.Errorf("find claude on the PATH: %w", err)
 	}
 
-	return nil
+	return path, nil
 }
 
 func ClaudeCommand(ctx context.Context, args ...string) *exec.Cmd {
