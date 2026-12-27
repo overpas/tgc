@@ -58,7 +58,9 @@ A new session from a project group:
 
 8. `/new` in the General topic or in any topic of a project group starts a session in the folder
    of that project, with no list of projects. A topic "New session" appears in that group, and
-   the bot answers in the topic of the command with a link to the new topic.
+   the bot answers in the topic of the command with a link to the new topic. In a topic with no
+   session, the [topic starts a session](../topic-starts-session/business-spec.md) feature changes
+   this.
 9. When the folder of the project no longer exists, `/new` in its group says so and makes no
    topic.
 10. The command menu of each project group has `/new` and `/list` next to the commands of

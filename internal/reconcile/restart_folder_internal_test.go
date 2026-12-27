@@ -135,7 +135,7 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -203,7 +203,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 				ID: deskKey, Folder: project, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: conversationID, WorkFolder: workFolder,
+				ConversationID: conversationID, WorkFolder: workFolder, OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -255,16 +255,19 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	current.pauseSession(current.live[topic])
 	current.setStatus(conversationID, store.StatusPaused)
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 13, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	note := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -274,6 +277,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 14, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	mutex.Lock()
@@ -341,13 +345,13 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 							ID: conversationID, Folder: folder, ChatID: deskChat, ThreadID: otherThread,
 							TopicName: otherTopicName, Status: test.holder, StartedAt: ended, EndedAt: ended,
 							ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-							ConversationID: "", WorkFolder: "",
+							ConversationID: "", WorkFolder: "", OwnerNamed: false,
 						},
 						{
 							ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 							TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 							ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-							ConversationID: conversationID, WorkFolder: "",
+							ConversationID: conversationID, WorkFolder: "", OwnerNamed: false,
 						},
 					},
 				},
@@ -384,6 +388,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			if test.answers {

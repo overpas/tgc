@@ -121,7 +121,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 						ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -166,6 +166,7 @@ func TestAFileMessageAnswersAnOpenQuestionOrRevisesAnOpenPlan(t *testing.T) {
 				AlbumID: "", Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 				}},
+				TopicMessage: false, TopicName: "",
 			})
 
 			for len(session.answers()) < 1 {
@@ -261,6 +262,7 @@ func TestAFileInADeskTopicThatCannotTakeMessagesGetsTheNoticeAndSavesNothing(t *
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -299,7 +301,7 @@ func TestAFileInAnEndedDeskTopicWithoutAConversationSavesNothing(t *testing.T) {
 				ID: deskKey, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusEnded, StartedAt: time.Now(),
 				EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: true, ConversationID: "", WorkFolder: "",
+				Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -332,6 +334,7 @@ func TestAFileInAnEndedDeskTopicWithoutAConversationSavesNothing(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentDocument, FileID: "d1", Name: attachmentName, MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

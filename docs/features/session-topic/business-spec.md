@@ -97,7 +97,8 @@ The session topic:
 26. When a session ends by itself, its topic says that the session stopped, with the same
     command, and closes.
 27. A message in the topic of a session that does not run gets the answer that the session is
-    not running and that `/new` in the Main chat starts a new one.
+    not running and that `/new` in the Main chat starts a new one. In a topic with no session, the
+    [topic starts a session](../topic-starts-session/business-spec.md) feature changes this.
 
 The owner only:
 

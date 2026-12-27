@@ -163,7 +163,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 						ID: voiceSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: filesTopicName, Status: test.status, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -205,6 +205,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 				AlbumID: "", Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 				}},
+				TopicMessage: false, TopicName: "",
 			})
 
 			for len(session.texts()) < 1 {
@@ -352,6 +353,7 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 					Kind: bot.AttachmentVoice, FileID: test.fileID, Name: "", MIME: voiceMIME,
 					Size: test.size,
 				}},
+				TopicMessage: false, TopicName: "",
 			})
 
 			for len(current.files.topics) > 0 {
@@ -434,10 +436,12 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 		}},
+		TopicMessage: false, TopicName: "",
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: laterText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	close(engine.listen)
 
@@ -533,6 +537,7 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 		}},
+		TopicMessage: false, TopicName: "",
 	})
 
 	for len(session.answers()) < 1 {
@@ -701,6 +706,7 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 			message := bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "typed", Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			}
 
 			if test.spoken {
@@ -807,6 +813,7 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 		}},
+		TopicMessage: false, TopicName: "",
 	})
 
 	for len(live.queue) < 1 {
@@ -923,6 +930,7 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 		}},
+		TopicMessage: false, TopicName: "",
 	})
 
 	for len(port.taken()) < 1 {
@@ -1055,6 +1063,7 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 				AlbumID: "", Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 				}},
+				TopicMessage: false, TopicName: "",
 			})
 
 			for len(session.texts()) < 1 {
@@ -1155,6 +1164,7 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 				AlbumID: "", Attachments: []bot.Attachment{{
 					Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 				}},
+				TopicMessage: false, TopicName: "",
 			})
 
 			if test.voice != nil {
@@ -1270,6 +1280,7 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 		AlbumID: "", Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentVoice, FileID: "v1", Name: "", MIME: voiceMIME, Size: 9,
 		}},
+		TopicMessage: false, TopicName: "",
 	})
 
 	for len(session.answers()) < 1 {
@@ -1404,6 +1415,7 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: "", Caption: "",
 				AlbumID: "", Attachments: []bot.Attachment{test.attachment},
+				TopicMessage: false, TopicName: "",
 			})
 
 			for len(current.files.topics) > 0 {

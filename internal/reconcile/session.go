@@ -17,7 +17,7 @@ import (
 func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) *liveSession {
 	sessionID, err := owned.NewID()
 	if err != nil {
-		l.sendNotice(reply, "Cannot start the session: "+err.Error())
+		l.sendNotice(reply, startFailureText(err.Error()))
 
 		return nil
 	}
@@ -29,43 +29,57 @@ func (l *loop) startSession(ctx context.Context, folder string, reply topicKey) 
 		return nil
 	}
 
-	l.state.Sessions = append(l.state.Sessions, store.Session{
-		ID: sessionID, Folder: folder, ChatID: chatID, ThreadID: threadID, TopicName: newSessionTitle,
-		Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
-		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "", WorkFolder: "",
-	})
-	l.saveState()
+	topic := topicKey{chatID: chatID, threadID: threadID}
 
-	result := l.startNew(ctx, folder, sessionID)
-	if result.err != nil {
+	live, err := l.launchSession(ctx, newRecord(sessionID, folder, topic, newSessionTitle))
+	if err != nil {
 		if ctx.Err() != nil {
 			return nil
 		}
 
-		l.forget(sessionID)
+		failure := startFailureText(err.Error())
 
-		failure := "Cannot start the session: " + result.err.Error()
-
-		l.sendNotice(topicKey{chatID: chatID, threadID: threadID}, failure)
+		l.sendNotice(topic, failure)
 		l.closeTopic(chatID, threadID)
 		l.sendNotice(reply, failure)
 
 		return nil
 	}
 
-	started := result.session
-	live := l.adopt(topicKey{chatID: chatID, threadID: threadID}, started, false)
-	l.markRunning(sessionID, started.ProcessID())
-
-	l.sendNotice(
-		topicKey{chatID: chatID, threadID: threadID},
-		"Session in "+folder+".\nWrite a message here to talk to the session.\n"+
-			settingsLine(started),
-	)
 	l.sendNotice(reply, "Session started: "+topicLink(chatID, threadID))
 
 	return live
+}
+
+func startFailureText(reason string) string {
+	return "Cannot start the session: " + strings.TrimSuffix(reason, ".") + "."
+}
+
+func (l *loop) launchSession(ctx context.Context, record store.Session) (*liveSession, error) {
+	l.state.Sessions = append(l.state.Sessions, record)
+	l.saveState()
+
+	result := l.startNew(ctx, record.Folder, record.ID)
+	if result.err != nil {
+		if ctx.Err() == nil {
+			l.forget(record.ID)
+		}
+
+		return nil, result.err
+	}
+
+	topic := topicKey{chatID: record.ChatID, threadID: record.ThreadID}
+	started := result.session
+	live := l.adopt(topic, started, false)
+	l.markRunning(record.ID, started.ProcessID())
+
+	l.sendNotice(
+		topic,
+		"Session in "+record.Folder+".\nWrite a message here to talk to the session.\n"+
+			settingsLine(started),
+	)
+
+	return live, nil
 }
 
 func (l *loop) adopt(key topicKey, started runningSession, named bool) *liveSession {

@@ -101,7 +101,7 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 				ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: test.desk,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}
 
 			if test.desk {
@@ -170,6 +170,7 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			(<-current.calls)()
@@ -272,7 +273,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted, Desk: test.desk,
-				ConversationID: test.convID, WorkFolder: "",
+				ConversationID: test.convID, WorkFolder: "", OwnerNamed: false,
 			}}
 
 			if test.holder {
@@ -280,7 +281,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 					ID: openedConvID, Folder: folder, ChatID: -1000000000077, ThreadID: 88,
 					TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 					ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
-					WorkFolder: "",
+					WorkFolder: "", OwnerNamed: false,
 				})
 			}
 
@@ -360,6 +361,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			want := test.answer
@@ -413,7 +415,7 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: openedConvID, WorkFolder: "",
+				ConversationID: openedConvID, WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -445,6 +447,7 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	(<-current.calls)()
@@ -532,7 +535,7 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 						ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", WorkFolder: "",
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -567,6 +570,7 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			(<-current.calls)()
@@ -581,6 +585,7 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: test.text,
 				Caption: "", AlbumID: "", Attachments: attachments,
+				TopicMessage: false, TopicName: "",
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -639,7 +644,7 @@ func TestFailedOpeningKeepsTheStateOfTheSessionAndGivesTheCommand(t *testing.T) 
 						ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", WorkFolder: "",
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -671,6 +676,7 @@ func TestFailedOpeningKeepsTheStateOfTheSessionAndGivesTheCommand(t *testing.T) 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			(<-current.calls)()
@@ -725,7 +731,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 				ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusPaused, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -767,6 +773,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	(<-current.calls)()
@@ -776,6 +783,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	got := []any{started.texts(), len(current.openings.topics)}
@@ -812,7 +820,7 @@ func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
 				ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusPaused, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -848,6 +856,7 @@ func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	done := make(chan struct{})
@@ -909,7 +918,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 				ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: false,
-				Desk: false, ConversationID: "", WorkFolder: "",
+				Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -949,6 +958,7 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 		current.handleMessage(t.Context(), bot.Message{
 			ID: int64(11 + index), ChatID: deskChat, ThreadID: deskThread, Text: text,
 			Caption: "", AlbumID: "", Attachments: nil,
+			TopicMessage: false, TopicName: "",
 		})
 	}
 
@@ -1060,7 +1070,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 						ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: false,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -1100,6 +1110,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 				current.handleMessage(t.Context(), bot.Message{
 					ID: int64(11 + index), ChatID: deskChat, ThreadID: deskThread, Text: text,
 					Caption: "", AlbumID: "", Attachments: nil,
+					TopicMessage: false, TopicName: "",
 				})
 			}
 
@@ -1110,6 +1121,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 				current.handleMessage(t.Context(), bot.Message{
 					ID: 20, ChatID: deskChat, ThreadID: deskThread, Text: "/" + command,
 					Caption: "", AlbumID: "", Attachments: nil,
+					TopicMessage: false, TopicName: "",
 				})
 			case byCrash:
 				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
@@ -1199,13 +1211,13 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 							ID: openedID, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 							TopicName: endedTopicName, Status: test.status, StartedAt: time.Time{},
 							EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted,
-							Desk: false, ConversationID: "", WorkFolder: "",
+							Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 						},
 						{
 							ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: 999,
 							TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: time.Time{},
 							EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-							Desk: true, ConversationID: "", WorkFolder: "",
+							Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 						},
 					},
 				},
@@ -1252,6 +1264,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 				current.handleMessage(t.Context(), bot.Message{
 					ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose,
 					Caption: "", AlbumID: "", Attachments: nil,
+					TopicMessage: false, TopicName: "",
 				})
 			case "crash":
 				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
@@ -1323,7 +1336,7 @@ func TestTapOfTheDeskButtonOpensOnlyAnEndedSessionAndRemovesTheButtonAfterSucces
 						ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", WorkFolder: "",
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -1399,7 +1412,7 @@ func TestTapOfTheOpenAtDeskButtonWhileTheTopicIsOpeningOpensNoSecondWindow(t *te
 				ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -1480,7 +1493,7 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 				ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -1512,6 +1525,7 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	(<-current.calls)()
 
@@ -1539,10 +1553,12 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 		Attachments: []bot.Attachment{{
 			Kind: bot.AttachmentVoice, FileID: "voice-1", Name: "", MIME: "", Size: 1,
 		}},
+		TopicMessage: false, TopicName: "",
 	}
 	textBehind := bot.Message{
 		ID: 15, ChatID: deskChat, ThreadID: deskThread, Text: waiting,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	}
 
 	tests := []struct {
@@ -1586,7 +1602,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 						ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "",
+						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -1625,10 +1641,12 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 				{
 					ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 					Caption: "", AlbumID: "", Attachments: nil,
+					TopicMessage: false, TopicName: "",
 				},
 				{
 					ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: deskCommand,
 					Caption: "", AlbumID: "", Attachments: nil,
+					TopicMessage: false, TopicName: "",
 				},
 				{
 					ID: 13, ChatID: deskChat, ThreadID: deskThread, Text: "",
@@ -1636,6 +1654,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 						Kind: bot.AttachmentDocument, FileID: test.fileID, Name: attachmentName,
 						MIME: "", Size: 1,
 					}},
+					TopicMessage: false, TopicName: "",
 				},
 			}
 

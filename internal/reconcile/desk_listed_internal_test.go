@@ -103,6 +103,7 @@ func TestListedDeskSessionGetsItsTopicWithTheFollowedNoteAndThenFollowsPrompts(t
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -453,6 +454,7 @@ func TestListedBusyDeskSessionShowsTheRestOfTheTurnWithNoPrompt(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -518,14 +520,14 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 					TopicName: oldTopicName, Status: store.StatusEnded, StartedAt: time.Time{},
 					EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 					Prompted: true, Desk: true,
-					ConversationID: "", WorkFolder: "",
+					ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: listedKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: "Just ended", Status: store.StatusEnded, StartedAt: time.Time{},
 					EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 					Desk:           true,
-					ConversationID: "", WorkFolder: "",
+					ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			},
 		},
@@ -938,7 +940,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -981,6 +983,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1014,7 +1017,7 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
 				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 				Prompted: true, Desk: true,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -1106,7 +1109,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
 				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 				Prompted: true, Desk: true,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{

@@ -150,6 +150,7 @@ func TestAssistantTellsProjectsOfTheSameNameApartByTheParentFolder(t *testing.T)
 				ID: storedID, Folder: folders[0], ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 				Status: store.StatusPaused, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+				OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -212,6 +213,7 @@ func TestAssistantReadsTheSessionsAndCanPostTheirList(t *testing.T) {
 				ID: storedID, Folder: "/work/api", ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 				Status: store.StatusPaused, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+				OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -809,7 +811,7 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrOpeningOrEnded(t 
 						ID: storedID, Folder: "/work/api", ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 						Status: test.status, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: test.desk,
-						ConversationID: "", WorkFolder: "",
+						ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{

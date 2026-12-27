@@ -104,7 +104,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: "", WorkFolder: "",
+						Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -137,6 +137,7 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 			current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, sentinelText)
 
@@ -251,6 +252,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 						ChatID: deskChat, ThreadID: deskThread, TopicName: endedTopicName,
 						Status: store.StatusEnded, StartedAt: ended, EndedAt: ended, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+						OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -283,6 +285,7 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			answer := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -345,7 +348,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
-				WorkFolder: "",
+				WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -382,6 +385,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: text,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	current.deleteDue()
@@ -453,7 +457,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: conversationID, WorkFolder: "",
+				ConversationID: conversationID, WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -491,6 +495,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: text,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	current.handleSessionEvent(t.Context(), sessionEvent{
@@ -521,6 +526,7 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	listing := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -621,7 +627,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 						ID: deskKey, Folder: project, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-						ConversationID: conversationID, WorkFolder: workFolder,
+						ConversationID: conversationID, WorkFolder: workFolder, OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -656,6 +662,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: goOnText,
 				Caption: "", AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			var wantCalls []continueCall

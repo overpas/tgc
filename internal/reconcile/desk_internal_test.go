@@ -133,10 +133,12 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 900001, ChatID: deskChat, ThreadID: deskThread, Text: promptFixIt,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 3, ChatID: deskChat, ThreadID: deskThread, Text: "hello from the phone",
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -146,6 +148,7 @@ func TestDeskSessionShowsAWholeTurnInItsOwnTopic(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -955,6 +958,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 3, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	working := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -971,6 +975,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 4, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -987,6 +992,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 5, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1003,6 +1009,7 @@ func TestListShowsADeskSessionWithItsState(t *testing.T) {
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 6, ChatID: ownerChatID, ThreadID: 0, Text: listCommand,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -1085,6 +1092,7 @@ func TestDeskCommandsInADeskTopicGetTheDeskAnswer(t *testing.T) {
 		current.handleMessage(t.Context(), bot.Message{
 			ID: int64(10 + index), ChatID: deskChat, ThreadID: deskThread, Text: text,
 			Caption: "", AlbumID: "", Attachments: nil,
+			TopicMessage: false, TopicName: "",
 		})
 	}
 
@@ -1349,7 +1357,7 @@ func TestDeskPromptOfASessionOfTgcTakesOverItsTopic(t *testing.T) {
 				ID: "s1", Folder: deskFolder, ChatID: deskChat, ThreadID: 3, TopicName: oldTopicName,
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{},
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -1544,14 +1552,14 @@ func TestRecoveryClosesGoneDeskSessionsAndNeverTouchesALiveOne(t *testing.T) {
 					TopicName: "Live", Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: livePID, ProgressMessageID: 55, Prompted: true,
 					Desk:           true,
-					ConversationID: "", WorkFolder: "",
+					ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 				{
 					ID: "desk-key-gone", Folder: deskFolder, ChatID: deskChat, ThreadID: 12,
 					TopicName: "Gone", Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 2147483, ProgressMessageID: 66, Prompted: true,
 					Desk:           true,
-					ConversationID: "", WorkFolder: "",
+					ConversationID: "", WorkFolder: "", OwnerNamed: false,
 				},
 			},
 		},
@@ -1642,7 +1650,7 @@ func TestDeskPromptAfterAnEndedTopicWasDeletedMakesANewTopicForThePrompt(t *test
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: 12, TopicName: deskName,
 				Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Now(),
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -2076,7 +2084,7 @@ func TestDeskPromptAfterTheGroupWasDeletedMakesANewGroupForThePrompt(t *testing.
 				ID: deskKey, Folder: deskFolder, ChatID: goneChat, ThreadID: 12, TopicName: deskName,
 				Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Now(),
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
-				ConversationID: "", WorkFolder: "",
+				ConversationID: "", WorkFolder: "", OwnerNamed: false,
 			}},
 		},
 		Settings: store.Settings{
@@ -2230,10 +2238,12 @@ func TestDeskPromptThatTheAccountPostedLateIsNotAnsweredAtTheDesk(t *testing.T) 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 77, ChatID: deskChat, ThreadID: deskThread, Text: promptFixIt,
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 78, ChatID: deskChat, ThreadID: deskThread, Text: "hello from the phone",
 		Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
 	})
 
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {

@@ -70,7 +70,7 @@ func TestARefusalOfATopicComesBeforeTheAnswersToAnEmptyMessageAndACommand(t *tes
 						ID: "gone-1", Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: filesTopicName, Status: status, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: !test.ended, ConversationID: "conv", WorkFolder: "",
+						Desk: !test.ended, ConversationID: "conv", WorkFolder: "", OwnerNamed: false,
 					}},
 				},
 				Settings: store.Settings{
@@ -102,10 +102,12 @@ func TestARefusalOfATopicComesBeforeTheAnswersToAnEmptyMessageAndACommand(t *tes
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: test.text, Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 			current.handleMessage(t.Context(), bot.Message{
 				ID: 12, ChatID: deskChat, ThreadID: 0, Text: "/" + commandStop, Caption: "",
 				AlbumID: "", Attachments: nil,
+				TopicMessage: false, TopicName: "",
 			})
 
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
@@ -139,7 +141,7 @@ func TestAFileThatArrivesAfterTheDeletionOfItsTopicLeavesNoFolderBehind(t *testi
 		ID: "gone-1", Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 		TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-		Desk: false, ConversationID: "", WorkFolder: "",
+		Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
 	}
 
 	path, saveErr := received.Save(gone, "a.txt", func(io.Writer) error { return nil })
@@ -184,7 +186,8 @@ func TestAFileThatArrivesAfterTheDeletionOfItsTopicLeavesNoFolderBehind(t *testi
 	work := &fileTopic{
 		group: []bot.Message{{
 			ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "", Caption: "", AlbumID: "",
-			Attachments: nil,
+			Attachments:  nil,
+			TopicMessage: false, TopicName: "",
 		}},
 		album: "", collecting: false, timer: nil, cancel: nil, later: nil,
 	}
