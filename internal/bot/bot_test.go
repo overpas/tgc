@@ -407,3 +407,39 @@ func TestPollReadsTheAttachmentsOfAMessage(t *testing.T) {
 		t.Fatalf("sticker message = %+v, want no file and no text", sticker)
 	}
 }
+
+func TestPollDropsServiceMessages(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(res http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(res, `{"ok":true,"result":[
+{"update_id":1,"message":{"message_id":1,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "forum_topic_created":{"name":"work","icon_color":7322096}}},
+{"update_id":2,"message":{"message_id":2,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "forum_topic_edited":{"name":"renamed"}}},
+{"update_id":3,"message":{"message_id":3,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "forum_topic_closed":{}}},
+{"update_id":4,"message":{"message_id":4,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "forum_topic_reopened":{}}},
+{"update_id":5,"message":{"message_id":5,"from":{"id":7},"chat":{"id":7},
+ "pinned_message":{"message_id":2,"chat":{"id":7},"text":"hello"}}},
+{"update_id":6,"message":{"message_id":6,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "sticker":{"file_id":"st"}}},
+{"update_id":7,"message":{"message_id":7,"message_thread_id":5,"from":{"id":7},"chat":{"id":-1001},
+ "text":"hello","reply_to_message":{"message_id":1,"forum_topic_created":{"name":"work"}}}}]}`)
+	}))
+	defer server.Close()
+
+	client := bot.New(server.URL, "123:tok", 7, nil)
+
+	updates, err := client.Poll(t.Context())
+
+	if err != nil || len(updates) != 2 {
+		t.Fatalf("Poll() = %d updates, %v, want the sticker and the reply", len(updates), err)
+	}
+
+	if updates[0].Message.ID != 6 || updates[1].Message.ID != 7 {
+		t.Fatalf("Poll() = messages %d and %d, want 6 and 7",
+			updates[0].Message.ID, updates[1].Message.ID)
+	}
+}
