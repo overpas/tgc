@@ -345,6 +345,16 @@ func (f *fakeBotAPI) SayWithID(chatID, threadID, fromID, messageID int, text str
 	f.push(map[string]any{keyMessage: message})
 }
 
+func (f *fakeBotAPI) RenameTopic(chatID, threadID, fromID int, name string) {
+	f.push(map[string]any{keyMessage: map[string]any{
+		keyMessageID:         1,
+		keyFrom:              map[string]any{"id": fromID},
+		keyChat:              map[string]any{"id": chatID},
+		"message_thread_id":  threadID,
+		"forum_topic_edited": map[string]any{"name": name},
+	}})
+}
+
 func (f *fakeBotAPI) Tap(chatID, threadID, fromID, messageID int, data string) {
 	message := map[string]any{keyMessageID: messageID, keyChat: map[string]any{"id": chatID}}
 	if threadID != 0 {
