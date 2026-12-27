@@ -2529,3 +2529,100 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 		t.Fatalf("released = %v", released)
 	}
 }
+
+func TestDeskQuestionBeforeTheFirstStepShowsNoProgressAndWaits(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil),
+		Account: &fakeAccount{
+			mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+			posts: nil, failOnPost: 0,
+		},
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false, OpensDesktopApp: false,
+			VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+		DeskRelease:   func(string) error { return nil },
+		FileRequests:  nil,
+		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, AssistantFolder: "",
+		SpeechEngine: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventPrompt, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: promptFixIt, Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: []owned.Question{{
+			Header: flavorHeader, Text: flavorText, Multi: false,
+			Options: []owned.Option{{Label: sweetOption, Description: mildText}},
+		}}, Dialog: nil,
+		Busy: false, PlaceholderName: "", RequestID: questionRequest, WorkFolder: "", InputKey: "",
+		Kind: attached.EventQuestion, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "",
+		Step:   attached.Step{Tool: toolQuestion, Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, "after the question")
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+"after the question"+noticeClose
+	})
+
+	calls := append(fake.all(methodSendMessage), fake.all(updateMethod)...)
+	asked := slices.ContainsFunc(calls, func(call telegramCall) bool {
+		return strings.HasPrefix(call.text(), "Claude asks")
+	})
+	progressed := slices.ContainsFunc(calls, func(call telegramCall) bool {
+		return strings.Contains(call.text(), " steps · ")
+	})
+	waits := current.deskWaiting(current.desks.sessions[deskKey])
+
+	if !asked || progressed || !waits {
+		t.Fatalf("asked = %v, progressed = %v, waits = %v, want only the question and a waiting turn",
+			asked, progressed, waits)
+	}
+}
