@@ -192,7 +192,7 @@ func (l *loop) listSessions() toolResult {
 		state, _ := l.stateOf(found)
 
 		sessions = append(sessions, listedSession{
-			ID: found.ID, ProjectName: labels[found.Folder], Name: found.TopicName,
+			ID: found.ID, ProjectName: labels[found.Folder], Name: shownName(found),
 			State: state, Desk: found.Desk,
 		})
 	}
@@ -264,7 +264,7 @@ func (l *loop) stopForAssistant(id string) toolResult {
 	stopped := *found
 	topic := topicKey{chatID: stopped.ChatID, threadID: stopped.ThreadID}
 	name := fmt.Sprintf(
-		"the session %q of the project %s", stopped.TopicName, l.projectLabels()[stopped.Folder],
+		"the session %q of the project %s", shownName(stopped), l.projectLabels()[stopped.Folder],
 	)
 
 	switch {

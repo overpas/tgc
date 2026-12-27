@@ -199,7 +199,7 @@ func (l *loop) showList(reply topicKey, folder string) {
 		state, changed := l.stateOf(found)
 
 		lines = append(lines, sessionLine{
-			folder: found.Folder, name: found.TopicName, desk: found.Desk,
+			folder: found.Folder, name: shownName(found), desk: found.Desk,
 			link:  topicLink(found.ChatID, found.ThreadID),
 			state: state, changed: changed, started: found.StartedAt, ended: found.EndedAt,
 		})

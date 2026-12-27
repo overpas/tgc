@@ -14,6 +14,7 @@ import (
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/session/owned"
+	"github.com/overpas/tgc/internal/store"
 )
 
 const (
@@ -53,6 +54,10 @@ func (l *loop) handleUpdate(ctx context.Context, update bot.Update) {
 
 	if update.Callback != nil {
 		l.handleCallback(ctx, *update.Callback)
+	}
+
+	if update.NewTopic != nil {
+		l.handleNewTopic(ctx, *update.NewTopic)
 	}
 }
 
@@ -516,6 +521,16 @@ func (l *loop) renameTopic(live *liveSession, text string) {
 }
 
 func (l *loop) setTopicName(sessionID string, topic topicKey, name string) {
+	if found := l.record(sessionID); found != nil && found.OwnerNamed {
+		if found.TopicName == "" {
+			found.TopicName = name
+
+			l.saveState()
+		}
+
+		return
+	}
+
 	err := l.sends.RenameTopic(topic.chatID, topic.threadID, name, func(err error) {
 		if err != nil {
 			return
@@ -591,6 +606,14 @@ func nameFromPrompt(text string) string {
 
 func cleanTopicName(text string) string {
 	return truncate(strings.Join(strings.Fields(text), " "), titleLimit)
+}
+
+func shownName(found store.Session) string {
+	if found.TopicName == "" {
+		return newSessionTitle
+	}
+
+	return found.TopicName
 }
 
 func folderTitle(folder string) string {
