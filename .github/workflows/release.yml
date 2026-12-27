@@ -51,7 +51,7 @@ jobs:
           fi
           python3 scripts/versioning/versioning.py plan --branch "$GITHUB_REF_NAME" \
             --github-output "$GITHUB_OUTPUT" --notes "${RUNNER_TEMP}/notes.md" ${args[@]+"${args[@]}"}
-      - name: Add the install commands to the notes
+      - name: Add the install commands and the README link to the notes
         env:
           PLAN_TAG: ${{ steps.plan.outputs.tag }}
         run: |
@@ -62,6 +62,8 @@ jobs:
               "curl -fsSL ${releases}/latest/download/install.sh | bash"
             printf '\nInstall exactly this version:\n\n```bash\n%s\n```\n' \
               "curl -fsSL ${releases}/download/${PLAN_TAG}/install.sh | bash"
+            printf '\n[README of this version](%s)\n' \
+              "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${PLAN_TAG}/README.md"
           } >> "${RUNNER_TEMP}/notes.md"
       - name: Show the plan
         env:

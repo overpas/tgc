@@ -1,6 +1,10 @@
 import importlib.util
+import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
+import textwrap
 import unittest
 
 
@@ -66,6 +70,25 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn("workflow_dispatch:", text)
         self.assertNotIn("push:", text)
         self.assertNotIn("--generate-notes", text)
+
+    def test_the_release_notes_link_the_readme_of_the_release(self):
+        step = re.search(
+            r"(?ms)^      - name: [^\n]* to the notes\n.*?^        run: \|\n(.*?)(?=^      - )",
+            _release_jobs()["plan"],
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            env = {
+                "PATH": os.environ["PATH"],
+                "RUNNER_TEMP": temp,
+                "PLAN_TAG": "v9.8.7",
+                "GITHUB_SERVER_URL": "https://github.com",
+                "GITHUB_REPOSITORY": "overpas/tgc",
+            }
+
+            subprocess.run(["bash", "-c", textwrap.dedent(step.group(1))], env=env, check=True)
+
+            notes = (Path(temp) / "notes.md").read_text(encoding="utf-8")
+        self.assertIn("(https://github.com/overpas/tgc/blob/v9.8.7/README.md)", notes)
 
     def test_a_dry_run_publishes_nothing(self):
         jobs = _release_jobs()
