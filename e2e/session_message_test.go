@@ -131,13 +131,13 @@ func TestMessageReachesClaudeAndAnswerReturnsToTopic(t *testing.T) {
 	working := 0
 
 	for _, call := range bot.Calls("sendMessage") {
-		if strings.Contains(call.Text(), " · 0 steps · ") {
+		if strings.Contains(call.Text(), "Working ·") {
 			working++
 		}
 	}
 
-	if working != 4 {
-		t.Fatalf("sent %d progress messages at the prompt, want 4, one for each turn", working)
+	if working != 0 {
+		t.Fatalf("sent %d progress messages, want none for turns with no step", working)
 	}
 
 	data, err := root.ReadFile("claude.log")

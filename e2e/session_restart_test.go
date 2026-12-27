@@ -416,19 +416,18 @@ func TestRestartStartsAnEndedDeskSessionUnderTgc(t *testing.T) {
 	noteAt := slices.IndexFunc(sequence, func(call fakeCall) bool {
 		return call.Method == methodSend && call.Text() == noticeOpen+textRunsInTgc+noticeClose
 	})
-	progressAt := slices.IndexFunc(sequence[noteAt+1:], func(call fakeCall) bool {
-		return call.Method == methodSend && call.Thread() == deskThreadID &&
-			strings.Contains(call.Text(), " · 0 steps · ")
+	answerAt := slices.IndexFunc(sequence, func(call fakeCall) bool {
+		return call.Method == methodSend && call.Text() == "You said: continue here"
 	})
 
 	logData, logErr := root.ReadFile("claude.log")
 
-	if logErr != nil || progressAt < 0 ||
+	if logErr != nil || noteAt < 0 || answerAt < noteAt ||
 		!strings.HasSuffix(note.Text(), "Write here to continue it from Telegram."+noticeClose) ||
 		!strings.Contains(string(logData), `"--resume","s1"`) {
-		t.Fatalf("note = %q, log = %v, restart note at %d, progress at %d, want the desk note with the "+
-			"offer, the restart note before the progress and a resume of s1:\n%s",
-			note.Text(), logErr, noteAt, progressAt, logData)
+		t.Fatalf("note = %q, log = %v, restart note at %d, answer at %d, want the desk note with the "+
+			"offer, the restart note before the answer and a resume of s1:\n%s",
+			note.Text(), logErr, noteAt, answerAt, logData)
 	}
 
 	bot.Say(mainChat, 0, ownerID, "/list")

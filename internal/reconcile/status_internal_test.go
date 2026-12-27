@@ -521,7 +521,7 @@ func TestStatusCommandAnswersForEachKindOfSession(t *testing.T) {
 			line: known, want: fullStatus,
 		},
 		{
-			name: "ended", status: store.StatusEnded, desk: false, live: false,
+			name: "ended by tgc", status: store.StatusEnded, desk: false, live: false,
 			line: known, want: fullStatus,
 		},
 		{

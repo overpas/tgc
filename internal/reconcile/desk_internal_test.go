@@ -468,6 +468,26 @@ func TestDeskWaitsAtTheDeskAndStopsAnOpenTurnAtTheNextPrompt(t *testing.T) {
 		Questions: nil, Dialog: nil,
 		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
 		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Kind: attached.EventWaiting, Key: deskKey, SessionID: "s1", Folder: deskFolder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+	current.sendNotice(topicKey{chatID: deskChat, threadID: deskThread}, "waits before the step")
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+"waits before the step"+noticeClose
+	})
+
+	for _, call := range append(fake.all(methodSendMessage), fake.all("editMessageText")...) {
+		if strings.Contains(call.text(), waitsForYou) || strings.Contains(call.text(), " steps · ") {
+			t.Fatalf("progress before the first step: %q", call.text())
+		}
+	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
 		Kind: attached.EventStep, Key: deskKey, SessionID: "s1", Folder: deskFolder,
 		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: toolBash, Detail: stepMake},
 		Notice: attached.Notice{Line: "", Detail: ""},
@@ -1963,8 +1983,8 @@ func TestDeskCompactionOutsideATurnShowsNothingAndOpensNoTurn(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
-		return strings.Contains(call.text(), "Done · 0 steps")
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), closingWords)
 	})
 
 	current.handleDeskEvent(t.Context(), attached.Event{
@@ -2079,8 +2099,8 @@ func TestDeskCompactionDuringAListedBusyTurnShowsTheStep(t *testing.T) {
 		Notice: attached.Notice{Line: "", Detail: ""},
 	})
 
-	fake.waitForSendOrEdit(t, func(call telegramCall) bool {
-		return strings.Contains(call.text(), "Done · 0 steps")
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.Contains(call.text(), closingWords)
 	})
 
 	current.desks.sessions[deskKey].busy = true

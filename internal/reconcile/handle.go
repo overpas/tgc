@@ -549,8 +549,6 @@ func (l *loop) deliver(live *liveSession, prompt sessionPrompt) bool {
 	live.turn = newTurn(live.turns, stopRows(live.key, live.turns))
 	live.turn.origin = prompt.origin
 
-	l.showProgress(live.turn, live.key, bot.ProgressWorking)
-
 	return true
 }
 

@@ -60,7 +60,8 @@ The plan:
 Both:
 
 8. The dialog at the desk shows at the same time as the message and stays usable.
-9. While a question or a plan waits, the progress message of the turn shows "Waits for you", and
+9. While a question or a plan waits, the progress message of the turn, if the turn has [one
+   step or more](../no-progress-without-steps/business-spec.md), shows "Waits for you", and
    `/list` shows the state "Waits for you" for the session. After the answer, the progress message
    shows "Working" again.
 10. A text message of the owner that arrives while a question or a plan waits is the answer of

@@ -339,9 +339,7 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 				t.Fatalf("name in the record = %q, topic names = %q, want the first words", record, names)
 			}
 
-			notices := slices.DeleteFunc(fake.all(methodSendMessage), func(call telegramCall) bool {
-				return strings.Contains(call.text(), "Working")
-			})
+			notices := fake.all(methodSendMessage)
 			if len(notices) != 1 {
 				t.Fatalf("messages in the topic = %+v, want only the marker", notices)
 			}
