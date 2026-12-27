@@ -12,8 +12,8 @@ The owner is the only user, as in [feature 1](../session-topic/business-spec.md)
 
 - A new topic:
   1. The owner creates a topic in the group of a project and gives it a name.
-  2. A session starts in the folder of the project, in this topic. The topic shows the status line
-     of a new session: the folder, the mode and the model.
+  2. A session starts in the folder of the project, in this topic. The topic shows the first message
+     of a new session and its [pinned status](../session-status/business-spec.md).
   3. The owner writes the first prompt. Claude answers in the topic, and the topic keeps its name.
 - A topic that has no session, for example one that is older than this feature:
   1. The owner writes a message in the topic, or sends `/new` in it.
