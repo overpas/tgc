@@ -260,12 +260,24 @@ func TestProblemOfTheOwnerStopsTgcWithANotificationAndStartRunsItAgain(t *testin
 
 	logData, logErr := root.ReadFile(logFilePath)
 
-	status := new(exec.Cmd)
-	status.Path = binDir + "/tgc"
-	status.Args = []string{status.Path, verbStatus}
-	status.Env = env
+	var (
+		statusOutput []byte
+		statusErr    error
+	)
 
-	statusOutput, statusErr := status.CombinedOutput()
+	for range 100 {
+		status := new(exec.Cmd)
+		status.Path = binDir + "/tgc"
+		status.Args = []string{status.Path, verbStatus}
+		status.Env = env
+
+		statusOutput, statusErr = status.CombinedOutput()
+		if strings.Contains(string(statusOutput), "tgc is stopped") {
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
 
 	time.Sleep(20 * time.Second)
 
