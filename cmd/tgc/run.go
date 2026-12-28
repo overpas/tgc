@@ -58,42 +58,15 @@ func setUpState(dir store.Dir) (store.State, error) {
 	return state, nil
 }
 
-func checkSetUp(secrets *secret.Store, dir store.Dir) error {
-	_, err := setUpState(dir)
-	if err != nil {
-		return err
-	}
-
-	signedIn, token, err := storedSecrets(secrets)
-	if err != nil {
-		return err
-	}
-
-	if !token || !signedIn {
-		return errNotSetUp
-	}
-
-	return nil
-}
-
 func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
 	state, err := setUpState(dir)
 	if err != nil {
 		return runConfig{}, err
 	}
 
-	token, tokenFound, err := readSecret(secrets, secret.BotToken)
+	token, signIn, err := readSecrets(secrets)
 	if err != nil {
 		return runConfig{}, err
-	}
-
-	signIn, signInFound, err := readSecret(secrets, secret.AccountSession)
-	if err != nil {
-		return runConfig{}, err
-	}
-
-	if !tokenFound || !signInFound {
-		return runConfig{}, errNotSetUp
 	}
 
 	settings, err := dir.LoadSettings()
@@ -107,7 +80,7 @@ func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
 	}
 
 	return runConfig{
-		dir: dir, state: state, settings: settings, token: string(token), signIn: signIn, home: home,
+		dir: dir, state: state, settings: settings, token: token, signIn: signIn, home: home,
 	}, nil
 }
 
