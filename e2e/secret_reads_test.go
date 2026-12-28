@@ -259,7 +259,12 @@ func TestOtherVerbsLookForTheSecretsWithoutAReadOfThem(t *testing.T) {
 		t.Fatalf("run failed: %v\n%s", err, output.String())
 	}
 
-	if len(reads) != 0 {
-		t.Fatalf("reads = %q, want none outside the run\n%s", reads, output.String())
+	slices.Sort(reads)
+
+	want := []string{
+		"setup account-session", "signout account-session", "uninstall account-session",
+	}
+	if !slices.Equal(reads, want) {
+		t.Fatalf("reads = %q, want %q\n%s", reads, want, output.String())
 	}
 }

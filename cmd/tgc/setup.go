@@ -114,7 +114,7 @@ func installAndStart(
 		return false, restoreBackground(ctx, term, home, wasLoaded, err)
 	}
 
-	err = startAtLogin(ctx, home, options)
+	err = startAtLogin(ctx, dir, home, options)
 	if err != nil {
 		return false, err
 	}

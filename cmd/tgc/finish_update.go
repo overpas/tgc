@@ -25,7 +25,7 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	_, err = loadSetUp(new(secret.Store), dir)
+	err = checkSetUp(new(secret.Store), dir)
 	if err != nil {
 		return err
 	}
@@ -35,15 +35,12 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	addOn, err := installAndStart(
-		ctx, term, dir, home, errTerminalUpdate, options,
-		func() error { return clearRun(dir) },
-	)
+	addOn, err := installAndStart(ctx, term, dir, home, errTerminalUpdate, options, nil)
 	if err != nil {
 		return err
 	}
 
-	err = awaitRun(ctx, dir)
+	err = awaitRun(ctx, dir, home)
 	if err != nil {
 		return err
 	}

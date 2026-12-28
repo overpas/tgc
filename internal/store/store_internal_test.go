@@ -372,7 +372,7 @@ func TestLoadRunReturnsWhatSaveRunWrote(t *testing.T) {
 	before, loadBeforeErr := dir.LoadRun()
 	started := time.Date(2026, 12, 8, 9, 14, 0, 0, time.UTC)
 
-	saveErr := dir.SaveRun(Run{StartedAt: started, Problem: refusedToken})
+	saveErr := dir.SaveRun(Run{StartedAt: started, Problem: refusedToken, SecretsUnread: false})
 
 	got, loadAfterErr := dir.LoadRun()
 
@@ -393,7 +393,7 @@ func TestRecordProblemKeepsTheStartTime(t *testing.T) {
 
 	started := time.Date(2026, 12, 8, 9, 14, 0, 0, time.UTC)
 
-	saveErr := dir.SaveRun(Run{StartedAt: started, Problem: ""})
+	saveErr := dir.SaveRun(Run{StartedAt: started, Problem: "", SecretsUnread: false})
 	recordErr := dir.RecordProblem(refusedToken)
 	got, loadErr := dir.LoadRun()
 
@@ -413,8 +413,8 @@ func TestSaveRunReplacesTheFileAndLeavesNoTemporaryFile(t *testing.T) {
 
 	dir := Dir{path: path}
 
-	firstErr := dir.SaveRun(Run{StartedAt: time.Time{}, Problem: "first"})
-	secondErr := dir.SaveRun(Run{StartedAt: time.Time{}, Problem: "second"})
+	firstErr := dir.SaveRun(Run{StartedAt: time.Time{}, Problem: "first", SecretsUnread: false})
+	secondErr := dir.SaveRun(Run{StartedAt: time.Time{}, Problem: "second", SecretsUnread: false})
 
 	got, loadErr := dir.LoadRun()
 	entries, listErr := os.ReadDir(path)

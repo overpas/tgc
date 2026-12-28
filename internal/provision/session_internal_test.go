@@ -28,7 +28,7 @@ func TestSessionStorageGivesTheKnownSignInWithoutAReadOfTheStore(t *testing.T) {
 	t.Parallel()
 
 	store := &unreadableStore{stored: nil}
-	storage := &secretStorage{store: store, signIn: []byte("first")}
+	storage := &signInStorage{store: store, signIn: []byte("first")}
 
 	before, beforeErr := storage.LoadSession(t.Context())
 	storeErr := storage.StoreSession(t.Context(), []byte("second"))

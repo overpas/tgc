@@ -104,17 +104,17 @@ func newTelegramAccount(
 	}
 }
 
-type signInStore interface {
+type secretStore interface {
 	Get(name string) ([]byte, bool, error)
 	Set(name string, value []byte) error
 }
 
-type secretStorage struct {
-	store  signInStore
+type signInStorage struct {
+	store  secretStore
 	signIn []byte
 }
 
-func (storage *secretStorage) LoadSession(context.Context) ([]byte, error) {
+func (storage *signInStorage) LoadSession(context.Context) ([]byte, error) {
 	if storage.signIn != nil {
 		return slices.Clone(storage.signIn), nil
 	}
@@ -131,15 +131,13 @@ func (storage *secretStorage) LoadSession(context.Context) ([]byte, error) {
 	return data, nil
 }
 
-func (storage *secretStorage) StoreSession(_ context.Context, data []byte) error {
+func (storage *signInStorage) StoreSession(_ context.Context, data []byte) error {
 	err := storage.store.Set(secret.AccountSession, data)
 	if err != nil {
 		return fmt.Errorf("store the account sign-in: %w", err)
 	}
 
-	if storage.signIn != nil {
-		storage.signIn = slices.Clone(data)
-	}
+	storage.signIn = slices.Clone(data)
 
 	return nil
 }
@@ -152,7 +150,7 @@ func Run(
 ) error {
 	var clientOptions telegram.Options
 
-	clientOptions.SessionStorage = &secretStorage{store: secrets, signIn: options.KnownSignIn}
+	clientOptions.SessionStorage = &signInStorage{store: secrets, signIn: options.KnownSignIn}
 
 	return connect(ctx, options, clientOptions, work)
 }

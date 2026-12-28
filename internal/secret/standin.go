@@ -23,9 +23,12 @@ const (
 	fileMode = 0o600
 )
 
+var errStandinRead = errors.New("the stand-in secret store fails the read")
+
 const (
 	readsFile   = "secret-reads"
 	refusedFile = "secrets-refused"
+	failedFile  = "secrets-failed"
 )
 
 func folder() (string, error) {
@@ -82,7 +85,7 @@ func (*Store) Get(name string) ([]byte, bool, error) {
 		return nil, false, fmt.Errorf("read %s: %w", name, err)
 	}
 
-	err = refuseRead(name)
+	err = failRead(name)
 	if err != nil {
 		return nil, false, err
 	}
@@ -93,39 +96,6 @@ func (*Store) Get(name string) ([]byte, bool, error) {
 	}
 
 	return data, true, nil
-}
-
-func refuseRead(name string) error {
-	dir, err := standin.Dir()
-	if err != nil {
-		return fmt.Errorf("find the stand-in folder: %w", err)
-	}
-
-	refused, err := os.ReadFile(filepath.Join(dir, refusedFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-
-	if err != nil {
-		return fmt.Errorf("read the list of the refused programs: %w", err)
-	}
-
-	program, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("find the program: %w", err)
-	}
-
-	content, err := os.ReadFile(program)
-	if err != nil {
-		return fmt.Errorf("read the program: %w", err)
-	}
-
-	sum := sha256.Sum256(content)
-	if strings.TrimSpace(string(refused)) == hex.EncodeToString(sum[:]) {
-		return fmt.Errorf("read %s: %w", name, ErrRefused)
-	}
-
-	return nil
 }
 
 func (*Store) Has(name string) (bool, error) {
@@ -144,6 +114,80 @@ func (*Store) Has(name string) (bool, error) {
 	}
 
 	return true, nil
+}
+
+func (*Store) Delete(name string) error {
+	dir, err := folder()
+	if err != nil {
+		return err
+	}
+
+	err = os.Remove(filepath.Join(dir, name))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("delete %s: %w", name, err)
+	}
+
+	return nil
+}
+
+func (*Store) Check() error {
+	if os.Getenv(hideSwitch) != "" {
+		return fmt.Errorf("%w: the stand-in hides the store", ErrNoStore)
+	}
+
+	return nil
+}
+
+func failRead(name string) error {
+	refused, err := isNamedProgram(refusedFile)
+	if err != nil {
+		return err
+	}
+
+	if refused {
+		return fmt.Errorf("read %s: %w", name, ErrRefused)
+	}
+
+	failed, err := isNamedProgram(failedFile)
+	if err != nil {
+		return err
+	}
+
+	if failed {
+		return fmt.Errorf("read %s: %w", name, errStandinRead)
+	}
+
+	return nil
+}
+
+func isNamedProgram(file string) (bool, error) {
+	dir, err := standin.Dir()
+	if err != nil {
+		return false, fmt.Errorf("find the stand-in folder: %w", err)
+	}
+
+	named, err := os.ReadFile(filepath.Join(dir, file))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("read the named program: %w", err)
+	}
+
+	program, err := os.Executable()
+	if err != nil {
+		return false, fmt.Errorf("find the program: %w", err)
+	}
+
+	content, err := os.ReadFile(program)
+	if err != nil {
+		return false, fmt.Errorf("read the program: %w", err)
+	}
+
+	sum := sha256.Sum256(content)
+
+	return strings.TrimSpace(string(named)) == hex.EncodeToString(sum[:]), nil
 }
 
 func recordRead(name string) error {
@@ -174,28 +218,6 @@ func recordRead(name string) error {
 	err = errors.Join(err, file.Close())
 	if err != nil {
 		return fmt.Errorf("write the record of the reads: %w", err)
-	}
-
-	return nil
-}
-
-func (*Store) Delete(name string) error {
-	dir, err := folder()
-	if err != nil {
-		return err
-	}
-
-	err = os.Remove(filepath.Join(dir, name))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("delete %s: %w", name, err)
-	}
-
-	return nil
-}
-
-func (*Store) Check() error {
-	if os.Getenv(hideSwitch) != "" {
-		return fmt.Errorf("%w: the stand-in hides the store", ErrNoStore)
 	}
 
 	return nil

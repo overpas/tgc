@@ -118,8 +118,9 @@ type State struct {
 }
 
 type Run struct {
-	StartedAt time.Time `json:"startedAt"`
-	Problem   string    `json:"problem"`
+	StartedAt     time.Time `json:"startedAt"`
+	Problem       string    `json:"problem"`
+	SecretsUnread bool      `json:"secretsUnread"`
 }
 
 type ReleaseCheck struct {
@@ -269,7 +270,7 @@ func (d Dir) SaveState(state State) error {
 func (d Dir) LoadRun() (Run, error) {
 	data, err := os.ReadFile(filepath.Join(d.path, runFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return Run{StartedAt: time.Time{}, Problem: ""}, nil
+		return Run{StartedAt: time.Time{}, Problem: "", SecretsUnread: false}, nil
 	}
 
 	if err != nil {
@@ -287,14 +288,11 @@ func (d Dir) LoadRun() (Run, error) {
 }
 
 func (d Dir) RecordProblem(reason string) error {
-	run, err := d.LoadRun()
-	if err != nil {
-		return err
-	}
+	return d.recordProblem(reason, false)
+}
 
-	run.Problem = reason
-
-	return d.SaveRun(run)
+func (d Dir) RecordUnreadSecrets(reason string) error {
+	return d.recordProblem(reason, true)
 }
 
 func (d Dir) SaveRun(run Run) error {
@@ -378,6 +376,18 @@ func (d Dir) Locked() (bool, error) {
 	}
 
 	return false, lock.Release()
+}
+
+func (d Dir) recordProblem(reason string, secretsUnread bool) error {
+	run, err := d.LoadRun()
+	if err != nil {
+		return err
+	}
+
+	run.Problem = reason
+	run.SecretsUnread = secretsUnread
+
+	return d.SaveRun(run)
 }
 
 func (d Dir) lockFile(name string) (*Lock, error) {

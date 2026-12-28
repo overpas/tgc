@@ -45,26 +45,39 @@ type runConfig struct {
 	home     string
 }
 
-func loadSetUp(secrets *secret.Store, dir store.Dir) (store.State, error) {
-	state, stateFound, err := dir.LoadState()
+func loadState(dir store.Dir) (store.State, error) {
+	state, found, err := dir.LoadState()
 	if err != nil {
 		return store.State{}, fmt.Errorf("read the state: %w", err)
 	}
 
-	signedIn, token, err := storedSecrets(secrets)
-	if err != nil {
-		return store.State{}, err
-	}
-
-	if !stateFound || !token || !signedIn || state.CommunityChannelID == 0 {
+	if !found || state.CommunityChannelID == 0 {
 		return store.State{}, errNotSetUp
 	}
 
 	return state, nil
 }
 
+func checkSetUp(secrets *secret.Store, dir store.Dir) error {
+	_, err := loadState(dir)
+	if err != nil {
+		return err
+	}
+
+	signedIn, token, err := storedSecrets(secrets)
+	if err != nil {
+		return err
+	}
+
+	if !token || !signedIn {
+		return errNotSetUp
+	}
+
+	return nil
+}
+
 func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
-	state, err := loadSetUp(secrets, dir)
+	state, err := loadState(dir)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -155,7 +168,7 @@ func runTgc(
 	options.AnswerWait = 0
 	options.KnownSignIn = prepared.signIn
 
-	err = dir.SaveRun(store.Run{StartedAt: time.Now(), Problem: ""})
+	err = dir.SaveRun(store.Run{StartedAt: time.Now(), Problem: "", SecretsUnread: false})
 	if err != nil {
 		return fmt.Errorf("write the run file: %w", err)
 	}
@@ -223,9 +236,23 @@ func endInBackground(ctx context.Context, term terminal, dir store.Dir, err erro
 
 	_, _ = fmt.Fprintln(term.stdout, found.text())
 
-	_ = dir.RecordProblem(found.advice())
+	_ = recordProblem(dir, err, found)
 
 	_ = background.Notify(context.WithoutCancel(ctx), found.text())
+
+	return nil
+}
+
+func recordProblem(dir store.Dir, cause error, found problem) error {
+	record := dir.RecordProblem
+	if errors.Is(cause, secret.ErrRefused) || errors.Is(cause, secret.ErrStillLocked) {
+		record = dir.RecordUnreadSecrets
+	}
+
+	err := record(found.advice())
+	if err != nil {
+		return fmt.Errorf("record the problem: %w", err)
+	}
 
 	return nil
 }

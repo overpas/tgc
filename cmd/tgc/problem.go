@@ -20,7 +20,11 @@ func (p problem) advice() string {
 }
 
 func (p problem) text() string {
-	return "tgc stopped: " + p.advice()
+	return stoppedFor(p.advice())
+}
+
+func stoppedFor(advice string) string {
+	return "tgc stopped: " + advice
 }
 
 func backgroundProblem(err error) (problem, bool) {
@@ -33,14 +37,6 @@ func backgroundProblem(err error) (problem, bool) {
 	}
 
 	return ownerProblem(err)
-}
-
-func refusedProblem() problem {
-	return problem{
-		reason:         "the read of the stored secrets was refused",
-		fix:            "Run tgc start, and on macOS click Always Allow",
-		terminalNotice: nil,
-	}
 }
 
 func ownerProblem(err error) (problem, bool) {
@@ -80,7 +76,11 @@ func ownerProblem(err error) (problem, bool) {
 			terminalNotice: nil,
 		}, true
 	case errors.Is(err, secret.ErrRefused):
-		return refusedProblem(), true
+		return problem{
+			reason:         "the read of the stored secrets was refused",
+			fix:            "Run tgc start, and on macOS click Always Allow",
+			terminalNotice: nil,
+		}, true
 	case errors.Is(err, errNoAPIID):
 		return problem{
 			reason:         "the app id and hash are missing",

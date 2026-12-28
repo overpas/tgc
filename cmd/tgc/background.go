@@ -22,6 +22,14 @@ const (
 	restoreWaitText         = "Waiting for tgc in the background to stop, so that it can start again."
 )
 
+const (
+	errStillStarting notice = "tgc still waits to start in the background. " +
+		"Answer the question about the stored secrets, then run tgc status."
+	notStartedText  = "tgc did not start. Look at the log: "
+	outcomePoll     = 200 * time.Millisecond
+	notRunningLimit = 3 * time.Second
+)
+
 func stopAndLock(
 	ctx context.Context, term terminal, dir store.Dir, home string, refusal notice,
 ) (*store.Lock, bool, error) {
@@ -56,11 +64,6 @@ func stopAndLock(
 
 	return lock, state.Loaded, nil
 }
-
-const (
-	outcomePoll = 200 * time.Millisecond
-	idleLimit   = 3 * time.Second
-)
 
 type runMode int
 
@@ -140,7 +143,9 @@ func executablePath() (string, error) {
 	return path, nil
 }
 
-func startAtLogin(ctx context.Context, home string, options provision.Options) error {
+func startAtLogin(
+	ctx context.Context, dir store.Dir, home string, options provision.Options,
+) error {
 	program, err := executablePath()
 	if err != nil {
 		return err
@@ -153,7 +158,7 @@ func startAtLogin(ctx context.Context, home string, options provision.Options) e
 		return fmt.Errorf("make tgc start at login: %w", err)
 	}
 
-	return loadRun(ctx, home)
+	return loadRun(ctx, dir, home)
 }
 
 func removeStartAtLogin(ctx context.Context, home string) error {
@@ -201,8 +206,13 @@ func unloadRun(ctx context.Context, term terminal, state background.State) error
 	return nil
 }
 
-func loadRun(ctx context.Context, home string) error {
-	err := background.Load(ctx, home)
+func loadRun(ctx context.Context, dir store.Dir, home string) error {
+	err := dir.SaveRun(store.Run{StartedAt: time.Time{}, Problem: "", SecretsUnread: false})
+	if err != nil {
+		return errors.Join(fmt.Errorf("write the run file: %w", err), notice(stoppedStartText))
+	}
+
+	err = background.Load(ctx, home)
 	if err != nil {
 		return fmt.Errorf("start tgc in the background: %w", err)
 	}
@@ -210,17 +220,7 @@ func loadRun(ctx context.Context, home string) error {
 	return nil
 }
 
-func clearRun(dir store.Dir) error {
-	err := dir.SaveRun(store.Run{StartedAt: time.Time{}, Problem: ""})
-	if err != nil {
-		return fmt.Errorf("write the run file: %w", err)
-	}
-
-	return nil
-}
-
-func awaitRun(ctx context.Context, dir store.Dir) error {
-	refused := refusedProblem()
+func awaitRun(ctx context.Context, dir store.Dir, home string) error {
 	lastRunning := time.Now()
 
 	for {
@@ -234,18 +234,22 @@ func awaitRun(ctx context.Context, dir store.Dir) error {
 			return fmt.Errorf("read the run file: %w", err)
 		}
 
-		if record.Problem == refused.advice() {
-			return notice(refused.text())
+		if record.SecretsUnread {
+			return notice(stoppedFor(record.Problem))
 		}
 
-		if !record.StartedAt.IsZero() || record.Problem != "" || time.Since(lastRunning) >= idleLimit {
+		if !record.StartedAt.IsZero() || record.Problem != "" {
 			return nil
+		}
+
+		if time.Since(lastRunning) >= notRunningLimit {
+			return notice(notStartedText + background.LogPath(home))
 		}
 
 		select {
 		case <-time.After(outcomePoll):
 		case <-ctx.Done():
-			return nil
+			return errStillStarting
 		}
 	}
 }
