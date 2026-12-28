@@ -22,7 +22,7 @@ func start(ctx context.Context, term terminal) error {
 		return fmt.Errorf("open the folder of tgc: %w", err)
 	}
 
-	_, _, err = loadSetUp(new(secret.Store), dir)
+	_, err = loadSetUp(new(secret.Store), dir)
 	if err != nil {
 		return err
 	}

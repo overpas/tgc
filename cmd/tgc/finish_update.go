@@ -25,7 +25,7 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	_, _, err = loadSetUp(new(secret.Store), dir)
+	_, err = loadSetUp(new(secret.Store), dir)
 	if err != nil {
 		return err
 	}

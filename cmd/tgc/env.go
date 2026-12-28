@@ -60,6 +60,7 @@ func accountOptions(ctx context.Context, term terminal) (provision.Options, erro
 
 	return provision.Options{
 		APIID: appID, APIHash: hash, Notify: term.notify, NoUpdates: false, AnswerWait: answerWait,
+		KnownSignIn: nil,
 	}, nil
 }
 

@@ -41,34 +41,41 @@ type runConfig struct {
 	state    store.State
 	settings store.Settings
 	token    string
+	signIn   []byte
 	home     string
 }
 
-func loadSetUp(secrets *secret.Store, dir store.Dir) (store.State, string, error) {
+type setUp struct {
+	state  store.State
+	token  string
+	signIn []byte
+}
+
+func loadSetUp(secrets *secret.Store, dir store.Dir) (setUp, error) {
 	state, stateFound, err := dir.LoadState()
 	if err != nil {
-		return store.State{}, "", fmt.Errorf("read the state: %w", err)
+		return setUp{}, fmt.Errorf("read the state: %w", err)
 	}
 
 	token, tokenFound, err := readSecret(secrets, secret.BotToken)
 	if err != nil {
-		return store.State{}, "", err
+		return setUp{}, err
 	}
 
-	_, sessionFound, err := readSecret(secrets, secret.AccountSession)
+	signIn, signInFound, err := readSecret(secrets, secret.AccountSession)
 	if err != nil {
-		return store.State{}, "", err
+		return setUp{}, err
 	}
 
-	if !stateFound || !tokenFound || !sessionFound || state.CommunityChannelID == 0 {
-		return store.State{}, "", errNotSetUp
+	if !stateFound || !tokenFound || !signInFound || state.CommunityChannelID == 0 {
+		return setUp{}, errNotSetUp
 	}
 
-	return state, string(token), nil
+	return setUp{state: state, token: string(token), signIn: signIn}, nil
 }
 
 func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
-	state, token, err := loadSetUp(secrets, dir)
+	loaded, err := loadSetUp(secrets, dir)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -83,7 +90,10 @@ func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
 		return runConfig{}, fmt.Errorf("find the home folder: %w", err)
 	}
 
-	return runConfig{dir: dir, state: state, settings: settings, token: token, home: home}, nil
+	return runConfig{
+		dir: dir, state: loaded.state, settings: settings, token: loaded.token, signIn: loaded.signIn,
+		home: home,
+	}, nil
 }
 
 func run(ctx context.Context, term terminal) error {
@@ -141,6 +151,7 @@ func runTgc(
 	}
 
 	options.AnswerWait = 0
+	options.KnownSignIn = prepared.signIn
 
 	err = dir.SaveRun(store.Run{StartedAt: time.Now(), Problem: ""})
 	if err != nil {

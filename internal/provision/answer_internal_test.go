@@ -63,7 +63,7 @@ func TestRunEndsWithNoAnswerWhenTheConnectionNeverAnswers(t *testing.T) {
 
 	options := Options{
 		APIID: 1, APIHash: "hash", Notify: func(string) {}, NoUpdates: true,
-		AnswerWait: 200 * time.Millisecond,
+		AnswerWait: 200 * time.Millisecond, KnownSignIn: nil,
 	}
 	worked := false
 	ended := make(chan error, 1)

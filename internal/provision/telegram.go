@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gotd/td/bin"
@@ -103,11 +104,21 @@ func newTelegramAccount(
 	}
 }
 
-type secretStorage struct {
-	store *secret.Store
+type signInStore interface {
+	Get(name string) ([]byte, bool, error)
+	Set(name string, value []byte) error
 }
 
-func (storage secretStorage) LoadSession(context.Context) ([]byte, error) {
+type secretStorage struct {
+	store  signInStore
+	signIn []byte
+}
+
+func (storage *secretStorage) LoadSession(context.Context) ([]byte, error) {
+	if storage.signIn != nil {
+		return slices.Clone(storage.signIn), nil
+	}
+
 	data, found, err := storage.store.Get(secret.AccountSession)
 	if err != nil {
 		return nil, fmt.Errorf("load the account sign-in: %w", err)
@@ -120,10 +131,14 @@ func (storage secretStorage) LoadSession(context.Context) ([]byte, error) {
 	return data, nil
 }
 
-func (storage secretStorage) StoreSession(_ context.Context, data []byte) error {
+func (storage *secretStorage) StoreSession(_ context.Context, data []byte) error {
 	err := storage.store.Set(secret.AccountSession, data)
 	if err != nil {
 		return fmt.Errorf("store the account sign-in: %w", err)
+	}
+
+	if storage.signIn != nil {
+		storage.signIn = slices.Clone(data)
 	}
 
 	return nil
@@ -137,7 +152,7 @@ func Run(
 ) error {
 	var clientOptions telegram.Options
 
-	clientOptions.SessionStorage = secretStorage{store: secrets}
+	clientOptions.SessionStorage = &secretStorage{store: secrets, signIn: options.KnownSignIn}
 
 	return connect(ctx, options, clientOptions, work)
 }
