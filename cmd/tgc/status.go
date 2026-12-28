@@ -95,19 +95,21 @@ func status(ctx context.Context, term terminal) error {
 }
 
 func headline(ctx context.Context, dir store.Dir) (string, error) {
-	record, err := dir.LoadRun()
-	if err != nil {
-		return "", fmt.Errorf("read the run file: %w", err)
-	}
-
 	mode, err := currentMode(ctx, dir)
 	if err != nil {
 		return "", err
 	}
 
+	if mode == modeBackground {
+		return backgroundHeadline(dir)
+	}
+
+	record, err := dir.LoadRun()
+	if err != nil {
+		return "", fmt.Errorf("read the run file: %w", err)
+	}
+
 	switch {
-	case mode == modeBackground:
-		return "tgc runs in the background" + since(record.StartedAt) + ".", nil
 	case mode == modeTerminal:
 		return "tgc runs in a terminal.", nil
 	case record.Problem != "":
@@ -115,6 +117,24 @@ func headline(ctx context.Context, dir store.Dir) (string, error) {
 	}
 
 	return "tgc is stopped.", nil
+}
+
+func backgroundHeadline(dir store.Dir) (string, error) {
+	recorded, err := dir.Locked()
+	if err != nil {
+		return "", fmt.Errorf("check the lock of tgc: %w", err)
+	}
+
+	if !recorded {
+		return "tgc runs in the background.", nil
+	}
+
+	record, err := dir.LoadRun()
+	if err != nil {
+		return "", fmt.Errorf("read the run file: %w", err)
+	}
+
+	return "tgc runs in the background" + since(record.StartedAt) + ".", nil
 }
 
 func availableUpdate(dir store.Dir) (string, error) {
