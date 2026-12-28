@@ -7,12 +7,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
 
-func TestStatusShowsNoOldStartTimeWhileTheNewRunStarts(t *testing.T) {
+func TestStatusShowsNoOldStartTimeWhileTgcStartsAgainAfterAKill(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()
@@ -80,85 +84,93 @@ func TestStatusShowsNoOldStartTimeWhileTheNewRunStarts(t *testing.T) {
 		t.Fatalf("setup failed: %v\n%s", setupErr, setupOutput)
 	}
 
-	runPath := tgcFolderPath + "/run.json"
-
 	for range 250 {
-		_, err = root.Stat(runPath)
-		if err == nil {
+		log, _ := root.ReadFile(logFilePath)
+		if strings.Contains(string(log), "tgc runs.") {
 			break
 		}
 
 		time.Sleep(40 * time.Millisecond)
 	}
 
-	if err != nil {
-		t.Fatalf("the background run wrote no run file: %v", err)
+	pidPattern := regexp.MustCompile(pidPattern)
+	firstPrint := new(exec.Cmd)
+	firstPrint.Path = binDir + "/" + serviceName
+	firstPrint.Args = []string{firstPrint.Path, inspectVerb, serviceTarget}
+	firstPrint.Env = env
+
+	firstOutput, firstErr := firstPrint.CombinedOutput()
+	firstPid := slices.Concat(pidPattern.FindStringSubmatch(string(firstOutput)), []string{"", ""})[1]
+
+	killedPid, convErr := strconv.Atoi(firstPid)
+
+	err = errors.Join(firstErr, convErr)
+	if err != nil || killedPid <= 0 {
+		t.Fatalf("no process of the background run: %v\n%s", err, firstOutput)
 	}
 
 	moved := binDir + "/tgc-moved"
-	renameErr := os.Rename(binDir+"/tgc", moved)
-
-	stop := new(exec.Cmd)
-	stop.Path = moved
-	stop.Args = []string{stop.Path, verbStop}
-	stop.Env = env
-
-	stopOutput, stopErr := stop.CombinedOutput()
-
 	release := binDir + "/release"
 	script := "#!/bin/sh\nwhile [ ! -e '" + release + "' ]; do sleep 0.05; done\n" +
 		"exec '" + moved + "'\n"
+	renameErr := os.Rename(binDir+"/tgc", moved)
 	chmod := exec.CommandContext(t.Context(), "chmod")
 	chmod.Args = append(chmod.Args, "700", binDir+"/tgc")
 
 	err = errors.Join(
-		renameErr, stopErr,
+		renameErr,
 		os.WriteFile(binDir+"/tgc", []byte(script), 0o600),
 		chmod.Run(),
-		root.WriteFile(runPath, []byte(`{"startedAt":"2020-01-02T03:04:00Z"}`), 0o600),
+		root.WriteFile(
+			tgcFolderPath+"/run.json", []byte(`{"startedAt":"2020-01-02T03:04:00Z"}`), 0o600,
+		),
+		syscall.Kill(killedPid, syscall.SIGKILL),
 	)
 	if err != nil {
-		t.Fatalf("prepare the held start failed: %v\n%s", err, stopOutput)
+		t.Fatalf("prepare the held restart failed: %v", err)
 	}
 
-	start := new(exec.Cmd)
-	start.Path = moved
-	start.Args = []string{start.Path, verbStart}
-	start.Env = env
+	oldPids := []string{"", "0", firstPid}
+	newPid := ""
 
-	startOutput, startErr := start.CombinedOutput()
-	if startErr != nil {
-		t.Fatalf("start failed: %v\n%s", startErr, startOutput)
-	}
+	for range 300 {
+		printed := new(exec.Cmd)
+		printed.Path = binDir + "/" + serviceName
+		printed.Args = []string{printed.Path, inspectVerb, serviceTarget}
+		printed.Env = env
 
-	var heldLine string
+		printOutput, _ := printed.CombinedOutput()
 
-	for range 250 {
-		status := new(exec.Cmd)
-		status.Path = moved
-		status.Args = []string{status.Path, verbStatus}
-		status.Env = env
-
-		output, statusErr := status.CombinedOutput()
-		if statusErr != nil {
-			t.Fatalf("status failed: %v\n%s", statusErr, output)
-		}
-
-		heldLine, _, _ = strings.Cut(string(output), "\n")
-		if strings.HasPrefix(heldLine, "tgc runs in the background") {
+		newPid = slices.Concat(pidPattern.FindStringSubmatch(string(printOutput)), []string{"", ""})[1]
+		if !slices.Contains(oldPids, newPid) {
 			break
 		}
 
-		time.Sleep(40 * time.Millisecond)
+		time.Sleep(100 * time.Millisecond)
 	}
 
+	if slices.Contains(oldPids, newPid) {
+		t.Fatalf("process after the kill = %q, want a new one, not %q", newPid, firstPid)
+	}
+
+	held := new(exec.Cmd)
+	held.Path = moved
+	held.Args = []string{held.Path, verbStatus}
+	held.Env = env
+
+	heldOutput, heldErr := held.CombinedOutput()
+	if heldErr != nil {
+		t.Fatalf("status failed: %v\n%s", heldErr, heldOutput)
+	}
+
+	heldLine, _, _ := strings.Cut(string(heldOutput), "\n")
 	if heldLine != "tgc runs in the background." {
 		t.Fatalf("status before the new run records its start = %q, want no start time", heldLine)
 	}
 
 	err = os.WriteFile(release, nil, 0o600)
 	if err != nil {
-		t.Fatalf("release the held start failed: %v", err)
+		t.Fatalf("release the held restart failed: %v", err)
 	}
 
 	var releasedLine string
@@ -169,10 +181,7 @@ func TestStatusShowsNoOldStartTimeWhileTheNewRunStarts(t *testing.T) {
 		status.Args = []string{status.Path, verbStatus}
 		status.Env = env
 
-		output, statusErr := status.CombinedOutput()
-		if statusErr != nil {
-			t.Fatalf("status failed: %v\n%s", statusErr, output)
-		}
+		output, _ := status.CombinedOutput()
 
 		releasedLine, _, _ = strings.Cut(string(output), "\n")
 		if strings.Contains(releasedLine, "tgc runs in the background since") &&
