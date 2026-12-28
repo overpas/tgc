@@ -65,7 +65,16 @@ Run `tgc version` and `tgc status`. When a command fails, show what it printed a
 - It adds hooks to `~/.claude/settings.json` and the TGC add-on to Claude Code.
 - It starts TGC now and at each login.
 
-`tgc uninstall` removes these. Then show:
+`tgc uninstall` removes these. Also say that after the setup, a copy of this plugin that they added
+on claude.ai no longer loads in terminal sessions on this computer, because the TGC add-on has the
+same name, `tgc`. `tgc status` in their terminal always works. For `/tgc:setup` after the setup, they
+install the plugin from the repository:
+
+```text
+/plugin install tgc --marketplace overpas/tgc
+```
+
+Then show:
 
 ```bash
 tgc setup
@@ -82,17 +91,8 @@ that fix, also when TGC runs.
 
 **An update is available.** Show `tgc update`.
 
-**Runs.** Say so. Before you name `/reload-plugins`, tell the user that a copy of this plugin that
-they added on claude.ai no longer loads in terminal sessions on this computer, because the TGC
-add-on has the same name, `tgc`. `tgc status` in their terminal always works. For `/tgc:setup` after
-the setup, they install the plugin from the repository:
-
-```text
-/plugin install tgc --marketplace overpas/tgc
-```
-
-Sessions that were open during the setup take prompts from Telegram only after `/reload-plugins` or
-a new start. Then show the first steps:
+**Runs.** Say so. Sessions that were open during the setup take prompts from Telegram only after
+`/reload-plugins` or a new start. Then show the first steps:
 
 1. Open the Community "Claude Code" in Telegram.
 2. Send `/new` in the Main chat to start a session.
