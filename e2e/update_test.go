@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -124,6 +125,17 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 
 	oldBinary, oldErr := binRoot.ReadFile("tgc")
 
+	for range 100 {
+		record, _ := root.ReadFile(readRecordPath)
+		if strings.Count(string(record), "run ") == 2 {
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	removeErr := root.Remove(readRecordPath)
+
 	update := new(exec.Cmd)
 	update.Path = binDir + "/tgc"
 	update.Args = []string{update.Path, verbUpdate}
@@ -156,6 +168,19 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 	hidden, globErr := filepath.Glob(filepath.Join(binDir, ".tgc.*"))
 	installed, installedErr := binRoot.ReadFile("tgc")
 
+	for range 100 {
+		record, _ := root.ReadFile(readRecordPath)
+		if strings.Count(string(record), "run ") == 2 {
+			break
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	record, recordErr := root.ReadFile(readRecordPath)
+	reads := strings.Split(strings.TrimSpace(string(record)), "\n")
+	slices.Sort(reads)
+
 	stops, stopsErr := root.ReadFile(stopRecordPath)
 	oldSum := sha256.Sum256(oldBinary)
 
@@ -168,10 +193,12 @@ func TestUpdateReplacesTgcAndStartsTheNewOneInTheBackground(t *testing.T) {
 		strings.TrimSpace(string(versionOutput)),
 		strings.Contains(string(after), runningState),
 		bytes.Equal(before, after),
+		removeErr, recordErr, strings.Join(reads, ", "),
 	}
 
 	want := []any{
 		nil, nil, nil, nil, nil, nil, true, 0, true, true, passwordPromptNamed, "tgc 0.2.0", true, false,
+		nil, nil, "run account-session, run bot-token",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("results = %v, want %v\nupdate:\n%s\n%s before:\n%s\nafter:\n%s",

@@ -114,7 +114,7 @@ func installAndStart(
 		return false, restoreBackground(ctx, term, home, wasLoaded, err)
 	}
 
-	err = startAtLogin(ctx, home, options)
+	err = startAtLogin(ctx, dir, home, options)
 	if err != nil {
 		return false, err
 	}
@@ -297,7 +297,7 @@ func ensureBot(
 	state *store.State,
 	account provision.Account,
 ) error {
-	_, found, err := readSecret(secrets, secret.BotToken)
+	found, err := hasSecret(secrets, secret.BotToken)
 	if err != nil {
 		return err
 	}

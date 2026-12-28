@@ -7,6 +7,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/overpas/tgc/internal/standin"
 )
 
 const standinSwitch = "TGC_STANDIN_SYSTEMCTL"
@@ -41,5 +43,5 @@ func systemctl(ctx context.Context, args ...string) (result, error) {
 		return result{output: "", code: 0}, err
 	}
 
-	return answer, record("systemctl-calls", strings.Join(scoped(args), " "))
+	return answer, standin.Record("systemctl-calls", strings.Join(scoped(args), " "))
 }

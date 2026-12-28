@@ -92,11 +92,12 @@ type deleter interface {
 }
 
 type Options struct {
-	APIID      int
-	APIHash    string
-	Notify     func(message string)
-	NoUpdates  bool
-	AnswerWait time.Duration
+	APIID       int
+	APIHash     string
+	Notify      func(message string)
+	NoUpdates   bool
+	AnswerWait  time.Duration
+	KnownSignIn []byte
 }
 
 func noAnswer(wait time.Duration) error {

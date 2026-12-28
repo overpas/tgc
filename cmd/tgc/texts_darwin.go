@@ -17,7 +17,7 @@ const (
 	updateRunText = " Run tgc update at the Mac."
 	keychainText  = "macOS can now ask for your login password up to two times, " +
 		"once for each keychain item, so that the new tgc can read them. " +
-		"Click \"Always Allow\" each time."
+		"Click \"Always Allow\" each time. A click on \"Allow\" makes macOS ask more often."
 	voiceOfferInstall = "A yes installs whisper.cpp with Homebrew when it is missing, " +
 		"and downloads the speech model"
 	voiceInstallHint = "Install Homebrew (https://brew.sh), or install whisper.cpp yourself."
