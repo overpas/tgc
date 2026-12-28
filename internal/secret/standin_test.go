@@ -5,6 +5,8 @@ package secret_test
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/overpas/tgc/internal/secret"
@@ -43,6 +45,27 @@ func TestStandinStoresAndDeletesASecret(t *testing.T) {
 	err = store.Delete(secret.BotToken)
 	if err != nil {
 		t.Fatalf("second Delete() = %v", err)
+	}
+}
+
+func TestStandinTellsIfASecretExistsWithoutAReadOfIt(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	store := new(secret.Store)
+
+	before, beforeErr := store.Has(secret.BotToken)
+	setErr := store.Set(secret.BotToken, []byte("123:abc"))
+	after, afterErr := store.Has(secret.BotToken)
+	_, recordErr := os.Stat(filepath.Join(home, ".tgc-standin", "secret-reads"))
+
+	if beforeErr != nil || setErr != nil || afterErr != nil {
+		t.Fatalf("errors = %v, %v, %v", beforeErr, setErr, afterErr)
+	}
+
+	if before || !after || !errors.Is(recordErr, os.ErrNotExist) {
+		t.Fatalf("Has() = %v, then %v, record of reads %v, want false, true and no read",
+			before, after, recordErr)
 	}
 }
 

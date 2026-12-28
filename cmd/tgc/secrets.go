@@ -16,13 +16,22 @@ func readSecret(secrets *secret.Store, name string) ([]byte, bool, error) {
 	return data, found, nil
 }
 
+func hasSecret(secrets *secret.Store, name string) (bool, error) {
+	found, err := secrets.Has(name)
+	if err != nil {
+		return false, fmt.Errorf("look for the stored secrets: %w", err)
+	}
+
+	return found, nil
+}
+
 func storedSecrets(secrets *secret.Store) (bool, bool, error) {
-	_, signedIn, err := readSecret(secrets, secret.AccountSession)
+	signedIn, err := hasSecret(secrets, secret.AccountSession)
 	if err != nil {
 		return false, false, err
 	}
 
-	_, token, err := readSecret(secrets, secret.BotToken)
+	token, err := hasSecret(secrets, secret.BotToken)
 	if err != nil {
 		return false, false, err
 	}

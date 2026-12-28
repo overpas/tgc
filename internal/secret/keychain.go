@@ -44,6 +44,22 @@ func (*Store) Get(name string) ([]byte, bool, error) {
 	return data, data != nil, nil
 }
 
+func (*Store) Has(name string) (bool, error) {
+	query := keychain.NewItem()
+	query.SetSecClass(keychain.SecClassGenericPassword)
+	query.SetService(service)
+	query.SetAccount(name)
+	query.SetMatchLimit(keychain.MatchLimitOne)
+	query.SetReturnAttributes(true)
+
+	results, err := keychain.QueryItem(query)
+	if err != nil {
+		return false, fmt.Errorf("look for %s in the keychain: %w", name, err)
+	}
+
+	return len(results) > 0, nil
+}
+
 func (*Store) Delete(name string) error {
 	err := keychain.DeleteGenericPasswordItem(service, name)
 	if err != nil && !errors.Is(err, keychain.ErrorItemNotFound) {

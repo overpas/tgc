@@ -20,6 +20,8 @@ const (
 	fileMode = 0o600
 )
 
+const readsFile = "secret-reads"
+
 func folder() (string, error) {
 	root, err := standin.Dir()
 	if err != nil {
@@ -74,7 +76,63 @@ func (*Store) Get(name string) ([]byte, bool, error) {
 		return nil, false, fmt.Errorf("read %s: %w", name, err)
 	}
 
+	err = recordRead(name)
+	if err != nil {
+		return nil, false, err
+	}
+
 	return data, true, nil
+}
+
+func (*Store) Has(name string) (bool, error) {
+	dir, err := folder()
+	if err != nil {
+		return false, err
+	}
+
+	_, err = os.Stat(filepath.Join(dir, name))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("look for %s: %w", name, err)
+	}
+
+	return true, nil
+}
+
+func recordRead(name string) error {
+	dir, err := standin.Dir()
+	if err != nil {
+		return fmt.Errorf("find the stand-in folder: %w", err)
+	}
+
+	verb := "run"
+	if len(os.Args) > 1 {
+		verb = os.Args[1]
+	}
+
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("open the stand-in folder: %w", err)
+	}
+
+	defer func() { _ = root.Close() }()
+
+	file, err := root.OpenFile(readsFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, fileMode)
+	if err != nil {
+		return fmt.Errorf("open the record of the reads: %w", err)
+	}
+
+	_, err = fmt.Fprintln(file, verb, name)
+
+	err = errors.Join(err, file.Close())
+	if err != nil {
+		return fmt.Errorf("write the record of the reads: %w", err)
+	}
+
+	return nil
 }
 
 func (*Store) Delete(name string) error {

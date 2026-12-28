@@ -297,7 +297,7 @@ func ensureBot(
 	state *store.State,
 	account provision.Account,
 ) error {
-	_, found, err := readSecret(secrets, secret.BotToken)
+	found, err := hasSecret(secrets, secret.BotToken)
 	if err != nil {
 		return err
 	}

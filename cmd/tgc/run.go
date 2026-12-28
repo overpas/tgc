@@ -45,39 +45,42 @@ type runConfig struct {
 	home     string
 }
 
-type setUp struct {
-	state  store.State
-	token  string
-	signIn []byte
-}
-
-func loadSetUp(secrets *secret.Store, dir store.Dir) (setUp, error) {
+func loadSetUp(secrets *secret.Store, dir store.Dir) (store.State, error) {
 	state, stateFound, err := dir.LoadState()
 	if err != nil {
-		return setUp{}, fmt.Errorf("read the state: %w", err)
+		return store.State{}, fmt.Errorf("read the state: %w", err)
+	}
+
+	signedIn, token, err := storedSecrets(secrets)
+	if err != nil {
+		return store.State{}, err
+	}
+
+	if !stateFound || !token || !signedIn || state.CommunityChannelID == 0 {
+		return store.State{}, errNotSetUp
+	}
+
+	return state, nil
+}
+
+func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
+	state, err := loadSetUp(secrets, dir)
+	if err != nil {
+		return runConfig{}, err
 	}
 
 	token, tokenFound, err := readSecret(secrets, secret.BotToken)
 	if err != nil {
-		return setUp{}, err
+		return runConfig{}, err
 	}
 
 	signIn, signInFound, err := readSecret(secrets, secret.AccountSession)
 	if err != nil {
-		return setUp{}, err
-	}
-
-	if !stateFound || !tokenFound || !signInFound || state.CommunityChannelID == 0 {
-		return setUp{}, errNotSetUp
-	}
-
-	return setUp{state: state, token: string(token), signIn: signIn}, nil
-}
-
-func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
-	loaded, err := loadSetUp(secrets, dir)
-	if err != nil {
 		return runConfig{}, err
+	}
+
+	if !tokenFound || !signInFound {
+		return runConfig{}, errNotSetUp
 	}
 
 	settings, err := dir.LoadSettings()
@@ -91,8 +94,7 @@ func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
 	}
 
 	return runConfig{
-		dir: dir, state: loaded.state, settings: settings, token: loaded.token, signIn: loaded.signIn,
-		home: home,
+		dir: dir, state: state, settings: settings, token: string(token), signIn: signIn, home: home,
 	}, nil
 }
 

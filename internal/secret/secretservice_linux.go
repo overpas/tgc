@@ -103,6 +103,26 @@ func (store *Store) Get(name string) ([]byte, bool, error) {
 	return data, found, nil
 }
 
+func (store *Store) Has(name string) (bool, error) {
+	found := false
+
+	err := store.use(func(link *connection) error {
+		items, err := link.client.SearchCollection(secretservice.DefaultCollection, attributes(name))
+		if err != nil {
+			return fmt.Errorf("search the items: %w", err)
+		}
+
+		found = len(items) > 0
+
+		return nil
+	})
+	if err != nil {
+		return false, fmt.Errorf("look for %s in the secret store: %w", name, err)
+	}
+
+	return found, nil
+}
+
 func (store *Store) Delete(name string) error {
 	err := store.use(func(link *connection) error {
 		items, err := link.client.SearchCollection(secretservice.DefaultCollection, attributes(name))
