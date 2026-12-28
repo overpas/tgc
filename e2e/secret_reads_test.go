@@ -135,7 +135,7 @@ func TestOnlyTheBackgroundRunReadsTheSecretsOnceEach(t *testing.T) {
 	}
 }
 
-func TestOtherVerbsLookForTheSecretsWithoutAReadOfThem(t *testing.T) {
+func TestOtherVerbsReadOnlyTheSignInAndOnlyToConnect(t *testing.T) {
 	t.Parallel()
 
 	binDir := t.TempDir()

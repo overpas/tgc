@@ -78,6 +78,32 @@ func TestOwnerProblemNamesTheReasonAndTheFixOfEachOwnerProblem(t *testing.T) {
 	}
 }
 
+func TestOwnerProblemMarksOnlyTheFailedReadsOfTheSecrets(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "a refused read", err: fmt.Errorf("read: %w", secret.ErrRefused), want: true},
+		{name: "a locked store", err: fmt.Errorf("read: %w", secret.ErrStillLocked), want: true},
+		{name: "another problem", err: errNotSetUp, want: false},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, _ := ownerProblem(testCase.err)
+
+			if got.secretsUnread != testCase.want {
+				t.Fatalf("ownerProblem() secretsUnread = %v, want %v", got.secretsUnread, testCase.want)
+			}
+		})
+	}
+}
+
 var errReset = errors.New("the connection was reset")
 
 func TestOwnerProblemLeavesOtherErrorsAlone(t *testing.T) {

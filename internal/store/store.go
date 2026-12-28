@@ -287,12 +287,16 @@ func (d Dir) LoadRun() (Run, error) {
 	return run, nil
 }
 
-func (d Dir) RecordProblem(reason string) error {
-	return d.recordProblem(reason, false)
-}
+func (d Dir) RecordProblem(reason string, secretsUnread bool) error {
+	run, err := d.LoadRun()
+	if err != nil {
+		return err
+	}
 
-func (d Dir) RecordUnreadSecrets(reason string) error {
-	return d.recordProblem(reason, true)
+	run.Problem = reason
+	run.SecretsUnread = secretsUnread
+
+	return d.SaveRun(run)
 }
 
 func (d Dir) SaveRun(run Run) error {
@@ -376,18 +380,6 @@ func (d Dir) Locked() (bool, error) {
 	}
 
 	return false, lock.Release()
-}
-
-func (d Dir) recordProblem(reason string, secretsUnread bool) error {
-	run, err := d.LoadRun()
-	if err != nil {
-		return err
-	}
-
-	run.Problem = reason
-	run.SecretsUnread = secretsUnread
-
-	return d.SaveRun(run)
 }
 
 func (d Dir) lockFile(name string) (*Lock, error) {

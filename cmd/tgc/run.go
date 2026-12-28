@@ -45,7 +45,7 @@ type runConfig struct {
 	home     string
 }
 
-func loadState(dir store.Dir) (store.State, error) {
+func setUpState(dir store.Dir) (store.State, error) {
 	state, found, err := dir.LoadState()
 	if err != nil {
 		return store.State{}, fmt.Errorf("read the state: %w", err)
@@ -59,7 +59,7 @@ func loadState(dir store.Dir) (store.State, error) {
 }
 
 func checkSetUp(secrets *secret.Store, dir store.Dir) error {
-	_, err := loadState(dir)
+	_, err := setUpState(dir)
 	if err != nil {
 		return err
 	}
@@ -77,7 +77,7 @@ func checkSetUp(secrets *secret.Store, dir store.Dir) error {
 }
 
 func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
-	state, err := loadState(dir)
+	state, err := setUpState(dir)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -236,23 +236,9 @@ func endInBackground(ctx context.Context, term terminal, dir store.Dir, err erro
 
 	_, _ = fmt.Fprintln(term.stdout, found.text())
 
-	_ = recordProblem(dir, err, found)
+	_ = dir.RecordProblem(found.advice(), found.secretsUnread)
 
 	_ = background.Notify(context.WithoutCancel(ctx), found.text())
-
-	return nil
-}
-
-func recordProblem(dir store.Dir, cause error, found problem) error {
-	record := dir.RecordProblem
-	if errors.Is(cause, secret.ErrRefused) || errors.Is(cause, secret.ErrStillLocked) {
-		record = dir.RecordUnreadSecrets
-	}
-
-	err := record(found.advice())
-	if err != nil {
-		return fmt.Errorf("record the problem: %w", err)
-	}
 
 	return nil
 }

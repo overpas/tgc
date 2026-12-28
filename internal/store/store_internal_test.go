@@ -394,7 +394,7 @@ func TestRecordProblemKeepsTheStartTime(t *testing.T) {
 	started := time.Date(2026, 12, 8, 9, 14, 0, 0, time.UTC)
 
 	saveErr := dir.SaveRun(Run{StartedAt: started, Problem: "", SecretsUnread: false})
-	recordErr := dir.RecordProblem(refusedToken)
+	recordErr := dir.RecordProblem(refusedToken, false)
 	got, loadErr := dir.LoadRun()
 
 	if saveErr != nil || recordErr != nil || loadErr != nil {

@@ -191,33 +191,14 @@ func isNamedProgram(file string) (bool, error) {
 }
 
 func recordRead(name string) error {
-	dir, err := standin.Dir()
-	if err != nil {
-		return fmt.Errorf("find the stand-in folder: %w", err)
-	}
-
 	verb := "run"
 	if len(os.Args) > 1 {
 		verb = os.Args[1]
 	}
 
-	root, err := os.OpenRoot(dir)
+	err := standin.Record(readsFile, verb+" "+name)
 	if err != nil {
-		return fmt.Errorf("open the stand-in folder: %w", err)
-	}
-
-	defer func() { _ = root.Close() }()
-
-	file, err := root.OpenFile(readsFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, fileMode)
-	if err != nil {
-		return fmt.Errorf("open the record of the reads: %w", err)
-	}
-
-	_, err = fmt.Fprintln(file, verb, name)
-
-	err = errors.Join(err, file.Close())
-	if err != nil {
-		return fmt.Errorf("write the record of the reads: %w", err)
+		return fmt.Errorf("record the read of %s: %w", name, err)
 	}
 
 	return nil
