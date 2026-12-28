@@ -10,4 +10,5 @@ const (
 var (
 	ErrNoStore     = errors.New("no secret store answers")
 	ErrStillLocked = errors.New("the secret store stays locked")
+	ErrRefused     = errors.New("the read of the secret was refused")
 )

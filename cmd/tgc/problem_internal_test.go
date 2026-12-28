@@ -52,6 +52,12 @@ func TestOwnerProblemNamesTheReasonAndTheFixOfEachOwnerProblem(t *testing.T) {
 			want: "tgc stopped: the secret store is locked. Unlock it, then run tgc start.",
 		},
 		{
+			name: "refused read of the secrets",
+			err:  fmt.Errorf("read the stored secrets: %w", secret.ErrRefused),
+			want: "tgc stopped: the read of the stored secrets was refused. " +
+				"Run tgc start, and on macOS click Always Allow.",
+		},
+		{
 			name: "no app id",
 			err:  errNoAPIID,
 			want: "tgc stopped: the app id and hash are missing. " +

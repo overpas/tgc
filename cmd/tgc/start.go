@@ -55,7 +55,17 @@ func start(ctx context.Context, term terminal) error {
 		return err
 	}
 
+	err = clearRun(dir)
+	if err != nil {
+		return errors.Join(err, notice(stoppedStartText))
+	}
+
 	err = loadRun(ctx, home)
+	if err != nil {
+		return err
+	}
+
+	err = awaitRun(ctx, dir)
 	if err != nil {
 		return err
 	}

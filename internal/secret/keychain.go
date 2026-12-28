@@ -37,6 +37,10 @@ func (store *Store) Set(name string, value []byte) error {
 
 func (*Store) Get(name string) ([]byte, bool, error) {
 	data, err := keychain.GetGenericPassword(service, name, "", "")
+	if errors.Is(err, keychain.ErrorUserCanceled) || errors.Is(err, keychain.ErrorAuthFailed) {
+		return nil, false, fmt.Errorf("read %s from the keychain: %w: %w", name, ErrRefused, err)
+	}
+
 	if err != nil {
 		return nil, false, fmt.Errorf("read %s from the keychain: %w", name, err)
 	}

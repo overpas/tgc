@@ -35,6 +35,14 @@ func backgroundProblem(err error) (problem, bool) {
 	return ownerProblem(err)
 }
 
+func refusedProblem() problem {
+	return problem{
+		reason:         "the read of the stored secrets was refused",
+		fix:            "Run tgc start, and on macOS click Always Allow",
+		terminalNotice: nil,
+	}
+}
+
 func ownerProblem(err error) (problem, bool) {
 	var setting store.SettingError
 
@@ -71,6 +79,8 @@ func ownerProblem(err error) (problem, bool) {
 			fix:            "Unlock it, then run tgc start",
 			terminalNotice: nil,
 		}, true
+	case errors.Is(err, secret.ErrRefused):
+		return refusedProblem(), true
 	case errors.Is(err, errNoAPIID):
 		return problem{
 			reason:         "the app id and hash are missing",

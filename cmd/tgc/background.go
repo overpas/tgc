@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
@@ -55,6 +56,11 @@ func stopAndLock(
 
 	return lock, state.Loaded, nil
 }
+
+const (
+	outcomePoll = 200 * time.Millisecond
+	idleLimit   = 3 * time.Second
+)
 
 type runMode int
 
@@ -202,6 +208,46 @@ func loadRun(ctx context.Context, home string) error {
 	}
 
 	return nil
+}
+
+func clearRun(dir store.Dir) error {
+	err := dir.SaveRun(store.Run{StartedAt: time.Time{}, Problem: ""})
+	if err != nil {
+		return fmt.Errorf("write the run file: %w", err)
+	}
+
+	return nil
+}
+
+func awaitRun(ctx context.Context, dir store.Dir) error {
+	refused := refusedProblem()
+	lastRunning := time.Now()
+
+	for {
+		state, inspectErr := background.Inspect(ctx)
+		if inspectErr == nil && state.Running {
+			lastRunning = time.Now()
+		}
+
+		record, err := dir.LoadRun()
+		if err != nil {
+			return fmt.Errorf("read the run file: %w", err)
+		}
+
+		if record.Problem == refused.advice() {
+			return notice(refused.text())
+		}
+
+		if !record.StartedAt.IsZero() || record.Problem != "" || time.Since(lastRunning) >= idleLimit {
+			return nil
+		}
+
+		select {
+		case <-time.After(outcomePoll):
+		case <-ctx.Done():
+			return nil
+		}
+	}
 }
 
 func settleBackground(

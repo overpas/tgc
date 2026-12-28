@@ -3,10 +3,13 @@
 package secret
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/overpas/tgc/internal/standin"
 )
@@ -20,7 +23,10 @@ const (
 	fileMode = 0o600
 )
 
-const readsFile = "secret-reads"
+const (
+	readsFile   = "secret-reads"
+	refusedFile = "secrets-refused"
+)
 
 func folder() (string, error) {
 	root, err := standin.Dir()
@@ -76,12 +82,50 @@ func (*Store) Get(name string) ([]byte, bool, error) {
 		return nil, false, fmt.Errorf("read %s: %w", name, err)
 	}
 
+	err = refuseRead(name)
+	if err != nil {
+		return nil, false, err
+	}
+
 	err = recordRead(name)
 	if err != nil {
 		return nil, false, err
 	}
 
 	return data, true, nil
+}
+
+func refuseRead(name string) error {
+	dir, err := standin.Dir()
+	if err != nil {
+		return fmt.Errorf("find the stand-in folder: %w", err)
+	}
+
+	refused, err := os.ReadFile(filepath.Join(dir, refusedFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("read the list of the refused programs: %w", err)
+	}
+
+	program, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("find the program: %w", err)
+	}
+
+	content, err := os.ReadFile(program)
+	if err != nil {
+		return fmt.Errorf("read the program: %w", err)
+	}
+
+	sum := sha256.Sum256(content)
+	if strings.TrimSpace(string(refused)) == hex.EncodeToString(sum[:]) {
+		return fmt.Errorf("read %s: %w", name, ErrRefused)
+	}
+
+	return nil
 }
 
 func (*Store) Has(name string) (bool, error) {

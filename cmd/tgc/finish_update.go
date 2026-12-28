@@ -35,7 +35,15 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	addOn, err := installAndStart(ctx, term, dir, home, errTerminalUpdate, options, nil)
+	addOn, err := installAndStart(
+		ctx, term, dir, home, errTerminalUpdate, options,
+		func() error { return clearRun(dir) },
+	)
+	if err != nil {
+		return err
+	}
+
+	err = awaitRun(ctx, dir)
 	if err != nil {
 		return err
 	}
