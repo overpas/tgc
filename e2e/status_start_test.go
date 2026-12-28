@@ -127,22 +127,38 @@ func TestStatusShowsNoOldStartTimeWhileTheNewRunStarts(t *testing.T) {
 	start.Env = env
 
 	startOutput, startErr := start.CombinedOutput()
-
-	heldStatus := new(exec.Cmd)
-	heldStatus.Path = moved
-	heldStatus.Args = []string{heldStatus.Path, verbStatus}
-	heldStatus.Env = env
-
-	heldOutput, heldErr := heldStatus.CombinedOutput()
-
-	err = errors.Join(startErr, heldErr, os.WriteFile(release, nil, 0o600))
-	if err != nil {
-		t.Fatalf("start and status failed: %v\n%s\n%s", err, startOutput, heldOutput)
+	if startErr != nil {
+		t.Fatalf("start failed: %v\n%s", startErr, startOutput)
 	}
 
-	heldLine, _, _ := strings.Cut(string(heldOutput), "\n")
+	var heldLine string
+
+	for range 250 {
+		status := new(exec.Cmd)
+		status.Path = moved
+		status.Args = []string{status.Path, verbStatus}
+		status.Env = env
+
+		output, statusErr := status.CombinedOutput()
+		if statusErr != nil {
+			t.Fatalf("status failed: %v\n%s", statusErr, output)
+		}
+
+		heldLine, _, _ = strings.Cut(string(output), "\n")
+		if strings.HasPrefix(heldLine, "tgc runs in the background") {
+			break
+		}
+
+		time.Sleep(40 * time.Millisecond)
+	}
+
 	if heldLine != "tgc runs in the background." {
 		t.Fatalf("status before the new run records its start = %q, want no start time", heldLine)
+	}
+
+	err = os.WriteFile(release, nil, 0o600)
+	if err != nil {
+		t.Fatalf("release the held start failed: %v", err)
 	}
 
 	var releasedLine string

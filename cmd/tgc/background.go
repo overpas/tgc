@@ -86,12 +86,12 @@ func modeOf(state background.State, dir store.Dir) (runMode, error) {
 		return modeBackground, nil
 	}
 
-	terminalRuns, err := inTerminal(dir)
+	locked, err := runLocked(dir)
 	if err != nil {
 		return modeStopped, err
 	}
 
-	if terminalRuns {
+	if locked {
 		return modeTerminal, nil
 	}
 
@@ -111,7 +111,7 @@ func refuseTerminal(ctx context.Context, dir store.Dir, refusal notice) error {
 	return nil
 }
 
-func inTerminal(dir store.Dir) (bool, error) {
+func runLocked(dir store.Dir) (bool, error) {
 	locked, err := dir.Locked()
 	if err != nil {
 		return false, fmt.Errorf("check the lock of tgc: %w", err)
