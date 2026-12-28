@@ -149,6 +149,16 @@ func TestSecretsStayOutOfPlainFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	stop := new(exec.Cmd)
+	stop.Path = binDir + "/tgc"
+	stop.Args = []string{stop.Path, verbStop}
+	stop.Env = env
+
+	stopOutput, err := stop.CombinedOutput()
+	if err != nil {
+		t.Fatalf("stop failed: %v\n%s", err, stopOutput)
+	}
+
 	logData, logErr := root.ReadFile(logFilePath)
 	_, agentErr := root.Stat(agentPath)
 
