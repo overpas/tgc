@@ -1,6 +1,6 @@
 # 0030. A published plugin beside the add-on
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-28
 - Feature: published-plugin
 
@@ -10,7 +10,7 @@ A Claude Code user must be able to find tgc through the plugin tools of Claude C
 settled on the board: a guided setup where the user runs each command, a published plugin with a
 job separate from the add-on of [decision 0013](0013-desk-prompts-through-a-mod.md), the name `tgc`
 for the plugin and the marketplace, and the picture of the bot as the icon. The owner did not take
-part in the technical planning, so the other points of this record are assumptions.
+part in the technical planning and accepted this record after the build.
 
 Facts:
 
