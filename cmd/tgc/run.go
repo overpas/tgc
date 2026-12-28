@@ -41,34 +41,30 @@ type runConfig struct {
 	state    store.State
 	settings store.Settings
 	token    string
+	signIn   []byte
 	home     string
 }
 
-func loadSetUp(secrets *secret.Store, dir store.Dir) (store.State, string, error) {
-	state, stateFound, err := dir.LoadState()
+func setUpState(dir store.Dir) (store.State, error) {
+	state, found, err := dir.LoadState()
 	if err != nil {
-		return store.State{}, "", fmt.Errorf("read the state: %w", err)
+		return store.State{}, fmt.Errorf("read the state: %w", err)
 	}
 
-	token, tokenFound, err := readSecret(secrets, secret.BotToken)
-	if err != nil {
-		return store.State{}, "", err
+	if !found || state.CommunityChannelID == 0 {
+		return store.State{}, errNotSetUp
 	}
 
-	_, sessionFound, err := readSecret(secrets, secret.AccountSession)
-	if err != nil {
-		return store.State{}, "", err
-	}
-
-	if !stateFound || !tokenFound || !sessionFound || state.CommunityChannelID == 0 {
-		return store.State{}, "", errNotSetUp
-	}
-
-	return state, string(token), nil
+	return state, nil
 }
 
 func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
-	state, token, err := loadSetUp(secrets, dir)
+	state, err := setUpState(dir)
+	if err != nil {
+		return runConfig{}, err
+	}
+
+	token, signIn, err := readSecrets(secrets)
 	if err != nil {
 		return runConfig{}, err
 	}
@@ -83,7 +79,9 @@ func prepare(secrets *secret.Store, dir store.Dir) (runConfig, error) {
 		return runConfig{}, fmt.Errorf("find the home folder: %w", err)
 	}
 
-	return runConfig{dir: dir, state: state, settings: settings, token: token, home: home}, nil
+	return runConfig{
+		dir: dir, state: state, settings: settings, token: token, signIn: signIn, home: home,
+	}, nil
 }
 
 func run(ctx context.Context, term terminal) error {
@@ -141,8 +139,9 @@ func runTgc(
 	}
 
 	options.AnswerWait = 0
+	options.KnownSignIn = prepared.signIn
 
-	err = dir.SaveRun(store.Run{StartedAt: time.Now(), Problem: ""})
+	err = dir.SaveRun(store.Run{StartedAt: time.Now(), Problem: "", SecretsUnread: false})
 	if err != nil {
 		return fmt.Errorf("write the run file: %w", err)
 	}
@@ -210,7 +209,7 @@ func endInBackground(ctx context.Context, term terminal, dir store.Dir, err erro
 
 	_, _ = fmt.Fprintln(term.stdout, found.text())
 
-	_ = dir.RecordProblem(found.advice())
+	_ = dir.RecordProblem(found.advice(), found.secretsUnread)
 
 	_ = background.Notify(context.WithoutCancel(ctx), found.text())
 

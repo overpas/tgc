@@ -86,8 +86,10 @@ The commands:
     changes nothing.
 16. `tgc start` starts tgc in the background, or stops and starts it again when it runs. The new
     start reads the settings again and uses the tgc file as it is now.
-17. `tgc start` reads the stored sign-in in the terminal before it starts tgc, so that a keychain
-    question of macOS shows while the owner is at the desk.
+17. `tgc start` waits until tgc in the background has read the stored secrets, so that a keychain
+    question of macOS shows while the owner is at the desk. When the owner refuses the question,
+    `tgc start` says so and tgc stays stopped. `tgc start` does not read the secrets itself, because
+    each read can make macOS ask one more time.
 18. `tgc start` when tgc is not set up says "tgc is not set up. Run tgc setup first." and starts
     nothing. When tgc runs in a terminal, it says so and changes nothing.
 19. `tgc` with no verb, while tgc runs in the background, says that tgc runs in the background and
@@ -147,7 +149,7 @@ Earlier features stay:
 - The owner moves or deletes the tgc file that the setup used: tgc does not start at login, and
   `tgc status` from the new place names the missing file and tells to run `tgc setup` again.
 - The owner makes a new build at the same place: `tgc start` uses it. A new build that macOS does
-  not trust yet makes the keychain ask once in the terminal of `tgc start`.
+  not trust yet makes the keychain ask for each stored secret while `tgc start` waits.
 - The owner restarts the Mac after a new build with no `tgc start`: macOS asks for the keychain at
   login, and tgc waits until the owner answers.
 - macOS shows its own note that a background item was added. When the owner turns tgc off in

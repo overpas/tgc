@@ -136,6 +136,13 @@ func Run(
 		return fmt.Errorf("run the account connection: %w", noAnswer(options.AnswerWait))
 	}
 
+	if options.KnownSignIn == nil {
+		_, _, err = secrets.Get(secret.AccountSession)
+		if err != nil {
+			return fmt.Errorf("load the account sign-in: %w", err)
+		}
+	}
+
 	if account.doc.NextID == 0 {
 		account.doc.NextID = firstStandinID
 	}

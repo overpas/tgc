@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
+
+const errUpdateStopped notice = "The update was stopped."
 
 func finishUpdate(ctx context.Context, term terminal) error {
 	dir, err := store.Open()
@@ -25,7 +28,7 @@ func finishUpdate(ctx context.Context, term terminal) error {
 		return err
 	}
 
-	_, _, err = loadSetUp(new(secret.Store), dir)
+	err = checkSetUp(new(secret.Store), dir)
 	if err != nil {
 		return err
 	}
@@ -36,6 +39,15 @@ func finishUpdate(ctx context.Context, term terminal) error {
 	}
 
 	addOn, err := installAndStart(ctx, term, dir, home, errTerminalUpdate, options, nil)
+	if err != nil {
+		return err
+	}
+
+	err = awaitRun(ctx, dir, home)
+	if errors.Is(err, errStillStarting) {
+		return errUpdateStopped
+	}
+
 	if err != nil {
 		return err
 	}

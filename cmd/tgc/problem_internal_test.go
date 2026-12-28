@@ -52,6 +52,12 @@ func TestOwnerProblemNamesTheReasonAndTheFixOfEachOwnerProblem(t *testing.T) {
 			want: "tgc stopped: the secret store is locked. Unlock it, then run tgc start.",
 		},
 		{
+			name: "refused read of the secrets",
+			err:  fmt.Errorf("read the stored secrets: %w", secret.ErrRefused),
+			want: "tgc stopped: the read of the stored secrets was refused. " +
+				"Run tgc start, and on macOS click Always Allow.",
+		},
+		{
 			name: "no app id",
 			err:  errNoAPIID,
 			want: "tgc stopped: the app id and hash are missing. " +
@@ -67,6 +73,32 @@ func TestOwnerProblemNamesTheReasonAndTheFixOfEachOwnerProblem(t *testing.T) {
 
 			if !isProblem || got.text() != testCase.want {
 				t.Fatalf("ownerProblem() = %q, %v, want %q", got.text(), isProblem, testCase.want)
+			}
+		})
+	}
+}
+
+func TestOwnerProblemMarksOnlyTheFailedReadsOfTheSecrets(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "a refused read", err: fmt.Errorf("read: %w", secret.ErrRefused), want: true},
+		{name: "a locked store", err: fmt.Errorf("read: %w", secret.ErrStillLocked), want: true},
+		{name: "another problem", err: errNotSetUp, want: false},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, _ := ownerProblem(testCase.err)
+
+			if got.secretsUnread != testCase.want {
+				t.Fatalf("ownerProblem() secretsUnread = %v, want %v", got.secretsUnread, testCase.want)
 			}
 		})
 	}

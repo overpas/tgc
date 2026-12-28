@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/overpas/tgc/internal/background"
 	"github.com/overpas/tgc/internal/provision"
@@ -19,6 +20,14 @@ const (
 	stoppedStartText        = stoppedText + " Run tgc start to start it again."
 	waitingText             = "Waiting for tgc in the background to stop."
 	restoreWaitText         = "Waiting for tgc in the background to stop, so that it can start again."
+)
+
+const (
+	errStillStarting notice = "tgc still waits to start in the background. " +
+		"Answer the question about the stored secrets, then run tgc status."
+	notStartedText  = "tgc did not start. Look at the log: "
+	outcomePoll     = 200 * time.Millisecond
+	notRunningLimit = 3 * time.Second
 )
 
 func stopAndLock(
@@ -134,7 +143,9 @@ func executablePath() (string, error) {
 	return path, nil
 }
 
-func startAtLogin(ctx context.Context, home string, options provision.Options) error {
+func startAtLogin(
+	ctx context.Context, dir store.Dir, home string, options provision.Options,
+) error {
 	program, err := executablePath()
 	if err != nil {
 		return err
@@ -147,7 +158,7 @@ func startAtLogin(ctx context.Context, home string, options provision.Options) e
 		return fmt.Errorf("make tgc start at login: %w", err)
 	}
 
-	return loadRun(ctx, home)
+	return loadRun(ctx, dir, home)
 }
 
 func removeStartAtLogin(ctx context.Context, home string) error {
@@ -195,13 +206,52 @@ func unloadRun(ctx context.Context, term terminal, state background.State) error
 	return nil
 }
 
-func loadRun(ctx context.Context, home string) error {
-	err := background.Load(ctx, home)
+func loadRun(ctx context.Context, dir store.Dir, home string) error {
+	err := dir.SaveRun(store.Run{StartedAt: time.Time{}, Problem: "", SecretsUnread: false})
+	if err != nil {
+		return errors.Join(fmt.Errorf("write the run file: %w", err), notice(stoppedStartText))
+	}
+
+	err = background.Load(ctx, home)
 	if err != nil {
 		return fmt.Errorf("start tgc in the background: %w", err)
 	}
 
 	return nil
+}
+
+func awaitRun(ctx context.Context, dir store.Dir, home string) error {
+	lastRunning := time.Now()
+
+	for {
+		state, inspectErr := background.Inspect(ctx)
+		if inspectErr == nil && state.Running {
+			lastRunning = time.Now()
+		}
+
+		record, err := dir.LoadRun()
+		if err != nil {
+			return fmt.Errorf("read the run file: %w", err)
+		}
+
+		if record.SecretsUnread {
+			return notice(stoppedFor(record.Problem))
+		}
+
+		if !record.StartedAt.IsZero() || record.Problem != "" {
+			return nil
+		}
+
+		if time.Since(lastRunning) >= notRunningLimit {
+			return notice(notStartedText + background.LogPath(home))
+		}
+
+		select {
+		case <-time.After(outcomePoll):
+		case <-ctx.Done():
+			return errStillStarting
+		}
+	}
 }
 
 func settleBackground(
