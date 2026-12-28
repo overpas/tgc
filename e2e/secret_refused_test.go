@@ -265,7 +265,7 @@ func TestUpdateGoesBackToTheOldTgcWhenTheReadsOfTheNewOneAreRefused(t *testing.T
 	got := []any{
 		oldErr, refuseErr, installedErr, updateErr != nil,
 		strings.Contains(string(updateOutput), refusedAdvice),
-		strings.Contains(string(updateOutput), "The old tgc is back."),
+		strings.Contains(string(updateOutput), "The old tgc is back. Run tgc update again."),
 		bytes.Equal(installed, oldBinary),
 		strings.Contains(string(after), runningState),
 	}

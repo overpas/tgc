@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/overpas/tgc/internal/secret"
 	"github.com/overpas/tgc/internal/store"
 )
+
+const errUpdateStopped notice = "The update was stopped."
 
 func finishUpdate(ctx context.Context, term terminal) error {
 	dir, err := store.Open()
@@ -41,6 +44,10 @@ func finishUpdate(ctx context.Context, term terminal) error {
 	}
 
 	err = awaitRun(ctx, dir, home)
+	if errors.Is(err, errStillStarting) {
+		return errUpdateStopped
+	}
+
 	if err != nil {
 		return err
 	}

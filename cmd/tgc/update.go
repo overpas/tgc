@@ -194,7 +194,7 @@ func rollBack(
 		)
 	}
 
-	return restoreBackground(
-		ctx, term, home, wasLoaded, errors.Join(cause, notice("The old tgc is back.")),
-	)
+	back := notice("The old tgc is back. Run tgc update again.")
+
+	return restoreBackground(ctx, term, home, wasLoaded, errors.Join(cause, back))
 }
