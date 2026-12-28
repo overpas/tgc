@@ -1,0 +1,11 @@
+{
+  "name": "tgc",
+  "displayName": "TGC",
+  "version": "1.0.0",
+  "description": "Work with Claude Code on your computer from Telegram on your phone: follow each session, send prompts and files, answer permission requests and questions, get files from Claude and start new sessions. Not an official Telegram app.",
+  "author": { "name": "overpas" },
+  "homepage": "https://github.com/overpas/tgc",
+  "repository": "https://github.com/overpas/tgc",
+  "license": "MIT",
+  "keywords": ["telegram", "phone", "remote", "notifications"]
+}

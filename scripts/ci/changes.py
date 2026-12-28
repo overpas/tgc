@@ -21,7 +21,7 @@ RULES = (
     (re.compile(r"(AGENTS|CLAUDE)\.md|\.claude/(skills|agents)/.+"), frozenset({KIT})),
     (re.compile(r"\.claude/.+|\.agent-kit/.+|scripts/(?!ci/).+"), frozenset({SETUP, KIT})),
     (re.compile(r"\.github/(pull_request_template\.md|PULL_REQUEST_TEMPLATE/.+|workflows/(pr-title|release)\.yml)"), frozenset({SETUP})),
-    (re.compile(r"(cmd|e2e|internal|mod)/.+|go\.(mod|sum)|install\.sh|\.golangci\.yml"), frozenset({GO})),
+    (re.compile(r"(cmd|e2e|internal|mod|plugin|\.claude-plugin)/.+|go\.(mod|sum)|install\.sh|\.golangci\.yml"), frozenset({GO})),
 )
 SYSTEMS = ("ubuntu-latest", "macos-latest")
 MATRIX_CHECKS = {
