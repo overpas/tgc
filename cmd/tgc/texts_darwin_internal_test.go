@@ -31,7 +31,7 @@ func TestMacTextsStayAsTheyWere(t *testing.T) {
 			"the keychain text", keychainText,
 			"macOS can now ask for your login password up to two times, " +
 				"once for each keychain item, so that the new tgc can read them. " +
-				"Click \"Always Allow\" each time.",
+				"Click \"Always Allow\" each time. A click on \"Allow\" makes macOS ask more often.",
 		},
 	}
 

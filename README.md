@@ -197,6 +197,7 @@ tgc update
 > [!IMPORTANT]
 > On macOS, after each update, macOS asks for your login password up to two times, so that the
 > new version can read the Telegram sign-in that setup saved. Click **Always Allow** each time.
+> A click on **Allow** makes macOS ask more often.
 > If you click **Deny** or close the window, `tgc update` puts the old version back. Run
 > `tgc update` again.
 

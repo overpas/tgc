@@ -122,6 +122,7 @@ main() {
       echo
       echo "macOS can now ask for your login password up to two times, once for each keychain item,"
       echo "so that the new tgc can read them. Click \"Always Allow\" each time."
+      echo "A click on \"Allow\" makes macOS ask more often."
       "$dir/tgc" start </dev/null ||
         fail "tgc is installed but does not run. If you clicked Deny or closed a prompt, run: $tgc_cmd start, and click Always Allow."
     else
