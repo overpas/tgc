@@ -117,8 +117,8 @@ func TestThePublishedPluginHoldsOnlyTextAndTheIcon(t *testing.T) {
 
 	keys := slices.Sorted(maps.Keys(manifest))
 	permitted := []string{
-		"author", "description", "displayName", "homepage", "keywords",
-		"license", "name", "repository", "version",
+		"author", "description", "displayName", "documentationUrl", "homepage", "keywords",
+		"license", "name", "repository", "supportUrl", "version",
 	}
 
 	if !slices.Equal(keys, permitted) {
