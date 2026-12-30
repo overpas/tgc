@@ -288,19 +288,20 @@ which packages exist is left to the code.
 | Bot | Everything that tgc does as the bot: the Messenger, with the rendering for Telegram. |
 | Loop | The decisions: the Reconciler, which maps projects to groups and sessions to topics, and connects the Telegram parts with the drivers. |
 | Session drivers | Everything that is specific to one agent: its terms, files, flags and protocol, and what tgc installs in it. |
-| Secrets | The secret store of the system. |
+| Secrets | Access to the secret store of the system. |
+| System services | The background run and the windows at the desk, with one implementation for each system behind the same functions. |
 | State and settings | The records of projects and sessions, and the settings of the owner, between two runs. |
-| Command | The terminal commands, and the start of the daemon from the other parts. |
+| Command | The terminal commands, and the daemon that it builds from the other parts. |
 
 The boundaries between them:
 - Only a session driver, with the mod that it installs, knows the terms of Claude Code, as
   [decision 0004](decisions/0004-package-layout.md) says. The other parts get events and choices in
   neutral terms.
 - The account, the bot and the drivers do not use the loop, and the Telegram parts and the drivers
-  do not use each other. Why (inferred): a change in Telegram or in an agent then stays on its side,
-  and another agent needs only a new driver. Enforced by: none.
-- Only the account part uses the client library of the user account, and only the secrets part uses
-  the secret store, as decision 0004 says.
+  do not use each other. Why: another agent then needs only a new driver. Why (inferred): a change
+  in Telegram or in an agent stays on its side. Source: user. Enforced by: none.
+- Only the account part uses the client library of the user account, and only the secrets part calls
+  the secret store directly, as decision 0004 says. The other parts reach the store through it.
 
 ## Verification
 - Spikes M0 a–e each end with an observable result in Telegram or the terminal.
