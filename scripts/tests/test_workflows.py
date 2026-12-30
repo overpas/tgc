@@ -143,10 +143,10 @@ class WorkflowTest(unittest.TestCase):
         parts = re.split(r"(?m)^  ([a-z0-9-]+):\n", text.split("\njobs:\n")[1])[1:]
         jobs = dict(zip(parts[::2], parts[1::2]))
         records = {
-            "static": ("static-${{ matrix.os }}", "go_key"),
+            "static": ("static-${{ matrix.os }}", "static_key"),
             "unit": ("unit-${{ matrix.os }}", "go_key"),
             "e2e": ("e2e-${{ matrix.os }}", "go_key"),
-            "addon": ("addon", "go_key"),
+            "addon": ("addon", "addon_key"),
             "kit": ("kit", "kit_key"),
         }
 
