@@ -20,8 +20,7 @@ The wording of the texts, and how the tests read the files.
 
 ## Assumptions
 
-- A release of tgc with the Linux build comes before the submission to the directory. Until then,
-  the skill tells a Linux user what it means when the installer refuses the computer.
+- A release of tgc with the Linux build comes before the submission to the directory.
 
 ## Decisions
 
@@ -29,6 +28,5 @@ The wording of the texts, and how the tests read the files.
 
 ## Risks
 
-- The directory can refuse a plugin that leads to a downloaded program, or hold the picture of the
-  bot because it looks like brands of others. The marketplace in the repository works without the
-  directory.
+- The directory can refuse a plugin that leads to a downloaded program. The marketplace in the
+  repository works without the directory.

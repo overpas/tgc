@@ -27,7 +27,9 @@ Marketplace and plugin:
 2. The plugin and the marketplace have the name `tgc`, and the label of the plugin is "TGC".
 3. The description of the plugin says that the user works with Claude Code sessions from Telegram on
    the phone, and that tgc is not an official Telegram app.
-4. The icon of the plugin is the picture that the bot uses.
+4. The icon of the plugin is a mark of its own, with no logo or mascot of another brand, because the
+   directory refuses such an icon. The bot keeps its own picture. Source: user, and external: the
+   directory check.
 5. The strict check of Claude Code for the directory passes for the plugin, and CI runs it when the
    plugin changes.
 
@@ -36,9 +38,12 @@ Guided setup:
 6. On a computer that tgc does not support, Claude says so, names the supported systems and shows
    no install command.
 7. When tgc is not installed, Claude shows the requirements, with two-step verification in Telegram,
-   and the install line of the README.
-8. When tgc is installed and not set up, Claude shows `tgc setup`, and says before it that the setup
-   signs in to the full Telegram account and what it changes on the computer.
+   and links to the install steps of the README. The plugin holds no command that downloads a
+   program, because the directory refuses a set-up step that downloads code. Source: external: the
+   directory check.
+8. When tgc is installed and not set up, Claude says that the setup signs in to the full Telegram
+   account and what it changes on the computer, the add-on included. It asks if the user wants this,
+   and shows `tgc setup` only after a yes.
 9. When tgc is set up and stopped, Claude shows the last problem and its fix.
 10. When tgc runs, Claude says so and shows the first steps in Telegram. It also says that a session
     that was open during the setup takes prompts from Telegram only after `/reload-plugins` or a new
@@ -95,10 +100,7 @@ Documentation:
 
 - The name `tgc` is free in the directory. Only the portal can check it, with the sign-in of the
   owner.
-- The directory accepts a plugin that leads to a program outside it. The policy page was not read,
-  and the public checklist does not forbid it.
-- The directory accepts the picture of the bot, which looks like the mascot of Claude Code and the
-  plane of Telegram. The listing takes the icon only at the first save or submission.
+- The directory accepts a plugin that links to the install steps of a program outside it.
 
 ## Platforms
 

@@ -39,6 +39,14 @@ The marketplace in this repository works without the directory
 7. When the version passes the checks, select **Publish** on the page of the plugin. It is not live
    before that.
 
+## When the directory refuses a version
+
+1. Open the **Review** tab of the plugin, which names each finding and its fix.
+2. Fix the findings on the default branch and raise `version` in the manifest of the plugin.
+3. When the icon changes, also select **Edit** and upload the new icon, because a new version does
+   not change the listing details that the portal read at the submission.
+4. Select **Submit latest version**, or wait for the scheduled check of the portal.
+
 ## When the plugin changes
 
 This applies to the marketplace in this repository and to the directory.
