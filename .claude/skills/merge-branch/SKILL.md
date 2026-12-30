@@ -91,6 +91,6 @@ without questions to the user. When a step says "stop", delete nothing and repor
      not see a squashed branch as merged, so use `-D` when the branch adds nothing to `BASE`. This is
      true only when `git -C M merge-tree --write-tree BASE <branch>` succeeds and prints the same
      hash as `git -C M rev-parse BASE^{tree}`.
-7. **Report** the merge commit, the pull request, the deleted branches, the branches kept, also `B`
-   on the remote if the host kept it, and that `M` is on `BASE`. Tell that new edits need
+7. **Report** the merge with its pull request or its commit, and each branch that you kept, also `B`
+   on the remote if the host kept it, with the reason. Tell that new edits need
    `EnterWorktree` first, because edits in `M` are blocked.

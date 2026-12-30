@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -17,7 +18,7 @@ name="$1"
 echo "$name lock=${E2E_DEVICE_LOCK_HELD:-none} serial=${PHONE_SERIAL:-none}" >> "$FAKE_STATE/calls"
 echo "run $name"
 if [ -f "$FAKE_STATE/$name.out" ]; then cat "$FAKE_STATE/$name.out"; fi
-if [ -f "$FAKE_STATE/$name.sleep" ]; then sleep "$(cat "$FAKE_STATE/$name.sleep")"; fi
+while [ -f "$FAKE_STATE/$name.hold" ]; do sleep 0.1; done
 if [ -f "$FAKE_STATE/$name.fail-once" ]; then rm "$FAKE_STATE/$name.fail-once"; echo "Check FAILED once"; exit 1; fi
 if [ -f "$FAKE_STATE/$name.exit" ]; then exit "$(cat "$FAKE_STATE/$name.exit")"; fi
 exit 0
@@ -364,15 +365,19 @@ class CommandGateTests(unittest.TestCase):
 
     def test_wait_reports_the_running_gate(self):
         with _project() as (root, base_sha, env, state):
-            (state / "lint.sleep").write_text("4", encoding="utf-8")
+            (state / "lint.hold").touch()
             _write(root, "src/feature/search.src", "search by name\n")
             _commit(root, "Change the search")
             _, started = _run(root, env, "start", "--base", base_sha, "--slug", "demo", "--run", "r1a1", "integrity", "lint")
 
-            _, running = _run(root, env, "wait", "--seconds", "1", script=root / started["dir"] / "gates.py")
+            deadline = time.monotonic() + 60
+            _, running = _run(root, env, "wait", "--seconds", "0", script=root / started["dir"] / "gates.py")
+            while running["status"] == "running" and running["gate"] != "lint" and time.monotonic() < deadline:
+                _, running = _run(root, env, "wait", "--seconds", "0", script=root / started["dir"] / "gates.py")
+            (state / "lint.hold").unlink()
             _, done = _run(root, env, "wait", script=root / started["dir"] / "gates.py")
 
-            self.assertEqual(("running", "lint"), (running["status"], running["gate"]))
+            self.assertEqual(("running", "lint"), (running["status"], running.get("gate")))
             self.assertEqual("done", done["status"])
 
     def test_plain_gates_run_without_the_device_lock(self):

@@ -48,4 +48,5 @@ A claim that sounds right gets past its writer, so another agent checks it.
 
 ## 5. Finish
 
-Do "Finish" of session-run.md. Report the open low findings too.
+Do "Finish" of session-run.md. Put the open low findings in the pull request, or in the report when
+there is none.

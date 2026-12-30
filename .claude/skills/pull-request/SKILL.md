@@ -54,4 +54,4 @@ if there is an impact report.
   wrote in it, and replace the results and the Impact section with those of the head commit.
 - When the remote is not on GitHub, use the tool of its host. Without one, give the user the title and
   the text.
-- Report the link, and each point that is not verified.
+- Report the link, and a key behavior that is not verified. The test plan holds the smaller gaps.
