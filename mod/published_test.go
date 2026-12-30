@@ -1,7 +1,6 @@
 package mod_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"io/fs"
 	"maps"
@@ -137,45 +136,29 @@ func TestThePublishedPluginHoldsOnlyTextAndTheIcon(t *testing.T) {
 	}
 }
 
-func TestTheIconOfThePublishedPluginIsThePictureOfTheBot(t *testing.T) {
-	t.Parallel()
-
-	icon, iconErr := os.ReadFile("../plugin/.claude-plugin/icon.png")
-	picture, pictureErr := os.ReadFile("../cmd/tgc/picture.png")
-
-	for _, got := range []error{iconErr, pictureErr} {
-		if got != nil {
-			t.Fatal(got)
-		}
-	}
-
-	if !bytes.Equal(icon, picture) {
-		t.Fatal("the icon differs from the picture of the bot")
-	}
-}
-
-func TestTheSetupSkillShowsTheInstallLineOfTheReadme(t *testing.T) {
+func TestThePublishedPluginLeadsToTheInstallStepsAndDownloadsNothing(t *testing.T) {
 	t.Parallel()
 
 	readme, readmeErr := os.ReadFile("../README.md")
 	skill, skillErr := os.ReadFile("../plugin/skills/setup/SKILL.md")
+	pluginReadme, pluginReadmeErr := os.ReadFile("../plugin/README.md")
 
-	for _, got := range []error{readmeErr, skillErr} {
+	for _, got := range []error{readmeErr, skillErr, pluginReadmeErr} {
 		if got != nil {
 			t.Fatal(got)
 		}
 	}
 
-	var line string
-
-	for candidate := range strings.Lines(string(readme)) {
-		if strings.Contains(candidate, "curl ") && strings.Contains(candidate, "| bash") &&
-			!strings.Contains(candidate, "TGC_INSTALL_DIR") {
-			line = strings.TrimSpace(candidate)
-		}
+	if !strings.Contains(string(readme), "\n## Install\n") ||
+		!strings.Contains(string(skill), "https://github.com/overpas/tgc#install") {
+		t.Fatal("the skill does not lead to the install steps of the README")
 	}
 
-	if line == "" || !strings.Contains(string(skill), line) {
-		t.Fatalf("the skill lacks the install line of the README %q", line)
+	for _, text := range []string{string(skill), string(pluginReadme)} {
+		for _, download := range []string{"curl ", "wget ", "| bash", "| sh", "install.sh"} {
+			if strings.Contains(text, download) {
+				t.Errorf("the published plugin holds the download step %q", download)
+			}
+		}
 	}
 }

@@ -13,9 +13,9 @@ TGC with the checks below, show the next command, and check again when the user 
 - Run only these checks, which change nothing: `uname -sm`, `command -v tgc`, `tgc version`,
   `tgc status`, and a look for the file `tgc` in a folder.
 - Never run the installer, `tgc setup`, `tgc start`, `tgc update`, `tgc uninstall` or another command
-  that changes something, also when the user asks you to in this flow. Show the command, and the
-  user runs it in their own terminal. Tell them not to run it with the `!` prefix, because the setup
-  needs a real terminal for the QR code and the password.
+  that changes something, also when the user asks you to in this flow. Show the command, or the link
+  where this skill gives a link, and the user runs it in their own terminal. Tell them not to run it
+  with the `!` prefix, because the setup needs a real terminal for the QR code and the password.
 - Never ask for the two-step password or a sign-in code. Tell the user to type them only in the
   terminal, because the text of a session is stored and sent to the model.
 - If this session does not run on the user's own Mac or Linux computer, for example a cloud session,
@@ -31,7 +31,7 @@ requirements are:
   KWallet or another), for example Ubuntu 22.04, Debian 12 or Fedora 39 or later.
 
 On another system or CPU, say that TGC does not support this computer, name the supported systems,
-show no install command and stop.
+show no install page and stop.
 
 ## 2. Is TGC installed?
 
@@ -43,22 +43,15 @@ When TGC is not installed, show the requirements and say:
 
 1. The user needs Claude Code and a Telegram account with two-step verification. They turn it on in
    Telegram first: Settings > Privacy and Security > Two-Step Verification.
-2. They run the installer in their own terminal:
-
-   ```bash
-   curl -fsSL https://github.com/overpas/tgc/releases/latest/download/install.sh | bash
-   ```
-
-3. Then they come back here.
-
-On Linux, when the installer says that tgc runs only on macOS, the latest release has no Linux build
-yet. Link to https://github.com/overpas/tgc/releases, where the user can look for a later release.
+2. They install TGC themselves with the steps on https://github.com/overpas/tgc#install. Give the
+   link only: do not write an install command, because the user must take it from the page of TGC.
+3. Then they come back here, before `tgc setup`.
 
 ## 3. The state of TGC
 
 Run `tgc version` and `tgc status`. When a command fails, show what it printed and explain it.
 
-**Not set up.** Before you show the command, say what the setup does:
+**Not set up.** Say what the setup does:
 
 - It signs in to the user's full Telegram account, as a new desktop device.
 - It creates a bot and the Community "Claude Code" in that account.
@@ -67,14 +60,12 @@ Run `tgc version` and `tgc status`. When a command fails, show what it printed a
 
 `tgc uninstall` removes these. Also say that after the setup, a copy of this plugin that they added
 on claude.ai no longer loads in terminal sessions on this computer, because the TGC add-on has the
-same name, `tgc`. `tgc status` in their terminal always works. For `/tgc:setup` after the setup, they
-install the plugin from the repository:
+same name, `tgc`. `tgc status` in their terminal always works. To use `/tgc:setup` after the setup,
+they follow https://github.com/overpas/tgc#guided-setup-in-claude-code.
 
-```text
-/plugin install tgc --marketplace overpas/tgc
-```
-
-Then show:
+Then ask if they want to set up TGC with all of this, the hooks and the add-on for Claude Code
+included, and wait for a yes. Without a yes, stop. After a yes, show the command, which they run in
+their own terminal:
 
 ```bash
 tgc setup
@@ -89,7 +80,7 @@ When neither a problem nor another line names a fix, show `tgc start`.
 **Another line that names a fix**, for example that a part is off or missing: explain it and show
 that fix, also when TGC runs.
 
-**An update is available.** Show `tgc update`.
+**An update is available.** Say so and link to https://github.com/overpas/tgc#update.
 
 **Runs.** Say so. Sessions that were open during the setup take prompts from Telegram only after
 `/reload-plugins` or a new start. Then show the first steps:

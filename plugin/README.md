@@ -32,8 +32,8 @@ computer. To use `/tgc:setup` there after the setup, install the plugin from the
 line above. `tgc status` in your terminal works with or without the plugin.
 
 Claude runs only checks that change nothing: `uname -sm`, `command -v tgc`, `tgc version` and
-`tgc status`. It shows you each other command, and you run it in your own terminal. Type your
-two-step password only in the terminal.
+`tgc status`. It shows you each other command or links to its page, and you run it in your own
+terminal. Type your two-step password only in the terminal.
 
 The plugin itself reads, stores and sends no personal data. The output of the checks is part of your
 Claude Code session.
