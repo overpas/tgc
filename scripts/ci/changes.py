@@ -23,12 +23,15 @@ RULES = (
     (re.compile(r"\.github/(pull_request_template\.md|PULL_REQUEST_TEMPLATE/.+|workflows/(pr-title|release)\.yml)"), frozenset({SETUP})),
     (re.compile(r"(cmd|e2e|internal|mod|plugin|\.claude-plugin)/.+|go\.(mod|sum)|install\.sh|\.golangci\.yml"), frozenset({GO})),
 )
-SYSTEMS = ("ubuntu-latest", "macos-latest")
+LINUX = "ubuntu-latest"
+MACOS = "macos-latest"
+SYSTEMS = (LINUX, MACOS)
 MATRIX_CHECKS = {
     "static": "L1: Static analysis ({})",
     "unit": "L2: Unit tests ({})",
     "e2e": "L2: E2E tests ({})",
 }
+ADDON_CHECK = "L2: Add-on check"
 NAMES_DOCS_ONLY_AS_FIXTURES = ("scripts/tests/test_impact_analysis.py",)
 
 
@@ -79,12 +82,20 @@ def outputs_for(repo: str, needed: frozenset[str], passed: frozenset[str]) -> di
 
     outputs = {}
     stand_ins = []
+    reports = []
     for check, name in MATRIX_CHECKS.items():
         systems = [system for system in SYSTEMS if go_key and f"passed-{check}-{system}-{go_key}" not in passed]
-        outputs[check] = json.dumps(systems)
+        outputs[check] = json.dumps([system for system in systems if system == LINUX])
+        if MACOS in systems:
+            reports.append({"check": check, "name": name.format(MACOS)})
         stand_ins += [name.format(system) for system in SYSTEMS if system not in systems]
+    if go_key and f"passed-addon-{go_key}" not in passed:
+        reports.append({"check": "addon", "name": ADDON_CHECK})
+    else:
+        stand_ins.append(ADDON_CHECK)
     outputs["stand_ins"] = json.dumps(stand_ins)
-    outputs["addon"] = json.dumps(bool(go_key) and f"passed-addon-{go_key}" not in passed)
+    outputs["reports"] = json.dumps(reports)
+    outputs["macos"] = json.dumps([report["check"] for report in reports] + (["setup"] if SETUP in kit_groups else []))
     outputs["setup"] = json.dumps(SETUP in kit_groups)
     outputs["kit"] = json.dumps(KIT in kit_groups)
     outputs["go_key"] = go_key

@@ -6,11 +6,6 @@ inputs:
     description: The job, because each job compiles with its own flags and needs its own cache
     required: true
 
-outputs:
-  go-version:
-    description: The installed Go version
-    value: ${{ steps.go.outputs.go-version }}
-
 runs:
   using: composite
   steps:
