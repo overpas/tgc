@@ -26,12 +26,15 @@ jobs:
       static: ${{ steps.changes.outputs.static }}
       unit: ${{ steps.changes.outputs.unit }}
       e2e: ${{ steps.changes.outputs.e2e }}
+      addon: ${{ steps.changes.outputs.addon }}
       stand_ins: ${{ steps.changes.outputs.stand_ins }}
       reports: ${{ steps.changes.outputs.reports }}
       macos: ${{ steps.changes.outputs.macos }}
       setup: ${{ steps.changes.outputs.setup }}
       kit: ${{ steps.changes.outputs.kit }}
       go_key: ${{ steps.changes.outputs.go_key }}
+      static_key: ${{ steps.changes.outputs.static_key }}
+      addon_key: ${{ steps.changes.outputs.addon_key }}
       kit_key: ${{ steps.changes.outputs.kit_key }}
     steps:
       - uses: actions/checkout@v4
@@ -85,7 +88,7 @@ jobs:
       - uses: ./.github/actions/record-pass
         with:
           check: static-${{ matrix.os }}
-          key: ${{ needs.changes.outputs.go_key }}
+          key: ${{ needs.changes.outputs.static_key }}
 
   unit:
     name: "L2: Unit tests (${{ matrix.os }})"
@@ -134,6 +137,30 @@ jobs:
           check: e2e-${{ matrix.os }}
           key: ${{ needs.changes.outputs.go_key }}
 
+  addon:
+    name: ${{ matrix.check }}
+    needs: changes
+    if: needs.changes.outputs.addon != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        check: ${{ fromJSON(needs.changes.outputs.addon) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-go
+        with:
+          job: addon
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code
+      - run: go test -count=1 -tags=addon ./mod/...
+      - uses: ./.github/actions/record-pass
+        with:
+          check: addon
+          key: ${{ needs.changes.outputs.addon_key }}
+
   macos:
     name: macOS checks
     needs: changes
@@ -166,7 +193,7 @@ jobs:
         if: ${{ !cancelled() && steps.static.outcome == 'success' }}
         with:
           check: static-macos-latest
-          key: ${{ needs.changes.outputs.go_key }}
+          key: ${{ needs.changes.outputs.static_key }}
       - name: "L2: Unit tests"
         id: unit
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'unit') }}
@@ -191,7 +218,7 @@ jobs:
         if: ${{ !cancelled() && steps.addon.outcome == 'success' }}
         with:
           check: addon
-          key: ${{ needs.changes.outputs.go_key }}
+          key: ${{ needs.changes.outputs.addon_key }}
       - name: Build the release executable
         id: build
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'e2e') && steps.static.outcome != 'failure' && steps.unit.outcome != 'failure' }}

@@ -147,9 +147,10 @@ class WorkflowTest(unittest.TestCase):
     def test_each_check_records_its_own_pass_in_its_last_step(self):
         jobs = _ci_jobs()
         records = {
-            "static": ("static-${{ matrix.os }}", "go_key"),
+            "static": ("static-${{ matrix.os }}", "static_key"),
             "unit": ("unit-${{ matrix.os }}", "go_key"),
             "e2e": ("e2e-${{ matrix.os }}", "go_key"),
+            "addon": ("addon", "addon_key"),
             "kit": ("kit", "kit_key"),
         }
 
@@ -161,6 +162,9 @@ class WorkflowTest(unittest.TestCase):
                     "uses: ./.github/actions/record-pass\n        with:\n"
                     f"          check: {check}\n          key: ${{{{ needs.changes.outputs.{key} }}}}",
                 )
+
+    def test_a_skipped_add_on_job_does_not_report_the_required_check(self):
+        self.assertTrue(_ci_jobs()["addon"].startswith("    name: ${{ matrix.check }}\n"))
 
     def test_each_go_job_has_its_own_cache(self):
         go_jobs = {name: job for name, job in _ci_jobs().items() if re.search(r"\bgo (test|build|install|mod) ", job)}
@@ -189,12 +193,12 @@ class WorkflowTest(unittest.TestCase):
             [
                 "uses: ./.github/actions/record-pass\n"
                 f"        if: ${{{{ !cancelled() && steps.{check}.outcome == 'success' }}}}\n"
-                f"        with:\n          check: {record}\n          key: ${{{{ needs.changes.outputs.go_key }}}}"
-                for check, record in (
-                    ("static", "static-macos-latest"),
-                    ("unit", "unit-macos-latest"),
-                    ("addon", "addon"),
-                    ("e2e", "e2e-macos-latest"),
+                f"        with:\n          check: {record}\n          key: ${{{{ needs.changes.outputs.{key} }}}}"
+                for check, record, key in (
+                    ("static", "static-macos-latest", "static_key"),
+                    ("unit", "unit-macos-latest", "go_key"),
+                    ("addon", "addon", "addon_key"),
+                    ("e2e", "e2e-macos-latest", "go_key"),
                 )
             ],
         )
