@@ -27,7 +27,8 @@ jobs:
       unit: ${{ steps.changes.outputs.unit }}
       e2e: ${{ steps.changes.outputs.e2e }}
       stand_ins: ${{ steps.changes.outputs.stand_ins }}
-      addon: ${{ steps.changes.outputs.addon }}
+      reports: ${{ steps.changes.outputs.reports }}
+      macos: ${{ steps.changes.outputs.macos }}
       setup: ${{ steps.changes.outputs.setup }}
       kit: ${{ steps.changes.outputs.kit }}
       go_key: ${{ steps.changes.outputs.go_key }}
@@ -132,42 +133,124 @@ jobs:
           check: e2e-${{ matrix.os }}
           key: ${{ needs.changes.outputs.go_key }}
 
-  addon:
-    name: "L2: Add-on check"
-    needs: [changes, static, unit]
-    if: >-
-      !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-      && needs.changes.outputs.addon == 'true'
+  macos:
+    name: macOS checks
+    needs: changes
+    if: needs.changes.outputs.macos != '[]'
     runs-on: macos-latest
+    outputs:
+      static: ${{ steps.static.outcome }}
+      unit: ${{ steps.unit.outcome }}
+      addon: ${{ steps.addon.outcome }}
+      e2e: ${{ steps.e2e.outcome }}
+      setup: ${{ steps.setup.outcome }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
+        if: needs.changes.outputs.macos != '["setup"]'
         with:
           go-version-file: go.mod
+      - name: "L1: Static analysis"
+        id: static
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'static') }}
+        run: |
+          set -euo pipefail
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
+          golangci-lint run ./...
+          go mod tidy -diff
+      - uses: ./.github/actions/record-pass
+        if: ${{ !cancelled() && steps.static.outcome == 'success' }}
+        with:
+          check: static-macos-latest
+          key: ${{ needs.changes.outputs.go_key }}
+      - name: "L2: Unit tests"
+        id: unit
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'unit') }}
+        run: go test -race ./...
+      - uses: ./.github/actions/record-pass
+        if: ${{ !cancelled() && steps.unit.outcome == 'success' }}
+        with:
+          check: unit-macos-latest
+          key: ${{ needs.changes.outputs.go_key }}
       - uses: actions/setup-node@v4
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'addon') && steps.static.outcome != 'failure' && steps.unit.outcome != 'failure' }}
         with:
           node-version: lts/*
-      - name: Install Claude Code
-        run: npm install --global @anthropic-ai/claude-code
-      - run: go test -count=1 -tags=addon ./mod/...
+      - name: "L2: Add-on check"
+        id: addon
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'addon') && steps.static.outcome != 'failure' && steps.unit.outcome != 'failure' }}
+        run: |
+          set -euo pipefail
+          npm install --global @anthropic-ai/claude-code
+          go test -count=1 -tags=addon ./mod/...
       - uses: ./.github/actions/record-pass
+        if: ${{ !cancelled() && steps.addon.outcome == 'success' }}
         with:
           check: addon
           key: ${{ needs.changes.outputs.go_key }}
+      - name: Build the release executable
+        id: build
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'e2e') && steps.static.outcome != 'failure' && steps.unit.outcome != 'failure' }}
+        timeout-minutes: 10
+        run: go build -v -o "$RUNNER_TEMP/tgc" ./cmd/tgc
+      - name: "L2: E2E tests"
+        id: e2e
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 35
+        run: go test -count=1 -timeout=30m -tags=e2e ./e2e/...
+      - uses: ./.github/actions/record-pass
+        if: ${{ !cancelled() && steps.e2e.outcome == 'success' }}
+        with:
+          check: e2e-macos-latest
+          key: ${{ needs.changes.outputs.go_key }}
+      - name: "L3: Setup tests"
+        id: setup
+        if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'setup') }}
+        env:
+          KIT: ${{ needs.changes.outputs.kit }}
+        run: |
+          set -euo pipefail
+          if [[ "$KIT" == "true" ]]; then
+            python3 .agent-kit/check.py
+          fi
+          python3 -m unittest discover -s scripts/tests
+
+  report:
+    name: ${{ matrix.report.name }}
+    needs: [changes, macos]
+    if: always() && needs.changes.result == 'success' && needs.changes.outputs.reports != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        report: ${{ fromJSON(needs.changes.outputs.reports) }}
+    steps:
+      - name: Require the pass in the macOS job
+        env:
+          RESULT: ${{ needs.macos.outputs[matrix.report.check] }}
+        run: |
+          echo "Result in the job \"macOS checks\": ${RESULT:-the job did not finish}"
+          [[ "$RESULT" == "success" ]]
 
   kit:
     name: "L3: Setup tests"
-    needs: changes
-    if: needs.changes.outputs.setup == 'true' || needs.changes.outputs.kit == 'true'
-    runs-on: ${{ needs.changes.outputs.setup == 'true' && 'macos-latest' || 'ubuntu-latest' }}
+    needs: [changes, macos]
+    if: >-
+      always() && needs.changes.result == 'success'
+      && (needs.changes.outputs.setup == 'true' || needs.changes.outputs.kit == 'true')
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Check the agent kit files
-        if: needs.changes.outputs.kit == 'true'
+        if: needs.changes.outputs.setup != 'true'
         run: python3 .agent-kit/check.py
-      - name: Setup tests
+      - name: Require the pass in the macOS job
         if: needs.changes.outputs.setup == 'true'
-        run: python3 -m unittest discover -s scripts/tests
+        env:
+          RESULT: ${{ needs.macos.outputs.setup }}
+        run: |
+          echo "Result in the job \"macOS checks\": ${RESULT:-the job did not finish}"
+          [[ "$RESULT" == "success" ]]
       - uses: ./.github/actions/record-pass
         with:
           check: kit
