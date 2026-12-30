@@ -6,17 +6,17 @@
 
 ## Context
 
-The layout part of the [architecture plan](../architecture-plan.md) names the packages of tgc:
-the command, the account side, the bot side, the reconcile loop, the drivers of sessions and the
-store. It has no package for the keychain. The code conventions keep the terms of Claude Code
-inside a session driver, so that another agent needs only a new driver.
+The [architecture plan](../architecture-plan.md) divided tgc into the command, the account side,
+the bot side, the reconcile loop, the drivers of sessions and the store. It had no part for the
+keychain. The code conventions keep the terms of Claude Code inside a session driver, so that
+another agent needs only a new driver.
 
 ## Decision
 
-Feature 1 follows the layout of the plan and adds one package, `internal/secret`, for the
-keychain and its stand-in. The reconcile loop takes the commands of the owner from the bot side
-and maps projects to groups and sessions to topics. The list of recent folders is part of the
-driver of the sessions that tgc starts, because it reads the records of Claude Code.
+Feature 1 follows the parts of the plan and adds one package for the keychain and its stand-in.
+The reconcile loop takes the commands of the owner from the bot side and maps projects to groups
+and sessions to topics. The list of recent folders is part of the driver of the sessions that tgc
+starts, because it reads the records of Claude Code.
 
 ## Invariants
 
