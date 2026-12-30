@@ -5,9 +5,13 @@
 
 ### Do
 
-- Start each reply with the result and what the user must decide or do. Always include failures and
-  anything not verified. Leave out other supporting detail, and say in one line what you left out,
-  so that the user can ask for it.
+- Start each reply with the result and what the user must decide or do. Always include a failure that
+  is still open and a key behavior that is not verified, because the user relies on the result.
+- Keep the last message of a task to what changes the next step of the user, because the user reads
+  it to decide: the result with its link, each decision or action, and each open risk with its
+  effect. Most often this takes less than 100 words of plain sentences. Leave out how the change
+  works, the steps, passed checks, fixed problems, minor findings and small gaps, and do not mention
+  that you left them out. What a reviewer needs of them goes to the pull request.
 - Format replies in plain Markdown with no HTML tags, because some clients show the tags as text.
 - Always start work in a new git branch from the base branch, unless the user names another base
   branch. Obey "Git".

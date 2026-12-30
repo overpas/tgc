@@ -28,4 +28,4 @@ as in the build proves the result.
 
 - Obey the Git rules of AGENTS.md for the commits and the branch. When the repository has a remote, do
   the [pull-request skill](../../pull-request/SKILL.md).
-- Report the branch, the head commit, the result of each gate, and what is not verified.
+- Report the pull request, or the branch when there is none, and each gate that failed or did not run.
