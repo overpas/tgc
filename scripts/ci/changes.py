@@ -35,6 +35,7 @@ MATRIX_CHECKS = {
     "unit": "L2: Unit tests ({})",
     "e2e": "L2: E2E tests ({})",
 }
+ADDON_CHECK = "L2: Add-on check"
 NAMES_DOCS_ONLY_AS_FIXTURES = ("scripts/tests/test_impact_analysis.py",)
 
 
@@ -88,15 +89,26 @@ def outputs_for(repo: str, needed: frozenset[str], passed: frozenset[str]) -> di
 
     outputs = {}
     stand_ins = []
+    reports = []
     for check, name in MATRIX_CHECKS.items():
         key = static_key if check == "static" else go_key
         candidates = SYSTEMS if go_key else (LINUX,)
         systems = [system for system in candidates if key and f"passed-{check}-{system}-{key}" not in passed]
-        outputs[check] = json.dumps(systems)
+        outputs[check] = json.dumps([system for system in systems if system == LINUX])
+        if MACOS in systems:
+            reports.append({"check": check, "name": name.format(MACOS)})
         stand_ins += [name.format(system) for system in SYSTEMS if system not in systems]
+    addon_on_linux = []
+    if not addon_key or f"passed-addon-{addon_key}" in passed:
+        stand_ins.append(ADDON_CHECK)
+    elif go_key:
+        reports.append({"check": "addon", "name": ADDON_CHECK})
+    else:
+        addon_on_linux.append(ADDON_CHECK)
+    outputs["addon"] = json.dumps(addon_on_linux)
     outputs["stand_ins"] = json.dumps(stand_ins)
-    addon_needed = addon_key and f"passed-addon-{addon_key}" not in passed
-    outputs["addon"] = (MACOS if go_key else LINUX) if addon_needed else ""
+    outputs["reports"] = json.dumps(reports)
+    outputs["macos"] = json.dumps([report["check"] for report in reports] + (["setup"] if SETUP in kit_groups else []))
     outputs["setup"] = json.dumps(SETUP in kit_groups)
     outputs["kit"] = json.dumps(KIT in kit_groups)
     outputs["go_key"] = go_key

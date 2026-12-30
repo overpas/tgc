@@ -14,15 +14,23 @@ _SPEC = importlib.util.spec_from_file_location("changes", _SCRIPT)
 changes = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(changes)
 _GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
-_BOTH_SYSTEMS = '["ubuntu-latest", "macos-latest"]'
-_MATRIX_CHECKS = [
+_LINUX = '["ubuntu-latest"]'
+_GO_CHECKS = [
     "L1: Static analysis (ubuntu-latest)",
     "L1: Static analysis (macos-latest)",
     "L2: Unit tests (ubuntu-latest)",
     "L2: Unit tests (macos-latest)",
     "L2: E2E tests (ubuntu-latest)",
     "L2: E2E tests (macos-latest)",
+    "L2: Add-on check",
 ]
+_GO_REPORTS = [
+    {"check": "static", "name": "L1: Static analysis (macos-latest)"},
+    {"check": "unit", "name": "L2: Unit tests (macos-latest)"},
+    {"check": "e2e", "name": "L2: E2E tests (macos-latest)"},
+    {"check": "addon", "name": "L2: Add-on check"},
+]
+_GO_ON_MACOS = ["static", "unit", "e2e", "addon"]
 
 
 class ChangesTest(unittest.TestCase):
@@ -100,14 +108,24 @@ class ChangesTest(unittest.TestCase):
 
                 self.assertEqual(result.returncode, 0, result.stderr)
                 outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
-                static = _BOTH_SYSTEMS if "go" in want else '["ubuntu-latest"]' if "static" in want else "[]"
-                stand_ins = [] if "go" in want else _MATRIX_CHECKS[1:] if "static" in want else _MATRIX_CHECKS
-                addon = "macos-latest" if "go" in want else "ubuntu-latest" if "plugin" in want else ""
-                self.assertEqual(outputs["static"], static, result.stderr)
-                self.assertEqual(outputs["unit"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
-                self.assertEqual(outputs["e2e"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
-                self.assertEqual(json.loads(outputs["stand_ins"]), stand_ins, result.stderr)
-                self.assertEqual(outputs["addon"], addon, result.stderr)
+                go_stand_ins = [
+                    check
+                    for check in _GO_CHECKS
+                    if not (check == "L2: Add-on check" and "plugin" in want)
+                    and not (check == "L1: Static analysis (ubuntu-latest)" and "static" in want)
+                ]
+                addon = ["L2: Add-on check"] if "plugin" in want and "go" not in want else []
+                self.assertEqual(outputs["static"], _LINUX if want & {"go", "static"} else "[]", result.stderr)
+                self.assertEqual(json.loads(outputs["addon"]), addon, result.stderr)
+                self.assertEqual(outputs["unit"], _LINUX if "go" in want else "[]", result.stderr)
+                self.assertEqual(outputs["e2e"], _LINUX if "go" in want else "[]", result.stderr)
+                self.assertEqual(json.loads(outputs["stand_ins"]), [] if "go" in want else go_stand_ins, result.stderr)
+                self.assertEqual(json.loads(outputs["reports"]), _GO_REPORTS if "go" in want else [], result.stderr)
+                self.assertEqual(
+                    json.loads(outputs["macos"]),
+                    (_GO_ON_MACOS if "go" in want else []) + (["setup"] if "setup" in want else []),
+                    result.stderr,
+                )
                 self.assertEqual(outputs["setup"], "true" if "setup" in want else "false", result.stderr)
                 self.assertEqual(outputs["kit"], "true" if "kit" in want else "false", result.stderr)
 
@@ -169,11 +187,14 @@ class ChangesTest(unittest.TestCase):
 
                 self.assertEqual(result.returncode, 0, result.stderr)
                 outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
-                self.assertEqual(outputs["static"], "[]" if go_reused else _BOTH_SYSTEMS)
-                self.assertEqual(outputs["unit"], "[]" if go_reused else _BOTH_SYSTEMS)
-                self.assertEqual(outputs["e2e"], "[]" if go_reused else _BOTH_SYSTEMS)
-                self.assertEqual(json.loads(outputs["stand_ins"]), _MATRIX_CHECKS if go_reused else [])
-                self.assertEqual(outputs["addon"], "" if go_reused else "macos-latest")
+                self.assertEqual(outputs["static"], "[]" if go_reused else _LINUX)
+                self.assertEqual(outputs["unit"], "[]" if go_reused else _LINUX)
+                self.assertEqual(outputs["e2e"], "[]" if go_reused else _LINUX)
+                self.assertEqual(json.loads(outputs["stand_ins"]), _GO_CHECKS if go_reused else [])
+                self.assertEqual(json.loads(outputs["reports"]), [] if go_reused else _GO_REPORTS)
+                self.assertEqual(
+                    json.loads(outputs["macos"]), ([] if go_reused else _GO_ON_MACOS) + ([] if kit_reused else ["setup"])
+                )
                 self.assertEqual(outputs["setup"], "false" if kit_reused else "true")
                 self.assertEqual(outputs["kit"], "false" if kit_reused else "true")
 
@@ -201,10 +222,11 @@ class ChangesTest(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
-            self.assertEqual(outputs["static"], '["macos-latest"]')
+            self.assertEqual(outputs["static"], "[]")
             self.assertEqual(outputs["unit"], "[]")
-            self.assertEqual(outputs["e2e"], _BOTH_SYSTEMS)
-            self.assertEqual(outputs["addon"], "macos-latest")
+            self.assertEqual(outputs["e2e"], _LINUX)
+            self.assertEqual(json.loads(outputs["macos"]), ["static", "e2e", "addon"])
+            self.assertEqual([report["check"] for report in json.loads(outputs["reports"])], ["static", "e2e", "addon"])
             self.assertEqual(
                 json.loads(outputs["stand_ins"]),
                 ["L1: Static analysis (ubuntu-latest)", "L2: Unit tests (ubuntu-latest)", "L2: Unit tests (macos-latest)"],
@@ -212,10 +234,10 @@ class ChangesTest(unittest.TestCase):
 
     def test_a_later_push_of_the_published_plugin_repeats_only_the_checks_that_use_it(self):
         cases = [
-            ("plugin file", "plugin/x.json", "[]", _MATRIX_CHECKS),
-            ("tests of the plugin", "mod/published_test.go", _BOTH_SYSTEMS, _MATRIX_CHECKS[2:]),
+            ("plugin file", "plugin/x.json", "[]", ["addon"], _GO_CHECKS[:-1]),
+            ("tests of the plugin", "mod/published_test.go", _LINUX, ["static", "addon"], _GO_CHECKS[2:-1]),
         ]
-        for name, path, static, stand_ins in cases:
+        for name, path, static, macos, stand_ins in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory) / "repo"
                 (root / Path(path).parent).mkdir(parents=True)
@@ -250,7 +272,8 @@ class ChangesTest(unittest.TestCase):
                 self.assertEqual(outputs["static"], static)
                 self.assertEqual(outputs["unit"], "[]")
                 self.assertEqual(outputs["e2e"], "[]")
-                self.assertEqual(outputs["addon"], "macos-latest")
+                self.assertEqual(outputs["addon"], "[]")
+                self.assertEqual(json.loads(outputs["macos"]), macos)
                 self.assertEqual(json.loads(outputs["stand_ins"]), stand_ins)
 
     def test_a_pass_of_the_kit_check_alone_does_not_cover_the_setup_tests(self):
