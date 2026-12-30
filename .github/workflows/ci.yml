@@ -160,7 +160,12 @@ jobs:
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'static') }}
         run: |
           set -euo pipefail
-          golangci-lint run ./...
+          golangci-lint cache status
+          du -sh ~/Library/Caches/golangci-lint ~/Library/Caches/go-build || true
+          ls -lT ~/Library/Caches/golangci-lint | head -5 || true
+          golangci-lint run -v ./...
+          golangci-lint run -v ./...
+          golangci-lint cache status
           go mod tidy -diff
       - uses: ./.github/actions/record-pass
         if: ${{ !cancelled() && steps.static.outcome == 'success' }}
