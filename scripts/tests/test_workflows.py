@@ -159,6 +159,17 @@ class WorkflowTest(unittest.TestCase):
                     f"          check: {check}\n          key: ${{{{ needs.changes.outputs.{key} }}}}",
                 )
 
+    def test_each_go_job_has_its_own_cache(self):
+        text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        parts = re.split(r"(?m)^  ([a-z0-9-]+):\n", text.split("\njobs:\n")[1])[1:]
+        go_jobs = {name: job for name, job in zip(parts[::2], parts[1::2]) if re.search(r"\bgo (test|build|install) ", job)}
+
+        self.assertTrue(go_jobs)
+        self.assertNotIn("actions/setup-go@", text)
+        for name, job in go_jobs.items():
+            with self.subTest(name):
+                self.assertIn(f"uses: ./.github/actions/setup-go\n        with:\n          job: {name}\n", job)
+
     def test_passes_are_reused_only_in_the_first_attempt_on_a_pull_request_of_this_repository(self):
         text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
 
