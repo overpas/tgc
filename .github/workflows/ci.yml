@@ -31,6 +31,8 @@ jobs:
       setup: ${{ steps.changes.outputs.setup }}
       kit: ${{ steps.changes.outputs.kit }}
       go_key: ${{ steps.changes.outputs.go_key }}
+      static_key: ${{ steps.changes.outputs.static_key }}
+      addon_key: ${{ steps.changes.outputs.addon_key }}
       kit_key: ${{ steps.changes.outputs.kit_key }}
     steps:
       - uses: actions/checkout@v4
@@ -83,7 +85,7 @@ jobs:
       - uses: ./.github/actions/record-pass
         with:
           check: static-${{ matrix.os }}
-          key: ${{ needs.changes.outputs.go_key }}
+          key: ${{ needs.changes.outputs.static_key }}
 
   unit:
     name: "L2: Unit tests (${{ matrix.os }})"
@@ -137,8 +139,8 @@ jobs:
     needs: [changes, static, unit]
     if: >-
       !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-      && needs.changes.outputs.addon == 'true'
-    runs-on: macos-latest
+      && needs.changes.outputs.addon != ''
+    runs-on: ${{ needs.changes.outputs.addon }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -153,7 +155,7 @@ jobs:
       - uses: ./.github/actions/record-pass
         with:
           check: addon
-          key: ${{ needs.changes.outputs.go_key }}
+          key: ${{ needs.changes.outputs.addon_key }}
 
   kit:
     name: "L3: Setup tests"

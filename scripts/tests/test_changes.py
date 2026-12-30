@@ -41,9 +41,17 @@ class ChangesTest(unittest.TestCase):
             ("release workflow", {".github/workflows/release.yml": "new"}, [], {"setup"}),
             ("Go code", {"cmd/main.go": "new"}, [], {"go"}),
             ("installer", {"install.sh": "new"}, [], {"go"}),
-            ("published plugin doc", {"plugin/README.md": "new"}, [], {"go"}),
-            ("published plugin skill", {"plugin/skills/setup/SKILL.md": "new"}, [], {"go"}),
-            ("marketplace file", {".claude-plugin/marketplace.json": "new"}, [], {"go"}),
+            ("published plugin doc", {"plugin/README.md": "new"}, [], {"plugin"}),
+            ("published plugin skill", {"plugin/skills/setup/SKILL.md": "new"}, [], {"plugin"}),
+            ("marketplace file", {".claude-plugin/marketplace.json": "new"}, [], {"plugin"}),
+            ("published plugin file that an e2e test reads", {"plugin/shared.md": "new"}, [], {"go", "plugin"}),
+            ("deleted published plugin file", {}, ["plugin/old.md"], {"plugin"}),
+            ("tests of the published plugin", {"mod/published_test.go": "new"}, [], {"static", "plugin"}),
+            ("published plugin with its tests", {"plugin/x.json": "new", "mod/published_test.go": "new"}, [], {"static", "plugin"}),
+            ("published plugin and Go code", {"plugin/x.json": "new", "cmd/main.go": "new"}, [], {"go", "plugin"}),
+            ("doc that only the tests of the published plugin read", {"docs/install.md": "new"}, [], {"plugin"}),
+            ("embedded add-on", {"mod/files/plugin.json": "new"}, [], {"go"}),
+            ("other tests of the mod package", {"mod/mod_test.go": "new"}, [], {"go"}),
             ("doc in a code folder", {"mod/files/help.md": "new"}, [], {"go"}),
             ("doc that a Go test reads", {"docs/sample.md": "new"}, [], {"go"}),
             ("deleted doc that a Go test reads", {}, ["docs/sample.md"], {"go"}),
@@ -60,13 +68,19 @@ class ChangesTest(unittest.TestCase):
         for name, written, deleted, want in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
-                for folder in ("docs", "cmd", "scripts"):
+                for folder in ("docs", "cmd", "scripts", "mod", "plugin", "e2e"):
                     (root / folder).mkdir()
                 (root / "cmd/main.go").write_text("package main\n", encoding="utf-8")
                 (root / "cmd/main_test.go").write_text(
                     'const sample = "../docs/sample.md"\nconst skill = "../.claude/skills/read/SKILL.md"\n', encoding="utf-8"
                 )
                 (root / "scripts/read.py").write_text('NOTES = "docs/notes.md"\n', encoding="utf-8")
+                (root / "mod/mod.go").write_text('const market = ".claude-plugin/marketplace.json"\n', encoding="utf-8")
+                (root / "mod/published_test.go").write_text(
+                    'const market = "../.claude-plugin/marketplace.json"\nconst install = "../docs/install.md"\n', encoding="utf-8"
+                )
+                (root / "e2e/shared_test.go").write_text('const shared = "../plugin/shared.md"\n', encoding="utf-8")
+                (root / "plugin/old.md").write_text("old\n", encoding="utf-8")
                 (root / "docs/sample.md").write_text("sample\n", encoding="utf-8")
                 (root / "docs/plain.md").write_text("plain\n", encoding="utf-8")
                 subprocess.run([*_GIT, "init", "-q"], cwd=root, check=True)
@@ -86,11 +100,14 @@ class ChangesTest(unittest.TestCase):
 
                 self.assertEqual(result.returncode, 0, result.stderr)
                 outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
-                self.assertEqual(outputs["static"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
+                static = _BOTH_SYSTEMS if "go" in want else '["ubuntu-latest"]' if "static" in want else "[]"
+                stand_ins = [] if "go" in want else _MATRIX_CHECKS[1:] if "static" in want else _MATRIX_CHECKS
+                addon = "macos-latest" if "go" in want else "ubuntu-latest" if "plugin" in want else ""
+                self.assertEqual(outputs["static"], static, result.stderr)
                 self.assertEqual(outputs["unit"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
                 self.assertEqual(outputs["e2e"], _BOTH_SYSTEMS if "go" in want else "[]", result.stderr)
-                self.assertEqual(json.loads(outputs["stand_ins"]), [] if "go" in want else _MATRIX_CHECKS, result.stderr)
-                self.assertEqual(outputs["addon"], "true" if "go" in want else "false", result.stderr)
+                self.assertEqual(json.loads(outputs["stand_ins"]), stand_ins, result.stderr)
+                self.assertEqual(outputs["addon"], addon, result.stderr)
                 self.assertEqual(outputs["setup"], "true" if "setup" in want else "false", result.stderr)
                 self.assertEqual(outputs["kit"], "true" if "kit" in want else "false", result.stderr)
 
@@ -130,13 +147,13 @@ class ChangesTest(unittest.TestCase):
                 keys = dict(line.split("=", 1) for line in first.splitlines())
                 passed = Path(directory) / "passed.txt"
                 passed.write_text(
-                    f"passed-static-ubuntu-latest-{keys['go_key']}\n"
-                    f"passed-static-macos-latest-{keys['go_key']}\n"
+                    f"passed-static-ubuntu-latest-{keys['static_key']}\n"
+                    f"passed-static-macos-latest-{keys['static_key']}\n"
                     f"passed-unit-ubuntu-latest-{keys['go_key']}\n"
                     f"passed-unit-macos-latest-{keys['go_key']}\n"
                     f"passed-e2e-ubuntu-latest-{keys['go_key']}\n"
                     f"passed-e2e-macos-latest-{keys['go_key']}\n"
-                    f"passed-addon-{keys['go_key']}\n"
+                    f"passed-addon-{keys['addon_key']}\n"
                     f"passed-kit-{keys['kit_key']}\n",
                     encoding="utf-8",
                 )
@@ -156,7 +173,7 @@ class ChangesTest(unittest.TestCase):
                 self.assertEqual(outputs["unit"], "[]" if go_reused else _BOTH_SYSTEMS)
                 self.assertEqual(outputs["e2e"], "[]" if go_reused else _BOTH_SYSTEMS)
                 self.assertEqual(json.loads(outputs["stand_ins"]), _MATRIX_CHECKS if go_reused else [])
-                self.assertEqual(outputs["addon"], "false" if go_reused else "true")
+                self.assertEqual(outputs["addon"], "" if go_reused else "macos-latest")
                 self.assertEqual(outputs["setup"], "false" if kit_reused else "true")
                 self.assertEqual(outputs["kit"], "false" if kit_reused else "true")
 
@@ -171,10 +188,12 @@ class ChangesTest(unittest.TestCase):
             subprocess.run([*_GIT, "commit", "-qm", "push"], cwd=root, check=True)
             command = [sys.executable, str(_SCRIPT), "--repo", str(root), "--base", "HEAD^1"]
             first = subprocess.run(command, check=True, capture_output=True, text=True).stdout
-            key = dict(line.split("=", 1) for line in first.splitlines())["go_key"]
+            keys = dict(line.split("=", 1) for line in first.splitlines())
             passed = Path(directory) / "passed.txt"
             passed.write_text(
-                f"passed-static-ubuntu-latest-{key}\npassed-unit-ubuntu-latest-{key}\npassed-unit-macos-latest-{key}\n",
+                f"passed-static-ubuntu-latest-{keys['static_key']}\n"
+                f"passed-unit-ubuntu-latest-{keys['go_key']}\n"
+                f"passed-unit-macos-latest-{keys['go_key']}\n",
                 encoding="utf-8",
             )
 
@@ -185,11 +204,54 @@ class ChangesTest(unittest.TestCase):
             self.assertEqual(outputs["static"], '["macos-latest"]')
             self.assertEqual(outputs["unit"], "[]")
             self.assertEqual(outputs["e2e"], _BOTH_SYSTEMS)
-            self.assertEqual(outputs["addon"], "true")
+            self.assertEqual(outputs["addon"], "macos-latest")
             self.assertEqual(
                 json.loads(outputs["stand_ins"]),
                 ["L1: Static analysis (ubuntu-latest)", "L2: Unit tests (ubuntu-latest)", "L2: Unit tests (macos-latest)"],
             )
+
+    def test_a_later_push_of_the_published_plugin_repeats_only_the_checks_that_use_it(self):
+        cases = [
+            ("plugin file", "plugin/x.json", "[]", _MATRIX_CHECKS),
+            ("tests of the plugin", "mod/published_test.go", _BOTH_SYSTEMS, _MATRIX_CHECKS[2:]),
+        ]
+        for name, path, static, stand_ins in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory) / "repo"
+                (root / Path(path).parent).mkdir(parents=True)
+                subprocess.run([*_GIT, "init", "-q"], cwd=root, check=True)
+                subprocess.run([*_GIT, "commit", "-qm", "base", "--allow-empty"], cwd=root, check=True)
+                subprocess.run([*_GIT, "tag", "base"], cwd=root, check=True)
+                (root / "go.mod").write_text("module example\n", encoding="utf-8")
+                (root / path).write_text("old\n", encoding="utf-8")
+                subprocess.run([*_GIT, "add", "-A"], cwd=root, check=True)
+                subprocess.run([*_GIT, "commit", "-qm", "first push"], cwd=root, check=True)
+                command = [sys.executable, str(_SCRIPT), "--repo", str(root), "--base", "base"]
+                first = subprocess.run(command, check=True, capture_output=True, text=True).stdout
+                keys = dict(line.split("=", 1) for line in first.splitlines())
+                passed = Path(directory) / "passed.txt"
+                passed.write_text(
+                    f"passed-static-ubuntu-latest-{keys['static_key']}\n"
+                    f"passed-static-macos-latest-{keys['static_key']}\n"
+                    f"passed-unit-ubuntu-latest-{keys['go_key']}\n"
+                    f"passed-unit-macos-latest-{keys['go_key']}\n"
+                    f"passed-e2e-ubuntu-latest-{keys['go_key']}\n"
+                    f"passed-e2e-macos-latest-{keys['go_key']}\n"
+                    f"passed-addon-{keys['addon_key']}\n",
+                    encoding="utf-8",
+                )
+                (root / path).write_text("new\n", encoding="utf-8")
+                subprocess.run([*_GIT, "commit", "-qam", "later push"], cwd=root, check=True)
+
+                result = subprocess.run([*command, "--passed", str(passed)], capture_output=True, text=True)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
+                self.assertEqual(outputs["static"], static)
+                self.assertEqual(outputs["unit"], "[]")
+                self.assertEqual(outputs["e2e"], "[]")
+                self.assertEqual(outputs["addon"], "macos-latest")
+                self.assertEqual(json.loads(outputs["stand_ins"]), stand_ins)
 
     def test_a_pass_of_the_kit_check_alone_does_not_cover_the_setup_tests(self):
         with tempfile.TemporaryDirectory() as directory:
