@@ -30,9 +30,12 @@
 
 ### Placement
 
-- Put each package where the layout part of `docs/architecture-plan.md` says, because the design
-  comes before the code. Its risks part gives the limits on what the code may do. Source: user, who
-  approved the plan.
+- So that a change in Telegram, in an agent or in the system stays in one part of the code, choose
+  the place of code from the responsibilities and boundaries in the layout part of
+  `docs/architecture-plan.md`, and put it in the package that has the responsibility. Add a package
+  when no package has it, or when parts on both sides of a boundary need the same code; the new
+  package keeps each boundary and needs no entry in the plan. The risks part of the plan gives the
+  limits on what the code may do. Source: user, who approved the plan.
 - Before you add a helper for a standard library type, look for it in the standard library and in
   the packages of the module.
 - Add a method only to a type that the function is about. `Logger.UploadReport()` is wrong, because

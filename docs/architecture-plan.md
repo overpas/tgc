@@ -278,10 +278,30 @@ supports. Expected shape (from memory, not verified in this research):
 - **M2** Attached sessions: discovery + mirroring, then mod input, then hook permissions.
 - **M3** Lifecycle polish: retention/cleanup, resume-ended, handoff, files/images, orchestrator.
 
-## Layout (Go module `tgc`)
-`cmd/tgc` (daemon, `setup`, `hook`) · `internal/provision` (gotd) · `internal/bot` (Bot API,
-rendering) · `internal/reconcile` · `internal/session/{owned,attached}` · `internal/ipc` ·
-`internal/store` · `mod/` (embedded JS mod + plugin manifest).
+## Layout
+The code is divided by responsibility. The table gives the main responsibilities, not the packages:
+which packages exist is left to the code.
+
+| Part | Responsibility |
+|---|---|
+| Account | Everything that tgc does as the user: the Provisioner. |
+| Bot | Everything that tgc does as the bot: the Messenger, with the rendering for Telegram. |
+| Loop | The decisions: the Reconciler, which maps projects to groups and sessions to topics, and connects the Telegram parts with the drivers. |
+| Session drivers | Everything that is specific to one agent: its terms, files, flags and protocol, and what tgc installs in it. |
+| Secrets | Access to the secret store of the system. |
+| System services | The background run and the windows at the desk, with one implementation for each system behind the same functions. |
+| State and settings | The records of projects and sessions, and the settings of the owner, between two runs. |
+| Command | The terminal commands, and the daemon that it builds from the other parts. |
+
+The boundaries between them:
+- Only a session driver, with the mod that it installs, knows the terms of Claude Code, as
+  [decision 0004](decisions/0004-package-layout.md) says. The other parts get events and choices in
+  neutral terms.
+- The account, the bot and the drivers do not use the loop, and the Telegram parts and the drivers
+  do not use each other. Why: another agent then needs only a new driver. Why (inferred): a change
+  in Telegram or in an agent stays on its side. Source: user. Enforced by: none.
+- Only the account part uses the client library of the user account, and only the secrets part calls
+  the secret store directly, as decision 0004 says. The other parts reach the store through it.
 
 ## Verification
 - Spikes M0 a–e each end with an observable result in Telegram or the terminal.
