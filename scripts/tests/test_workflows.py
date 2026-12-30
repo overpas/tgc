@@ -27,6 +27,12 @@ def _release_jobs():
     return dict(zip(parts[::2], parts[1::2]))
 
 
+def _ci_jobs():
+    text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8").split("\njobs:\n")[1]
+    parts = re.split(r"(?m)^  ([a-z0-9-]+):\n", text)[1:]
+    return dict(zip(parts[::2], parts[1::2]))
+
+
 class WorkflowTest(unittest.TestCase):
     def test_untrusted_text_reaches_steps_only_through_env(self):
         files = sorted(_WORKFLOWS.glob("*.y*ml"))
@@ -139,18 +145,15 @@ class WorkflowTest(unittest.TestCase):
                 self.assertIn(f"        os: ${{{{ fromJSON(needs.changes.outputs.{job}) }}}}\n", text)
 
     def test_each_check_records_its_own_pass_in_its_last_step(self):
-        text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
-        parts = re.split(r"(?m)^  ([a-z0-9-]+):\n", text.split("\njobs:\n")[1])[1:]
-        jobs = dict(zip(parts[::2], parts[1::2]))
+        jobs = _ci_jobs()
         records = {
             "static": ("static-${{ matrix.os }}", "go_key"),
             "unit": ("unit-${{ matrix.os }}", "go_key"),
             "e2e": ("e2e-${{ matrix.os }}", "go_key"),
-            "addon": ("addon", "go_key"),
             "kit": ("kit", "kit_key"),
         }
 
-        self.assertEqual(set(jobs) - {"changes", "stand-in"}, set(records))
+        self.assertEqual(set(jobs) - {"changes", "stand-in", "macos", "report"}, set(records))
         for job, (check, key) in records.items():
             with self.subTest(job):
                 self.assertEqual(
@@ -158,6 +161,52 @@ class WorkflowTest(unittest.TestCase):
                     "uses: ./.github/actions/record-pass\n        with:\n"
                     f"          check: {check}\n          key: ${{{{ needs.changes.outputs.{key} }}}}",
                 )
+
+    def test_one_job_runs_all_macos_checks(self):
+        jobs = _ci_jobs()
+
+        self.assertEqual([name for name, job in jobs.items() if "runs-on: macos" in job], ["macos"])
+        for check in ("static", "unit", "e2e", "addon", "setup"):
+            with self.subTest(check):
+                self.assertIn(f"\n      {check}: ${{{{ steps.{check}.outcome }}}}\n", jobs["macos"])
+                self.assertEqual(jobs["macos"].count(f"\n        id: {check}\n"), 1)
+                self.assertIn(f"contains(fromJSON(needs.changes.outputs.macos), '{check}')", jobs["macos"])
+
+    def test_the_macos_job_records_only_a_check_that_passed(self):
+        steps = [step for step in _ci_jobs()["macos"].split("\n      - ") if "record-pass" in step]
+
+        self.assertEqual(
+            [step.rstrip() for step in steps],
+            [
+                "uses: ./.github/actions/record-pass\n"
+                f"        if: ${{{{ !cancelled() && steps.{check}.outcome == 'success' }}}}\n"
+                f"        with:\n          check: {record}\n          key: ${{{{ needs.changes.outputs.go_key }}}}"
+                for check, record in (
+                    ("static", "static-macos-latest"),
+                    ("unit", "unit-macos-latest"),
+                    ("addon", "addon"),
+                    ("e2e", "e2e-macos-latest"),
+                )
+            ],
+        )
+
+    def test_a_macos_check_is_green_only_after_its_pass_in_the_macos_job(self):
+        jobs = _ci_jobs()
+        results = {"report": "needs.macos.outputs[matrix.report.check]", "kit": "needs.macos.outputs.setup"}
+        for job, result in results.items():
+            step = re.search(
+                r"(?ms)^      - name: Require the pass in the macOS job\n(.*?)^        run: \|\n(.*?)(?=^      - |\Z)", jobs[job]
+            )
+            self.assertRegex(jobs[job], r"(?m)^    if: (>-\n      )?always\(\) && needs\.changes\.result == 'success'")
+            self.assertIn(f"RESULT: ${{{{ {result} }}}}\n", step.group(1))
+            for value in ("success", "failure", "cancelled", "skipped", ""):
+                with self.subTest(job=job, result=value):
+                    run = subprocess.run(
+                        ["bash", "-e", "-c", textwrap.dedent(step.group(2))],
+                        env={"PATH": os.environ["PATH"], "RESULT": value},
+                        capture_output=True,
+                    )
+                    self.assertEqual(run.returncode == 0, value == "success")
 
     def test_passes_are_reused_only_in_the_first_attempt_on_a_pull_request_of_this_repository(self):
         text = (_WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
