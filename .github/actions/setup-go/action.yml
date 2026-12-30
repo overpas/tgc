@@ -1,0 +1,26 @@
+name: Set up Go
+description: Install Go and restore the modules and the build results that an earlier run of the same job saved
+
+inputs:
+  job:
+    description: The job, because each job compiles with its own flags and needs its own cache
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: false
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+          ~/.cache/golangci-lint
+          ~/Library/Caches/go-build
+          ~/Library/Caches/golangci-lint
+        key: go-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}
+        restore-keys: go-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-

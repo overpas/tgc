@@ -72,11 +72,12 @@ jobs:
         os: ${{ fromJSON(needs.changes.outputs.static) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
-      - name: Install golangci-lint
-        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
+          job: static
+      - uses: ./.github/actions/golangci-lint
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
       - name: Lint
         run: golangci-lint run ./...
       - name: Check go.mod and go.sum
@@ -97,9 +98,9 @@ jobs:
         os: ${{ fromJSON(needs.changes.outputs.unit) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
+          job: unit
       - run: go test -race ./...
       - uses: ./.github/actions/record-pass
         with:
@@ -119,9 +120,9 @@ jobs:
         os: ${{ fromJSON(needs.changes.outputs.e2e) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/setup-go
         with:
-          go-version-file: go.mod
+          job: e2e
       - name: Build the release executable
         timeout-minutes: 10
         run: go build -v -o "$RUNNER_TEMP/tgc" ./cmd/tgc
@@ -146,16 +147,19 @@ jobs:
       setup: ${{ steps.setup.outcome }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: ./.github/actions/setup-go
         if: needs.changes.outputs.macos != '["setup"]'
         with:
-          go-version-file: go.mod
+          job: macos
+      - uses: ./.github/actions/golangci-lint
+        if: contains(fromJSON(needs.changes.outputs.macos), 'static')
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
       - name: "L1: Static analysis"
         id: static
         if: ${{ !cancelled() && contains(fromJSON(needs.changes.outputs.macos), 'static') }}
         run: |
           set -euo pipefail
-          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${GOLANGCI_LINT_VERSION}
           golangci-lint run ./...
           go mod tidy -diff
       - uses: ./.github/actions/record-pass

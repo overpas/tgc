@@ -162,6 +162,15 @@ class WorkflowTest(unittest.TestCase):
                     f"          check: {check}\n          key: ${{{{ needs.changes.outputs.{key} }}}}",
                 )
 
+    def test_each_go_job_has_its_own_cache(self):
+        go_jobs = {name: job for name, job in _ci_jobs().items() if re.search(r"\bgo (test|build|install|mod) ", job)}
+
+        self.assertTrue(go_jobs)
+        for name, job in go_jobs.items():
+            with self.subTest(name):
+                self.assertNotIn("actions/setup-go@", job)
+                self.assertRegex(job, rf"uses: \./\.github/actions/setup-go\n(        if: .*\n)?        with:\n          job: {name}\n")
+
     def test_one_job_runs_all_macos_checks(self):
         jobs = _ci_jobs()
 
