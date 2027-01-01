@@ -19,6 +19,7 @@ const (
 	leftoverWait = time.Minute
 	longLines    = 300
 	logMode      = 0o600
+	folderMode   = 0o750
 	cacheMode    = 0o750
 	exitEarly    = 3
 	openTries    = 50
@@ -163,6 +164,12 @@ func (f *fake) start() int {
 	f.record(map[string]any{
 		keyEvent: "args", keyArgs: os.Args[1:], "cwd": folder, "pid": os.Getpid(),
 	})
+
+	if !resuming && f.hasConversation() {
+		_, _ = fmt.Fprintln(os.Stderr, "Error: Session ID "+f.sessionID+" is already in use.")
+
+		return 1
+	}
 
 	if resuming && !f.served() {
 		_, _ = fmt.Fprintln(os.Stderr, "No conversation found with session ID: "+f.sessionID)
@@ -775,7 +782,44 @@ func (f *fake) clear() {
 	})
 
 	f.sessionID += "-cleared"
+	f.markServed()
+	f.writeConversation()
 	f.finish("", false, false)
+}
+
+func (f *fake) conversationFile() string {
+	return filepath.Join(".claude", "projects", "cleared", filepath.Base(f.sessionID)+".jsonl")
+}
+
+func (f *fake) hasConversation() bool {
+	home, err := os.OpenRoot(os.Getenv("HOME"))
+	if err != nil {
+		return false
+	}
+
+	defer func() { _ = home.Close() }()
+
+	_, err = home.Stat(f.conversationFile())
+
+	return err == nil
+}
+
+func (f *fake) writeConversation() {
+	home, err := os.OpenRoot(os.Getenv("HOME"))
+	if err != nil {
+		return
+	}
+
+	defer func() { _ = home.Close() }()
+
+	err = home.MkdirAll(filepath.Dir(f.conversationFile()), folderMode)
+	if err == nil {
+		err = home.WriteFile(f.conversationFile(), nil, logMode)
+	}
+
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+	}
 }
 
 func (f *fake) respond(requestID any, body any) {

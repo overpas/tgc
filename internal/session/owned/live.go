@@ -80,9 +80,7 @@ func LiveRecordPIDs(home string) []int {
 }
 
 func HasConversation(home, sessionID string) bool {
-	files, err := filepath.Glob(
-		filepath.Join(home, ".claude", "projects", "*", sessionID+".jsonl"),
-	)
+	files, err := conversationFiles(home, sessionID)
 
 	return err == nil && len(files) > 0
 }

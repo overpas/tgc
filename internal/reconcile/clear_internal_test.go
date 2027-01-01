@@ -604,119 +604,148 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T) {
 	t.Parallel()
 
-	fake := &fakeTelegram{
-		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	tests := []struct {
+		name string
+		file bool
+	}{
+		{name: "with no conversation file", file: false},
+		{name: "with its conversation file", file: true},
 	}
-	fake.server = httptest.NewServer(fake)
 
-	t.Cleanup(fake.server.Close)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-	account := &fakeAccount{
-		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
-		posts: nil, failOnPost: 0,
-	}
-	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
-		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
-		SaveState: func(store.State) error { return nil },
-		Settings: store.Settings{
-			Folders: 10, KeepDays: 14, KeepForever: false,
-			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
-		},
-		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
-		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
-		SpeechEngine: nil,
-		DeskHandOver: nil, DeskCommands: nil,
-		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
-			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
-			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
-				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
-				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
-				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "",
-				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
-				StatusLine: store.StatusLine{
-					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
-					Mode: "", Branch: "",
+			home := t.TempDir()
+
+			fake := &fakeTelegram{
+				server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+			}
+			fake.server = httptest.NewServer(fake)
+
+			t.Cleanup(fake.server.Close)
+
+			account := &fakeAccount{
+				mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+				posts: nil, failOnPost: 0,
+			}
+			current := newLoop(Options{
+				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+				SaveState: func(store.State) error { return nil },
+				Settings: store.Settings{
+					Folders: 10, KeepDays: 14, KeepForever: false,
+					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
-			}},
-		},
-	})
+				Home: home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+				SpeechEngine: nil,
+				DeskHandOver: nil, DeskCommands: nil,
+				State: store.State{
+					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+					MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
+						ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
+						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+						Desk: false, ConversationID: "", StartID: "",
+						FreshConversation: false, WorkFolder: "", OwnerNamed: false,
+						StatusLine: store.StatusLine{
+							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+							Mode: "", Branch: "",
+						},
+					}},
+				},
+			})
 
-	current.openQueue()
+			current.openQueue()
 
-	runCtx, stop := context.WithCancel(context.Background())
+			runCtx, stop := context.WithCancel(context.Background())
 
-	var running sync.WaitGroup
+			var running sync.WaitGroup
 
-	running.Go(func() { current.sends.Run(runCtx) })
+			running.Go(func() { current.sends.Run(runCtx) })
 
-	t.Cleanup(func() {
-		stop()
-		running.Wait()
-	})
+			t.Cleanup(func() {
+				stop()
+				running.Wait()
+			})
 
-	continuer := &fakeContinuer{
-		mutex: sync.Mutex{}, calls: nil, err: nil,
-		session: &fakeSession{
-			mutex: sync.Mutex{}, id: freshID, pid: 0, events: make(chan owned.Event),
-			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-			status: nil,
-		},
-	}
-	current.startContinued = continuer.start
-	session := &fakeSession{
-		mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
-		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
-		status: nil,
-	}
-	topic := topicKey{chatID: deskChat, threadID: deskThread}
-	live := current.adopt(topic, session, true)
+			continuer := &fakeContinuer{
+				mutex: sync.Mutex{}, calls: nil, err: nil,
+				session: &fakeSession{
+					mutex: sync.Mutex{}, id: freshID, pid: 0, events: make(chan owned.Event),
+					closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+					status: nil,
+				},
+			}
+			current.startContinued = continuer.start
+			session := &fakeSession{
+				mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+				status: nil,
+			}
+			topic := topicKey{chatID: deskChat, threadID: deskThread}
+			live := current.adopt(topic, session, true)
 
-	current.prompt(live, 11, plainPrompt("/clear"))
+			current.prompt(live, 11, plainPrompt("/clear"))
 
-	for _, event := range []owned.Event{
-		{
-			Kind: owned.EventCleared, Text: freshID, Failed: false, Stopped: false,
-			Request: owned.Request{ID: "", Tool: "", Summary: ""},
-			Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
-		},
-		{
-			Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
-			Request: owned.Request{ID: "", Tool: "", Summary: ""},
-			Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
-		},
-	} {
-		current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: event})
-	}
+			for _, event := range []owned.Event{
+				{
+					Kind: owned.EventCleared, Text: freshID, Failed: false, Stopped: false,
+					Request: owned.Request{ID: "", Tool: "", Summary: ""},
+					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
+				},
+				{
+					Kind: owned.EventResult, Text: "", Failed: false, Stopped: false,
+					Request: owned.Request{ID: "", Tool: "", Summary: ""},
+					Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
+				},
+			} {
+				current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: event})
+			}
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.text() == noticeOpen+clearedText+noticeClose
-	})
+			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+				return call.text() == noticeOpen+clearedText+noticeClose
+			})
 
-	record := current.record(freshID)
-	if record == nil || record.Prompted || record.StartID != listedSessionID || record.OwnerNamed {
-		t.Fatalf("record = %+v, want the new id and the first id", record)
-	}
+			record := current.record(freshID)
+			if record == nil || record.Prompted || record.StartID != listedSessionID || record.OwnerNamed {
+				t.Fatalf("record = %+v, want the new id and the first id", record)
+			}
 
-	current.pauseSession(live)
-	current.setStatus(freshID, store.StatusPaused)
+			if test.file {
+				conversations := filepath.Join(home, ".claude", "projects", "work")
 
-	message := bot.Message{
-		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: deployText, Caption: "",
-		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
-	}
-	current.handlePausedMessage(
-		t.Context(), message, current.promptRoute(t.Context(), message), "deploy", true,
-	)
+				err := os.MkdirAll(conversations, 0o750)
+				if err == nil {
+					err = os.WriteFile(filepath.Join(conversations, freshID+".jsonl"), nil, 0o600)
+				}
 
-	calls := continuer.started()
-	if len(calls) != 1 || calls[0].sessionID != freshID || calls[0].prompted ||
-		!slices.Equal(continuer.session.texts(), []string{deployText}) ||
-		len(fake.all(editTopicMethod)) != 0 {
-		t.Fatalf("calls = %+v, texts = %q", calls, continuer.session.texts())
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			current.pauseSession(live)
+			current.setStatus(freshID, store.StatusPaused)
+
+			message := bot.Message{
+				ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: deployText, Caption: "",
+				AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+			}
+			current.handlePausedMessage(
+				t.Context(), message, current.promptRoute(t.Context(), message), "deploy", true,
+			)
+
+			calls := continuer.started()
+			if len(calls) != 1 || calls[0].sessionID != freshID || calls[0].prompted != test.file ||
+				!slices.Equal(continuer.session.texts(), []string{deployText}) ||
+				len(fake.all(editTopicMethod)) != 0 {
+				t.Fatalf("calls = %+v, texts = %q", calls, continuer.session.texts())
+			}
+		})
 	}
 }
 
@@ -916,7 +945,7 @@ func TestAClearedDeskSessionContinuesItsFreshConversationOnceItExists(t *testing
 	}{
 		{
 			name: "the driver lists it", key: "s1", next: "s2",
-			prompt: false, listed: true, file: false,
+			prompt: false, listed: true, file: true,
 		},
 		{
 			name: "its file exists", key: "s1", next: "s2",

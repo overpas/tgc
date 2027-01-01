@@ -88,10 +88,21 @@ func recentFolders(home string, limit int, excluded []string) ([]string, error) 
 	return folders, nil
 }
 
-func scanFolders(home string, excluded []string) ([]recent, error) {
-	files, err := filepath.Glob(filepath.Join(home, ".claude", "projects", "*", "*.jsonl"))
+func conversationFiles(home, sessionID string) ([]string, error) {
+	files, err := filepath.Glob(
+		filepath.Join(home, ".claude", "projects", "*", sessionID+".jsonl"),
+	)
 	if err != nil {
-		return nil, fmt.Errorf("list the session records: %w", err)
+		return nil, fmt.Errorf("list the conversation files: %w", err)
+	}
+
+	return files, nil
+}
+
+func scanFolders(home string, excluded []string) ([]recent, error) {
+	files, err := conversationFiles(home, "*")
+	if err != nil {
+		return nil, err
 	}
 
 	latest := map[string]time.Time{}

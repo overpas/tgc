@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -128,8 +129,8 @@ func TestASessionOfTgcContinuesTheFreshConversationOfAClearAfterARestart(t *test
 
 	log, readErr := root.ReadFile("claude.log")
 
-	if readErr != nil || !strings.Contains(string(log), `"--session-id","`) ||
-		!strings.Contains(string(log), `-cleared"]`) {
-		t.Fatalf("log = %s, %v, want a start with the id after the clear", log, readErr)
+	resumed := regexp.MustCompile(`"--resume","[^"]+-cleared"\]`)
+	if readErr != nil || !resumed.Match(log) {
+		t.Fatalf("log = %s, %v, want a resume of the id after the clear", log, readErr)
 	}
 }

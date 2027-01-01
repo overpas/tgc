@@ -67,17 +67,9 @@ func (l *loop) finishDeskClear(desk *deskSession, result attached.CommandResult)
 	l.sendNotice(desk.topic, clearedText)
 }
 
-func (l *loop) confirmConversation(desk *deskSession, event attached.Event) {
-	found := l.record(desk.key)
-	if found != nil && found.FreshConversation && found.ConversationID == event.SessionID &&
-		event.WorkFolder != "" {
-		l.markPrompted(desk.key)
-	}
-}
-
 func (l *loop) confirmStoredConversation(found *store.Session) {
-	if found.Desk && found.FreshConversation &&
-		owned.HasConversation(l.options.Home, found.ConversationID) {
+	conversationID, _ := found.Conversation()
+	if found.FreshConversation && owned.HasConversation(l.options.Home, conversationID) {
 		l.markPrompted(found.ID)
 	}
 }
@@ -158,7 +150,6 @@ func (l *loop) useToleratedMiss(desk *deskSession) bool {
 func (l *loop) followClear(live *liveSession, sessionID string) {
 	old := live.id
 	live.id = sessionID
-	live.prompted = false
 	live.cleared = true
 
 	found := l.record(old)

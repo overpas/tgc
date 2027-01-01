@@ -243,16 +243,19 @@ func TestTheOldKeyOfAClearedSessionLastsOnlyAsLongAsTheSession(t *testing.T) {
 	}
 }
 
+const hostKey = "host-1"
+
 func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name   string
 		host   string
+		key    string
 		wanted string
 	}{
-		{name: "a terminal", host: "", wanted: freshLane},
-		{name: "the desktop app", host: "host-1", wanted: "host-1"},
+		{name: "a terminal", host: "", key: "old", wanted: freshLane},
+		{name: "the desktop app", host: hostKey, key: hostKey, wanted: hostKey},
 	}
 
 	for _, test := range tests {
@@ -266,7 +269,7 @@ func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) 
 			err := os.MkdirAll(folder, 0o750)
 			if err == nil {
 				err = os.WriteFile(filepath.Join(folder, pid+".json"), []byte(
-					`{"pid":`+pid+`,"sessionId":"`+freshLane+`","hostSessionId":"`+test.host+`"}`,
+					`{"pid":`+pid+`,"sessionId":"old","hostSessionId":"`+test.host+`"}`,
 				), 0o600)
 			}
 
@@ -275,11 +278,31 @@ func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) 
 			}
 
 			driver := New(home)
+			driver.prompts = newPromptQueues(promptTiming{
+				pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
+			}, func(context.Context, string) bool { return false })
+			results := make(chan CommandResult, 1)
 
-			got := driver.keyAfter("old", freshLane)
+			_, _ = driver.prompts.next(t.Context(), t.Context(), "old")
+			driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), "old",
+				[]owned.Command{{Name: "clear", Description: "", Origin: owned.OriginAgent}})
 
-			if got != test.wanted {
-				t.Fatalf("keyAfter() = %q, want %q", got, test.wanted)
+			fresh, err := driver.RunCommand(
+				t.Context(), test.key, "clear", func(result CommandResult) { results <- result },
+			)
+			if err != nil || !fresh {
+				t.Fatalf("RunCommand() = %v, %v", fresh, err)
+			}
+
+			prompt, _ := driver.prompts.next(t.Context(), t.Context(), "old")
+
+			driver.prompts.finish("old", prompt.id, resultRequest{
+				Session: "old", ID: prompt.id, Entered: true, Text: "", Context: nil, Unknown: false,
+				SessionNow: freshLane,
+			}.result())
+
+			if got := <-results; got.Key != test.wanted || got.SessionID != freshLane {
+				t.Fatalf("key = %q, session = %q, want %q", got.Key, got.SessionID, test.wanted)
 			}
 		})
 	}

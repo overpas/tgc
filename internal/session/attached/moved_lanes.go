@@ -10,6 +10,7 @@ import (
 type movedLane struct {
 	sessionID string
 	pending   int
+	follows   bool
 }
 
 func (d *Driver) laneID(ctx context.Context, key string) (string, bool) {
@@ -30,10 +31,17 @@ func (d *Driver) holdLane(key, sessionID string) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	d.moved[key] = movedLane{sessionID: sessionID, pending: d.moved[key].pending + 1}
+	moved, found := d.moved[key]
+	if !found {
+		moved.follows = key == sessionID
+	}
+
+	moved.sessionID = sessionID
+	moved.pending++
+	d.moved[key] = moved
 }
 
-func (d *Driver) settleLane(key string, result CommandResult) {
+func (d *Driver) settleLane(key string, result CommandResult) string {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
@@ -46,11 +54,15 @@ func (d *Driver) settleLane(key string, result CommandResult) {
 
 	if moved.pending == 0 && moved.sessionID == key {
 		delete(d.moved, key)
-
-		return
+	} else {
+		d.moved[key] = moved
 	}
 
-	d.moved[key] = moved
+	if moved.follows && result.SessionID != "" {
+		return result.SessionID
+	}
+
+	return key
 }
 
 func (d *Driver) keepLanes(pids []int) {
@@ -70,14 +82,4 @@ func (d *Driver) keepLanes(pids []int) {
 
 		return moved.pending == 0 && (!running || liveKey == key)
 	})
-}
-
-func (d *Driver) keyAfter(key, sessionID string) string {
-	for _, pid := range owned.LiveRecordPIDs(d.home) {
-		if found, ok := d.read(pid); ok && found.SessionID == sessionID && owned.ProcessAlive(pid) {
-			return found.key()
-		}
-	}
-
-	return key
 }

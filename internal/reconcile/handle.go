@@ -555,10 +555,6 @@ func (l *loop) deliver(live *liveSession, prompt sessionPrompt) bool {
 
 	l.markPrompted(live.id)
 
-	if !startsFresh(live.session.Commands(), prompt.text) {
-		live.prompted = true
-	}
-
 	live.busy = true
 	live.changed = time.Now()
 	live.turns++

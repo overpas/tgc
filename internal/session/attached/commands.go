@@ -246,8 +246,7 @@ func (d *Driver) RunCommand(
 		sessionID, line, func() { d.holdLane(key, sessionID) },
 		func(result CommandResult) {
 			if result.Fresh {
-				result.Key = d.keyAfter(key, result.SessionID)
-				d.settleLane(key, result)
+				result.Key = d.settleLane(key, result)
 			}
 
 			done(result)
