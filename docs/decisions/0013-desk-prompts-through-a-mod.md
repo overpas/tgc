@@ -64,9 +64,11 @@ Facts of spike b (2026-12-05) and of a terminal measurement on 2026-12-09 with C
 - The tests never run the real Claude Code: the tests of setup and uninstall put the fake Claude
   Code first on the path. Why: a real run changes the settings of a real user. Source: user (code
   conventions, testing). Enforced by: the e2e test of setup, which reads the log of the fake.
-- tgc never submits a text that starts with `/`. Why: Claude Code refuses it (measured 2026-12-09),
-  and the owner decided that commands stay at the desk (board, commands). Source: user. Enforced
-  by: a unit test of the loop.
+- tgc never submits a text that starts with `/` as a prompt. Why: Claude Code refuses it (measured
+  2026-12-09). Amended 2027-01-01: the owner first decided that commands stay at the desk, and then
+  decided that they run from the topic, as commands
+  ([0031](0031-session-commands-through-the-drivers.md)). Source: user. Enforced by: a unit test of
+  the loop.
 
 ## Left to code
 
