@@ -23,6 +23,7 @@ const (
 	compactName = "compact"
 	effortName  = "effort"
 	freshLane   = "new"
+	oldLane     = "old"
 )
 
 func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
@@ -126,7 +127,7 @@ func TestTheListForTheOwnerLeavesOutWindowsAndGivesMCPCommandsToThePlugins(t *te
 	driver.prompts = newPromptQueues(promptTiming{
 		pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
 	}, func(context.Context, string) bool { return false })
-	driver.holdLane("a", "a")
+	driver.holdLane(laneTarget{key: "a", sessionID: "a", processID: 0})
 	_, _ = driver.prompts.next(t.Context(), t.Context(), "a")
 	request := httptest.NewRequestWithContext(
 		t.Context(), http.MethodPost, "/commands", strings.NewReader(
@@ -191,17 +192,17 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 	}, func(context.Context, string) bool { return false })
 	results := make(chan CommandResult, 1)
 
-	_, _ = queues.next(t.Context(), t.Context(), "old")
-	queues.keepCommandsUntilRefresh(t.Context(), t.Context(), "old",
-		[]owned.Command{{Name: "clear", Description: "", Origin: owned.OriginAgent}})
+	_, _ = queues.next(t.Context(), t.Context(), oldLane)
+	queues.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
+		[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
 
 	fresh, offered := queues.offerCommand(
-		"old", "clear", func() {}, func(result CommandResult) { results <- result },
+		oldLane, "clear", func() {}, func(result CommandResult) { results <- result },
 	)
-	clearing, _ := queues.next(t.Context(), t.Context(), "old")
-	waiting := queues.offer("old", "after", func(PromptResult) {})
+	clearing, _ := queues.next(t.Context(), t.Context(), oldLane)
+	waiting := queues.offer(oldLane, "after", func(PromptResult) {})
 
-	queues.finish("old", clearing.id, CommandResult{
+	queues.finish(oldLane, clearing.id, CommandResult{
 		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: false, unknown: false,
 	})
 
@@ -285,15 +286,15 @@ func TestTheOldKeyOfAClearedSessionLastsOnlyAsLongAsTheSession(t *testing.T) {
 
 	driver := New(t.TempDir())
 
-	driver.holdLane("old", "old")
+	driver.holdLane(laneTarget{key: oldLane, sessionID: oldLane, processID: 0})
 	driver.keepLanes(nil)
-	_, whileWaiting := driver.laneID(t.Context(), "old")
-	driver.settleLane("old", CommandResult{
+	_, whileWaiting := driver.laneID(t.Context(), oldLane)
+	driver.settleLane(oldLane, CommandResult{
 		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: true, unknown: false,
 	})
-	moved, afterResult := driver.laneID(t.Context(), "old")
+	moved, afterResult := driver.laneID(t.Context(), oldLane)
 	driver.keepLanes(nil)
-	_, afterEnd := driver.laneID(t.Context(), "old")
+	_, afterEnd := driver.laneID(t.Context(), oldLane)
 
 	if !whileWaiting || !afterResult || moved != freshLane || afterEnd {
 		t.Fatalf("lane = %v %v %q %v", whileWaiting, afterResult, moved, afterEnd)
@@ -305,13 +306,13 @@ func TestAFailedSecondClearStillGivesTheKeyOfTheFirst(t *testing.T) {
 
 	driver := New(t.TempDir())
 
-	driver.holdLane("old", "old")
-	driver.holdLane("old", "old")
-	driver.settleLane("old", CommandResult{
+	driver.holdLane(laneTarget{key: oldLane, sessionID: oldLane, processID: 0})
+	driver.holdLane(laneTarget{key: oldLane, sessionID: oldLane, processID: 0})
+	driver.settleLane(oldLane, CommandResult{
 		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: true, unknown: false,
 	})
 
-	key := driver.settleLane("old", CommandResult{
+	key := driver.settleLane(oldLane, CommandResult{
 		Entered: false, Refusal: "", Text: "", SessionID: "", Key: "", Fresh: false, unknown: false,
 	})
 	if key != freshLane {
@@ -330,7 +331,7 @@ func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) 
 		key    string
 		wanted string
 	}{
-		{name: "a terminal", host: "", key: "old", wanted: freshLane},
+		{name: "a terminal", host: "", key: oldLane, wanted: freshLane},
 		{name: "the desktop app", host: hostKey, key: hostKey, wanted: hostKey},
 	}
 
@@ -359,9 +360,9 @@ func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) 
 			}, func(context.Context, string) bool { return false })
 			results := make(chan CommandResult, 1)
 
-			_, _ = driver.prompts.next(t.Context(), t.Context(), "old")
-			driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), "old",
-				[]owned.Command{{Name: "clear", Description: "", Origin: owned.OriginAgent}})
+			_, _ = driver.prompts.next(t.Context(), t.Context(), oldLane)
+			driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
+				[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
 
 			fresh, err := driver.RunCommand(
 				t.Context(), test.key, "clear", func(result CommandResult) { results <- result },
@@ -370,10 +371,10 @@ func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) 
 				t.Fatalf("RunCommand() = %v, %v", fresh, err)
 			}
 
-			prompt, _ := driver.prompts.next(t.Context(), t.Context(), "old")
+			prompt, _ := driver.prompts.next(t.Context(), t.Context(), oldLane)
 
-			driver.prompts.finish("old", prompt.id, resultRequest{
-				Session: "old", ID: prompt.id, Entered: true, Text: "", Context: nil, Unknown: false,
+			driver.prompts.finish(oldLane, prompt.id, resultRequest{
+				Session: oldLane, ID: prompt.id, Entered: true, Text: "", Context: nil, Unknown: false,
 				SessionNow: freshLane,
 			}.result())
 
@@ -414,5 +415,121 @@ func TestAClearOfATerminalSessionEndsWithAKindOfItsOwn(t *testing.T) {
 
 	if !ok || got.Kind != EventClearEnd || got.Text != "" {
 		t.Fatalf("Handle() = %+v, %v", got, ok)
+	}
+}
+
+func TestAMessageAfterAClearWaitsForTheResultAndGoesToTheNewID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		host     string
+		clearKey string
+		nextKey  string
+	}{
+		{name: "a terminal", host: "", clearKey: oldLane, nextKey: oldLane},
+		{
+			name: "a terminal that already has the new key",
+			host: "", clearKey: oldLane, nextKey: freshLane,
+		},
+		{name: "the desktop app", host: hostKey, clearKey: hostKey, nextKey: hostKey},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+			pid := strconv.Itoa(os.Getpid())
+			folder := filepath.Join(home, ".claude", "sessions")
+			path := filepath.Join(folder, pid+".json")
+
+			err := os.MkdirAll(folder, 0o750)
+			if err == nil {
+				err = os.WriteFile(path, []byte(
+					`{"pid":`+pid+`,"sessionId":"old","hostSessionId":"`+test.host+`"}`,
+				), 0o600)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			driver := New(home)
+			driver.prompts = newPromptQueues(promptTiming{
+				pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
+			}, func(context.Context, string) bool { return false })
+
+			_, _ = driver.prompts.next(t.Context(), t.Context(), oldLane)
+			driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
+				[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
+			_, runErr := driver.RunCommand(t.Context(), test.clearKey, "clear", func(CommandResult) {})
+			clearing, _ := driver.prompts.next(t.Context(), t.Context(), oldLane)
+			writeErr := os.WriteFile(path, []byte(
+				`{"pid":`+pid+`,"sessionId":"`+freshLane+`","hostSessionId":"`+test.host+`"}`,
+			), 0o600)
+
+			offerErr := driver.Offer(t.Context(), test.nextKey, "after", func(PromptResult) {})
+			driver.prompts.finish(oldLane, clearing.id, resultRequest{
+				Session: oldLane, ID: clearing.id, Entered: true, Text: "", Context: nil, Unknown: false,
+				SessionNow: freshLane,
+			}.result())
+			after, found := driver.prompts.next(t.Context(), t.Context(), freshLane)
+
+			if runErr != nil || writeErr != nil || offerErr != nil || !found || after.text != "after" {
+				t.Fatalf("errors = %v %v %v, found = %v", runErr, writeErr, offerErr, found)
+			}
+		})
+	}
+}
+
+func TestASecondClearFromTheNewKeyGivesTheNewestKey(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	pid := strconv.Itoa(os.Getpid())
+	folder := filepath.Join(home, ".claude", "sessions")
+	path := filepath.Join(folder, pid+".json")
+
+	err := os.MkdirAll(folder, 0o750)
+	if err == nil {
+		err = os.WriteFile(path, []byte(`{"pid":`+pid+`,"sessionId":"old"}`), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	driver := New(home)
+	driver.prompts = newPromptQueues(promptTiming{
+		pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
+	}, func(context.Context, string) bool { return false })
+	keys := make(chan string, 2)
+
+	_, _ = driver.prompts.next(t.Context(), t.Context(), oldLane)
+	driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
+		[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
+	_, firstErr := driver.RunCommand(
+		t.Context(), oldLane, "clear", func(result CommandResult) { keys <- result.Key },
+	)
+	first, _ := driver.prompts.next(t.Context(), t.Context(), oldLane)
+	writeErr := os.WriteFile(path, []byte(`{"pid":`+pid+`,"sessionId":"`+freshLane+`"}`), 0o600)
+	_, secondErr := driver.RunCommand(
+		t.Context(), freshLane, "clear", func(result CommandResult) { keys <- result.Key },
+	)
+
+	driver.prompts.finish(oldLane, first.id, resultRequest{
+		Session: oldLane, ID: first.id, Entered: true, Text: "", Context: nil, Unknown: false,
+		SessionNow: freshLane,
+	}.result())
+	second, found := driver.prompts.next(t.Context(), t.Context(), freshLane)
+	driver.prompts.finish(freshLane, second.id, resultRequest{
+		Session: freshLane, ID: second.id, Entered: true, Text: "", Context: nil, Unknown: false,
+		SessionNow: "newest",
+	}.result())
+
+	if firstErr != nil || writeErr != nil || secondErr != nil || !found ||
+		<-keys != freshLane || <-keys != "newest" {
+		t.Fatalf("errors = %v %v %v, found = %v", firstErr, writeErr, secondErr, found)
 	}
 }

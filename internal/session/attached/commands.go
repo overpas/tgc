@@ -240,16 +240,16 @@ func (d *Driver) Commands(ctx context.Context, key string) ([]owned.Command, err
 func (d *Driver) RunCommand(
 	ctx context.Context, key, line string, done func(CommandResult),
 ) (bool, error) {
-	sessionID, ok := d.laneID(ctx, key)
+	target, ok := d.laneTargetOf(ctx, key)
 	if !ok {
 		return false, errSessionGone
 	}
 
 	return d.prompts.offerCommand(
-		sessionID, line, func() { d.holdLane(key, sessionID) },
+		target.sessionID, line, func() { d.holdLane(target) },
 		func(result CommandResult) {
 			if result.Fresh {
-				result.Key = d.settleLane(key, result)
+				result.Key = d.settleLane(target.key, result)
 			}
 
 			done(result)
