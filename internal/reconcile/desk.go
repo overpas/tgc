@@ -213,6 +213,10 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event attached.Event) {
+	if l.endsClearedConversation(desk, event) {
+		return
+	}
+
 	l.followProcess(desk, event.ProcessID)
 	l.followConversationAt(desk, event)
 	l.renameDesk(desk, desk.nameAfter(event))
@@ -233,9 +237,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventAnswer:
 		l.deskAnswer(ctx, desk, event.Text)
 	case attached.EventEnd:
-		if event.Text != attached.EndedByClear || l.desks.clearing[desk] == nil {
-			l.endDesk(desk)
-		}
+		l.endDesk(desk)
 	case attached.EventFinished:
 		l.deskFinished(desk, event)
 	case attached.EventPermission:

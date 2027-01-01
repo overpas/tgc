@@ -223,6 +223,16 @@ func (l *loop) adoptCleared(event attached.Event) {
 	}
 }
 
+func (l *loop) endsClearedConversation(desk *deskSession, event attached.Event) bool {
+	if event.Kind != attached.EventEnd || event.Text != attached.EndedByClear {
+		return false
+	}
+
+	found := l.record(desk.key)
+
+	return l.desks.clearing[desk] != nil || found != nil && found.ConversationID != event.SessionID
+}
+
 func (l *loop) toleratesMissingDesk(desk *deskSession) bool {
 	run := l.desks.clearing[desk]
 	if run == nil || run.missed {

@@ -428,12 +428,17 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 		key     string
 		end     bool
 		early   bool
+		late    bool
 		wantKey string
 	}{
-		{name: "a terminal", key: "s1", end: false, early: false, wantKey: "s2"},
-		{name: "the end comes first", key: "s1", end: true, early: false, wantKey: "s2"},
-		{name: "a prompt of the new id comes first", key: "s1", end: true, early: true, wantKey: "s2"},
-		{name: "the desktop app", key: deskKey, end: false, early: false, wantKey: deskKey},
+		{name: "a terminal", key: "s1", end: false, early: false, late: false, wantKey: "s2"},
+		{name: "the end comes first", key: "s1", end: true, early: false, late: false, wantKey: "s2"},
+		{name: "the end comes last", key: "s1", end: false, early: false, late: true, wantKey: "s2"},
+		{
+			name: "a prompt of the new id comes first", key: "s1", end: true, early: true,
+			late: false, wantKey: "s2",
+		},
+		{name: "the desktop app", key: deskKey, end: false, early: false, late: false, wantKey: deskKey},
 	}
 
 	for _, test := range tests {
@@ -548,6 +553,11 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 				return call.text() == noticeOpen+clearedText+noticeClose
 			})
+
+			if test.late {
+				event.Key = "s2"
+				current.handleDeskEvent(t.Context(), event)
+			}
 
 			say(12, "next")
 
