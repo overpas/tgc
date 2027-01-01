@@ -86,6 +86,7 @@ type Session struct {
 	ConversationID    string        `json:"conversationId,omitempty"`
 	WorkFolder        string        `json:"workFolder,omitempty"`
 	OwnerNamed        bool          `json:"ownerNamed,omitempty"`
+	StartID           string        `json:"startId,omitempty"`
 	StatusLine        StatusLine    `json:"statusLine,omitzero"`
 }
 

@@ -45,7 +45,7 @@ func TestDueForDeletionNeedsAnEndedSessionPastItsKeepTime(t *testing.T) {
 			ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n", Status: test.status,
 			StartedAt: ended, EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
 			Desk:           false,
-			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
 			StatusLine: store.StatusLine{
 				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 			},
@@ -66,7 +66,8 @@ func TestFinishedDeletionOfATopicDeletesTheFilesOfItsSession(t *testing.T) {
 	ended := store.Session{
 		ID: "ended-1", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 		Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
-		ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+		ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", StartID: "",
+		WorkFolder: "",
 		OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -97,7 +98,7 @@ func TestFinishedDeletionOfATopicDeletesTheFilesOfItsSession(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -122,7 +123,8 @@ func TestFinishedDeletionDeletesTheFilesOfADeskSessionThatMovedOn(t *testing.T) 
 	before := store.Session{
 		ID: "local_k", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 		Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
-		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conv-1", WorkFolder: "",
+		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conv-1", StartID: "",
+		WorkFolder: "",
 		OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -153,7 +155,7 @@ func TestFinishedDeletionDeletesTheFilesOfADeskSessionThatMovedOn(t *testing.T) 
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -178,7 +180,8 @@ func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing
 	inFirst := store.Session{
 		ID: "local_k", Folder: folder, ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 		Status: store.StatusEnded, StartedAt: time.Now(), EndedAt: time.Now(), ProcessID: 0,
-		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conv-1", WorkFolder: firstTree,
+		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conv-1", StartID: "",
+		WorkFolder: firstTree,
 		OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -208,7 +211,7 @@ func TestFinishedDeletionDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,

@@ -494,16 +494,35 @@ func (q *SendQueue) EditMessage(chatID, messageID int64, text string) error {
 }
 
 type Revision struct {
-	Text string
-	Rows [][]Button
+	Text   string
+	Rows   [][]Button
+	Format TextFormat
 }
 
 func (q *SendQueue) Revise(target *Receipt, revision Revision) error {
-	queued := newItem(target.chatID, 0, []string{revision.Text}, levelPermission)
+	queued := newItem(
+		target.chatID, 0, []string{revisedText(revision)}, levelPermission,
+	)
+	queued.formatted = revision.Format.sendsHTML()
 	queued.editOf = target
 	queued.rows = revision.Rows
 
 	return q.enqueue(queued)
+}
+
+func revisedText(revision Revision) string {
+	switch revision.Format {
+	case FormatNotice:
+		return noticeHTML(revision.Text)
+	case FormatMarkdown:
+		parts, _ := markdownPartsAndLastBlocks(revision.Text)
+		if len(parts) > 0 {
+			return parts[0]
+		}
+	case FormatPlain:
+	}
+
+	return revision.Text
 }
 
 func (q *SendQueue) CloseTopic(chatID, threadID int64) error {

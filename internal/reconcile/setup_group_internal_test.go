@@ -36,7 +36,7 @@ func TestNewAndListGetNoAnswerInAGroupThatAnEarlierSetupLeft(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+		DeskSessions: nil, DeskCommands: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		FileRequests: nil, DeskRelease: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,

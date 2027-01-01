@@ -223,6 +223,10 @@ func (l *loop) handleTopicMessage(
 		l.openAtDesk(ctx, live.key, 0)
 	case isCommand && isPicker:
 		l.showPicker(live.key, live.session, setting, commandArgs(message.Text))
+	case isCommand && command == commandCommands:
+		l.showCommands(ctx, live.key, commandArgs(message.Text))
+	case strings.HasPrefix(message.Text, "//"):
+		l.prompt(live, message.ID, plainPrompt(sessionText(message.Text)))
 	default:
 		l.handleFreeText(live, message.ID, plainPrompt(message.Text))
 	}
@@ -256,7 +260,7 @@ func (l *loop) handleOutsideSession(
 	case routeEnded:
 		l.handleEndedMessage(ctx, message, route, command, isCommand)
 	case routeDesk:
-		l.handleDeskMessage(message, route, command, isCommand)
+		l.handleDeskMessage(ctx, message, route, command, isCommand)
 	case routePaused:
 		l.handlePausedMessage(ctx, message, route, command, isCommand)
 	case routeEmpty:
@@ -281,10 +285,12 @@ func (l *loop) handlePausedMessage(
 		)
 	case isCommand && command == commandDesk:
 		l.openAtDesk(ctx, topic, 0)
-	case isCommand:
+	case isCommand && command == commandCommands:
+		l.sendNotice(topic, commandsNeedRunning)
+	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, pausedCommandText)
 	default:
-		route.deliver(plainPrompt(message.Text))
+		route.deliver(plainPrompt(sessionText(message.Text)))
 	}
 }
 
@@ -304,6 +310,7 @@ func topicCommands() [][2]string {
 		{commandEffort, "Change the effort of this session"},
 		{commandStatus, "Show the model, effort, mode and branch"},
 		{commandDesk, "Open this session at the desk"},
+		{commandCommands, commandsDescription},
 		{commandClose, "End the session of this topic"},
 	}
 }
@@ -419,6 +426,8 @@ func (l *loop) handleCallback(ctx context.Context, callback bot.Callback) {
 		l.tapPicker(ctx, callback)
 	case strings.HasPrefix(callback.Data, settingsPrefix):
 		l.tapSettings(ctx, callback)
+	case strings.HasPrefix(callback.Data, commandsPrefix):
+		l.tapCommands(ctx, callback)
 	case strings.HasPrefix(callback.Data, openAtDeskPrefix):
 		l.tapOpenAtDesk(ctx, callback)
 	default:
@@ -482,7 +491,7 @@ func (l *loop) answerRequest(
 }
 
 func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) {
-	first := !live.prompted
+	first := !live.prompted && commandName(prompt.text) != "/"+clearCommand
 	if first {
 		live.prompted = true
 

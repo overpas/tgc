@@ -254,6 +254,7 @@ func serve(
 		DeskAlive:       link.alive,
 		DeskSessions:    link.sessions,
 		DeskHandOver:    link.handOver,
+		DeskCommands:    link.commands,
 		DeskAllow:       link.allow,
 		DeskRefuse:      link.refuse,
 		FileRequests:    link.files,

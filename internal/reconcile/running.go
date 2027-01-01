@@ -70,12 +70,21 @@ type sessionSettings interface {
 	Change(setting owned.Setting, key string) (string, error)
 }
 
-type runningSession interface {
-	requestAnswers
-	sessionSettings
+type sessionFacts interface {
 	ID() string
 	ProcessID() int
 	SettingLabels() owned.SettingLabels
+}
+
+type commandLister interface {
+	Commands() []owned.Command
+}
+
+type runningSession interface {
+	requestAnswers
+	sessionSettings
+	sessionFacts
+	commandLister
 	Events() <-chan owned.Event
 	Send(text string) error
 	RequestTitle(text string) error

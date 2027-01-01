@@ -255,7 +255,7 @@ func (l *loop) answerWithText(owner requestOwner, text string) bool {
 
 func (l *loop) showQuestion(asked *pendingQuestion) {
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.text(), Rows: asked.rows(),
+		Text: asked.text(), Rows: asked.rows(), Format: bot.FormatPlain,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)
@@ -266,7 +266,7 @@ func (l *loop) closeQuestion(asked *pendingQuestion, outcome string, shown int) 
 	delete(l.questions, asked.key)
 
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.textAt(outcome, shown), Rows: nil,
+		Text: asked.textAt(outcome, shown), Rows: nil, Format: bot.FormatPlain,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)

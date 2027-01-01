@@ -46,6 +46,7 @@ type Options struct {
 	DeskAlive       func(ctx context.Context, pid int, key string) bool
 	DeskSessions    func(ctx context.Context) []attached.Event
 	DeskHandOver    func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	DeskCommands    DeskCommander
 	DeskAllow       func(id string) error
 	DeskRefuse      func(id, reason string) error
 	DeskRelease     func(id string) error
@@ -80,6 +81,7 @@ type liveSession struct {
 	turn     *turn
 	turns    int
 	dropped  int
+	cleared  bool
 
 	openAtTurnEnd func()
 }
@@ -133,6 +135,8 @@ type loop struct {
 	startAssistant func(
 		ctx context.Context, folder, sessionID string, spec owned.AssistantSpec,
 	) startedAssistant
+	commandMenus []*commandMenu
+	commandWait  time.Duration
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -177,6 +181,8 @@ func newLoop(options Options) *loop {
 		assistant:      newAssistantState(),
 		statuses:       newStatusTracker(),
 		startAssistant: startOwnedAssistant,
+		commandMenus:   nil,
+		commandWait:    commandWait,
 	}
 }
 

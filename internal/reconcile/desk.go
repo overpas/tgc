@@ -61,6 +61,7 @@ type deskTracker struct {
 	retryAt     map[string]time.Time
 	permissions map[string]*deskPermission
 	approved    map[string]*pendingPlan
+	clearing    map[*deskSession]*clearRun
 }
 
 func newDeskTracker() deskTracker {
@@ -69,6 +70,7 @@ func newDeskTracker() deskTracker {
 		unconfirmed: nil, starts: map[string][]attached.Event{},
 		unlisted: map[string]bool{}, retryAt: map[string]time.Time{},
 		permissions: map[string]*deskPermission{}, approved: map[string]*pendingPlan{},
+		clearing: map[*deskSession]*clearRun{},
 	}
 }
 
@@ -142,6 +144,8 @@ func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
 		return false
 	}
 
+	l.adoptCleared(event)
+
 	queued, starting := l.desks.starts[event.Key]
 	if starting {
 		l.desks.starts[event.Key] = append(queued, event)
@@ -179,6 +183,8 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 	if l.takeOverUnlessOwn(event) {
 		return
 	}
+
+	l.adoptCleared(event)
 
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
@@ -227,7 +233,9 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 	case attached.EventAnswer:
 		l.deskAnswer(ctx, desk, event.Text)
 	case attached.EventEnd:
-		l.endDesk(desk)
+		if event.Text != attached.EndedByClear || l.desks.clearing[desk] == nil {
+			l.endDesk(desk)
+		}
 	case attached.EventFinished:
 		l.deskFinished(desk, event)
 	case attached.EventPermission:
@@ -473,7 +481,7 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: title, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		Desk: true, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -708,6 +716,8 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 
 func (l *loop) endDesk(desk *deskSession) {
 	l.endHanded(desk)
+	delete(l.desks.clearing, desk)
+	l.dropCommandMenus(menuOwner{live: nil, desk: desk})
 
 	l.closeDeskRequests(desk, endSession)
 	l.endDeskTurn(desk, bot.ProgressStopped)
@@ -730,7 +740,8 @@ func (l *loop) endDesk(desk *deskSession) {
 func (l *loop) sweepDesks(ctx context.Context) {
 	for _, desk := range slices.Collect(maps.Values(l.desks.sessions)) {
 		found := l.record(desk.key)
-		if found != nil && found.ProcessID != 0 && !l.options.DeskAlive(ctx, found.ProcessID, found.ID) {
+		if found != nil && found.ProcessID != 0 &&
+			!l.options.DeskAlive(ctx, found.ProcessID, found.ID) && !l.toleratesMissingDesk(desk) {
 			l.endDesk(desk)
 		}
 	}

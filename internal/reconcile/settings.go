@@ -199,7 +199,9 @@ func (l *loop) reviseSettings(message *settingsMessage, text string, rows [][]bo
 		return
 	}
 
-	err := l.sends.Revise(message.receipt, bot.Revision{Text: text, Rows: rows})
+	err := l.sends.Revise(message.receipt, bot.Revision{
+		Text: text, Rows: rows, Format: bot.FormatPlain,
+	})
 	if err != nil {
 		l.reportf("Cannot edit the settings message: %v", err)
 	}

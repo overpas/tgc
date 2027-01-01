@@ -22,10 +22,11 @@ type handedText struct {
 	entered      bool
 	forgetAtTurn int
 	origin       speechOrigin
+	command      bool
 }
 
 func (l *loop) handleDeskMessage(
-	message bot.Message, route promptRoute, command string, isCommand bool,
+	ctx context.Context, message bot.Message, route promptRoute, command string, isCommand bool,
 ) {
 	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
 	text := strings.TrimSpace(message.Text)
@@ -37,12 +38,31 @@ func (l *loop) handleDeskMessage(
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandDesk:
 		l.sendNotice(topic, alreadyAtDeskText)
+	case isCommand && command == commandCommands:
+		l.showCommands(ctx, topic, commandArgs(text))
 	case strings.HasPrefix(text, "/"):
-		l.sendNotice(topic, deskCommandText)
+		l.handleDeskCommand(ctx, message, route, command, isCommand)
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
 		route.deliver(plainPrompt(text))
+	}
+}
+
+func (l *loop) handleDeskCommand(
+	ctx context.Context, message bot.Message, route promptRoute, command string, isCommand bool,
+) {
+	topic := topicKey{chatID: message.ChatID, threadID: message.ThreadID}
+	desk := l.desks.sessions[route.session.ID]
+
+	switch {
+	case isCommand && isTopicCommand(command) || l.options.DeskCommands == nil:
+		l.sendNotice(topic, deskCommandText)
+	case route.deliver == nil || desk == nil:
+		l.refuse(topic, route)
+	default:
+		line := strings.TrimPrefix(sessionText(strings.TrimSpace(message.Text)), "/")
+		l.runDeskCommand(ctx, desk, message.ID, line)
 	}
 }
 
@@ -54,11 +74,11 @@ func (l *loop) promptDesk(
 
 	desk.handed = append(desk.handed, handedText{
 		text: text, messageID: messageID, marked: false, entered: false, forgetAtTurn: 0,
-		origin: prompt.origin,
+		origin: prompt.origin, command: false,
 	})
 
 	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
-		l.post(func() { l.handedResult(key, text, messageID, result) })
+		l.post(func() { l.handedResult(desk, text, messageID, result) })
 	})
 	if err != nil {
 		l.dropHanded(desk, text, messageID)
@@ -137,9 +157,10 @@ func (l *loop) endHanded(desk *deskSession) {
 	desk.handed = nil
 }
 
-func (l *loop) handedResult(key, text string, messageID int64, result attached.PromptResult) {
-	desk := l.desks.sessions[key]
-	if desk == nil {
+func (l *loop) handedResult(
+	desk *deskSession, text string, messageID int64, result attached.PromptResult,
+) {
+	if l.desks.sessions[desk.key] != desk {
 		return
 	}
 
@@ -188,6 +209,18 @@ func (d *deskSession) echoIndex(text string) int {
 	if index < 0 && !d.working() {
 		index = slices.IndexFunc(d.handed, func(handed handedText) bool {
 			return handed.text == text && !handed.entered
+		})
+	}
+
+	if index < 0 {
+		index = slices.IndexFunc(d.handed, func(handed handedText) bool {
+			return handed.command && handed.text == text
+		})
+	}
+
+	if index < 0 {
+		index = slices.IndexFunc(d.handed, func(handed handedText) bool {
+			return handed.command && commandName(handed.text) == commandName(text)
 		})
 	}
 

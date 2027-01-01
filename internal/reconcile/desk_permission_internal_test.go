@@ -85,7 +85,7 @@ func TestDeskPermissionShowsButtonsAndGivesTheTapToTheDriver(t *testing.T) {
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-				DeskHandOver: nil,
+				DeskCommands: nil, DeskHandOver: nil,
 				DeskAllow: func(id string) error {
 					answered = append(answered, id+":true:")
 
@@ -262,7 +262,7 @@ func TestDeskPermissionOpensATurnAndShowsTwoRequestsAsTwoMessages(t *testing.T) 
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil,
+		DeskCommands: nil, DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
 
@@ -451,7 +451,7 @@ func TestDeskPermissionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil,
+		DeskCommands: nil, DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
 
@@ -615,7 +615,7 @@ func TestDeskPermissionEndsWithANoteAndNeverGivesADecisionInEachOtherCase(t *tes
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-				DeskHandOver: nil,
+				DeskCommands: nil, DeskHandOver: nil,
 				DeskAllow: func(id string) error {
 					answered = append(answered, id)
 
@@ -777,7 +777,7 @@ func TestDeskPermissionStaysOpenWhenAnotherToolFinished(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil,
+		DeskCommands: nil, DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
 
@@ -940,7 +940,7 @@ func TestDeskPermissionEndsWhenTgcStopsAndDiscardsWhenTheTopicIsDeleted(t *testi
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-				DeskHandOver: nil,
+				DeskCommands: nil, DeskHandOver: nil,
 				DeskAllow: func(id string) error {
 					answered = append(answered, id+":true:")
 
@@ -1091,7 +1091,7 @@ func TestDeskPermissionClosesOnlyTheRequestWithTheInputOfTheFinishedTool(t *test
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil,
+		DeskCommands: nil, DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
 
@@ -1235,7 +1235,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil,
+		DeskCommands: nil, DeskHandOver: nil,
 		DeskAllow: func(id string) error {
 			answered = append(answered, id+":true:")
 
@@ -1277,7 +1277,7 @@ func TestDeskPermissionReleasesTheRequestsThatNoPathShows(t *testing.T) {
 	current.live[topicKey{chatID: deskChat, threadID: 9}] = &liveSession{
 		key: topicKey{chatID: deskChat, threadID: 9}, id: deskKey, changed: time.Time{},
 		session: own, prompted: false, busy: false, closing: false, queue: nil, turn: nil,
-		turns: 0, dropped: 0, openAtTurnEnd: nil,
+		turns: 0, dropped: 0, cleared: false, openAtTurnEnd: nil,
 	}
 
 	current.handleDeskEvent(t.Context(), attached.Event{

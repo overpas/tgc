@@ -789,7 +789,7 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 
 	queue.process(t.Context())
 
-	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil})
+	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil, Format: FormatPlain})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -824,7 +824,7 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 		t.Fatal(err)
 	}
 
-	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil})
+	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil, Format: FormatPlain})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1034,7 +1034,7 @@ func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testin
 
 	rows := [][]Button{{{Text: "Blue", Data: "q:1:0:1"}}}
 
-	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows})
+	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows, Format: FormatPlain})
 	if err != nil {
 		t.Fatal(err)
 	}

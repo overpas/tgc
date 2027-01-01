@@ -28,12 +28,14 @@ func (l *loop) handleEndedMessage(
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandDesk:
 		l.openAtDesk(ctx, topic, 0)
+	case isCommand && command == commandCommands:
+		l.sendNotice(topic, commandsNeedRunning)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		route.deliver(plainPrompt(message.Text))
+		route.deliver(plainPrompt(sessionText(message.Text)))
 	}
 }
 

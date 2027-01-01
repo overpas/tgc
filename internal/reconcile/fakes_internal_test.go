@@ -361,6 +361,10 @@ func (s *fakeSession) SettingLabels() owned.SettingLabels {
 	return *s.status
 }
 
+func (s *fakeSession) Commands() []owned.Command {
+	return nil
+}
+
 func (s *fakeSession) Events() <-chan owned.Event {
 	return s.events
 }

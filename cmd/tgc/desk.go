@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/overpas/tgc/internal/ipc"
+	"github.com/overpas/tgc/internal/reconcile"
 	"github.com/overpas/tgc/internal/session/attached"
 )
 
@@ -22,6 +23,7 @@ type deskLink struct {
 	alive    func(ctx context.Context, pid int, key string) bool
 	sessions func(ctx context.Context) []attached.Event
 	handOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	commands reconcile.DeskCommander
 	allow    func(id string) error
 	refuse   func(id, reason string) error
 	release  func(id string) error
@@ -34,6 +36,7 @@ type deskLink struct {
 
 func (l *deskLink) connectRequests(driver *attached.Driver) {
 	l.handOver = driver.Offer
+	l.commands = driver
 	l.allow = driver.Allow
 	l.refuse = driver.Refuse
 	l.release = driver.Release
@@ -58,7 +61,7 @@ func openDesk(ctx context.Context, term terminal, prepared runConfig) deskLink {
 	driver := attached.New(prepared.home)
 	link := deskLink{
 		events: nil, alive: driver.Alive, sessions: nil, handOver: nil, allow: nil, refuse: nil,
-		release: nil, answer: nil, approve: nil, revise: nil, files: nil,
+		release: nil, answer: nil, approve: nil, revise: nil, files: nil, commands: nil,
 		stop: func() {},
 	}
 

@@ -32,7 +32,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -45,8 +45,8 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
-		DeskHandOver: nil,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -57,7 +57,7 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 	live := &liveSession{
 		key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 		session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil, turns: 0,
-		dropped: 0, openAtTurnEnd: nil,
+		dropped: 0, cleared: false, openAtTurnEnd: nil,
 	}
 	current.live[live.key] = live
 
@@ -89,7 +89,7 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -102,8 +102,8 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 		Home: "", Out: &out,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
-		DeskHandOver: nil,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -141,7 +141,7 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -154,8 +154,8 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
-		DeskHandOver: nil,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -183,7 +183,7 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: "n",
 				Status: store.StatusPaused, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -196,8 +196,8 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 		Home: "", Out: nil,
 		DeskEvents: nil, DeskAlive: deskAlways,
 		DeskSessions: nil,
-		DeskHandOver: nil,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
