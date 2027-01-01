@@ -23,7 +23,7 @@ func startsFresh(commands []owned.Command, text string) bool {
 	})
 }
 
-func startFresh(found *store.Session, conversationID string) {
+func markFreshConversation(found *store.Session, conversationID string) {
 	found.ConversationID = conversationID
 	found.Prompted = false
 	found.FreshConversation = true
@@ -58,7 +58,7 @@ func (l *loop) finishDeskClear(desk *deskSession, result attached.CommandResult)
 
 	found := l.record(desk.key)
 	if found != nil && result.SessionID != "" && found.ConversationID != result.SessionID {
-		startFresh(found, result.SessionID)
+		markFreshConversation(found, result.SessionID)
 		l.saveState()
 	}
 
@@ -91,7 +91,7 @@ func (l *loop) rekeyDesk(desk *deskSession, key string) {
 
 	if found := l.record(old); found != nil {
 		found.ID = key
-		startFresh(found, key)
+		markFreshConversation(found, key)
 	}
 
 	desk.key = key
@@ -171,7 +171,7 @@ func (l *loop) followClear(live *liveSession, sessionID string) {
 	}
 
 	found.ID = sessionID
-	startFresh(found, found.ConversationID)
+	markFreshConversation(found, found.ConversationID)
 
 	l.files.move(old, sessionID)
 	l.saveState()

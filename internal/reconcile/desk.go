@@ -293,7 +293,7 @@ func (l *loop) followConversationAt(desk *deskSession, event attached.Event) {
 	}
 
 	if previous != found.ConversationID && l.desks.clearing[desk] != nil {
-		startFresh(found, found.ConversationID)
+		markFreshConversation(found, found.ConversationID)
 	}
 
 	l.saveState()
