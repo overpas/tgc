@@ -118,11 +118,13 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 			}
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{
 						filesProject: {
@@ -237,11 +239,13 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 	}
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
@@ -305,11 +309,13 @@ func TestSendFileRequestsFindADeskSessionByItsConversationID(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},

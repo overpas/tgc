@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/overpas/tgc/internal/provision"
 	"github.com/overpas/tgc/internal/store"
@@ -67,7 +68,8 @@ func TestSetupMakesTheServiceGroupWithItsNameAndDescriptionAsTheFirstChat(t *tes
 
 	account := new(recordingAccount)
 	state := store.State{
-		Version: 0, OwnerID: 0, BotUserName: "tgc_aaaaaa_bot", CommunityChannelID: 0,
+		ArchivesSince: time.Time{},
+		Version:       0, OwnerID: 0, BotUserName: "tgc_aaaaaa_bot", CommunityChannelID: 0,
 		CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 		MainLinked: false, Projects: nil, Sessions: nil,
 	}
@@ -98,7 +100,8 @@ func TestSetupKeepsTheGroupInTheStateAndWarnsWhenTelegramRefusesTheDeletion(t *t
 	}
 
 	state := store.State{
-		Version: 0, OwnerID: 0, BotUserName: "tgc_aaaaaa_bot", CommunityChannelID: 1001,
+		ArchivesSince: time.Time{},
+		Version:       0, OwnerID: 0, BotUserName: "tgc_aaaaaa_bot", CommunityChannelID: 1001,
 		CommunityAccessHash: 31031,
 		Group:               store.Group{ChannelID: 1000, AccessHash: 31000, BotAdded: true},
 		MainLinked:          true, Projects: nil, Sessions: nil,

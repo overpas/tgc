@@ -325,6 +325,20 @@ func (l *loop) deskRecord(event attached.Event) *store.Session {
 	return found
 }
 
+func (l *loop) deskStartInProgress(found store.Session) bool {
+	for _, queued := range l.desks.starts {
+		if slices.ContainsFunc(queued, func(event attached.Event) bool {
+			record := l.deskRecord(event)
+
+			return record != nil && record.ID == found.ID
+		}) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func (l *loop) startDesk(ctx context.Context, event attached.Event) {
 	found := l.deskRecord(event)
 

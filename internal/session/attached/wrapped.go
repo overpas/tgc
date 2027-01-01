@@ -7,6 +7,7 @@ import (
 
 const (
 	unknownWrapLine   = "System message: "
+	taskNotification  = "task-notification"
 	crossSessionLead  = "Another Claude session sent a message:"
 	ciEventLine       = "CI event"
 	taskEndedLine     = "Background task ended"
@@ -67,7 +68,7 @@ func wrapKindOf(name string) (wrapKind, bool) {
 		return wrapKind{lead: "", line: fixedLine("GitHub event")}, true
 	case "cross-session-message":
 		return wrapKind{lead: crossSessionLead, line: fixedLine("Message from another session")}, true
-	case "task-notification":
+	case taskNotification:
 		return wrapKind{lead: "", line: taskLine}, true
 	case "scheduled-task":
 		return wrapKind{lead: "", line: scheduledLine}, true
