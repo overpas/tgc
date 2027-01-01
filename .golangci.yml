@@ -31,6 +31,46 @@ linters:
             - github.com/gotd/td
             - rsc.io/qr
             - github.com/keybase/go-keychain
+        account-client:
+          list-mode: lax
+          files:
+            - "$all"
+            - "!**/internal/provision/**"
+          deny:
+            - pkg: github.com/gotd/td
+              desc: only the account part uses the client library of the user account
+        keychain:
+          list-mode: lax
+          files:
+            - "$all"
+            - "!**/internal/secret/**"
+          deny:
+            - pkg: github.com/keybase/go-keychain
+              desc: only the secrets part calls the secret store
+        telegram-parts:
+          list-mode: lax
+          files:
+            - "**/internal/provision/**"
+            - "**/internal/bot/**"
+          deny:
+            - pkg: github.com/overpas/tgc/internal/reconcile
+              desc: the Telegram parts do not use the loop
+            - pkg: github.com/overpas/tgc/internal/session
+              desc: the Telegram parts do not use the session drivers
+            - pkg: github.com/overpas/tgc/mod
+              desc: the Telegram parts do not use the session drivers
+        session-drivers:
+          list-mode: lax
+          files:
+            - "**/internal/session/**"
+            - "${base-path}/mod/**"
+          deny:
+            - pkg: github.com/overpas/tgc/internal/reconcile
+              desc: the session drivers do not use the loop
+            - pkg: github.com/overpas/tgc/internal/provision
+              desc: the session drivers do not use the Telegram parts
+            - pkg: github.com/overpas/tgc/internal/bot
+              desc: the session drivers do not use the Telegram parts
   exclusions:
     presets:
       # AGENTS.md forbids comments in code, so the rules that demand doc comments are off.

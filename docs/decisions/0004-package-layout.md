@@ -25,7 +25,7 @@ starts, because it reads the records of Claude Code.
   none.
 - Only the account package imports `github.com/gotd/td`, and only the secret package imports the
   keychain module. Why: the account calls stay a fixed short list in one place (architecture
-  plan, risks). Source: user. Enforced by: none.
+  plan, risks). Source: user. Enforced by: the import rules of the lint config.
 
 ## Left to code
 
