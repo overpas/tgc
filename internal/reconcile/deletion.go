@@ -50,23 +50,28 @@ func (l *loop) deleteDue() {
 	now := time.Now()
 
 	for _, found := range slices.Clone(l.state.Sessions) {
-		if !dueForDeletion(found, now, settings) || l.deletions.inProgress[found.ID] ||
-			now.Before(l.deletions.retryAt[found.ID]) ||
-			l.openings.holds(topicKey{chatID: found.ChatID, threadID: found.ThreadID}) {
-			continue
+		if dueForDeletion(found, now, settings) {
+			l.deleteTopic(found, now)
 		}
+	}
+}
 
-		l.deletions.inProgress[found.ID] = true
+func (l *loop) deleteTopic(found store.Session, now time.Time) {
+	if l.deletions.inProgress[found.ID] || now.Before(l.deletions.retryAt[found.ID]) ||
+		l.openings.holds(topicKey{chatID: found.ChatID, threadID: found.ThreadID}) {
+		return
+	}
 
-		sessionID, chatID := found.ID, found.ChatID
+	l.deletions.inProgress[found.ID] = true
 
-		err := l.sends.DeleteTopic(found.ChatID, found.ThreadID, func(err error) {
-			l.post(func() { l.finishDeletion(sessionID, chatID, err) })
-		})
-		if err != nil {
-			delete(l.deletions.inProgress, sessionID)
-			l.reportf("Cannot delete the topic: %v", err)
-		}
+	sessionID, chatID := found.ID, found.ChatID
+
+	err := l.sends.DeleteTopic(found.ChatID, found.ThreadID, func(err error) {
+		l.post(func() { l.finishDeletion(sessionID, chatID, err) })
+	})
+	if err != nil {
+		delete(l.deletions.inProgress, sessionID)
+		l.reportf("Cannot delete the topic: %v", err)
 	}
 }
 

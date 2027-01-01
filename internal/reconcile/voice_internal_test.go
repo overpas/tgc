@@ -152,11 +152,13 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: session, err: nil}
 			logged := new(bytes.Buffer)
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
@@ -315,11 +317,13 @@ func TestAVoiceMessageThatGivesNoPromptGetsItsAnswer(t *testing.T) {
 				closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil, status: nil,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -400,11 +404,13 @@ func TestATextThatFollowsAVoiceMessageReachesTheSessionAfterIt(t *testing.T) {
 		listen: make(chan struct{}), voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -482,11 +488,13 @@ func TestAVoiceMessageAnswersAnOpenQuestion(t *testing.T) {
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -673,11 +681,13 @@ func TestOnlyTheAnswerOfASpokenPromptGetsAVoice(t *testing.T) {
 				listen: nil, voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -777,11 +787,13 @@ func TestTheTextAnswerGoesOutBeforeTheVoiceIsReadyAndAQueuedSpokenPromptGetsItsV
 		voice: make(chan struct{}), folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -880,11 +892,13 @@ func TestTheAnswerOfASpokenDeskPromptGetsAVoice(t *testing.T) {
 		voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1031,11 +1045,13 @@ func TestAVoiceAnswerThatCannotBeSpokenOrSentGetsALine(t *testing.T) {
 				listen: nil, voice: nil, folder: t.TempDir(), mutex: sync.Mutex{}, texts: nil,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -1139,11 +1155,13 @@ func TestAStopOfTgcDuringSpeechWorkSendsNoFailure(t *testing.T) {
 				texts: nil,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -1232,11 +1250,13 @@ func TestAVoiceMessageRevisesAWaitingPlan(t *testing.T) {
 		notes: sync.Mutex{}, revised: nil, given: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1351,7 +1371,8 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 			var answered []string
 
 			current := newLoop(Options{
-				DeskApprove: nil, DeskRevise: nil, DeskRelease: nil,
+				DeskArchived: nil,
+				DeskApprove:  nil, DeskRevise: nil, DeskRelease: nil,
 				DeskAnswer: func(_ string, answers [][]string) error {
 					answered = append(answered, strings.Join(answers[0], ""))
 
@@ -1360,7 +1381,8 @@ func TestAVoiceMessageOrAFileAnswersAnOpenQuestionOfADeskSession(t *testing.T) {
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},

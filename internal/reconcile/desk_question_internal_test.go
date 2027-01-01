@@ -70,11 +70,13 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -257,11 +259,13 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -436,11 +440,13 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -585,11 +591,13 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -756,11 +764,13 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -900,11 +910,13 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1092,11 +1104,13 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1259,11 +1273,13 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1407,11 +1423,13 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1544,11 +1562,13 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1726,11 +1746,13 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				DeskArchived:    nil,
 				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -1945,11 +1967,13 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				DeskArchived:    nil,
 				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -2143,11 +2167,13 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				DeskArchived:    nil,
 				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -2334,11 +2360,13 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 			)
 
 			current := newLoop(Options{
+				DeskArchived:    nil,
 				AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -2484,11 +2512,13 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 	)
 
 	current := newLoop(Options{
+		DeskArchived:    nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -2605,7 +2635,8 @@ func TestDeskQuestionBeforeTheFirstStepShowsNoProgressAndWaits(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil),
 		Account: &fakeAccount{
 			mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
@@ -2613,7 +2644,8 @@ func TestDeskQuestionBeforeTheFirstStepShowsNoProgressAndWaits(t *testing.T) {
 		},
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},

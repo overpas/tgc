@@ -18,14 +18,16 @@ func TestPauseKeepsTheRecordOpenWhileItsNoteIsNotSent(t *testing.T) {
 	var saved store.State
 
 	options := Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: nil, SaveState: func(state store.State) error {
 			saved = state
 
 			return nil
 		},
 		State: store.State{
-			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -79,10 +81,12 @@ func TestFinishProbeReportsAPostedProbeOnceAndStopsProbing(t *testing.T) {
 	var out strings.Builder
 
 	options := Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -127,14 +131,16 @@ func TestFinishProbeChangesNoRecordOnAnotherError(t *testing.T) {
 	saves := 0
 
 	options := Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: nil, SaveState: func(store.State) error {
 			saves++
 
 			return nil
 		},
 		State: store.State{
-			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -173,10 +179,12 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 	t.Parallel()
 
 	options := Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
