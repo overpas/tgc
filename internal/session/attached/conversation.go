@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +18,8 @@ const (
 	conversationTail = 512 * 1024
 	syntheticModel   = "<synthetic>"
 	recordAssistant  = "assistant"
+	recordAttachment = "attachment"
+	queuedCommand    = "queued_command"
 	recordUser       = "user"
 	recordMode       = "permission-mode"
 	toolResultPart   = "tool_result"
@@ -153,6 +156,8 @@ func answeredTurn(tail []byte, since time.Time, cut bool) bool {
 		switch found.Key("type").Text() {
 		case recordUser:
 			prompted = prompted || written.After(since) && isPrompted(found)
+		case recordAttachment:
+			prompted = prompted || written.After(since) && isQueuedPrompt(found)
 		case recordAssistant:
 			if prompted && found.Path("message", keyModel).Text() != syntheticModel {
 				return true
@@ -168,19 +173,40 @@ func isPrompted(line wire.Node) bool {
 		return false
 	}
 
+	origin := line.Path("origin", "kind").Text()
+	if origin == taskNotification {
+		return false
+	}
+
 	content := line.Path("message", "content")
 
 	parts, listed := content.Raw().([]any)
 	if !listed {
-		return content.Text() != ""
+		return content.Text() != "" && (origin != "" || !isTaskNotice(content.Text()))
 	}
 
 	for _, part := range parts {
 		fields, _ := part.(map[string]any)
-		if fields["type"] != toolResultPart {
-			return true
+		if fields["type"] == toolResultPart {
+			continue
 		}
+
+		text, _ := fields["text"].(string)
+
+		return origin != "" || !isTaskNotice(text)
 	}
 
 	return false
+}
+
+func isTaskNotice(text string) bool {
+	return strings.HasPrefix(strings.TrimSpace(text), "<"+taskNotification+">")
+}
+
+func isQueuedPrompt(line wire.Node) bool {
+	queued := line.Key("attachment")
+
+	return queued.Key("type").Text() == queuedCommand && !queued.Key("isMeta").Bool() &&
+		queued.Key("commandMode").Text() != taskNotification &&
+		queued.Path("origin", "kind").Text() != taskNotification
 }

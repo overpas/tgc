@@ -33,7 +33,7 @@ func (l *loop) listDesksAndDeleteArchived(ctx context.Context) {
 }
 
 func (l *loop) deleteArchived(ctx context.Context) {
-	if l.options.DeskArchived == nil || l.settings.inUse.KeepForever {
+	if l.settings.inUse.KeepForever {
 		return
 	}
 

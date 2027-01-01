@@ -259,6 +259,47 @@ func TestArchivedGivesNoArchiveForASessionThatIsInUse(t *testing.T) {
 			liveRecord: "", want: archived,
 		},
 		{
+			name: "a prompt queued into a running turn after the archive",
+			conversation: `{"type":"user","timestamp":"` + before + `","message":{"content":"go"}}` + "\n" +
+				`{"type":"attachment","timestamp":"` + after +
+				`","attachment":{"type":"queued_command","commandMode":"prompt",` +
+				`"origin":{"kind":"human"},"prompt":"and this"}}` + "\n" + answer,
+			liveRecord: "", want: none,
+		},
+		{
+			name: "a task notification queued into a running turn after the archive",
+			conversation: `{"type":"attachment","timestamp":"` + after +
+				`","attachment":{"type":"queued_command","commandMode":"task-notification",` +
+				`"origin":{"kind":"task-notification"},"prompt":"<task-notification>"}}` + "\n" + answer,
+			liveRecord: "", want: archived,
+		},
+		{
+			name: "a message of another session queued after the archive",
+			conversation: `{"type":"attachment","timestamp":"` + after +
+				`","attachment":{"type":"queued_command","commandMode":"prompt","isMeta":true,` +
+				`"origin":{"kind":"peer"},"prompt":"done"}}` + "\n" + answer,
+			liveRecord: "", want: archived,
+		},
+		{
+			name: "the end of a background task after the archive",
+			conversation: `{"type":"user","timestamp":"` + before + `","message":{"content":"go"}}` + "\n" +
+				`{"type":"user","origin":{"kind":"task-notification"},"timestamp":"` + after +
+				`","message":{"content":"done"}}` + "\n" + answer,
+			liveRecord: "", want: archived,
+		},
+		{
+			name: "the end of a background task without an origin after the archive",
+			conversation: `{"type":"user","timestamp":"` + after +
+				`","message":{"content":"<task-notification>\\n</task-notification>"}}` + "\n" + answer,
+			liveRecord: "", want: archived,
+		},
+		{
+			name: "a message from Telegram with an answer after the archive",
+			conversation: `{"type":"user","origin":{"kind":"plugin"},"timestamp":"` + after +
+				`","message":{"content":"go on"}}` + "\n" + answer,
+			liveRecord: "", want: none,
+		},
+		{
 			name: "a prompt and an answer of a subagent after the archive",
 			conversation: `{"type":"user","isSidechain":true,"timestamp":"` + after +
 				`","message":{"content":"look"}}` + "\n" + answer,

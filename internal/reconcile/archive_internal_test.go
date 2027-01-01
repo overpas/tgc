@@ -13,6 +13,7 @@ import (
 	"github.com/overpas/tgc/internal/bot"
 	"github.com/overpas/tgc/internal/received"
 	"github.com/overpas/tgc/internal/session/attached"
+	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -132,7 +133,14 @@ func TestArchivedSessionThatDoesNotRunLosesItsTopicAndItsFiles(t *testing.T) {
 			}
 
 			if test.starting {
-				current.desks.starts["a"] = nil
+				current.desks.starts["a"] = []attached.Event{{
+					Questions: nil, Dialog: nil,
+					SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+					Busy:          false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+					Kind: attached.EventPrompt, Key: "a", SessionID: "a", Folder: "/p",
+					Name: "n", ProcessID: 0, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+					Notice: attached.Notice{Line: "", Detail: ""},
+				}}
 			}
 
 			current.openQueue()
@@ -235,5 +243,78 @@ func TestArchiveFromBeforeTheFirstStartKeepsTheTopicAlsoAfterARestart(t *testing
 		len(first.deletions.inProgress) != 0 || len(second.deletions.inProgress) != 0 {
 		t.Fatalf("since = %v then %v, want the first start kept and no deletion",
 			firstSince, saved.ArchivesSince)
+	}
+}
+
+func TestArchiveFromWhileTgcDidNotRunDeletesTheTopicAtTheStart(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	since := time.Now().Add(-24 * time.Hour)
+	archivedAt := time.Now().Add(-time.Hour)
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
+		SaveState: func(store.State) error { return nil },
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, ArchivesSince: since,
+			Sessions: []store.Session{{
+				ID: "a", Folder: "/p", ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
+				Status: store.StatusEnded, StartedAt: since, EndedAt: time.Now(), ProcessID: 0,
+				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+				OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "",
+					Branch: "",
+				},
+			}},
+		},
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskArchived: func(context.Context, []attached.StoppedSession) map[string]time.Time {
+			return map[string]time.Time{"a": archivedAt}
+		},
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
+		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	current.start(t.Context())
+
+	for len(current.deletions.inProgress) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the deletion never ended")
+		}
+	}
+
+	if len(fake.all(methodDelete)) != 1 || current.record("a") != nil {
+		t.Fatalf("deletions = %d, want the topic deleted", len(fake.all(methodDelete)))
 	}
 }

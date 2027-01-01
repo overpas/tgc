@@ -326,8 +326,8 @@ func (l *loop) deskRecord(event attached.Event) *store.Session {
 }
 
 func (l *loop) deskStartInProgress(found store.Session) bool {
-	for key, queued := range l.desks.starts {
-		if key == found.ID || slices.ContainsFunc(queued, func(event attached.Event) bool {
+	for _, queued := range l.desks.starts {
+		if slices.ContainsFunc(queued, func(event attached.Event) bool {
 			record := l.deskRecord(event)
 
 			return record != nil && record.ID == found.ID
