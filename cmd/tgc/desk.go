@@ -22,7 +22,7 @@ type deskLink struct {
 	events   <-chan attached.Event
 	alive    func(ctx context.Context, pid int, key string) bool
 	sessions func(ctx context.Context) []attached.Event
-	archived func(ctx context.Context, sessions []attached.IdleSession) map[string]time.Time
+	archived func(ctx context.Context, sessions []attached.StoppedSession) map[string]time.Time
 	handOver func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
 	allow    func(id string) error
 	refuse   func(id, reason string) error

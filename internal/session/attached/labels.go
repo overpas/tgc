@@ -2,9 +2,7 @@ package attached
 
 import (
 	"bytes"
-	"io"
 	"maps"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,11 +12,6 @@ import (
 )
 
 const (
-	conversationTail  = 512 * 1024
-	syntheticModel    = "<synthetic>"
-	recordAssistant   = "assistant"
-	recordUser        = "user"
-	recordMode        = "permission-mode"
 	keyModel          = "model"
 	keyPermissionMode = "permissionMode"
 )
@@ -152,46 +145,12 @@ func (d *Driver) conversationLabels(cwd, sessionID string) (owned.SettingLabels,
 		return none, false
 	}
 
-	tail, ok := tailOf(folder, sessionID+conversationExt)
+	tail, _, ok := tailOf(folder, sessionID+conversationExt)
 	if !ok {
 		return none, false
 	}
 
 	return recordedLabels(tail), true
-}
-
-func tailOf(folder, name string) ([]byte, bool) {
-	root, err := os.OpenRoot(folder)
-	if err != nil {
-		return nil, false
-	}
-
-	defer func() { _ = root.Close() }()
-
-	file, err := root.Open(name)
-	if err != nil {
-		return nil, false
-	}
-
-	defer func() { _ = file.Close() }()
-
-	info, err := file.Stat()
-	if err != nil {
-		return nil, false
-	}
-
-	start := max(info.Size()-conversationTail, 0)
-
-	data, err := io.ReadAll(io.NewSectionReader(file, start, info.Size()-start))
-	if err != nil {
-		return nil, false
-	}
-
-	if start > 0 {
-		_, data, _ = bytes.Cut(data, []byte("\n"))
-	}
-
-	return data, true
 }
 
 func recordedLabels(tail []byte) owned.SettingLabels {

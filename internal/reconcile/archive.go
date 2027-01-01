@@ -2,7 +2,6 @@ package reconcile
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/overpas/tgc/internal/session/attached"
@@ -19,29 +18,16 @@ func (l *loop) markArchivesSince() {
 	l.saveState()
 }
 
-func (l *loop) idle(found store.Session) bool {
+func (l *loop) doesNotRun(found store.Session) bool {
 	if found.Status != store.StatusEnded && found.Status != store.StatusPaused {
 		return false
 	}
 
-	if l.live[topicKey{chatID: found.ChatID, threadID: found.ThreadID}] != nil {
-		return false
-	}
-
-	conversationID, _ := found.Conversation()
-
-	for key, queued := range l.desks.starts {
-		if key == found.ID || slices.ContainsFunc(queued, func(event attached.Event) bool {
-			return event.SessionID == found.ID || event.SessionID == conversationID
-		}) {
-			return false
-		}
-	}
-
-	return true
+	return l.live[topicKey{chatID: found.ChatID, threadID: found.ThreadID}] == nil &&
+		!l.deskStartInProgress(found)
 }
 
-func (l *loop) followDesks(ctx context.Context) {
+func (l *loop) listDesksAndDeleteArchived(ctx context.Context) {
 	l.listDesks(ctx)
 	l.deleteArchived(ctx)
 }
@@ -51,10 +37,13 @@ func (l *loop) deleteArchived(ctx context.Context) {
 		return
 	}
 
-	var idle []attached.IdleSession
+	var (
+		asked   []store.Session
+		stopped []attached.StoppedSession
+	)
 
 	for _, found := range l.state.Sessions {
-		if !l.idle(found) {
+		if !l.doesNotRun(found) {
 			continue
 		}
 
@@ -63,21 +52,22 @@ func (l *loop) deleteArchived(ctx context.Context) {
 			conversationID = ""
 		}
 
-		idle = append(idle, attached.IdleSession{
-			ID: found.ID, ConversationID: conversationID, Folder: found.RunFolder(),
+		asked = append(asked, found)
+		stopped = append(stopped, attached.StoppedSession{
+			Key: found.ID, ConversationID: conversationID, Folder: found.RunFolder(),
 		})
 	}
 
-	if len(idle) == 0 {
+	if len(stopped) == 0 {
 		return
 	}
 
-	archived := l.options.DeskArchived(ctx, idle)
+	archived := l.options.DeskArchived(ctx, stopped)
 	now := time.Now()
 
-	for _, found := range slices.Clone(l.state.Sessions) {
+	for _, found := range asked {
 		at, ok := archived[found.ID]
-		if ok && at.After(l.state.ArchivesSince) && l.idle(found) {
+		if ok && at.After(l.state.ArchivesSince) {
 			l.deleteTopic(found, now)
 		}
 	}

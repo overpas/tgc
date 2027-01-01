@@ -1,7 +1,6 @@
 package attached
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io/fs"
@@ -11,24 +10,21 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/overpas/tgc/internal/wire"
 )
 
 const (
 	archiveMarkFile       = "archived.json"
 	desktopRecordsPattern = "*/*/local_*.json"
-	toolResultPart        = "tool_result"
 )
 
-type IdleSession struct {
-	ID             string
+type StoppedSession struct {
+	Key            string
 	ConversationID string
 	Folder         string
 }
 
-func (s IdleSession) safe() bool {
-	for _, id := range []string{s.ID, s.ConversationID} {
+func (s StoppedSession) safe() bool {
+	for _, id := range []string{s.Key, s.ConversationID} {
 		if strings.ContainsAny(id, `/\`) || strings.Contains(id, "..") {
 			return false
 		}
@@ -42,12 +38,14 @@ type archiveChange struct {
 	at       time.Time
 }
 
-func (c archiveChange) datedBy(now time.Time) archiveChange {
-	if c.at.After(now) {
-		return archiveChange{archived: false, at: time.Time{}}
+func validAt(archived bool, changedAt, now time.Time) archiveChange {
+	var none archiveChange
+
+	if changedAt.IsZero() || changedAt.After(now) {
+		return none
 	}
 
-	return c
+	return archiveChange{archived: archived, at: changedAt}
 }
 
 type archiveMark struct {
@@ -56,18 +54,20 @@ type archiveMark struct {
 }
 
 type desktopRecord struct {
-	SessionID      string `json:"sessionId"`
+	Key            string `json:"sessionId"`
 	ConversationID string `json:"cliSessionId"`
 	Archived       bool   `json:"isArchived"`
 	ChangedMillis  int64  `json:"archiveSetAtMs"`
 }
 
-func (r desktopRecord) change() archiveChange {
-	if r.ChangedMillis <= 0 {
-		return archiveChange{archived: false, at: time.Time{}}
+func (r desktopRecord) change(now time.Time) archiveChange {
+	var changed time.Time
+
+	if r.ChangedMillis > 0 {
+		changed = time.UnixMilli(r.ChangedMillis)
 	}
 
-	return archiveChange{archived: r.Archived, at: time.UnixMilli(r.ChangedMillis)}
+	return validAt(r.Archived, changed, now)
 }
 
 type desktopEntry struct {
@@ -75,22 +75,13 @@ type desktopEntry struct {
 	record   desktopRecord
 }
 
-type turnsEntry struct {
-	modified time.Time
-	since    time.Time
-	answered bool
-}
-
 type archiveCache struct {
 	mutex   sync.Mutex
 	desktop map[string]desktopEntry
-	turns   map[string]turnsEntry
 }
 
 func newArchiveCache() *archiveCache {
-	return &archiveCache{
-		mutex: sync.Mutex{}, desktop: map[string]desktopEntry{}, turns: map[string]turnsEntry{},
-	}
+	return &archiveCache{mutex: sync.Mutex{}, desktop: map[string]desktopEntry{}}
 }
 
 func (c *archiveCache) desktopRecords(home string) []desktopRecord {
@@ -123,7 +114,7 @@ func (c *archiveCache) desktopRecords(home string) []desktopRecord {
 		entry, known := previous[name]
 		if !known || !entry.modified.Equal(info.ModTime()) {
 			entry = desktopEntry{modified: info.ModTime(), record: desktopRecord{
-				SessionID: "", ConversationID: "", Archived: false, ChangedMillis: 0,
+				Key: "", ConversationID: "", Archived: false, ChangedMillis: 0,
 			}}
 
 			data, err := root.ReadFile(name)
@@ -139,109 +130,18 @@ func (c *archiveCache) desktopRecords(home string) []desktopRecord {
 	return records
 }
 
-func (c *archiveCache) answered(folder, name string, since time.Time) bool {
-	file := filepath.Join(folder, name)
-
-	info, err := os.Stat(file)
-	if err != nil || !info.ModTime().After(since) {
-		return false
-	}
-
-	c.mutex.Lock()
-	defer c.mutex.Unlock()
-
-	entry, known := c.turns[file]
-	if known && entry.modified.Equal(info.ModTime()) && entry.since.Equal(since) {
-		return entry.answered
-	}
-
-	tail, ok := tailOf(folder, name)
-	if !ok {
-		return true
-	}
-
-	entry = turnsEntry{
-		modified: info.ModTime(), since: since,
-		answered: answeredTurn(tail, since, info.Size() > conversationTail),
-	}
-	c.turns[file] = entry
-
-	return entry.answered
-}
-
-func answeredTurn(tail []byte, since time.Time, cut bool) bool {
-	var dated, prompted bool
-
-	for line := range bytes.Lines(tail) {
-		found, err := wire.Parse(line)
-		if err != nil {
-			continue
-		}
-
-		written, err := time.Parse(time.RFC3339Nano, found.Key("timestamp").Text())
-		if err != nil {
-			continue
-		}
-
-		if cut && !dated && written.After(since) {
-			return true
-		}
-
-		dated = true
-
-		if found.Key("isSidechain").Bool() {
-			continue
-		}
-
-		switch found.Key("type").Text() {
-		case recordUser:
-			prompted = prompted || written.After(since) && isPromptContent(found.Path("message", "content"))
-		case recordAssistant:
-			if prompted && found.Path("message", keyModel).Text() != syntheticModel {
-				return true
-			}
-		}
-	}
-
-	return false
-}
-
-func isPromptContent(content wire.Node) bool {
-	parts, listed := content.Raw().([]any)
-	if !listed {
-		return content.Text() != ""
-	}
-
-	for _, part := range parts {
-		fields, _ := part.(map[string]any)
-		if fields["type"] != toolResultPart {
-			return true
-		}
-	}
-
-	return false
-}
-
-func (d *Driver) runsAtDesk(ctx context.Context, session IdleSession) bool {
+func (d *Driver) runsAtDesk(ctx context.Context, session StoppedSession) bool {
 	_, runs := d.runningSessionID(ctx, func(found record) bool {
-		return found.key() == session.ID ||
+		return found.key() == session.Key ||
 			session.ConversationID != "" && found.SessionID == session.ConversationID
 	})
 
 	return runs
 }
 
-func (d *Driver) usedSince(session IdleSession, since time.Time) bool {
-	if session.ConversationID == "" {
-		return false
-	}
+func (d *Driver) Archived(ctx context.Context, sessions []StoppedSession) map[string]time.Time {
+	d.turns.keep(sessions)
 
-	folder, found := d.conversationFile(session.Folder, session.ConversationID)
-
-	return found && d.archives.answered(folder, session.ConversationID+conversationExt, since)
-}
-
-func (d *Driver) Archived(ctx context.Context, sessions []IdleSession) map[string]time.Time {
 	records := d.archives.desktopRecords(d.home)
 	now := time.Now()
 	found := map[string]time.Time{}
@@ -252,19 +152,19 @@ func (d *Driver) Archived(ctx context.Context, sessions []IdleSession) map[strin
 		}
 
 		change := newestArchiveChange(
-			d.markedChange(session).datedBy(now), desktopChange(records, session, now),
+			d.markedChange(session, now), desktopChange(records, session, now),
 		)
-		if change.archived && !change.at.IsZero() &&
-			!d.runsAtDesk(ctx, session) && !d.usedSince(session, change.at) {
-			found[session.ID] = change.at
+		if change.archived && !d.runsAtDesk(ctx, session) && !d.usedOrUnreadable(session, change.at) {
+			found[session.Key] = change.at
 		}
 	}
 
 	return found
 }
 
-func (d *Driver) markedChange(session IdleSession) archiveChange {
-	none := archiveChange{archived: false, at: time.Time{}}
+func (d *Driver) markedChange(session StoppedSession, now time.Time) archiveChange {
+	var none archiveChange
+
 	if session.ConversationID == "" {
 		return none
 	}
@@ -289,20 +189,21 @@ func (d *Driver) markedChange(session IdleSession) archiveChange {
 			return none
 		}
 
-		return archiveChange{archived: mark.Archived, at: mark.At}
+		return validAt(mark.Archived, mark.At, now)
 	}
 
 	return none
 }
 
-func desktopChange(records []desktopRecord, session IdleSession, now time.Time) archiveChange {
+func desktopChange(records []desktopRecord, session StoppedSession, now time.Time) archiveChange {
 	matches := []func(desktopRecord) bool{
-		func(found desktopRecord) bool { return found.SessionID == session.ID },
+		func(found desktopRecord) bool { return found.Key == session.Key },
 		func(found desktopRecord) bool {
 			return session.ConversationID != "" && found.ConversationID == session.ConversationID
 		},
 	}
-	newest := archiveChange{archived: false, at: time.Time{}}
+
+	var newest archiveChange
 
 	for _, match := range matches {
 		matched := false
@@ -314,7 +215,7 @@ func desktopChange(records []desktopRecord, session IdleSession, now time.Time) 
 
 			matched = true
 
-			if change := record.change().datedBy(now); change.at.After(newest.at) {
+			if change := record.change(now); change.at.After(newest.at) {
 				newest = change
 			}
 		}

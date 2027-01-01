@@ -134,8 +134,8 @@ func TestArchivedTellsTheSessionsThatAreArchivedAndSinceWhen(t *testing.T) {
 				}
 			}
 
-			got := New(home).Archived(t.Context(), []IdleSession{
-				{ID: archivedKey, ConversationID: test.conversationID, Folder: "/p"},
+			got := New(home).Archived(t.Context(), []StoppedSession{
+				{Key: archivedKey, ConversationID: test.conversationID, Folder: "/p"},
 			})
 
 			if !maps.EqualFunc(got, test.want, time.Time.Equal) {
@@ -153,7 +153,7 @@ func TestArchivedReadsAChangedDesktopRecordAgain(t *testing.T) {
 	record := filepath.Join(appFolder, "local_k.json")
 	first := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	second := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
-	session := []IdleSession{{ID: archivedKey, ConversationID: "", Folder: "/p"}}
+	session := []StoppedSession{{Key: archivedKey, ConversationID: "", Folder: "/p"}}
 	driver := New(home)
 
 	err := os.MkdirAll(appFolder, 0o700)
@@ -243,6 +243,22 @@ func TestArchivedGivesNoArchiveForASessionThatIsInUse(t *testing.T) {
 			liveRecord: "", want: archived,
 		},
 		{
+			name: "a loaded skill in a turn that runs after the archive",
+			conversation: `{"type":"user","timestamp":"` + before + `","message":{"content":"go"}}` + "\n" +
+				`{"type":"user","timestamp":"` + after +
+				`","message":{"content":[{"type":"tool_result"}]}}` + "\n" +
+				`{"type":"user","isMeta":true,"timestamp":"` + after +
+				`","message":{"content":[{"type":"text","text":"skill"}]}}` + "\n" + answer,
+			liveRecord: "", want: archived,
+		},
+		{
+			name: "a compaction in a turn that runs after the archive",
+			conversation: `{"type":"user","timestamp":"` + before + `","message":{"content":"go"}}` + "\n" +
+				`{"type":"user","isCompactSummary":true,"timestamp":"` + after +
+				`","message":{"content":"summary"}}` + "\n" + answer,
+			liveRecord: "", want: archived,
+		},
+		{
 			name: "a prompt and an answer of a subagent after the archive",
 			conversation: `{"type":"user","isSidechain":true,"timestamp":"` + after +
 				`","message":{"content":"look"}}` + "\n" + answer,
@@ -304,8 +320,8 @@ func TestArchivedGivesNoArchiveForASessionThatIsInUse(t *testing.T) {
 				}
 			}
 
-			got := New(home).Archived(t.Context(), []IdleSession{
-				{ID: archivedKey, ConversationID: archivedConversation, Folder: "/p"},
+			got := New(home).Archived(t.Context(), []StoppedSession{
+				{Key: archivedKey, ConversationID: archivedConversation, Folder: "/p"},
 			})
 
 			if !maps.EqualFunc(got, test.want, time.Time.Equal) {

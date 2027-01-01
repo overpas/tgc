@@ -115,7 +115,7 @@ func TestArchivedSessionThatDoesNotRunLosesItsTopicAndItsFiles(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-				DeskArchived: func(context.Context, []attached.IdleSession) map[string]time.Time {
+				DeskArchived: func(context.Context, []attached.StoppedSession) map[string]time.Time {
 					return test.archives
 				},
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
@@ -206,7 +206,7 @@ func TestArchiveFromBeforeTheFirstStartKeepsTheTopicAlsoAfterARestart(t *testing
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskArchived: func(context.Context, []attached.IdleSession) map[string]time.Time {
+		DeskArchived: func(context.Context, []attached.StoppedSession) map[string]time.Time {
 			return map[string]time.Time{"a": archivedAt}
 		},
 		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
