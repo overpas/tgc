@@ -25,8 +25,9 @@ func (d *Driver) Sessions(ctx context.Context) []Event {
 	var found []Event
 
 	pids := owned.LiveRecordPIDs(d.home)
-	d.keepLabels(pids)
-	d.keepLanes(pids)
+	live := d.liveKeys(pids)
+	d.keepLabels(live)
+	d.keepLanes(live)
 
 	for _, pid := range pids {
 		event, ok := d.listed(ctx, pid)
@@ -36,6 +37,18 @@ func (d *Driver) Sessions(ctx context.Context) []Event {
 	}
 
 	return found
+}
+
+func (d *Driver) liveKeys(pids []int) map[string]string {
+	sessionIDs := map[string]string{}
+
+	for _, pid := range pids {
+		if found, ok := d.read(pid); ok && owned.ProcessAlive(pid) {
+			sessionIDs[found.key()] = found.SessionID
+		}
+	}
+
+	return sessionIDs
 }
 
 func (d *Driver) listed(ctx context.Context, pid int) (Event, bool) {

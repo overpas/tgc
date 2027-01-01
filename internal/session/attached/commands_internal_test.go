@@ -72,6 +72,11 @@ func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
 			wantCommand: "", wantArgs: "",
 			wantRefusal: "This session has no command /deployment.",
 		},
+		{
+			name: "an unknown name before a line break", line: "deploi\nmore text",
+			wantCommand: "", wantArgs: "",
+			wantRefusal: "This session has no command /deploi.",
+		},
 	}
 
 	for _, test := range tests {

@@ -3,8 +3,7 @@ package attached
 import (
 	"context"
 	"maps"
-
-	"github.com/overpas/tgc/internal/session/owned"
+	"slices"
 )
 
 type movedLane struct {
@@ -65,21 +64,14 @@ func (d *Driver) settleLane(key string, result CommandResult) string {
 	return key
 }
 
-func (d *Driver) keepLanes(pids []int) {
-	keys := map[string]string{}
-
-	for _, pid := range pids {
-		if found, ok := d.read(pid); ok && owned.ProcessAlive(pid) {
-			keys[found.SessionID] = found.key()
-		}
-	}
+func (d *Driver) keepLanes(live map[string]string) {
+	sessionIDs := slices.Collect(maps.Values(live))
 
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
 	maps.DeleteFunc(d.moved, func(key string, moved movedLane) bool {
-		liveKey, running := keys[moved.sessionID]
-
-		return moved.pending == 0 && (!running || liveKey == key)
+		return moved.pending == 0 &&
+			(!slices.Contains(sessionIDs, moved.sessionID) || live[key] == moved.sessionID)
 	})
 }

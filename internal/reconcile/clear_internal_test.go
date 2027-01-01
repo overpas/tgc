@@ -540,21 +540,34 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 	t.Parallel()
 
 	tests := []struct {
-		name    string
-		key     string
-		end     bool
-		early   bool
-		late    bool
-		wantKey string
+		name     string
+		key      string
+		end      bool
+		early    bool
+		late     bool
+		wantKey  string
+		requests int
 	}{
-		{name: "a terminal", key: "s1", end: false, early: false, late: false, wantKey: "s2"},
-		{name: "the end comes first", key: "s1", end: true, early: false, late: false, wantKey: "s2"},
-		{name: "the end comes last", key: "s1", end: false, early: false, late: true, wantKey: "s2"},
+		{
+			name: "a terminal", key: "s1", end: false, early: false,
+			late: false, wantKey: "s2", requests: 1,
+		},
+		{
+			name: "the end comes first", key: "s1", end: true, early: false,
+			late: false, wantKey: "s2", requests: 1,
+		},
+		{
+			name: "the end comes last", key: "s1", end: false, early: false,
+			late: true, wantKey: "s2", requests: 1,
+		},
 		{
 			name: "a prompt of the new id comes first", key: "s1", end: true, early: true,
-			late: false, wantKey: "s2",
+			late: false, wantKey: "s2", requests: 0,
 		},
-		{name: "the desktop app", key: deskKey, end: false, early: false, late: false, wantKey: deskKey},
+		{
+			name: "the desktop app", key: deskKey, end: false, early: false,
+			late: false, wantKey: deskKey, requests: 1,
+		},
 	}
 
 	for _, test := range tests {
@@ -639,7 +652,20 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 				})
 			}
 
+			received := t.TempDir()
+			current.files.remember(test.key, []string{filepath.Join(received, "photo.jpg")})
+
 			say(11, "/clear")
+
+			current.handleDeskEvent(t.Context(), attached.Event{
+				Questions: nil, Dialog: nil,
+				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+				Kind:          attached.EventPermission, Key: test.key, SessionID: "s1", Folder: deskFolder,
+				Name: deskName, ProcessID: 4242, Text: "ls",
+				Step: attached.Step{Tool: "Bash", Detail: ""}, Busy: false, PlaceholderName: "",
+				RequestID: "request", WorkFolder: "", InputKey: "",
+				Notice: attached.Notice{Line: "", Detail: ""},
+			})
 
 			event := attached.Event{
 				Questions: nil, Dialog: nil,
@@ -669,6 +695,11 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 			fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 				return call.text() == noticeOpen+clearedText+noticeClose
 			})
+
+			if moved := current.files.take(test.wantKey); !slices.Equal(moved, []string{received}) ||
+				len(current.permissionsOf(test.wantKey)) != test.requests {
+				t.Fatalf("files = %q, requests = %v", moved, current.desks.permissions)
+			}
 
 			if test.late {
 				event.Key = "s2"
@@ -778,6 +809,9 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 			topic := topicKey{chatID: deskChat, threadID: deskThread}
 			live := current.adopt(topic, session, true)
 
+			received := t.TempDir()
+			current.files.remember(listedSessionID, []string{filepath.Join(received, "photo.jpg")})
+
 			current.prompt(live, 11, plainPrompt("/clear"))
 
 			for _, event := range []owned.Event{
@@ -799,9 +833,10 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 				return call.text() == noticeOpen+clearedText+noticeClose
 			})
 
-			record := current.record(freshID)
-			if record == nil || record.Prompted || record.StartID != listedSessionID || record.OwnerNamed {
-				t.Fatalf("record = %+v, want the new id and the first id", record)
+			record, moved := current.record(freshID), current.files.take(freshID)
+			if record == nil || record.Prompted || record.StartID != listedSessionID || record.OwnerNamed ||
+				!slices.Equal(moved, []string{received}) {
+				t.Fatalf("record = %+v, files = %q, want the new id and the first id", record, moved)
 			}
 
 			if test.file {
@@ -845,8 +880,9 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 			calls := continuer.started()
 			if len(calls) != 1 || calls[0].sessionID != freshID || calls[0].prompted != test.file ||
 				!slices.Equal(continuer.session.texts(), []string{deployText}) ||
-				len(fake.all(editTopicMethod)) != 0 {
-				t.Fatalf("calls = %+v, texts = %q", calls, continuer.session.texts())
+				len(fake.all(editTopicMethod)) != 0 || current.record(freshID).StartID != "" {
+				t.Fatalf("calls = %+v, texts = %q, record = %+v",
+					calls, continuer.session.texts(), current.record(freshID))
 			}
 		})
 	}

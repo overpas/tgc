@@ -380,20 +380,14 @@ func (l *loop) runCard(
 func (l *loop) runListed(
 	ctx context.Context, list *commandListing, messageID int64, command listedCommand,
 ) {
+	text := "//" + command.name
 	if command.group == groupTgc {
-		l.routeMessage(ctx, bot.Message{
-			ID: messageID, ChatID: list.topic.chatID, ThreadID: list.topic.threadID,
-			Text: "/" + command.name, Caption: "", AlbumID: "", Attachments: nil,
-			TopicMessage: false, TopicName: "",
-		})
-
-		return
+		text = "/" + command.name
 	}
 
-	switch session := list.session.(type) {
-	case *liveSession:
-		l.prompt(session, messageID, plainPrompt("/"+command.name))
-	case *deskSession:
-		l.runDeskCommand(ctx, session, messageID, command.name)
-	}
+	l.admit(ctx, bot.Message{
+		ID: messageID, ChatID: list.topic.chatID, ThreadID: list.topic.threadID,
+		Text: text, Caption: "", AlbumID: "", Attachments: nil,
+		TopicMessage: false, TopicName: "",
+	})
 }

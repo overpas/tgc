@@ -135,7 +135,10 @@ func (q *promptQueues) offerCommand(
 
 	command, args, found := findCommand(current.commands, line)
 	if !found {
-		name, _, _ := strings.Cut(line, " ")
+		name := line
+		if end := strings.IndexFunc(line, unicode.IsSpace); end >= 0 {
+			name = line[:end]
+		}
 
 		return false, noSuchCommand(name)
 	}

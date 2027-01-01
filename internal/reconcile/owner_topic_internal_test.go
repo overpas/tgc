@@ -1490,7 +1490,7 @@ func TestTheCommandListInAnEmptyTopicStartsNothing(t *testing.T) {
 		State: store.State{
 			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
-			MainLinked: false, Projects: map[string]store.Project{deskFolder: {
+			MainLinked: false, Projects: map[string]store.Project{t.TempDir(): {
 				Group: store.Group{ChannelID: 701, AccessHash: 0, BotAdded: true}, Linked: true,
 			}}, Sessions: nil,
 		},
@@ -1523,5 +1523,26 @@ func TestTheCommandListInAnEmptyTopicStartsNothing(t *testing.T) {
 
 	if len(continuer.started()) != 0 || len(current.live) != 0 {
 		t.Fatalf("calls = %+v, want no session", continuer.started())
+	}
+
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: nil,
+	}
+	continuer.session = session
+	current.startNew = func(context.Context, string, string) startedSession {
+		return startedSession{session: session, err: nil}
+	}
+
+	t.Cleanup(session.Stop)
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: escapedList, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "",
+	})
+
+	if got := session.texts(); !slices.Equal(got, []string{listCommand}) {
+		t.Fatalf("sent = %q, want the command of the session", got)
 	}
 }

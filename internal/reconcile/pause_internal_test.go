@@ -5,12 +5,14 @@ import (
 	"errors"
 	"io"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/overpas/tgc/internal/bot"
+	"github.com/overpas/tgc/internal/session/owned"
 	"github.com/overpas/tgc/internal/store"
 )
 
@@ -288,5 +290,23 @@ func TestTheCommandListInAPausedTopicStartsNothing(t *testing.T) {
 
 	if len(continuer.started()) != 0 || len(current.live) != 0 {
 		t.Fatalf("calls = %+v, want no session", continuer.started())
+	}
+
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: nil,
+	}
+	continuer.session = session
+
+	t.Cleanup(session.Stop)
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: escapedList, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+	})
+
+	if got := session.texts(); !slices.Equal(got, []string{listCommand}) {
+		t.Fatalf("sent = %q, want the command of the session", got)
 	}
 }

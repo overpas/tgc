@@ -168,7 +168,7 @@ func (l *loop) clearProgress(id string) {
 
 func (l *loop) markPrompted(id string) {
 	found := l.record(id)
-	if found == nil || found.Prompted && !found.FreshConversation {
+	if found == nil || found.Prompted {
 		return
 	}
 

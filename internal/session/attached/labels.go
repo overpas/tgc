@@ -6,7 +6,6 @@ import (
 	"maps"
 	"os"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/overpas/tgc/internal/session/owned"
@@ -127,20 +126,14 @@ func (d *Driver) forgetLabels(key string) {
 	delete(d.labels, key)
 }
 
-func (d *Driver) keepLabels(pids []int) {
-	var keys []string
-
-	for _, pid := range pids {
-		if found, ok := d.read(pid); ok && owned.ProcessAlive(pid) {
-			keys = append(keys, found.key())
-		}
-	}
-
+func (d *Driver) keepLabels(live map[string]string) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
 	maps.DeleteFunc(d.labels, func(key string, _ labelsEntry) bool {
-		return !slices.Contains(keys, key)
+		_, running := live[key]
+
+		return !running
 	})
 }
 
