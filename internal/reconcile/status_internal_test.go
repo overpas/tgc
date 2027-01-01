@@ -117,11 +117,13 @@ func TestStatusMessageIsPinnedSilentlyAndLeavesOutWhatIsNotKnown(t *testing.T) {
 			t.Cleanup(fake.server.Close)
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false, Projects: map[string]store.Project{},
@@ -258,11 +260,13 @@ func TestStatusMessageShowsAChangeOfACommandAndOfAnApprovedPlanInTheSameMessage(
 			t.Cleanup(fake.server.Close)
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false, Projects: map[string]store.Project{},
@@ -340,11 +344,13 @@ func TestStatusOfADeskEventKeepsTheLastKnownValuesAndEditsOnlyOnAChange(t *testi
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -429,11 +435,13 @@ func TestStatusMessageThatTheOwnerDeletedIsNotMadeAgain(t *testing.T) {
 	var reports strings.Builder
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -554,11 +562,13 @@ func TestStatusCommandAnswersForEachKindOfSession(t *testing.T) {
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: nil, err: nil}
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false,
@@ -641,11 +651,13 @@ func TestStatusOfANewSessionComesBeforeItsFirstMessage(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -709,10 +721,12 @@ func TestEndedAndPausedSessionsGetNoStatusMessage(t *testing.T) {
 			t.Parallel()
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false, Projects: map[string]store.Project{},
@@ -766,11 +780,13 @@ func TestOnlyTheLineOfThePinOfAStatusMessageIsDeleted(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -868,11 +884,13 @@ func TestASessionThatStartsAgainEditsItsStatusMessage(t *testing.T) {
 			folder := t.TempDir()
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false,
@@ -954,11 +972,13 @@ func TestStoredStatusMessageWithNoRequestedPinIsPinnedOneTime(t *testing.T) {
 			}
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false, Projects: map[string]store.Project{},
@@ -1039,7 +1059,8 @@ func TestStatusMessageThatArrivesWhileTgcStopsHasNoRequestedPin(t *testing.T) {
 	var saved store.State
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(state store.State) error {
 			saved = state
@@ -1047,7 +1068,8 @@ func TestStatusMessageThatArrivesWhileTgcStopsHasNoRequestedPin(t *testing.T) {
 			return nil
 		},
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -1157,11 +1179,13 @@ func TestStatusShowsTheBranchOfTheFolderInTheLiveRecord(t *testing.T) {
 			t.Cleanup(fake.server.Close)
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false, Projects: map[string]store.Project{},
@@ -1246,11 +1270,13 @@ func TestTheStatusMessageStaysWhenItsSessionEnds(t *testing.T) {
 			}
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false, Projects: map[string]store.Project{},
@@ -1339,11 +1365,13 @@ func TestPinThatStillWaitsWhenTgcStopsIsNotRequested(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -1444,11 +1472,13 @@ func TestPinThatTelegramRefusesIsNotRequestedAgain(t *testing.T) {
 	var reports strings.Builder
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{

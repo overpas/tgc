@@ -33,11 +33,13 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -171,10 +173,12 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 			t.Parallel()
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: nil, Account: nil, SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
@@ -252,11 +256,13 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 			var report strings.Builder
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
@@ -380,11 +386,13 @@ func TestATitleRenamesOnlyAnOpenSessionAndIsCutToTheTelegramLimit(t *testing.T) 
 			t.Cleanup(fake.server.Close)
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -472,11 +480,13 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 			t.Cleanup(fake.server.Close)
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
@@ -551,11 +561,13 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -623,11 +635,13 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 	t.Cleanup(fake.server.Close)
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{},
 			Sessions: []store.Session{{
@@ -713,7 +727,8 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 			var saves []store.State
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(state store.State) error {
 					saves = append(saves, state)
@@ -721,7 +736,8 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 					return nil
 				},
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
@@ -832,11 +848,13 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 			t.Cleanup(fake.server.Close)
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{
@@ -950,11 +968,13 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 			t.Parallel()
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: nil, Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{},
 					Sessions: []store.Session{{

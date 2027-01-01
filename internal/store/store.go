@@ -125,6 +125,7 @@ type State struct {
 	MainLinked          bool               `json:"mainLinked"`
 	Projects            map[string]Project `json:"projects"`
 	Sessions            []Session          `json:"sessions"`
+	ArchivesSince       time.Time          `json:"archivesSince,omitzero"`
 }
 
 type Run struct {

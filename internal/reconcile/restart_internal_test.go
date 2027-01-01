@@ -88,11 +88,13 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 			sessionID := "ended-answered-" + strconv.Itoa(index)
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{
 						endedProject: {
@@ -241,11 +243,13 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 			}
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{
 						endedProject: {
@@ -345,11 +349,13 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{
 				endedProject: {
@@ -459,11 +465,13 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{
 				endedProject: {
@@ -631,11 +639,13 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 			continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, session: started, err: nil}
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{
 						endedProject: {
@@ -726,7 +736,8 @@ func TestInAnEndedTopicTheCommandListStartsNothingAndADoubleSlashNameRuns(t *tes
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -739,7 +750,8 @@ func TestInAnEndedTopicTheCommandListStartsNothingAndADoubleSlashNameRuns(t *tes
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{deskFolder: {
 				Group: store.Group{ChannelID: 701, AccessHash: 0, BotAdded: true}, Linked: true,

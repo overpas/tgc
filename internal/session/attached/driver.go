@@ -62,6 +62,8 @@ type Driver struct {
 	requests    *waitingRequests
 	labels      map[string]labelsEntry
 	moved       map[string]movedLane
+	desktop     *desktopCache
+	turns       *turnsCache
 }
 
 func New(home string) *Driver {
@@ -69,7 +71,8 @@ func New(home string) *Driver {
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
 		prompts: nil, requests: newWaitingRequests(), labels: map[string]labelsEntry{},
-		moved: map[string]movedLane{},
+		moved:   map[string]movedLane{},
+		desktop: newDesktopCache(), turns: newTurnsCache(),
 	}
 
 	driver.prompts = newPromptQueues(defaultTiming(), driver.sessionRunning)

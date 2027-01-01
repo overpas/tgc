@@ -67,7 +67,7 @@ Facts of spike b (2026-12-05) and of a terminal measurement on 2026-12-09 with C
 - tgc never submits a text that starts with `/` as a prompt. Why: Claude Code refuses it (measured
   2026-12-09). Amended 2027-01-01: the owner first decided that commands stay at the desk, and then
   decided that they run from the topic, as commands
-  ([0031](0031-session-commands-through-the-drivers.md)). Source: user. Enforced by: a unit test of
+  ([0032](0032-session-commands-through-the-drivers.md)). Source: user. Enforced by: a unit test of
   the loop.
 
 ## Left to code

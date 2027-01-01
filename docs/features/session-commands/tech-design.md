@@ -25,7 +25,7 @@ The form of the button data, the length of a shown description, and how the loop
 
 ## Decisions
 
-- [0031. Commands of a session through the session drivers](../../decisions/0031-session-commands-through-the-drivers.md)
+- [0032. Commands of a session through the session drivers](../../decisions/0032-session-commands-through-the-drivers.md)
 - [0013. Desk prompts through a Claude Code mod that asks tgc for them](../../decisions/0013-desk-prompts-through-a-mod.md),
   with its amendment
 

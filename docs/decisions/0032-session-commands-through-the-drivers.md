@@ -1,4 +1,4 @@
-# 0031. Commands of a session through the session drivers
+# 0032. Commands of a session through the session drivers
 
 - Status: proposed
 - Date: 2027-01-01

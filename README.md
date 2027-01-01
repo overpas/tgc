@@ -146,7 +146,9 @@ Files:
   GIF or WebP) up to 10 MB comes as a photo, each other file as a file.
 
 TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
-setting `keep-days` changes this: see [Settings](#settings).
+setting `keep-days` changes this: see [Settings](#settings). When you archive a session at the desk,
+in Claude Code or in the Claude desktop app, TGC deletes its topic and its received files at once,
+or when the session ends if it still runs. With `keep-days never`, an archive deletes nothing.
 
 ### Skills and commands of a session
 
@@ -248,7 +250,7 @@ you in the Main chat when a line is bad.
 | Name | Value | Default |
 |---|---|---|
 | `folders` | How many recent projects `/new` shows, from 1 to 100. | 10 |
-| `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. | 14 |
+| `keep-days` | Days until TGC deletes the topic of an ended session, from 1 to 365, or `never`. An archive at the desk deletes it at once, except with `never`. | 14 |
 | `readable-titles` | `on` or `off`: the topic of a new session gets a short generated title after its first message. | on |
 | `voice-answers` | `on` or `off`: the answer to a [voice message](#voice-messages) comes as a voice message too, after the text. | off |
 | `open-at-desk` | Where `/desk` opens a session: `terminal` or `desktop-app`. | `terminal` |

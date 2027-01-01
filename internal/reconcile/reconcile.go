@@ -45,6 +45,7 @@ type Options struct {
 	DeskEvents      <-chan attached.Event
 	DeskAlive       func(ctx context.Context, pid int, key string) bool
 	DeskSessions    func(ctx context.Context) []attached.Event
+	DeskArchived    func(ctx context.Context, sessions []attached.StoppedSession) map[string]time.Time
 	DeskHandOver    func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
 	DeskCommands    DeskCommander
 	DeskAllow       func(id string) error
@@ -228,7 +229,7 @@ func Run(ctx context.Context, options Options) error {
 		case text := <-options.OwnerMessages:
 			current.sendMainPlain(text)
 		case <-lister.C:
-			current.listDesks(ctx)
+			current.listDesksAndDeleteArchived(ctx)
 			current.refreshStatusLines()
 			current.reloadSettings()
 		case <-ticker.C:
@@ -250,11 +251,12 @@ func Run(ctx context.Context, options Options) error {
 }
 
 func (l *loop) start(ctx context.Context) {
+	l.markArchivesSince()
 	l.setCommands(ctx)
 	l.recoverSessions(ctx)
 	l.recoverDesks(ctx)
-	l.listDesks(ctx)
 	l.probeAllPaused()
+	l.listDesksAndDeleteArchived(ctx)
 	l.deleteDue()
 }
 

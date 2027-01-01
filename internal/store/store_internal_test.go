@@ -70,7 +70,8 @@ func TestLoadStateRoundTrip(t *testing.T) {
 	}
 
 	want := State{
-		Version: 0, OwnerID: 7, BotUserName: "b_bot", CommunityChannelID: 4,
+		ArchivesSince: time.Time{},
+		Version:       0, OwnerID: 7, BotUserName: "b_bot", CommunityChannelID: 4,
 		CommunityAccessHash: 8, Group: Group{ChannelID: 5, AccessHash: 6, BotAdded: true},
 		MainLinked: true,
 		Projects: map[string]Project{
@@ -899,5 +900,36 @@ func TestAStateWithNoFirstIDOfASessionStillLoads(t *testing.T) {
 	if err != nil || loadErr != nil || !found || len(state.Sessions) != 1 ||
 		state.Sessions[0].ID != "s1" || state.Sessions[0].StartID != "" {
 		t.Fatalf("state = %+v, found = %v, errors = %v %v", state, found, err, loadErr)
+	}
+}
+
+func TestStateKeepsTheFirstStartWithArchivesAndLoadsWithoutIt(t *testing.T) {
+	t.Parallel()
+
+	dir := Dir{path: t.TempDir()}
+	since := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+
+	err := os.WriteFile(
+		filepath.Join(dir.path, "state.json"), []byte(`{"version":2,"ownerId":7}`), 0o600,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	old, found, err := dir.LoadState()
+	if err != nil || !found || !old.ArchivesSince.IsZero() {
+		t.Fatalf("LoadState() = %v, %v, %v", old.ArchivesSince, found, err)
+	}
+
+	old.ArchivesSince = since
+
+	err = dir.SaveState(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, _, err := dir.LoadState()
+	if err != nil || !got.ArchivesSince.Equal(since) {
+		t.Fatalf("LoadState() = %v, %v, want %v", got.ArchivesSince, err, since)
 	}
 }

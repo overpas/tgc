@@ -85,7 +85,8 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -98,7 +99,8 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
@@ -230,6 +232,118 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return call.text() == noticeOpen+"No command matches \"nothing-here\"."+noticeClose
 	})
+}
+
+func TestAnOldCommandListShowsAndRunsOnlyWhatTheSessionStillHas(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
+				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
+				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+					Mode: "", Branch: "",
+				},
+			}},
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	commands := make([]owned.Command, 0, 12)
+
+	commands = append(commands, []owned.Command{
+		{Name: commandList, Description: "Lists items", Origin: owned.OriginOwner},
+		{Name: commandModel, Description: "Of Claude", Origin: owned.OriginAgent},
+		{Name: compactName, Description: compactsText, Origin: owned.OriginAgent},
+	}...)
+	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"} {
+		commands = append(commands, owned.Command{
+			Name: "acme:" + name, Description: "Plugin " + name, Origin: owned.OriginPlugin,
+		})
+	}
+
+	session := &listingSession{
+		fakeSession: &fakeSession{
+			mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			status: nil,
+		},
+		listed: commands,
+	}
+
+	t.Cleanup(session.Stop)
+
+	topic := topicKey{chatID: deskChat, threadID: deskThread}
+	current.adopt(topic, session, true)
+
+	for _, query := range []string{commandsText, "/commands COMPACT"} {
+		current.handleMessage(t.Context(), bot.Message{
+			ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: query, Caption: "",
+			AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+		})
+	}
+
+	menu := current.commandListings[0]
+	tap := func(action string) {
+		current.handleCallback(t.Context(), bot.Callback{
+			ID: tapID, ChatID: deskChat, ThreadID: deskThread, MessageID: 101,
+			Data: commandsPrefix + menu.key + ":" + action,
+		})
+	}
+
+	tap("g1")
+
+	session.listed = commands[:4]
+
+	tap("p1")
+	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
+		return strings.HasPrefix(call.text(), "Plugins\n") && call.buttons()["/acme:a"] != "" &&
+			call.buttons()[backButton] == ""
+	})
 
 	menu = current.commandListings[1]
 	session.listed = commands[:2]
@@ -249,7 +363,7 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 
 	answers := fake.all("answerCallbackQuery")
 	if last := answers[len(answers)-1].text(); last != commandGoneText ||
-		!slices.Equal(session.texts(), []string{lastPluginLine}) {
+		len(session.texts()) != 0 {
 		t.Fatalf("answer = %q, sent = %q, want the open card to run nothing", last, session.texts())
 	}
 
@@ -275,7 +389,8 @@ func TestTheOldestCommandListIsGoneAfterTooManyLists(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -288,7 +403,8 @@ func TestTheOldestCommandListIsGoneAfterTooManyLists(t *testing.T) {
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -359,7 +475,8 @@ func TestTheCommandListOpensOnTheFirstGroupWithCommandsInTheOrderOfTheGroups(t *
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -372,7 +489,8 @@ func TestTheCommandListOpensOnTheFirstGroupWithCommandsInTheOrderOfTheGroups(t *
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -433,7 +551,8 @@ func TestRunOnATgcCommandOfTheListRunsItInTgc(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -446,7 +565,8 @@ func TestRunOnATgcCommandOfTheListRunsItInTgc(t *testing.T) {
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -532,7 +652,8 @@ func TestTheSearchFindsAWordOfTheDescription(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -545,7 +666,8 @@ func TestTheSearchFindsAWordOfTheDescription(t *testing.T) {
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -605,7 +727,8 @@ func TestARunFromTheListWaitsBehindAnEarlierMessageThatWaitsForAFile(t *testing.
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -618,7 +741,8 @@ func TestARunFromTheListWaitsBehindAnEarlierMessageThatWaitsForAFile(t *testing.
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -720,7 +844,8 @@ func TestAListThatCannotBeReadIsSaidAndATypedCommandStillReachesTheSession(t *te
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -733,7 +858,8 @@ func TestAListThatCannotBeReadIsSaidAndATypedCommandStillReachesTheSession(t *te
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -876,7 +1002,8 @@ func TestCommandAtTheDeskShowsItsOutcomeAndTheAccountPostsNothing(t *testing.T) 
 				lines: nil, dones: nil, answer: nil,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				Settings: store.Settings{
@@ -889,7 +1016,8 @@ func TestCommandAtTheDeskShowsItsOutcomeAndTheAccountPostsNothing(t *testing.T) 
 				SpeechEngine: nil,
 				DeskHandOver: port.offer, DeskCommands: desk,
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -1000,7 +1128,8 @@ func TestACommandThatWaitsAtTheDeskIsMarkedAndKeepsItsPlace(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1013,7 +1142,8 @@ func TestACommandThatWaitsAtTheDeskIsMarkedAndKeepsItsPlace(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1110,7 +1240,8 @@ func TestACommandRunFromTheListThatWaitsIsMarkedOnTheListMessage(t *testing.T) {
 		}, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1123,7 +1254,8 @@ func TestACommandRunFromTheListThatWaitsIsMarkedOnTheListMessage(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1221,7 +1353,8 @@ func TestACommandThatClaudeWorksOnGetsNoDoneNote(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1234,7 +1367,8 @@ func TestACommandThatClaudeWorksOnGetsNoDoneNote(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1324,7 +1458,8 @@ func TestTheDeskListHasOnlyTheTgcCommandsThatWorkThereAndIsGoneWithItsSession(t 
 		}, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1337,7 +1472,8 @@ func TestTheDeskListHasOnlyTheTgcCommandsThatWorkThereAndIsGoneWithItsSession(t 
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1439,7 +1575,8 @@ func TestTheDeskListShowsTheRefusalOfTheDriver(t *testing.T) {
 		}, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1452,7 +1589,8 @@ func TestTheDeskListShowsTheRefusalOfTheDriver(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1530,7 +1668,8 @@ func TestATgcCommandWinsOverADeskCommandOfTheSameName(t *testing.T) {
 		}, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1543,7 +1682,8 @@ func TestATgcCommandWinsOverADeskCommandOfTheSameName(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -1616,7 +1756,8 @@ func TestATgcCommandWinsOverACommandOfASessionOfTgc(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1629,7 +1770,8 @@ func TestATgcCommandWinsOverACommandOfASessionOfTgc(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{deskFolder: {
 				Group: store.Group{ChannelID: 701, AccessHash: 0, BotAdded: true}, Linked: true,
@@ -1703,7 +1845,8 @@ func TestADoubleSlashNameDoesNotAnswerAnOpenQuestion(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1716,7 +1859,8 @@ func TestADoubleSlashNameDoesNotAnswerAnOpenQuestion(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{deskFolder: {
 				Group: store.Group{ChannelID: 701, AccessHash: 0, BotAdded: true}, Linked: true,
@@ -1802,7 +1946,8 @@ func TestAClearAsTheFirstMessageDoesNotNameTheTopic(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1815,7 +1960,8 @@ func TestAClearAsTheFirstMessageDoesNotNameTheTopic(t *testing.T) {
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,

@@ -90,13 +90,15 @@ functions: launchd on macOS, a systemd user unit on Linux
   A permission request shows buttons in the topic, and the first answer wins, from the phone or
   from the desk. A message in the topic goes to the add-on, which submits it in the session. The
   add-on also gives tgc the commands of the session and runs the one that the owner sends
-  ([decision 0031](decisions/0031-session-commands-through-the-drivers.md)).
+  ([decision 0032](decisions/0032-session-commands-through-the-drivers.md)).
 - **The status.** Each driver gives the status of its sessions to the loop, which keeps it in one
   pinned message of the topic
   ([decision 0030](decisions/0030-session-status-from-the-drivers.md)).
 - **An ended session.** Its topic closes, and tgc deletes it after the keep time. A message in the
   closed topic starts the session again as a session that tgc runs
-  ([decision 0015](decisions/0015-ended-sessions-start-again-under-tgc.md)).
+  ([decision 0015](decisions/0015-ended-sessions-start-again-under-tgc.md)). An archive of the
+  session at the desk deletes the topic before the keep time
+  ([decision 0031](decisions/0031-archives-from-the-marks-of-claude-code-and-the-desktop-app.md)).
 - **Voice messages.** A voice message takes the path of a file: the bot downloads the recording, a
   program of the computer turns it into words, the topic shows them, and the session gets them as a
   prompt. The answer of such a turn can come as a voice message too, made on the computer

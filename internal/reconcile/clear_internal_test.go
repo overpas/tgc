@@ -60,7 +60,8 @@ func TestAClearedDeskSessionThatEndsContinuesWithTheNewConversationAsNew(t *test
 				mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				Settings: store.Settings{
@@ -73,7 +74,8 @@ func TestAClearedDeskSessionThatEndsContinuesWithTheNewConversationAsNew(t *test
 				SpeechEngine: nil,
 				DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -177,7 +179,8 @@ func TestTwoClearsThatWaitAtTheDeskKeepTheTopic(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -190,7 +193,8 @@ func TestTwoClearsThatWaitAtTheDeskKeepTheTopic(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -283,7 +287,8 @@ func TestADeletedTopicForgetsTheClearThatWaitsAtTheDesk(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -296,7 +301,8 @@ func TestADeletedTopicForgetsTheClearThatWaitsAtTheDesk(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -369,7 +375,8 @@ func TestOnlyOneFailedAliveCheckIsToleratedDuringAClear(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -383,7 +390,8 @@ func TestOnlyOneFailedAliveCheckIsToleratedDuringAClear(t *testing.T) {
 		DeskAlive:    func(context.Context, int, string) bool { return false },
 		DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -460,7 +468,8 @@ func TestAPromptOfAnotherProcessDuringAClearGetsItsOwnTopic(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -474,7 +483,8 @@ func TestAPromptOfAnotherProcessDuringAClearGetsItsOwnTopic(t *testing.T) {
 		DeskAlive:    deskAlways,
 		DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -567,7 +577,8 @@ func TestAClearTypedAtTheDeskStillEndsTheTopic(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -580,7 +591,8 @@ func TestAClearTypedAtTheDeskStillEndsTheTopic(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -663,7 +675,8 @@ func TestAfterAFailedClearAClearTypedAtTheDeskEndsTheTopic(t *testing.T) {
 		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -676,7 +689,8 @@ func TestAfterAFailedClearAClearTypedAtTheDeskEndsTheTopic(t *testing.T) {
 		SpeechEngine: nil,
 		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 		},
@@ -801,7 +815,8 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 				lines: nil, dones: nil, answer: nil,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				Settings: store.Settings{
@@ -814,7 +829,8 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 				SpeechEngine: nil,
 				DeskHandOver: port.offer, DeskCommands: desk,
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},
@@ -958,7 +974,8 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 				posts: nil, failOnPost: 0,
 			}
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				Settings: store.Settings{
@@ -971,7 +988,8 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 				SpeechEngine: nil,
 				DeskHandOver: nil, DeskCommands: nil,
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 						ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
@@ -1124,7 +1142,8 @@ func TestRecoveryStopsTheProcessThatStartedWithTheFirstID(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1137,7 +1156,8 @@ func TestRecoveryStopsTheProcessThatStartedWithTheFirstID(t *testing.T) {
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
@@ -1196,7 +1216,8 @@ func TestAMessageThatWaitsBehindAClearDoesNotLetALaterMessageRenameTheTopic(t *t
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1209,7 +1230,8 @@ func TestAMessageThatWaitsBehindAClearDoesNotLetALaterMessageRenameTheTopic(t *t
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
@@ -1295,7 +1317,8 @@ func TestDeskOpensTheFreshConversationOfAClearedSessionOfTgc(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1308,7 +1331,8 @@ func TestDeskOpensTheFreshConversationOfAClearedSessionOfTgc(t *testing.T) {
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
@@ -1412,7 +1436,8 @@ func TestTwoClearsKeepTheFirstIDOfTheProcess(t *testing.T) {
 		posts: nil, failOnPost: 0,
 	}
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 		SaveState: func(store.State) error { return nil },
 		Settings: store.Settings{
@@ -1425,7 +1450,8 @@ func TestTwoClearsKeepTheFirstIDOfTheProcess(t *testing.T) {
 		SpeechEngine: nil,
 		DeskHandOver: nil, DeskCommands: nil,
 		State: store.State{
-			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
@@ -1531,7 +1557,8 @@ func TestAClearedDeskSessionContinuesItsFreshConversationOnceItExists(t *testing
 			home := t.TempDir()
 			folder := t.TempDir()
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskArchived: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
 				SaveState: func(store.State) error { return nil },
 				Settings: store.Settings{
@@ -1544,7 +1571,8 @@ func TestAClearedDeskSessionContinuesItsFreshConversationOnceItExists(t *testing
 				SpeechEngine: nil,
 				DeskHandOver: port.offer, DeskCommands: desk,
 				State: store.State{
-					Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+					ArchivesSince: time.Time{},
+					Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
 					CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
 				},

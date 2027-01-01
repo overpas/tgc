@@ -70,7 +70,8 @@ func TestRemoveReceivedFilesDeletesTheFolderOfReceivedFilesOfEachSessionOfTheSta
 	paths = append(paths, oldTopic)
 
 	err = dir.SaveState(store.State{
-		Version: 0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0, CommunityAccessHash: 0,
+		ArchivesSince: time.Time{},
+		Version:       0, OwnerID: 0, BotUserName: "", CommunityChannelID: 0, CommunityAccessHash: 0,
 		Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false}, MainLinked: false,
 		Projects: map[string]store.Project{}, Sessions: sessions,
 	})
