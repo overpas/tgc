@@ -441,6 +441,113 @@ func TestOnlyOneFailedAliveCheckIsToleratedDuringAClear(t *testing.T) {
 	}
 }
 
+func TestAPromptOfAnotherProcessDuringAClearGetsItsOwnTopic(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	desk := &fakeDeskCommands{
+		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways,
+		DeskHandOver: port.offer, DeskCommands: desk,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	folder := t.TempDir()
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: "s1", SessionID: "s1", Folder: folder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record("s1")
+	say := func(id int64, text string) {
+		current.handleMessage(t.Context(), bot.Message{
+			ID: id, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: text,
+			Caption: "", AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+		})
+	}
+
+	say(11, "/clear")
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventPrompt, Key: "s3", SessionID: "s3", Folder: folder,
+		Name: deskName, ProcessID: 5151, Text: typedAtDeskText,
+		Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
+		RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	kept, other := current.record("s1"), current.record("s3")
+	if current.desks.sessions["s1"] == nil || kept == nil || kept.ThreadID != found.ThreadID ||
+		other == nil || other.ThreadID == found.ThreadID {
+		t.Fatalf("record = %+v, other = %+v", kept, other)
+	}
+}
+
 func TestAClearTypedAtTheDeskStillEndsTheTopic(t *testing.T) {
 	t.Parallel()
 

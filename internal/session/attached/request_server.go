@@ -18,7 +18,7 @@ const (
 	sendFileRoute  = "POST /send-file"
 	commandsRoute  = "POST /commands"
 	maxRequestBody = 1 << 16
-	maxListBody    = 1 << 22
+	maxCommandBody = 1 << 22
 	headerWait     = 5 * time.Second
 )
 
@@ -111,7 +111,7 @@ func (d *Driver) requestHandler(
 
 	mux.HandleFunc(resultRoute, func(writer http.ResponseWriter, request *http.Request) {
 		var body resultRequest
-		if !decodeLimited(writer, request, maxListBody, &body) {
+		if !decodeLimited(writer, request, maxCommandBody, &body) {
 			http.Error(writer, "bad request", http.StatusBadRequest)
 
 			return

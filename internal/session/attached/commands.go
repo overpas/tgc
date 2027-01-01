@@ -205,7 +205,7 @@ func (q *promptQueues) keepCommandsUntilRefresh(
 func (d *Driver) commandsHandler(lifetime context.Context) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var body commandsRequest
-		if !decodeLimited(writer, request, maxListBody, &body) || body.Session == "" {
+		if !decodeLimited(writer, request, maxCommandBody, &body) || body.Session == "" {
 			http.Error(writer, "bad request", http.StatusBadRequest)
 
 			return

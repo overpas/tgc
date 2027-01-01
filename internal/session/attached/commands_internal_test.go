@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +23,8 @@ const (
 	mcpName     = "plugin:acme:ask (MCP)"
 	compactName = "compact"
 	effortName  = "effort"
+	clearName   = "clear"
+	afterText   = "after"
 	freshLane   = "new"
 	oldLane     = "old"
 	askName     = "acme:ask"
@@ -202,13 +205,13 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 
 	_, _ = queues.next(t.Context(), t.Context(), oldLane)
 	queues.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
-		[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
+		[]owned.Command{{Name: clearName, Description: "", Origin: owned.OriginAgent}})
 
 	fresh, offered := queues.offerCommand(
-		oldLane, "clear", func() {}, func(result CommandResult) { results <- result },
+		oldLane, clearName, func() {}, func(result CommandResult) { results <- result },
 	)
 	clearing, _ := queues.next(t.Context(), t.Context(), oldLane)
-	waiting := queues.offer(oldLane, "after", func(PromptResult) {})
+	waiting := queues.offer(oldLane, afterText, func(PromptResult) {})
 
 	queues.finish(oldLane, clearing.id, CommandResult{
 		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: false, unknown: false,
@@ -218,7 +221,7 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 	after, found := queues.next(t.Context(), t.Context(), freshLane)
 
 	if !fresh || offered != nil || waiting != nil || listErr != nil || len(list) != 1 || !found ||
-		after.text != "after" || (<-results) != (CommandResult{
+		after.text != afterText || (<-results) != (CommandResult{
 		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: true, unknown: false,
 	}) {
 		t.Fatalf("errors = %v %v %v, list = %v, after = %v", offered, waiting, listErr, list, found)
@@ -370,10 +373,10 @@ func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) 
 
 			_, _ = driver.prompts.next(t.Context(), t.Context(), oldLane)
 			driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
-				[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
+				[]owned.Command{{Name: clearName, Description: "", Origin: owned.OriginAgent}})
 
 			fresh, err := driver.RunCommand(
-				t.Context(), test.key, "clear", func(result CommandResult) { results <- result },
+				t.Context(), test.key, clearName, func(result CommandResult) { results <- result },
 			)
 			if err != nil || !fresh {
 				t.Fatalf("RunCommand() = %v, %v", fresh, err)
@@ -470,21 +473,21 @@ func TestAMessageAfterAClearWaitsForTheResultAndGoesToTheNewID(t *testing.T) {
 
 			_, _ = driver.prompts.next(t.Context(), t.Context(), oldLane)
 			driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
-				[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
-			_, runErr := driver.RunCommand(t.Context(), test.clearKey, "clear", func(CommandResult) {})
+				[]owned.Command{{Name: clearName, Description: "", Origin: owned.OriginAgent}})
+			_, runErr := driver.RunCommand(t.Context(), test.clearKey, clearName, func(CommandResult) {})
 			clearing, _ := driver.prompts.next(t.Context(), t.Context(), oldLane)
 			writeErr := os.WriteFile(path, []byte(
 				`{"pid":`+pid+`,"sessionId":"`+freshLane+`","hostSessionId":"`+test.host+`"}`,
 			), 0o600)
 
-			offerErr := driver.Offer(t.Context(), test.nextKey, "after", func(PromptResult) {})
+			offerErr := driver.Offer(t.Context(), test.nextKey, afterText, func(PromptResult) {})
 			driver.prompts.finish(oldLane, clearing.id, resultRequest{
 				Session: oldLane, ID: clearing.id, Entered: true, Text: "", Context: nil, Unknown: false,
 				SessionNow: freshLane,
 			}.result())
 			after, found := driver.prompts.next(t.Context(), t.Context(), freshLane)
 
-			if runErr != nil || writeErr != nil || offerErr != nil || !found || after.text != "after" {
+			if runErr != nil || writeErr != nil || offerErr != nil || !found || after.text != afterText {
 				t.Fatalf("errors = %v %v %v, found = %v", runErr, writeErr, offerErr, found)
 			}
 		})
@@ -516,14 +519,14 @@ func TestASecondClearFromTheNewKeyGivesTheNewestKey(t *testing.T) {
 
 	_, _ = driver.prompts.next(t.Context(), t.Context(), oldLane)
 	driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
-		[]owned.Command{{Name: endedByClear, Description: "", Origin: owned.OriginAgent}})
+		[]owned.Command{{Name: clearName, Description: "", Origin: owned.OriginAgent}})
 	_, firstErr := driver.RunCommand(
-		t.Context(), oldLane, "clear", func(result CommandResult) { keys <- result.Key },
+		t.Context(), oldLane, clearName, func(result CommandResult) { keys <- result.Key },
 	)
 	first, _ := driver.prompts.next(t.Context(), t.Context(), oldLane)
 	writeErr := os.WriteFile(path, []byte(`{"pid":`+pid+`,"sessionId":"`+freshLane+`"}`), 0o600)
 	_, secondErr := driver.RunCommand(
-		t.Context(), freshLane, "clear", func(result CommandResult) { keys <- result.Key },
+		t.Context(), freshLane, clearName, func(result CommandResult) { keys <- result.Key },
 	)
 
 	driver.prompts.finish(oldLane, first.id, resultRequest{
@@ -539,5 +542,101 @@ func TestASecondClearFromTheNewKeyGivesTheNewestKey(t *testing.T) {
 	if firstErr != nil || writeErr != nil || secondErr != nil || !found ||
 		<-keys != freshLane || <-keys != "newest" {
 		t.Fatalf("errors = %v %v %v, found = %v", firstErr, writeErr, secondErr, found)
+	}
+}
+
+func TestAMessageAfterTheAppMovedAClearedSessionToANewProcessGoesToTheNewID(t *testing.T) {
+	t.Parallel()
+
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+
+	home := t.TempDir()
+	pid := strconv.Itoa(os.Getpid())
+	nextPID := strconv.Itoa(os.Getppid())
+	folder := filepath.Join(home, ".claude", "sessions")
+
+	err := os.MkdirAll(folder, 0o750)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(folder, pid+".json"), []byte(
+			`{"pid":`+pid+`,"sessionId":"old","hostSessionId":"`+hostKey+`"}`,
+		), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	driver := New(home)
+	driver.prompts = newPromptQueues(promptTiming{
+		pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
+	}, func(context.Context, string) bool { return false })
+
+	_, _ = driver.prompts.next(t.Context(), t.Context(), oldLane)
+	driver.prompts.keepCommandsUntilRefresh(t.Context(), t.Context(), oldLane,
+		[]owned.Command{{Name: clearName, Description: "", Origin: owned.OriginAgent}})
+	_, runErr := driver.RunCommand(t.Context(), hostKey, clearName, func(CommandResult) {})
+	_, taken := driver.prompts.next(t.Context(), t.Context(), oldLane)
+	removeErr := os.Remove(filepath.Join(folder, pid+".json"))
+	writeErr := os.WriteFile(filepath.Join(folder, nextPID+".json"), []byte(
+		`{"pid":`+nextPID+`,"sessionId":"`+freshLane+`","hostSessionId":"`+hostKey+`"}`,
+	), 0o600)
+	_, _ = driver.prompts.next(stopped, t.Context(), freshLane)
+
+	offerErr := driver.Offer(t.Context(), hostKey, afterText, func(PromptResult) {})
+	after, found := driver.prompts.next(t.Context(), t.Context(), freshLane)
+
+	if runErr != nil || !taken || removeErr != nil || writeErr != nil || offerErr != nil || !found ||
+		after.text != afterText {
+		t.Fatalf("errors = %v %v %v %v, found = %v", runErr, removeErr, writeErr, offerErr, found)
+	}
+}
+
+func TestTheResultOfACommandWithALongTextIsAccepted(t *testing.T) {
+	t.Parallel()
+
+	body := `{"session":"a","id":"1","entered":true,"text":"` + strings.Repeat("x", 1<<17) + `"}`
+	request := httptest.NewRequestWithContext(
+		t.Context(), http.MethodPost, "/result", strings.NewReader(body),
+	)
+	response := httptest.NewRecorder()
+
+	New(t.TempDir()).requestHandler(t.Context(), noFiles, func(Event) {}).ServeHTTP(response, request)
+
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want the result accepted", response.Code)
+	}
+}
+
+func TestTheWaitingRequestOfTheAddOnEndsWhenTheListIsAskedFor(t *testing.T) {
+	t.Parallel()
+
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+
+	queues := newPromptQueues(promptTiming{
+		pollWait: longWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
+	}, func(context.Context, string) bool { return false })
+	ended := make(chan struct{})
+
+	_, _ = queues.next(stopped, t.Context(), "a")
+
+	go func() {
+		defer close(ended)
+
+		queues.keepCommandsUntilRefresh(t.Context(), t.Context(), "a", nil)
+	}()
+
+	_, askErr := queues.takeCommandsAndRefresh("a")
+	for askErr != nil {
+		runtime.Gosched()
+
+		_, askErr = queues.takeCommandsAndRefresh("a")
+	}
+
+	select {
+	case <-ended:
+	case <-time.After(longWait / 2):
+		t.Fatal("the request of the add-on did not end")
 	}
 }

@@ -26,16 +26,9 @@ func (d *Driver) laneID(ctx context.Context, key string) (string, bool) {
 }
 
 func (d *Driver) laneTargetOf(ctx context.Context, key string) (laneTarget, bool) {
-	held, clearing := d.clearingLane(func(laneKey string, _ movedLane) bool { return laneKey == key })
-	if clearing {
-		return held, true
-	}
-
 	processID, sessionID, running := d.liveProcess(ctx, key)
 	if running {
-		held, clearing = d.clearingLane(func(_ string, moved movedLane) bool {
-			return moved.processID == processID
-		})
+		held, clearing := d.clearingLane(processID)
 		if clearing {
 			return held, true
 		}
@@ -51,12 +44,12 @@ func (d *Driver) laneTargetOf(ctx context.Context, key string) (laneTarget, bool
 	return laneTarget{key: key, sessionID: moved.sessionID, processID: moved.processID}, found
 }
 
-func (d *Driver) clearingLane(match func(string, movedLane) bool) (laneTarget, bool) {
+func (d *Driver) clearingLane(processID int) (laneTarget, bool) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
 	for key, moved := range d.moved {
-		if moved.pending > 0 && match(key, moved) {
+		if moved.pending > 0 && moved.processID == processID {
 			return laneTarget{key: key, sessionID: moved.sessionID, processID: moved.processID}, true
 		}
 	}

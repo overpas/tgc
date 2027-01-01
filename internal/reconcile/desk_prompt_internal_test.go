@@ -1442,3 +1442,28 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 		t.Fatalf("messages = %+v, want the second answer", fake.all(methodSendMessage))
 	}
 }
+
+func TestThePromptOfACommandTakesTheHandedCommandWithItsExactText(t *testing.T) {
+	t.Parallel()
+
+	desk := &deskSession{
+		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
+		busy: true, ignoresListedBusy: false, placeholder: false, changed: time.Time{},
+		turn: nil, turns: 0, handed: []handedText{
+			{
+				text: "/deploy a", messageID: 1, marked: false, entered: false, forgetAtTurn: 0,
+				origin: speechOrigin{spoken: false, language: ""}, command: true,
+			},
+			{
+				text: "/deploy b", messageID: 2, marked: false, entered: false, forgetAtTurn: 0,
+				origin: speechOrigin{spoken: false, language: ""}, command: true,
+			},
+		},
+	}
+
+	index := desk.echoIndex("/deploy b")
+
+	if index != 1 {
+		t.Fatalf("index = %d, want the second entry", index)
+	}
+}
