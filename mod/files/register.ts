@@ -5,6 +5,7 @@ const origin = 'http://tgc'
 const pollTimeoutMs = 35000
 const answerTimeoutMs = 10000
 const retryDelayMs = 4000
+const descriptionLimit = 500
 const sendTimeoutMs = 600000
 const toolName = 'send_file'
 const sendToolName = 'mcp__tgc__send_file'
@@ -106,6 +107,60 @@ export const register: Register = (on) => {
         body: JSON.stringify(body),
       })
 
+    const runCommand = async (command: string, args: string) => {
+      try {
+        const done = await $.command.run({ command, args })
+
+        return {
+          entered: true,
+          unknown: false,
+          text: done?.text ?? '',
+          context: done?.context ?? [],
+        }
+      } catch (error) {
+        return {
+          entered: false,
+          unknown: String(error).includes('no command named'),
+          text: '',
+          context: [],
+        }
+      }
+    }
+
+    const listCommands = async () => {
+      let claimed = false
+
+      while (true) {
+        try {
+          if (!claimed) {
+            await $.state.set(loopKey, generation)
+
+            claimed = true
+          }
+
+          const held = await $.state.get(loopKey)
+
+          if (held.value !== undefined && held.value !== generation) {
+            return
+          }
+
+          const session = await $.session.id()
+          const commands = (await $.command.list()).map((command) => ({
+            name: command.name,
+            description: command.description.slice(0, descriptionLimit),
+            source: command.source,
+          }))
+          const answer = await ask('/commands', { session, commands }, pollTimeoutMs)
+
+          if (answer.status !== 204) {
+            await $.clock.sleep(retryDelayMs)
+          }
+        } catch {
+          await $.clock.sleep(retryDelayMs)
+        }
+      }
+    }
+
     const serve = async () => {
       let claimed = false
 
@@ -128,16 +183,26 @@ export const register: Register = (on) => {
 
           if (answer.status === 200) {
             const prompt = JSON.parse(answer.text)
-            let entered = false
+            let outcome = { entered: false, unknown: false, text: '', context: [] as string[] }
 
-            try {
-              await $.prompt.submit({ text: prompt.text, asUser: true })
-              entered = true
-            } catch {
-              entered = false
+            if (prompt.command) {
+              outcome = await runCommand(prompt.command, prompt.args ?? '')
+            } else {
+              try {
+                await $.prompt.submit({ text: prompt.text, asUser: true })
+                outcome.entered = true
+              } catch {
+                outcome.entered = false
+              }
             }
 
-            await ask('/result', { session, id: prompt.id, entered }, answerTimeoutMs)
+            const sessionNow = await $.session.id()
+
+            await ask(
+              '/result',
+              { session, id: prompt.id, ...outcome, sessionNow },
+              answerTimeoutMs,
+            )
           } else if (answer.status !== 204) {
             await $.clock.sleep(retryDelayMs)
           }
@@ -148,6 +213,7 @@ export const register: Register = (on) => {
     }
 
     void serve()
+    void listCommands()
 
     return result
   })
