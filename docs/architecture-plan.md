@@ -299,9 +299,11 @@ The boundaries between them:
   neutral terms.
 - The account, the bot and the drivers do not use the loop, and the Telegram parts and the drivers
   do not use each other. Why: another agent then needs only a new driver. Why (inferred): a change
-  in Telegram or in an agent stays on its side. Source: user. Enforced by: none.
+  in Telegram or in an agent stays on its side. Source: user. Enforced by: the
+  import rules of the lint config.
 - Only the account part uses the client library of the user account, and only the secrets part calls
   the secret store directly, as decision 0004 says. The other parts reach the store through it.
+  Enforced by: the import rules of the lint config.
 
 ## Verification
 - Spikes M0 a–e each end with an observable result in Telegram or the terminal.
