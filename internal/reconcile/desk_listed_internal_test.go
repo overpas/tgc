@@ -533,7 +533,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 					TopicName: oldTopicName, Status: store.StatusEnded, StartedAt: time.Time{},
 					EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 					Prompted: true, Desk: true,
-					ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -543,7 +543,7 @@ func TestListedEndedDeskSessionReopensItsTopicAtOnceWithNoSecondEndNote(t *testi
 					TopicName: "Just ended", Status: store.StatusEnded, StartedAt: time.Time{},
 					EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
 					Desk:           true,
-					ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -965,7 +965,7 @@ func TestListedBusyDeskSessionThatTgcRecoveredShowsWorkingInTheList(t *testing.T
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: true,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1047,7 +1047,7 @@ func TestListedBusyDeskSessionThatReopensItsTopicShowsItsAnswer(t *testing.T) {
 				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
 				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 				Prompted: true, Desk: true,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1144,7 +1144,7 @@ func TestListedDeskSessionWhoseTopicIsGoneStartsAgainOnlyAtItsNextPrompt(t *test
 				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Time{},
 				EndedAt: time.Now().Add(-time.Hour), ProcessID: 0, ProgressMessageID: 0,
 				Prompted: true, Desk: true,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},

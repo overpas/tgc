@@ -163,7 +163,7 @@ func TestAVoiceMessageReachesTheSessionOfItsTopicAsWords(t *testing.T) {
 						ID: voiceSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: filesTopicName, Status: test.status, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",

@@ -3,6 +3,7 @@ package attached
 import (
 	"context"
 	"crypto/rand"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,10 +14,9 @@ import (
 )
 
 const (
-	mcpSource    = "mcp"
-	pluginSource = "plugin"
-	builtinKind  = "builtin"
-	clearName    = "clear"
+	mcpSource     = "mcp"
+	pluginSource  = "plugin"
+	builtinSource = "builtin"
 )
 
 var errNoCommands = RefusalError{
@@ -26,22 +26,22 @@ var errNoCommands = RefusalError{
 
 type commandsRequest struct {
 	Session  string          `json:"session"`
-	Commands []listedRequest `json:"commands"`
+	Commands []listedCommand `json:"commands"`
 }
 
-type listedRequest struct {
+type listedCommand struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Source      string `json:"source"`
 }
 
-func (l listedRequest) command() owned.Command {
+func (l listedCommand) command() owned.Command {
 	origin := owned.OriginOwner
 
 	switch l.Source {
 	case pluginSource, mcpSource:
 		origin = owned.OriginPlugin
-	case builtinKind:
+	case builtinSource:
 		origin = owned.OriginAgent
 	}
 
@@ -51,7 +51,7 @@ func (l listedRequest) command() owned.Command {
 func runsAtDesk(name string) bool {
 	switch name {
 	case "code-review", "simplify", "security-review", "init", "doctor", "compact", "context",
-		"reload-skills", "reload-plugins", "rename", "color", "plan", clearName, "dataviz",
+		"reload-skills", "reload-plugins", "rename", "color", "plan", "clear", "dataviz",
 		"update-config", "verify", "debug", "batch", "claude-api", "run", "insights",
 		"fewer-permission-prompts", "loop", "list-agents", "workflow-authoring",
 		"run-skill-generator", "team-onboarding", "deep-research":
@@ -96,7 +96,11 @@ func refusedAtDesk(name string) RefusalError {
 	}
 }
 
-func (q *promptQueues) catalog(sessionID string) ([]owned.Command, error) {
+func noSuchCommand(name string) RefusalError {
+	return RefusalError{Text: "This session has no command /" + name + "."}
+}
+
+func (q *promptQueues) takeCommandsAndRefresh(sessionID string) ([]owned.Command, error) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
@@ -116,37 +120,50 @@ func (q *promptQueues) catalog(sessionID string) ([]owned.Command, error) {
 }
 
 func (q *promptQueues) offerCommand(
-	sessionID, line string, done func(CommandResult),
-) error {
+	sessionID, line string, beforeFresh func(), done func(CommandResult),
+) (bool, error) {
 	q.mutex.Lock()
 	defer q.mutex.Unlock()
 
 	current := q.lanes[sessionID]
 	if current == nil || !current.present(time.Now(), q.timing) {
-		return errNoAddOn
+		return false, errNoAddOn
 	}
 
 	if !current.listed {
-		return errNoCommands
+		return false, errNoCommands
 	}
 
 	command, args, found := findCommand(current.commands, line)
 	if !found {
 		name, _, _ := strings.Cut(line, " ")
 
-		return RefusalError{Text: "This session has no command /" + name + "."}
+		return false, noSuchCommand(name)
 	}
 
 	if !safeAtDesk(command, args) {
-		return refusedAtDesk(command.Name)
+		return false, refusedAtDesk(command.Name)
+	}
+
+	fresh := command.StartsFresh()
+	if fresh {
+		beforeFresh()
 	}
 
 	q.enqueue(sessionID, current, &offeredPrompt{
-		id: rand.Text()[:idLength], text: "", command: command.Name, args: args, done: done,
+		id: rand.Text()[:idLength], text: "", command: command.Name, args: args,
+		done: func(result CommandResult) {
+			result.Fresh = fresh
+			if result.unknown {
+				result.Refusal = noSuchCommand(command.Name).Text
+			}
+
+			done(result)
+		},
 		timer: nil, generation: 0, stale: false,
 	})
 
-	return nil
+	return fresh, nil
 }
 
 func (q *promptQueues) list(
@@ -211,20 +228,55 @@ func (d *Driver) laneID(ctx context.Context, key string) (string, bool) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	sessionID, moved := d.moved[key]
+	moved, found := d.moved[key]
 
-	return sessionID, moved
+	return moved.sessionID, found
 }
 
-func (d *Driver) moveLane(key, sessionID string) {
+func (d *Driver) holdLane(key, sessionID string) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 
-	if sessionID == "" {
-		delete(d.moved, key)
-	} else {
-		d.moved[key] = sessionID
+	d.moved[key] = movedLane{sessionID: sessionID, pending: d.moved[key].pending + 1}
+}
+
+func (d *Driver) settleLane(key string, result CommandResult) {
+	d.mutex.Lock()
+	defer d.mutex.Unlock()
+
+	moved := d.moved[key]
+	moved.pending--
+
+	if result.Entered && result.SessionID != "" {
+		moved.sessionID = result.SessionID
 	}
+
+	if moved.pending == 0 && moved.sessionID == key {
+		delete(d.moved, key)
+
+		return
+	}
+
+	d.moved[key] = moved
+}
+
+func (d *Driver) keepLanes(pids []int) {
+	keys := map[string]string{}
+
+	for _, pid := range pids {
+		if found, ok := d.read(pid); ok && owned.ProcessAlive(pid) {
+			keys[found.SessionID] = found.key()
+		}
+	}
+
+	d.mutex.Lock()
+	defer d.mutex.Unlock()
+
+	maps.DeleteFunc(d.moved, func(key string, moved movedLane) bool {
+		liveKey, running := keys[moved.sessionID]
+
+		return moved.pending == 0 && (!running || liveKey == key)
+	})
 }
 
 func (d *Driver) Commands(ctx context.Context, key string) ([]owned.Command, error) {
@@ -233,7 +285,7 @@ func (d *Driver) Commands(ctx context.Context, key string) ([]owned.Command, err
 		return nil, errSessionGone
 	}
 
-	commands, err := d.prompts.catalog(sessionID)
+	commands, err := d.prompts.takeCommandsAndRefresh(sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -245,35 +297,20 @@ func (d *Driver) Commands(ctx context.Context, key string) ([]owned.Command, err
 
 func (d *Driver) RunCommand(
 	ctx context.Context, key, line string, done func(CommandResult),
-) error {
+) (bool, error) {
 	sessionID, ok := d.laneID(ctx, key)
 	if !ok {
-		return errSessionGone
+		return false, errSessionGone
 	}
 
-	name, _, _ := strings.Cut(line, " ")
-	if name != clearName {
-		return d.prompts.offerCommand(sessionID, line, done)
-	}
+	return d.prompts.offerCommand(
+		sessionID, line, func() { d.holdLane(key, sessionID) },
+		func(result CommandResult) {
+			if result.Fresh {
+				d.settleLane(key, result)
+			}
 
-	d.moveLane(key, sessionID)
-
-	err := d.prompts.offerCommand(sessionID, line, func(result CommandResult) {
-		if result.Entered {
-			d.moveLane(key, result.SessionID)
-		} else {
-			d.moveLane(key, "")
-		}
-
-		done(result)
-	})
-	if err != nil {
-		d.moveLane(key, "")
-	}
-
-	return err
-}
-
-func (d *Driver) finishPrompt(body resultRequest) {
-	d.prompts.finish(body.Session, body.ID, body.result())
+			done(result)
+		},
+	)
 }

@@ -1114,7 +1114,7 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 						ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-						Desk: true, ConversationID: "s1", StartID: "",
+						Desk: true, ConversationID: "s1", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -1262,7 +1262,8 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-				Desk: true, ConversationID: "s1", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: true, ConversationID: "s1", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1365,7 +1366,8 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-				Desk: true, ConversationID: "s1", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: true, ConversationID: "s1", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},

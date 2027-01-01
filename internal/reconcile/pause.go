@@ -57,12 +57,7 @@ func (l *loop) recoverSessions(ctx context.Context) {
 		}
 
 		if found.ProcessID != 0 {
-			started := found.ID
-			if found.StartID != "" {
-				started = found.StartID
-			}
-
-			owned.StopLeftover(ctx, found.ProcessID, started)
+			owned.StopLeftover(ctx, found.ProcessID, found.ProcessSessionID())
 		}
 
 		if found.ProgressMessageID != 0 {

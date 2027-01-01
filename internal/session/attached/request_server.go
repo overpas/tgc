@@ -77,7 +77,8 @@ func (r resultRequest) result() CommandResult {
 	}
 
 	return CommandResult{
-		Entered: r.Entered, Unknown: r.Unknown, Text: text, SessionID: r.SessionNow,
+		Entered: r.Entered, Refusal: "", Text: text, SessionID: r.SessionNow, Fresh: false,
+		unknown: r.Unknown,
 	}
 }
 
@@ -116,7 +117,7 @@ func (d *Driver) requestHandler(
 			return
 		}
 
-		d.finishPrompt(body)
+		d.prompts.finish(body.Session, body.ID, body.result())
 		writer.WriteHeader(http.StatusNoContent)
 	})
 

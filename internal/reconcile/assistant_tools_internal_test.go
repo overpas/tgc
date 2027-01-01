@@ -151,8 +151,9 @@ func TestAssistantTellsProjectsOfTheSameNameApartByTheParentFolder(t *testing.T)
 				ID: storedID, Folder: folders[0], ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 				Status: store.StatusPaused, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", StartID: "",
-				WorkFolder: "",
-				OwnerNamed: false,
+				FreshConversation: false,
+				WorkFolder:        "",
+				OwnerNamed:        false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -219,8 +220,9 @@ func TestAssistantReadsTheSessionsAndCanPostTheirList(t *testing.T) {
 				ID: storedID, Folder: "/work/api", ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 				Status: store.StatusPaused, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", StartID: "",
-				WorkFolder: "",
-				OwnerNamed: false,
+				FreshConversation: false,
+				WorkFolder:        "",
+				OwnerNamed:        false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -826,7 +828,7 @@ func TestAssistantStopsASessionAsCloseDoesUnlessItIsAtTheDeskOrOpeningOrEnded(t 
 						ID: storedID, Folder: "/work/api", ChatID: -100, ThreadID: 5, TopicName: stoppedName,
 						Status: test.status, StartedAt: time.Now(), EndedAt: time.Time{}, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: test.desk,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",

@@ -127,7 +127,7 @@ export const register: Register = (on) => {
       }
     }
 
-    const listCommands = async () => {
+    const keepServing = async (round: (session: string) => Promise<boolean>) => {
       let claimed = false
 
       while (true) {
@@ -144,15 +144,7 @@ export const register: Register = (on) => {
             return
           }
 
-          const session = await $.session.id()
-          const commands = (await $.command.list()).map((command) => ({
-            name: command.name,
-            description: command.description.slice(0, descriptionLimit),
-            source: command.source,
-          }))
-          const answer = await ask('/commands', { session, commands }, pollTimeoutMs)
-
-          if (answer.status !== 204) {
+          if (!(await round(await $.session.id()))) {
             await $.clock.sleep(retryDelayMs)
           }
         } catch {
@@ -161,56 +153,46 @@ export const register: Register = (on) => {
       }
     }
 
-    const serve = async () => {
-      let claimed = false
+    const listCommands = () =>
+      keepServing(async (session) => {
+        const commands = (await $.command.list()).map((command) => ({
+          name: command.name,
+          description: command.description.slice(0, descriptionLimit),
+          source: command.source,
+        }))
+        const answer = await ask('/commands', { session, commands }, pollTimeoutMs)
 
-      while (true) {
-        try {
-          if (!claimed) {
-            await $.state.set(loopKey, generation)
+        return answer.status === 204
+      })
 
-            claimed = true
-          }
+    const serve = () =>
+      keepServing(async (session) => {
+        const answer = await ask('/next', { session }, pollTimeoutMs)
 
-          const held = await $.state.get(loopKey)
-
-          if (held.value !== undefined && held.value !== generation) {
-            return
-          }
-
-          const session = await $.session.id()
-          const answer = await ask('/next', { session }, pollTimeoutMs)
-
-          if (answer.status === 200) {
-            const prompt = JSON.parse(answer.text)
-            let outcome = { entered: false, unknown: false, text: '', context: [] as string[] }
-
-            if (prompt.command) {
-              outcome = await runCommand(prompt.command, prompt.args ?? '')
-            } else {
-              try {
-                await $.prompt.submit({ text: prompt.text, asUser: true })
-                outcome.entered = true
-              } catch {
-                outcome.entered = false
-              }
-            }
-
-            const sessionNow = await $.session.id()
-
-            await ask(
-              '/result',
-              { session, id: prompt.id, ...outcome, sessionNow },
-              answerTimeoutMs,
-            )
-          } else if (answer.status !== 204) {
-            await $.clock.sleep(retryDelayMs)
-          }
-        } catch {
-          await $.clock.sleep(retryDelayMs)
+        if (answer.status !== 200) {
+          return answer.status === 204
         }
-      }
-    }
+
+        const prompt = JSON.parse(answer.text)
+        let outcome = { entered: false, unknown: false, text: '', context: [] as string[] }
+
+        if (prompt.command) {
+          outcome = await runCommand(prompt.command, prompt.args ?? '')
+        } else {
+          try {
+            await $.prompt.submit({ text: prompt.text, asUser: true })
+            outcome.entered = true
+          } catch {
+            outcome.entered = false
+          }
+        }
+
+        const sessionNow = await $.session.id()
+
+        await ask('/result', { session, id: prompt.id, ...outcome, sessionNow }, answerTimeoutMs)
+
+        return true
+      })
 
     void serve()
     void listCommands()

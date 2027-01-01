@@ -20,6 +20,7 @@ const (
 	EventCompaction
 	EventQuestion
 	EventPlan
+	EventClearEnd
 )
 
 type Step struct {

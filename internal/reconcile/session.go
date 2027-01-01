@@ -444,7 +444,7 @@ func (l *loop) closeRequests(live *liveSession, outcome string) {
 	l.settleOpen(live, outcome)
 
 	l.dropPickers(live.session)
-	l.dropCommandMenus(menuOwner{live: live, desk: nil})
+	l.dropCommandListings(live)
 }
 
 func (l *loop) settleOpen(live *liveSession, outcome string) {
@@ -595,5 +595,5 @@ func (l *loop) discardRequests(live *liveSession) {
 	}
 
 	l.dropPickers(live.session)
-	l.dropCommandMenus(menuOwner{live: live, desk: nil})
+	l.dropCommandListings(live)
 }

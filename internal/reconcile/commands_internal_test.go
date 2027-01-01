@@ -51,14 +51,14 @@ func (f *fakeDeskCommands) Commands(context.Context, string) ([]owned.Command, e
 
 func (f *fakeDeskCommands) RunCommand(
 	_ context.Context, key, line string, done func(attached.CommandResult),
-) error {
+) (bool, error) {
 	f.mutex.Lock()
 	defer f.mutex.Unlock()
 
 	f.lines = append(f.lines, key+": "+line)
 	f.dones = append(f.dones, done)
 
-	return f.answer
+	return line == "clear", f.answer
 }
 
 func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing.T) {
@@ -95,7 +95,8 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 					Mode: "", Branch: "",
@@ -120,7 +121,7 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	commands := make([]owned.Command, 0, 12)
 
 	commands = append(commands, []owned.Command{
-		{Name: "list", Description: "Lists items", Origin: owned.OriginOwner},
+		{Name: commandList, Description: "Lists items", Origin: owned.OriginOwner},
 		{Name: commandModel, Description: "Of Claude", Origin: owned.OriginAgent},
 		{Name: "compact", Description: "Compacts", Origin: owned.OriginAgent},
 	}...)
@@ -145,14 +146,14 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	current.adopt(topic, session, true)
 
 	current.handleMessage(t.Context(), bot.Message{
-		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: "/commands", Caption: "",
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: commandsText, Caption: "",
 		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
 	})
 
 	first := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Skills\n"+searchHint)
 	})
-	menu := current.commandMenus[0]
+	menu := current.commandListings[0]
 	tap := func(action string) {
 		current.handleCallback(t.Context(), bot.Callback{
 			ID: tapID, ChatID: deskChat, ThreadID: deskThread, MessageID: 101,
@@ -177,7 +178,7 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	tap("p1")
 	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Plugins, page 2 of 2") &&
-			call.buttons()["/acme:i"] != "" && call.buttons()[previousPageButton] != ""
+			call.buttons()["/acme:i"] != "" && call.buttons()[backButton] != ""
 	})
 
 	tap("t0")
@@ -217,7 +218,7 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 		return call.text() == noticeOpen+"No command matches \"nothing-here\"."+noticeClose
 	})
 
-	menu = current.commandMenus[1]
+	menu = current.commandListings[1]
 	session.listed = nil
 	session.listed = commands[:2]
 
@@ -249,46 +250,59 @@ func TestCommandAtTheDeskShowsItsOutcomeAndTheAccountPostsNothing(t *testing.T) 
 		{
 			name: "result before the prompt", key: deskKey, text: deployProd, wantLine: "deploy prod",
 			promptFirst: false, prompt: deployProd,
-			result: attached.CommandResult{Entered: true, Unknown: false, Text: "", SessionID: "s1"},
-			want:   "",
+			result: attached.CommandResult{
+				Entered: true, Refusal: "", Text: "", SessionID: "s1", Fresh: false,
+			},
+			want: "",
 		},
 		{
 			name: "prompt before the result", key: deskKey, text: "//list all", wantLine: "list all",
 			promptFirst: true, prompt: "/list all",
-			result: attached.CommandResult{Entered: true, Unknown: false, Text: "", SessionID: "s1"},
-			want:   "",
+			result: attached.CommandResult{
+				Entered: true, Refusal: "", Text: "", SessionID: "s1", Fresh: false,
+			},
+			want: "",
 		},
 		{
 			name: "a prompt with another text", key: deskKey, text: "/deploy  prod",
 			wantLine: "deploy  prod", promptFirst: true, prompt: deployProd,
-			result: attached.CommandResult{Entered: true, Unknown: false, Text: "", SessionID: "s1"},
-			want:   "",
+			result: attached.CommandResult{
+				Entered: true, Refusal: "", Text: "", SessionID: "s1", Fresh: false,
+			},
+			want: "",
 		},
 		{
 			name: "text", key: deskKey, text: "/reload-skills", wantLine: "reload-skills",
 			promptFirst: false, prompt: "",
 			result: attached.CommandResult{
-				Entered: true, Unknown: false, Text: "Reloaded.", SessionID: "s1",
+				Entered: true, Refusal: "", Text: "Reloaded.", SessionID: "s1", Fresh: false,
 			},
 			want: "Reloaded.",
 		},
 		{
 			name: "no output", key: deskKey, text: "/compact", wantLine: "compact",
 			promptFirst: false, prompt: "",
-			result: attached.CommandResult{Entered: true, Unknown: false, Text: "", SessionID: "s1"},
-			want:   noticeOpen + "/compact is done." + noticeClose,
+			result: attached.CommandResult{
+				Entered: true, Refusal: "", Text: "", SessionID: "s1", Fresh: false,
+			},
+			want: noticeOpen + "/compact is done." + noticeClose,
 		},
 		{
 			name: "unknown", key: deskKey, text: "/nothing", wantLine: "nothing",
 			promptFirst: false, prompt: "",
-			result: attached.CommandResult{Entered: false, Unknown: true, Text: "", SessionID: "s1"},
-			want:   noticeOpen + "This session has no command /nothing." + noticeClose,
+			result: attached.CommandResult{
+				Entered: false, Refusal: "This session has no command /nothing.",
+				Text: "", SessionID: "s1", Fresh: false,
+			},
+			want: noticeOpen + "This session has no command /nothing." + noticeClose,
 		},
 		{
 			name: "failed", key: deskKey, text: deployText, wantLine: deployWord,
 			promptFirst: false, prompt: "",
-			result: attached.CommandResult{Entered: false, Unknown: false, Text: "", SessionID: "s1"},
-			want:   noticeOpen + deskNotReachedText + noticeClose,
+			result: attached.CommandResult{
+				Entered: false, Refusal: "", Text: "", SessionID: "s1", Fresh: false,
+			},
+			want: noticeOpen + deskNotReachedText + noticeClose,
 		},
 	}
 
@@ -310,7 +324,7 @@ func TestCommandAtTheDeskShowsItsOutcomeAndTheAccountPostsNothing(t *testing.T) 
 			port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
 			desk := &fakeDeskCommands{
 				mutex: sync.Mutex{}, listed: []owned.Command{
-					{Name: "deploy", Description: "Ship", Origin: owned.OriginOwner},
+					{Name: deployWord, Description: "Ship", Origin: owned.OriginOwner},
 				},
 				lines: nil, dones: nil, answer: nil,
 			}
@@ -459,7 +473,7 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 			port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
 			desk := &fakeDeskCommands{
 				mutex: sync.Mutex{}, listed: []owned.Command{
-					{Name: "deploy", Description: "Ship", Origin: owned.OriginOwner},
+					{Name: deployWord, Description: "Ship", Origin: owned.OriginOwner},
 				},
 				lines: nil, dones: nil, answer: nil,
 			}
@@ -528,8 +542,8 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 			event := attached.Event{
 				Questions: nil, Dialog: nil,
 				SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
-				Kind:          attached.EventEnd, Key: test.key, SessionID: "s1", Folder: deskFolder,
-				Name: "", ProcessID: 4242, Text: attached.EndedByClear,
+				Kind:          attached.EventClearEnd, Key: test.key, SessionID: "s1", Folder: deskFolder,
+				Name: "", ProcessID: 4242, Text: "",
 				Step: attached.Step{Tool: "", Detail: ""}, Busy: false, PlaceholderName: "",
 				RequestID: "", WorkFolder: "", InputKey: "",
 				Notice: attached.Notice{Line: "", Detail: ""},
@@ -546,7 +560,7 @@ func TestClearAtTheDeskKeepsTheTopicAndTheNextMessageGoesToTheFreshConversation(
 			}
 
 			desk.dones[0](attached.CommandResult{
-				Entered: true, Unknown: false, Text: "", SessionID: "s2",
+				Entered: true, Refusal: "", Text: "", SessionID: "s2", Fresh: true,
 			})
 			(<-current.calls)()
 
@@ -606,7 +620,8 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 					Mode: "", Branch: "",
@@ -667,7 +682,7 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 	})
 
 	record := current.record(freshID)
-	if record == nil || record.Prompted || record.StartID != listedSessionID || !record.OwnerNamed {
+	if record == nil || record.Prompted || record.StartID != listedSessionID || record.OwnerNamed {
 		t.Fatalf("record = %+v, want the new id and the first id", record)
 	}
 
@@ -737,7 +752,8 @@ func TestRecoveryStopsTheProcessThatStartedWithTheFirstID(t *testing.T) {
 				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 					Mode: "", Branch: "",

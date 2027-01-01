@@ -50,7 +50,7 @@ func (l *loop) handleEmptyTopic(
 	default:
 		live := l.startInTopic(ctx, route.folder, topic, message.TopicName, causeMessage)
 		if live != nil {
-			l.prompt(live, message.ID, plainPrompt(sessionText(message.Text)))
+			l.prompt(live, message.ID, typedMessage(message.Text))
 		}
 	}
 }

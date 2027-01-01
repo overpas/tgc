@@ -44,7 +44,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -181,7 +181,7 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: test.prompted, Desk: false,
-						ConversationID: "", StartID: "",
+						ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: test.ownerNamed,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -263,7 +263,7 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -483,7 +483,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -562,7 +562,7 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -634,7 +634,7 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -728,7 +728,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -843,7 +843,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -961,7 +961,7 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",

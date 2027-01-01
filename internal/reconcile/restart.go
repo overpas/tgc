@@ -35,7 +35,7 @@ func (l *loop) handleEndedMessage(
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		route.deliver(plainPrompt(sessionText(message.Text)))
+		route.deliver(typedMessage(message.Text))
 	}
 }
 
@@ -96,5 +96,5 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 	found.ID = conversationID
 	found.Desk = false
 	found.ConversationID = ""
-	found.Prompted = true
+	found.Prompted = !found.FreshConversation
 }

@@ -10,6 +10,7 @@ import (
 const (
 	internalCommandPrefix  = "__"
 	internalWorkflowLaunch = "workflow-launch-exec"
+	freshCommand           = "clear"
 )
 
 type CommandOrigin int
@@ -24,6 +25,10 @@ type Command struct {
 	Name        string
 	Description string
 	Origin      CommandOrigin
+}
+
+func (c Command) StartsFresh() bool {
+	return c.Origin == OriginAgent && c.Name == freshCommand
 }
 
 func (s *Session) Commands() []Command {

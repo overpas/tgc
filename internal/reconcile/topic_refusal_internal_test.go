@@ -70,7 +70,7 @@ func TestARefusalOfATopicComesBeforeTheAnswersToAnEmptyMessageAndACommand(t *tes
 						ID: "gone-1", Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: filesTopicName, Status: status, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: !test.ended, ConversationID: "conv", StartID: "",
+						Desk: !test.ended, ConversationID: "conv", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -147,7 +147,8 @@ func TestAFileThatArrivesAfterTheDeletionOfItsTopicLeavesNoFolderBehind(t *testi
 		ID: "gone-1", Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 		TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-		Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+		Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},

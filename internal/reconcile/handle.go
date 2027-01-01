@@ -226,9 +226,9 @@ func (l *loop) handleTopicMessage(
 	case isCommand && command == commandCommands:
 		l.showCommands(ctx, live.key, commandArgs(message.Text))
 	case strings.HasPrefix(message.Text, "//"):
-		l.prompt(live, message.ID, plainPrompt(sessionText(message.Text)))
+		l.prompt(live, message.ID, typedMessage(message.Text))
 	default:
-		l.handleFreeText(live, message.ID, plainPrompt(message.Text))
+		l.handleFreeText(live, message.ID, typedMessage(message.Text))
 	}
 }
 
@@ -290,7 +290,7 @@ func (l *loop) handlePausedMessage(
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, pausedCommandText)
 	default:
-		route.deliver(plainPrompt(sessionText(message.Text)))
+		route.deliver(typedMessage(message.Text))
 	}
 }
 
@@ -491,10 +491,13 @@ func (l *loop) answerRequest(
 }
 
 func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) {
-	first := !live.prompted && commandName(prompt.text) != "/"+clearCommand
+	first := !live.prompted && !startsFresh(live.session.Commands(), prompt.text)
 	if first {
 		live.prompted = true
+	}
 
+	names := first && l.takesNameFromPrompt(live.id)
+	if names {
 		l.applyFirstWords(live, prompt.ownText)
 	}
 
@@ -506,7 +509,7 @@ func (l *loop) prompt(live *liveSession, messageID int64, prompt sessionPrompt) 
 		return
 	}
 
-	if l.deliver(live, prompt) && first {
+	if l.deliver(live, prompt) && names {
 		l.requestTitle(live, prompt)
 	}
 }

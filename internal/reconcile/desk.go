@@ -236,7 +236,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 		l.deskWaits(desk)
 	case attached.EventAnswer:
 		l.deskAnswer(ctx, desk, event.Text)
-	case attached.EventEnd:
+	case attached.EventEnd, attached.EventClearEnd:
 		l.endDesk(desk)
 	case attached.EventFinished:
 		l.deskFinished(desk, event)
@@ -287,9 +287,16 @@ func (l *loop) followConversationAt(desk *deskSession, event attached.Event) {
 		return
 	}
 
-	if applyConversation(found, event) {
-		l.saveState()
+	previous := found.ConversationID
+	if !applyConversation(found, event) {
+		return
 	}
+
+	if previous != found.ConversationID && l.desks.clearing[desk] != nil {
+		startFresh(found, found.ConversationID)
+	}
+
+	l.saveState()
 }
 
 func applyConversation(found *store.Session, event attached.Event) bool {
@@ -301,6 +308,7 @@ func applyConversation(found *store.Session, event attached.Event) bool {
 	changed := found.ConversationID != event.SessionID || found.WorkFolder != folder
 
 	found.WorkFolder = folder
+	found.FreshConversation = found.FreshConversation && found.ConversationID == event.SessionID
 	found.ConversationID = event.SessionID
 
 	return changed
@@ -483,7 +491,8 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: title, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+		Desk: true, ConversationID: "", StartID: "",
+		FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -719,7 +728,7 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 func (l *loop) endDesk(desk *deskSession) {
 	l.endHanded(desk)
 	delete(l.desks.clearing, desk)
-	l.dropCommandMenus(menuOwner{live: nil, desk: desk})
+	l.dropCommandListings(desk)
 
 	l.closeDeskRequests(desk, endSession)
 	l.endDeskTurn(desk, bot.ProgressStopped)
@@ -743,7 +752,7 @@ func (l *loop) sweepDesks(ctx context.Context) {
 	for _, desk := range slices.Collect(maps.Values(l.desks.sessions)) {
 		found := l.record(desk.key)
 		if found != nil && found.ProcessID != 0 &&
-			!l.options.DeskAlive(ctx, found.ProcessID, found.ID) && !l.toleratesMissingDesk(desk) {
+			!l.options.DeskAlive(ctx, found.ProcessID, found.ID) && !l.useToleratedMiss(desk) {
 			l.endDesk(desk)
 		}
 	}

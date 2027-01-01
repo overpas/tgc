@@ -129,7 +129,7 @@ func TestStatusMessageIsPinnedSilentlyAndLeavesOutWhatIsNotKnown(t *testing.T) {
 						ID: statusSessionID, Folder: folder, ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -270,7 +270,7 @@ func TestStatusMessageShowsAChangeOfACommandAndOfAnApprovedPlanInTheSameMessage(
 						ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
@@ -351,7 +351,7 @@ func TestStatusOfADeskEventKeepsTheLastKnownValuesAndEditsOnlyOnAChange(t *testi
 				ID: deskKey, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 				TopicName: "Desk work", Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: true, ConversationID: statusSessionID, StartID: "",
+				Desk: true, ConversationID: statusSessionID, StartID: "", FreshConversation: false,
 				WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
@@ -440,7 +440,8 @@ func TestStatusMessageThatTheOwnerDeletedIsNotMadeAgain(t *testing.T) {
 				ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
 					Effort: highLevel, Mode: autoName, Branch: "",
@@ -561,14 +562,14 @@ func TestStatusCommandAnswersForEachKindOfSession(t *testing.T) {
 					CommunityAccessHash: 0,
 					Group:               store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 					MainLinked:          false,
-					Projects: map[string]store.Project{"/work/app": {
+					Projects: map[string]store.Project{deskFolder: {
 						Group: store.Group{ChannelID: 200, AccessHash: 1, BotAdded: true}, Linked: true,
 					}},
 					Sessions: []store.Session{{
 						ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: test.status, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: "", StartID: "",
+						Desk: test.desk, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: test.line,
 					}},
@@ -719,7 +720,7 @@ func TestEndedAndPausedSessionsGetNoStatusMessage(t *testing.T) {
 						ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: status, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -776,7 +777,8 @@ func TestOnlyTheLineOfThePinOfAStatusMessageIsDeleted(t *testing.T) {
 				ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 				TopicName: statusTopicName, Status: store.StatusPaused, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 70, PinRequested: true, ShownText: statusModel, Model: statusModel,
 					Effort: "", Mode: "", Branch: "",
@@ -881,7 +883,7 @@ func TestASessionThatStartsAgainEditsItsStatusMessage(t *testing.T) {
 						ID: statusSessionID, Folder: folder, ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: test.status, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: test.conversationID, StartID: "",
+						Desk: test.desk, ConversationID: test.conversationID, StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 70, PinRequested: true, ShownText: autoStatus, Model: statusModel,
@@ -964,7 +966,7 @@ func TestStoredStatusMessageWithNoRequestedPinIsPinnedOneTime(t *testing.T) {
 						ID: sessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: desk, ConversationID: statusSessionID, StartID: "",
+						Desk: desk, ConversationID: statusSessionID, StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 70, PinRequested: false, ShownText: autoStatus, Model: statusModel,
@@ -1052,7 +1054,8 @@ func TestStatusMessageThatArrivesWhileTgcStopsHasNoRequestedPin(t *testing.T) {
 				ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1166,7 +1169,7 @@ func TestStatusShowsTheBranchOfTheFolderInTheLiveRecord(t *testing.T) {
 						ID: sessionID, Folder: folder, ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: processID, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: statusSessionID, StartID: "",
+						Desk: test.desk, ConversationID: statusSessionID, StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: statusModel,
@@ -1255,7 +1258,7 @@ func TestTheStatusMessageStaysWhenItsSessionEnds(t *testing.T) {
 						ID: sessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 						TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: desk, ConversationID: statusSessionID, StartID: "",
+						Desk: desk, ConversationID: statusSessionID, StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: stored,
 					}},
@@ -1347,7 +1350,8 @@ func TestPinThatStillWaitsWhenTgcStopsIsNotRequested(t *testing.T) {
 				ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 70, PinRequested: false, ShownText: autoStatus, Model: statusModel,
 					Effort: highLevel, Mode: autoName, Branch: "",
@@ -1451,7 +1455,8 @@ func TestPinThatTelegramRefusesIsNotRequestedAgain(t *testing.T) {
 				ID: statusSessionID, Folder: "", ChatID: statusChat, ThreadID: statusThread,
 				TopicName: statusTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 70, PinRequested: false, ShownText: autoStatus, Model: statusModel,
 					Effort: highLevel, Mode: autoName, Branch: "",

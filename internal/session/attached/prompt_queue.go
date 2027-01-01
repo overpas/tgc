@@ -57,9 +57,11 @@ func defaultTiming() promptTiming {
 
 type CommandResult struct {
 	Entered   bool
-	Unknown   bool
+	Refusal   string
 	Text      string
 	SessionID string
+	Fresh     bool
+	unknown   bool
 }
 
 type offeredPrompt struct {
@@ -365,13 +367,9 @@ func (q *promptQueues) take(
 }
 
 func failedResult() CommandResult {
-	return CommandResult{Entered: false, Unknown: false, Text: "", SessionID: ""}
-}
-
-func (q *promptQueues) report(sessionID, promptID string, entered bool) {
-	q.finish(sessionID, promptID, CommandResult{
-		Entered: entered, Unknown: false, Text: "", SessionID: "",
-	})
+	return CommandResult{
+		Entered: false, Refusal: "", Text: "", SessionID: "", Fresh: false, unknown: false,
+	}
 }
 
 func (q *promptQueues) finish(sessionID, promptID string, result CommandResult) {

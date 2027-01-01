@@ -101,7 +101,8 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 					ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					Desk: false, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -110,7 +111,8 @@ func TestSendFileRequestsGoToTheTopicOfTheSessionThatAsks(t *testing.T) {
 					ID: secondSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 2, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					Desk: false, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -248,7 +250,8 @@ func TestSendFileRequestsRefuseAMissingFileAndAFolder(t *testing.T) {
 				ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: filesTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 1, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},

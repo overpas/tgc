@@ -137,7 +137,8 @@ func TestHandOverWritesTheWorkFolderOfTheDeskIntoTheRecord(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -209,7 +210,7 @@ func TestSessionFromAWorktreeKeepsItsFolderThroughPauseAndRestart(t *testing.T) 
 				ID: deskKey, Folder: project, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: conversationID, StartID: "",
+				ConversationID: conversationID, StartID: "", FreshConversation: false,
 				WorkFolder: workFolder, OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -356,7 +357,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 							ID: conversationID, Folder: folder, ChatID: deskChat, ThreadID: otherThread,
 							TopicName: otherTopicName, Status: test.holder, StartedAt: ended, EndedAt: ended,
 							ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-							ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+							ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 							StatusLine: store.StatusLine{
 								MessageID: 0, PinRequested: false, ShownText: "", Model: "",
 								Effort: "", Mode: "", Branch: "",
@@ -366,7 +367,7 @@ func TestDeskTopicThatNamesAConversationOfAnotherTopicIsRefused(t *testing.T) {
 							ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 							TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 							ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-							ConversationID: conversationID, StartID: "",
+							ConversationID: conversationID, StartID: "", FreshConversation: false,
 							WorkFolder: "", OwnerNamed: false,
 							StatusLine: store.StatusLine{
 								MessageID: 0, PinRequested: false, ShownText: "", Model: "",

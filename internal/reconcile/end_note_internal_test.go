@@ -60,7 +60,7 @@ func TestEndNotesOfferTheContinuationFromTelegram(t *testing.T) {
 						ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: "Fix build", Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: "", StartID: "",
+						Desk: test.desk, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",

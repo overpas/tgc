@@ -27,7 +27,7 @@ const (
 	toolQuestion     = "AskUserQuestion"
 	toolPlan         = "ExitPlanMode"
 	permissionKind   = "permission_prompt"
-	EndedByClear     = "clear"
+	endedByClear     = "clear"
 	maxOpenNotes     = 64
 	maxAttachments   = 256
 )
@@ -61,7 +61,12 @@ type Driver struct {
 	prompts     *promptQueues
 	requests    *waitingRequests
 	labels      map[string]labelsEntry
-	moved       map[string]string
+	moved       map[string]movedLane
+}
+
+type movedLane struct {
+	sessionID string
+	pending   int
 }
 
 func New(home string) *Driver {
@@ -69,7 +74,7 @@ func New(home string) *Driver {
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
 		notes: map[string]*strings.Builder{}, attachments: map[int]attachment{},
 		prompts: nil, requests: newWaitingRequests(), labels: map[string]labelsEntry{},
-		moved: map[string]string{},
+		moved: map[string]movedLane{},
 	}
 
 	driver.prompts = newPromptQueues(defaultTiming(), driver.sessionRunning)
@@ -224,12 +229,12 @@ func (d *Driver) endEvent(payload wire.Node, found record, base Event) (Event, b
 
 	base.Kind = EventEnd
 
-	if payload.Key("reason").Text() == EndedByClear {
+	if payload.Key("reason").Text() == endedByClear {
 		if found.HostSessionID != "" {
 			return base, false
 		}
 
-		base.Text = EndedByClear
+		base.Kind = EventClearEnd
 	}
 
 	d.forgetLabels(base.Key)

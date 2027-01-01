@@ -32,6 +32,13 @@ func (l *loop) requestTitle(live *liveSession, prompt sessionPrompt) {
 	}
 }
 
+func (l *loop) takesNameFromPrompt(sessionID string) bool {
+	found := l.record(sessionID)
+
+	return found == nil || !found.FreshConversation ||
+		found.TopicName == "" || found.TopicName == newSessionTitle
+}
+
 func (l *loop) applyTitle(live *liveSession, title string) {
 	name := cleanTopicName(title)
 	if name != "" {

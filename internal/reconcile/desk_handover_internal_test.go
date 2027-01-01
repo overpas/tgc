@@ -48,7 +48,8 @@ func TestDeskEventsKeepTheConversationIDOfTheirRecord(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-				Desk: true, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: true, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -136,7 +137,8 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					Desk: false, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -145,7 +147,8 @@ func TestSessionOfTgcWithARunningTurnContinuesAtTheDeskAndItsProcessStops(t *tes
 					ID: "other-tgc", Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					Desk: false, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -356,7 +359,7 @@ func TestWaitingRequestsOfASessionOfTgcAreNotAnsweredWhenItContinuesAtTheDesk(t 
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -487,7 +490,7 @@ func TestDeskEventsOfEachKindHandASessionOfTgcOverToTheDesk(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -596,7 +599,8 @@ func TestHandOverReportsTheMessagesThatWaitedForTheTurn(t *testing.T) {
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -691,7 +695,8 @@ func TestHandOverKeepsTheNameOfTheTopicUntilTheDeskNamesTheSessionAgain(t *testi
 				ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -791,7 +796,8 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-					Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					Desk: false, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -800,7 +806,8 @@ func TestHandOverStopsTgcWhenTheKeyOfTheEventBelongsToAnotherDeskSession(t *test
 					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-					Desk: true, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					Desk: true, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -924,7 +931,7 @@ func TestEventsOfTheProcessOfASessionOfTgcDoNotHandItOver(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: ownProcess, ProgressMessageID: 0,
-						Prompted: true, Desk: false, ConversationID: "", StartID: "",
+						Prompted: true, Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -1055,7 +1062,7 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 					ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 					TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: stoppedID, ProgressMessageID: 0,
-					Prompted: true, Desk: false, ConversationID: "", StartID: "",
+					Prompted: true, Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 					WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -1065,7 +1072,8 @@ func TestLateEndEventOfAStoppedProcessOfTgcDoesNotEndAFollowedDeskSession(t *tes
 					ID: hostKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread + 1,
 					TopicName: otherTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 					EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-					Desk: true, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+					Desk: true, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},

@@ -101,7 +101,7 @@ func TestDeskCommandEndsTheProcessAndOpensTheConversationInItsFolder(t *testing.
 				ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: test.desk,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -277,7 +277,8 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted, Desk: test.desk,
-				ConversationID: test.convID, StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: test.convID, StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -288,7 +289,7 @@ func TestDeskCommandThatCannotOpenChangesNothing(t *testing.T) {
 					ID: openedConvID, Folder: folder, ChatID: -1000000000077, ThreadID: 88,
 					TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 					ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
-					StartID:    "",
+					StartID: "", FreshConversation: false,
 					WorkFolder: "", OwnerNamed: false,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -427,7 +428,8 @@ func TestDeskSessionThatShowsAfterTheOpeningTakesTheTopicOfTheEndedSession(t *te
 				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: openedConvID, StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: openedConvID, StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -552,7 +554,7 @@ func TestTopicThatIsOpeningAtTheDeskStartsNothing(t *testing.T) {
 						ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -666,7 +668,7 @@ func TestFailedOpeningKeepsTheStateOfTheSessionAndGivesTheCommand(t *testing.T) 
 						ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -758,7 +760,7 @@ func TestMessageContinuesTheSessionThatDidNotShowAtTheDeskInTime(t *testing.T) {
 				ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusPaused, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -851,7 +853,7 @@ func TestShutdownCancelsTheOpeningThatStillRuns(t *testing.T) {
 				ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusPaused, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -953,7 +955,8 @@ func TestDeskCommandDuringATurnOpensAfterTheAnswerAndTheWaitingMessages(t *testi
 				ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 				EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: false,
-				Desk: false, ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1109,7 +1112,7 @@ func TestDeskCommandThatWaitsForTheTurnEndsWithTheTurn(t *testing.T) {
 						ID: openedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Time{},
 						EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: false,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -1256,7 +1259,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 							ID: openedID, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 							TopicName: endedTopicName, Status: test.status, StartedAt: time.Time{},
 							EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: test.prompted,
-							Desk: false, ConversationID: "", StartID: "",
+							Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 							WorkFolder: "", OwnerNamed: false,
 							StatusLine: store.StatusLine{
 								MessageID: 0, PinRequested: false, ShownText: "", Model: "",
@@ -1267,7 +1270,7 @@ func TestOnlyTheEndNoteAfterCloseOfASessionWithAConversationHasTheDeskButton(t *
 							ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: 999,
 							TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: time.Time{},
 							EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-							Desk: true, ConversationID: "", StartID: "",
+							Desk: true, ConversationID: "", StartID: "", FreshConversation: false,
 							WorkFolder: "", OwnerNamed: false,
 							StatusLine: store.StatusLine{
 								MessageID: 0, PinRequested: false, ShownText: "", Model: "",
@@ -1393,7 +1396,7 @@ func TestTapOfTheDeskButtonOpensOnlyAnEndedSessionAndRemovesTheButtonAfterSucces
 						ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: test.status, StartedAt: ended, EndedAt: ended,
 						ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -1474,7 +1477,7 @@ func TestTapOfTheOpenAtDeskButtonWhileTheTopicIsOpeningOpensNoSecondWindow(t *te
 				ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1559,7 +1562,7 @@ func TestTopicThatIsOpeningAtTheDeskIsNotDeleted(t *testing.T) {
 				ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-				ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1672,7 +1675,7 @@ func TestDeskCommandDuringATurnWaitsForTheFileThatIsStillOnItsWay(t *testing.T) 
 						ID: openedID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 4403, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", StartID: "",
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
 						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",

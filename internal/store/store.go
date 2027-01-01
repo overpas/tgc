@@ -87,6 +87,7 @@ type Session struct {
 	WorkFolder        string        `json:"workFolder,omitempty"`
 	OwnerNamed        bool          `json:"ownerNamed,omitempty"`
 	StartID           string        `json:"startId,omitempty"`
+	FreshConversation bool          `json:"freshConversation,omitempty"`
 	StatusLine        StatusLine    `json:"statusLine,omitzero"`
 }
 
@@ -98,9 +99,17 @@ func (s Session) RunFolder() string {
 	return s.Folder
 }
 
+func (s Session) ProcessSessionID() string {
+	if s.StartID != "" {
+		return s.StartID
+	}
+
+	return s.ID
+}
+
 func (s Session) Conversation() (string, bool) {
 	if s.Desk {
-		return s.ConversationID, true
+		return s.ConversationID, !s.FreshConversation
 	}
 
 	return s.ID, s.Prompted

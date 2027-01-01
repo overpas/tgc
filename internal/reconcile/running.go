@@ -19,7 +19,7 @@ type requestAnswers interface {
 	AnswerQuestion(requestID string, answers [][]string) error
 }
 
-type requestOwner interface {
+type sessionOwner interface {
 	holdsRequests()
 }
 

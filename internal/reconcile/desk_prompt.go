@@ -2,7 +2,7 @@ package reconcile
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -45,7 +45,7 @@ func (l *loop) handleDeskMessage(
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		route.deliver(plainPrompt(text))
+		route.deliver(typedMessage(text))
 	}
 }
 
@@ -61,7 +61,7 @@ func (l *loop) handleDeskCommand(
 	case route.deliver == nil || desk == nil:
 		l.refuse(topic, route)
 	default:
-		line := strings.TrimPrefix(sessionText(strings.TrimSpace(message.Text)), "/")
+		line := strings.TrimPrefix(withoutEscape(strings.TrimSpace(message.Text)), "/")
 		l.runDeskCommand(ctx, desk, message.ID, line)
 	}
 }
@@ -70,35 +70,48 @@ func (l *loop) promptDesk(
 	ctx context.Context, desk *deskSession, messageID int64, prompt sessionPrompt,
 ) bool {
 	key, text := desk.key, prompt.text
-	queued := desk.working() || desk.waiting || len(desk.handed) > 0
 
-	desk.handed = append(desk.handed, handedText{
+	return l.handOver(desk, handedText{
 		text: text, messageID: messageID, marked: false, entered: false, forgetAtTurn: 0,
 		origin: prompt.origin, command: false,
-	})
-
-	err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
-		l.post(func() { l.handedResult(desk, text, messageID, result) })
-	})
-	if err != nil {
-		l.dropHanded(desk, text, messageID)
-
-		refusal, refused := errors.AsType[attached.RefusalError](err)
-		if refused {
-			l.sendNotice(desk.topic, refusal.Text)
-		} else {
-			l.sendNotice(desk.topic, deskNotReachedText)
+	}, func() error {
+		err := l.options.DeskHandOver(ctx, key, text, func(result attached.PromptResult) {
+			l.post(func() { l.handedResult(desk, text, messageID, result) })
+		})
+		if err != nil {
+			return fmt.Errorf("hand over the message: %w", err)
 		}
+
+		return nil
+	})
+}
+
+func (l *loop) handOver(desk *deskSession, entry handedText, offer func() error) bool {
+	queued := desk.working() || desk.waiting || len(desk.handed) > 0
+
+	desk.handed = append(desk.handed, entry)
+
+	err := offer()
+	if err != nil {
+		l.removeHanded(desk, len(desk.handed)-1)
+		l.sendNotice(desk.topic, runFailureText(err))
 
 		return false
 	}
 
 	if queued {
 		desk.handed[len(desk.handed)-1].marked = true
-		l.markWaitingMessage(desk.topic, messageID)
+		l.markWaitingMessage(desk.topic, entry.messageID)
 	}
 
 	return true
+}
+
+func (l *loop) removeHanded(desk *deskSession, index int) {
+	removed := desk.handed[index]
+	desk.handed = slices.Delete(desk.handed, index, index+1)
+
+	l.unmarkHanded(desk, removed)
 }
 
 func (l *loop) unmarkHanded(desk *deskSession, handed handedText) {
@@ -116,23 +129,16 @@ func (l *loop) takeHanded(desk *deskSession, text string) (handedText, bool) {
 	}
 
 	taken := desk.handed[index]
-	desk.handed = slices.Delete(desk.handed, index, index+1)
-
-	l.unmarkHanded(desk, taken)
+	l.removeHanded(desk, index)
 
 	return taken, true
 }
 
 func (l *loop) dropHanded(desk *deskSession, text string, messageID int64) {
 	index := desk.firstNotEntered(text, messageID)
-	if index < 0 {
-		return
+	if index >= 0 {
+		l.removeHanded(desk, index)
 	}
-
-	dropped := desk.handed[index]
-	desk.handed = slices.Delete(desk.handed, index, index+1)
-
-	l.unmarkHanded(desk, dropped)
 }
 
 func (l *loop) forgetEnteredHanded(desk *deskSession) {

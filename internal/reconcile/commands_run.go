@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -12,26 +13,18 @@ import (
 )
 
 const (
-	clearCommand       = "clear"
-	clearedText        = "Claude started fresh. It no longer knows the earlier conversation."
-	unknownCommandText = "This session has no command /"
-	commandDoneText    = " is done."
-	commandWait        = 3 * time.Second
+	commandDoneText = " is done."
+	commandWait     = 3 * time.Second
 )
 
 type DeskCommander interface {
 	Commands(ctx context.Context, key string) ([]owned.Command, error)
 	RunCommand(
 		ctx context.Context, key, line string, done func(attached.CommandResult),
-	) error
+	) (bool, error)
 }
 
-type clearRun struct {
-	terminal bool
-	missed   bool
-}
-
-func sessionText(text string) string {
+func withoutEscape(text string) string {
 	if strings.HasPrefix(text, "//") {
 		return text[1:]
 	}
@@ -52,36 +45,28 @@ func (l *loop) runDeskCommand(
 	ctx context.Context, desk *deskSession, messageID int64, line string,
 ) {
 	text := "/" + line
-	queued := desk.working() || desk.waiting || len(desk.handed) > 0
+	fresh := false
 
-	desk.handed = append(desk.handed, handedText{
+	handed := l.handOver(desk, handedText{
 		text: text, messageID: messageID, marked: false, entered: false, forgetAtTurn: 0,
 		origin: typed(), command: true,
+	}, func() error {
+		var err error
+
+		fresh, err = l.options.DeskCommands.RunCommand(
+			ctx, desk.key, line, func(result attached.CommandResult) {
+				l.post(func() { l.commandResult(desk, messageID, text, result) })
+			},
+		)
+		if err != nil {
+			return fmt.Errorf("hand over the command: %w", err)
+		}
+
+		return nil
 	})
 
-	if commandName(line) == clearCommand {
-		found := l.record(desk.key)
-		l.desks.clearing[desk] = &clearRun{
-			terminal: found != nil && found.ConversationID == desk.key, missed: false,
-		}
-	}
-
-	err := l.options.DeskCommands.RunCommand(
-		ctx, desk.key, line, func(result attached.CommandResult) {
-			l.post(func() { l.commandResult(desk, messageID, text, result) })
-		},
-	)
-	if err != nil {
-		l.dropHandedCommand(desk, text, messageID)
-		delete(l.desks.clearing, desk)
-		l.sendNotice(desk.topic, runFailureText(err))
-
-		return
-	}
-
-	if queued {
-		desk.handed[len(desk.handed)-1].marked = true
-		l.markWaitingMessage(desk.topic, messageID)
+	if handed && fresh {
+		l.beginClear(desk)
 	}
 }
 
@@ -101,12 +86,9 @@ func (l *loop) commandResult(
 		return
 	}
 
-	name := commandName(strings.TrimPrefix(text, "/"))
-
 	var run *clearRun
-	if name == clearCommand {
-		run = l.desks.clearing[desk]
-		delete(l.desks.clearing, desk)
+	if result.Fresh {
+		run = l.endClearRun(desk)
 	}
 
 	switch {
@@ -114,12 +96,12 @@ func (l *loop) commandResult(
 		l.dropHandedCommand(desk, text, messageID)
 
 		failure := deskNotReachedText
-		if result.Unknown {
-			failure = unknownCommandText + name + "."
+		if result.Refusal != "" {
+			failure = result.Refusal
 		}
 
 		l.sendNotice(desk.topic, failure)
-	case name == clearCommand:
+	case result.Fresh:
 		l.dropHandedCommand(desk, text, messageID)
 		l.finishDeskClear(desk, run, result.SessionID)
 	case strings.TrimSpace(result.Text) != "":
@@ -146,124 +128,7 @@ func (l *loop) dropHandedCommand(desk *deskSession, text string, messageID int64
 		return false
 	}
 
-	dropped := desk.handed[index]
-	desk.handed = slices.Delete(desk.handed, index, index+1)
-
-	l.unmarkHanded(desk, dropped)
+	l.removeHanded(desk, index)
 
 	return true
-}
-
-func (l *loop) finishDeskClear(desk *deskSession, run *clearRun, sessionID string) {
-	if sessionID != "" && run != nil && run.terminal {
-		l.rekeyDesk(desk, sessionID)
-	}
-
-	found := l.record(desk.key)
-	if found != nil {
-		if sessionID != "" {
-			found.ConversationID = sessionID
-		}
-
-		found.Prompted = false
-
-		l.saveState()
-	}
-
-	l.sendNotice(desk.topic, clearedText)
-}
-
-func (l *loop) rekeyDesk(desk *deskSession, key string) {
-	old := desk.key
-	if old == key {
-		return
-	}
-
-	if found := l.record(old); found != nil {
-		found.ID = key
-		found.ConversationID = key
-		found.Prompted = false
-	}
-
-	desk.key = key
-
-	delete(l.desks.sessions, old)
-	l.desks.sessions[key] = desk
-
-	if l.desks.unlisted[old] {
-		l.desks.relist(old)
-		l.desks.unlist(key)
-	}
-
-	l.desks.clearRetry(old)
-	l.files.move(old, key)
-
-	for _, request := range l.desks.permissions {
-		if request.deskKey == old {
-			request.deskKey = key
-		}
-	}
-
-	l.saveState()
-}
-
-func (l *loop) adoptCleared(event attached.Event) {
-	if event.Kind == attached.EventEnd || event.ProcessID == 0 ||
-		l.desks.sessions[event.Key] != nil {
-		return
-	}
-
-	for desk, run := range l.desks.clearing {
-		found := l.record(desk.key)
-		if run.terminal && found != nil && found.ProcessID == event.ProcessID {
-			l.rekeyDesk(desk, event.Key)
-
-			return
-		}
-	}
-}
-
-func (l *loop) endsClearedConversation(desk *deskSession, event attached.Event) bool {
-	if event.Kind != attached.EventEnd || event.Text != attached.EndedByClear {
-		return false
-	}
-
-	found := l.record(desk.key)
-
-	return l.desks.clearing[desk] != nil || found != nil && found.ConversationID != event.SessionID
-}
-
-func (l *loop) toleratesMissingDesk(desk *deskSession) bool {
-	run := l.desks.clearing[desk]
-	if run == nil || run.missed {
-		return false
-	}
-
-	run.missed = true
-
-	return true
-}
-
-func (l *loop) followClear(live *liveSession, sessionID string) {
-	old := live.id
-	live.id = sessionID
-	live.prompted = false
-	live.cleared = true
-
-	found := l.record(old)
-	if found == nil {
-		return
-	}
-
-	if found.StartID == "" {
-		found.StartID = old
-	}
-
-	found.ID = sessionID
-	found.Prompted = false
-	found.OwnerNamed = found.OwnerNamed ||
-		found.TopicName != "" && found.TopicName != newSessionTitle
-
-	l.files.move(old, sessionID)
-	l.saveState()
 }

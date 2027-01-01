@@ -3,8 +3,10 @@ package attached
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/overpas/tgc/internal/session/owned"
 )
@@ -15,6 +17,7 @@ const (
 	mcpName     = "plugin:acme:ask (MCP)"
 	compactName = "compact"
 	effortName  = "effort"
+	freshLane   = "new"
 )
 
 func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
@@ -85,7 +88,7 @@ func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
 				{Name: "config", Description: "", Origin: owned.OriginAgent},
 			})
 
-			err := queues.offerCommand("a", test.line, func(CommandResult) {})
+			_, err := queues.offerCommand("a", test.line, func() {}, func(CommandResult) {})
 			prompt, found := queues.next(t.Context(), t.Context(), "a")
 
 			if test.wantRefusal != "" {
@@ -115,12 +118,14 @@ func TestPromptsAndCommandsOfOneSessionLeaveInOrderAndNeverToAnother(t *testing.
 	_, _ = queues.next(t.Context(), t.Context(), "b")
 	queues.list(t.Context(), t.Context(), "a", skill)
 
+	first := queues.offer("a", "first", func(PromptResult) {})
+	_, skillErr := queues.offerCommand("a", skillName, func() {}, func(CommandResult) {})
 	errs := []error{
-		queues.offer("a", "first", func(PromptResult) {}),
-		queues.offerCommand("a", skillName, func(CommandResult) {}),
+		first,
+		skillErr,
 		queues.offer("a", "last", func(PromptResult) {}),
 	}
-	refused := queues.offerCommand("b", skillName, func(CommandResult) {})
+	_, refused := queues.offerCommand("b", skillName, func() {}, func(CommandResult) {})
 
 	var got []string
 
@@ -151,19 +156,23 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 	queues.list(t.Context(), t.Context(), "old",
 		[]owned.Command{{Name: "clear", Description: "", Origin: owned.OriginAgent}})
 
-	offered := queues.offerCommand("old", "clear", func(result CommandResult) { results <- result })
+	fresh, offered := queues.offerCommand(
+		"old", "clear", func() {}, func(result CommandResult) { results <- result },
+	)
 	clearing, _ := queues.next(t.Context(), t.Context(), "old")
 	waiting := queues.offer("old", "after", func(PromptResult) {})
 
 	queues.finish("old", clearing.id, CommandResult{
-		Entered: true, Unknown: false, Text: "", SessionID: "new",
+		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Fresh: false, unknown: false,
 	})
 
-	list, listErr := queues.catalog("new")
-	after, found := queues.next(t.Context(), t.Context(), "new")
+	list, listErr := queues.takeCommandsAndRefresh(freshLane)
+	after, found := queues.next(t.Context(), t.Context(), freshLane)
 
-	if offered != nil || waiting != nil || listErr != nil || len(list) != 1 || !found ||
-		after.text != "after" || (<-results).SessionID != "new" {
+	if !fresh || offered != nil || waiting != nil || listErr != nil || len(list) != 1 || !found ||
+		after.text != "after" || (<-results) != (CommandResult{
+		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Fresh: true, unknown: false,
+	}) {
 		t.Fatalf("errors = %v %v %v, list = %v, after = %v", offered, waiting, listErr, list, found)
 	}
 }
@@ -183,5 +192,84 @@ func TestAResultGivesItsTextElseTheEntriesForTheOwner(t *testing.T) {
 
 	if withText.Text != "done" || withContext.Text != "## Context\nmore" {
 		t.Fatalf("texts = %q and %q", withText.Text, withContext.Text)
+	}
+}
+
+func TestACommandThatClaudeCodeDoesNotKnowGivesTheRefusalOfAnUnknownName(t *testing.T) {
+	t.Parallel()
+
+	queues := newPromptQueues(promptTiming{
+		pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
+	}, func(context.Context, string) bool { return false })
+	results := make(chan CommandResult, 1)
+
+	_, _ = queues.next(t.Context(), t.Context(), "a")
+	queues.list(t.Context(), t.Context(), "a",
+		[]owned.Command{{Name: skillName, Description: "", Origin: owned.OriginOwner}})
+	_, err := queues.offerCommand(
+		"a", skillLine, func() {}, func(result CommandResult) { results <- result },
+	)
+	prompt, _ := queues.next(t.Context(), t.Context(), "a")
+
+	queues.finish("a", prompt.id, resultRequest{
+		Session: "a", ID: prompt.id, Entered: false, Text: "", Context: nil, Unknown: true,
+		SessionNow: "a",
+	}.result())
+
+	if got := <-results; err != nil || got.Refusal != "This session has no command /deploy." {
+		t.Fatalf("error = %v, refusal = %q", err, got.Refusal)
+	}
+}
+
+func TestTheOldKeyOfAClearedSessionLastsOnlyAsLongAsTheSession(t *testing.T) {
+	t.Parallel()
+
+	driver := New(t.TempDir())
+
+	driver.holdLane("old", "old")
+	driver.keepLanes(nil)
+	_, whileWaiting := driver.laneID(t.Context(), "old")
+	driver.settleLane("old", CommandResult{
+		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Fresh: true, unknown: false,
+	})
+	moved, afterResult := driver.laneID(t.Context(), "old")
+	driver.keepLanes(nil)
+	_, afterEnd := driver.laneID(t.Context(), "old")
+
+	if !whileWaiting || !afterResult || moved != freshLane || afterEnd {
+		t.Fatalf("lane = %v %v %q %v", whileWaiting, afterResult, moved, afterEnd)
+	}
+}
+
+func TestAClearOfATerminalSessionEndsWithAKindOfItsOwn(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+
+	root, err := os.OpenRoot(home)
+	if err == nil {
+		err = root.MkdirAll(".claude/sessions", 0o750)
+	}
+
+	if err == nil {
+		err = root.WriteFile(".claude/sessions/4242.json", []byte(termRecord), 0o600)
+	}
+
+	wrapped, wrapErr := Wrap(testPID, []byte(
+		`{"hook_event_name":"SessionEnd","session_id":"s1","cwd":"/work/app","reason":"clear"}`,
+	))
+	if err != nil || wrapErr != nil {
+		t.Fatalf("prepare failed: %v, %v", err, wrapErr)
+	}
+
+	driver := New(home)
+	driver.lookup = func(context.Context, int) (owned.Process, bool) {
+		return owned.Process{Parent: 0, Started: time.Time{}, CommandLine: termCommand}, true
+	}
+
+	got, ok := driver.Handle(t.Context(), wrapped)
+
+	if !ok || got.Kind != EventClearEnd || got.Text != "" {
+		t.Fatalf("Handle() = %+v, %v", got, ok)
 	}
 }

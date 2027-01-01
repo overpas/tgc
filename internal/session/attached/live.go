@@ -26,6 +26,7 @@ func (d *Driver) Sessions(ctx context.Context) []Event {
 
 	pids := owned.LiveRecordPIDs(d.home)
 	d.keepLabels(pids)
+	d.keepLanes(pids)
 
 	for _, pid := range pids {
 		event, ok := d.listed(ctx, pid)

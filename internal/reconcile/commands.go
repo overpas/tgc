@@ -20,13 +20,18 @@ const (
 	searchHint             = "To search, send /commands and a word."
 	commandPageSize        = 8
 	commandGroupsInRow     = 2
-	commandMenusKept       = 32
+	commandListingsKept    = 32
 	commandDescriptionCut  = 500
 	commandButtonCut       = 60
 	commandDataFields      = 2
-	previousPageButton     = "‹ Back"
+	backButton             = "‹ Back"
 	nextPageButton         = "Next ›"
 	runButton              = "Run"
+	actionGroup            = "g"
+	actionPage             = "p"
+	actionBack             = "b"
+	actionCommand          = "t"
+	actionRun              = "r"
 )
 
 type commandGroup int
@@ -36,8 +41,11 @@ const (
 	groupPlugins
 	groupClaude
 	groupTgc
-	commandGroupCount
 )
+
+func commandGroups() []commandGroup {
+	return []commandGroup{groupSkills, groupPlugins, groupClaude, groupTgc}
+}
 
 func (g commandGroup) title() string {
 	switch g {
@@ -47,7 +55,7 @@ func (g commandGroup) title() string {
 		return "Plugins"
 	case groupClaude:
 		return "Claude"
-	case groupTgc, commandGroupCount:
+	case groupTgc:
 	}
 
 	return "tgc"
@@ -59,7 +67,7 @@ func (g commandGroup) mark() string {
 		return "Skill"
 	case groupPlugins:
 		return "Plugin"
-	case groupClaude, groupTgc, commandGroupCount:
+	case groupClaude, groupTgc:
 	}
 
 	return g.title()
@@ -68,24 +76,19 @@ func (g commandGroup) mark() string {
 type listedCommand struct {
 	group       commandGroup
 	name        string
-	shown       string
+	label       string
 	description string
 }
 
-type menuOwner struct {
-	live *liveSession
-	desk *deskSession
-}
-
-type commandMenu struct {
+type commandListing struct {
 	key     string
 	topic   topicKey
-	owner   menuOwner
+	owner   sessionOwner
 	receipt *bot.Receipt
 	query   string
 	group   commandGroup
 	page    int
-	shown   []listedCommand
+	onPage  []listedCommand
 	card    *listedCommand
 	ran     bool
 }
@@ -115,25 +118,25 @@ func listedCommands(commands []owned.Command, desk bool) []listedCommand {
 			group = groupClaude
 		}
 
-		shown := "/" + command.Name
+		label := "/" + command.Name
 
 		if isTgcName(strings.ToLower(command.Name)) {
 			if group == groupClaude {
 				continue
 			}
 
-			shown = "/" + shown
+			label = "/" + label
 		}
 
 		listed = append(listed, listedCommand{
-			group: group, name: command.Name, shown: shown, description: command.Description,
+			group: group, name: command.Name, label: label, description: command.Description,
 		})
 	}
 
 	for _, entry := range groupCommands() {
 		if !desk || worksAtDesk(entry[0]) {
 			listed = append(listed, listedCommand{
-				group: groupTgc, name: entry[0], shown: "/" + entry[0], description: entry[1],
+				group: groupTgc, name: entry[0], label: "/" + entry[0], description: entry[1],
 			})
 		}
 	}
@@ -154,172 +157,65 @@ func findListed(listed []listedCommand, wanted listedCommand) (listedCommand, bo
 	return listed[index], true
 }
 
-func (c *commandMenu) matches(listed []listedCommand) []listedCommand {
-	query := strings.ToLower(c.query)
-
-	return slices.DeleteFunc(slices.Clone(listed), func(command listedCommand) bool {
-		return !strings.Contains(strings.ToLower(command.name), query) &&
-			!strings.Contains(strings.ToLower(command.description), query)
-	})
-}
-
-func inGroup(listed []listedCommand, group commandGroup) []listedCommand {
-	return slices.DeleteFunc(slices.Clone(listed), func(command listedCommand) bool {
-		return command.group != group
-	})
-}
-
-func (c *commandMenu) button(text, action string) bot.Button {
-	return bot.Button{Text: text, Data: commandsPrefix + c.key + ":" + action}
-}
-
-func (c *commandMenu) render(listed []listedCommand) (string, [][]bot.Button) {
-	var (
-		title  string
-		rows   [][]bot.Button
-		shown  []listedCommand
-		prefix bool
-	)
-
-	if c.query != "" {
-		shown = c.matches(listed)
-		prefix = true
-		title = matchTitle(len(shown), c.query)
-	} else {
-		if len(inGroup(listed, c.group)) == 0 {
-			c.group = listed[0].group
-		}
-
-		shown = inGroup(listed, c.group)
-		title = c.group.title()
-	}
-
-	pages := max((len(shown)+commandPageSize-1)/commandPageSize, 1)
-	c.page = min(max(c.page, 0), pages-1)
-
-	if pages > 1 {
-		title += ", page " + strconv.Itoa(c.page+1) + " of " + strconv.Itoa(pages)
-	}
-
-	if c.query == "" {
-		title += "\n" + searchHint
-		rows = c.groupRows(listed)
-	}
-
-	c.shown = shown[c.page*commandPageSize : min((c.page+1)*commandPageSize, len(shown))]
-
-	for index, command := range c.shown {
-		label := command.shown
-		if prefix {
-			label = command.group.mark() + separator + label
-		}
-
-		rows = append(rows, []bot.Button{
-			c.button(truncate(label, commandButtonCut), "t"+strconv.Itoa(index)),
-		})
-	}
-
-	var turns []bot.Button
-
-	if c.page > 0 {
-		turns = append(turns, c.button(previousPageButton, "p"+strconv.Itoa(c.page-1)))
-	}
-
-	if c.page < pages-1 {
-		turns = append(turns, c.button(nextPageButton, "p"+strconv.Itoa(c.page+1)))
-	}
-
-	if len(turns) > 0 {
-		rows = append(rows, turns)
-	}
-
-	return title, rows
-}
-
-func (c *commandMenu) groupRows(listed []listedCommand) [][]bot.Button {
-	var buttons []bot.Button
-
-	for group := range commandGroupCount {
-		count := len(inGroup(listed, group))
-		if count == 0 {
-			continue
-		}
-
-		label := group.title() + " " + strconv.Itoa(count)
-		if group == c.group {
-			label = checkMark + label
-		}
-
-		buttons = append(buttons, c.button(label, "g"+strconv.Itoa(int(group))))
-	}
-
-	return slices.Collect(slices.Chunk(buttons, commandGroupsInRow))
-}
-
-func matchTitle(count int, query string) string {
-	noun := " commands match \""
-	if count == 1 {
-		noun = " command matches \""
-	}
-
-	return strconv.Itoa(count) + noun + query + "\"."
-}
-
-func cardText(command listedCommand) string {
-	text := "`" + command.shown + "`"
-
-	description := truncate(command.description, commandDescriptionCut)
-	if description != "" {
-		text += "\n\n" + bot.EscapeMarkdown(description)
-	}
-
-	return text
-}
-
-func (l *loop) menuOwnerOf(topic topicKey) menuOwner {
-	if live := l.live[topic]; live != nil {
-		return menuOwner{live: live, desk: nil}
-	}
-
+func (l *loop) deskAt(topic topicKey) *deskSession {
 	for _, desk := range l.desks.sessions {
 		if desk.topic == topic {
-			return menuOwner{live: nil, desk: desk}
+			return desk
 		}
 	}
 
-	return menuOwner{live: nil, desk: nil}
+	return nil
 }
 
-func (l *loop) commandsOf(ctx context.Context, owner menuOwner) ([]listedCommand, string) {
-	switch {
-	case owner.live != nil:
-		commands := owner.live.session.Commands()
+func (l *loop) stillRuns(list *commandListing) bool {
+	switch session := list.owner.(type) {
+	case *liveSession:
+		return l.live[list.topic] == session
+	case *deskSession:
+		return l.live[list.topic] == nil && l.deskAt(list.topic) == session
+	}
+
+	return false
+}
+
+func (l *loop) commandsOf(ctx context.Context, owner sessionOwner) ([]listedCommand, string) {
+	switch session := owner.(type) {
+	case *liveSession:
+		commands := session.session.Commands()
 		if len(commands) == 0 {
 			return nil, commandsUnreadableText
 		}
 
 		return listedCommands(commands, false), ""
-	case owner.desk == nil:
-		return nil, commandsNeedRunning
-	case l.options.DeskCommands == nil:
-		return nil, deskCommandText
-	}
-
-	commands, err := l.options.DeskCommands.Commands(ctx, owner.desk.key)
-	if err != nil {
-		refusal := runFailureText(err)
-		if refusal == deskNotReachedText {
-			refusal = commandsUnreadableText
+	case *deskSession:
+		if l.options.DeskCommands == nil {
+			return nil, deskCommandText
 		}
 
-		return nil, refusal
+		commands, err := l.options.DeskCommands.Commands(ctx, session.key)
+		if err != nil {
+			refusal := runFailureText(err)
+			if refusal == deskNotReachedText {
+				refusal = commandsUnreadableText
+			}
+
+			return nil, refusal
+		}
+
+		return listedCommands(commands, true), ""
 	}
 
-	return listedCommands(commands, true), ""
+	return nil, commandsNeedRunning
 }
 
 func (l *loop) showCommands(ctx context.Context, topic topicKey, query string) {
-	owner := l.menuOwnerOf(topic)
+	var owner sessionOwner
+
+	if live := l.live[topic]; live != nil {
+		owner = live
+	} else if desk := l.deskAt(topic); desk != nil {
+		owner = desk
+	}
 
 	listed, problem := l.commandsOf(ctx, owner)
 	if problem != "" {
@@ -329,9 +225,9 @@ func (l *loop) showCommands(ctx context.Context, topic topicKey, query string) {
 	}
 
 	key, _ := l.newButtonKey()
-	list := &commandMenu{
+	list := &commandListing{
 		key: key, topic: topic, owner: owner, receipt: nil, query: query,
-		group: groupSkills, page: 0, shown: nil, card: nil, ran: false,
+		group: groupSkills, page: 0, onPage: nil, card: nil, ran: false,
 	}
 
 	if query != "" && len(list.matches(listed)) == 0 {
@@ -339,6 +235,8 @@ func (l *loop) showCommands(ctx context.Context, topic topicKey, query string) {
 
 		return
 	}
+
+	list.settle(listed)
 
 	text, rows := list.render(listed)
 
@@ -354,46 +252,70 @@ func (l *loop) showCommands(ctx context.Context, topic topicKey, query string) {
 
 	list.receipt = receipt
 
-	l.commandMenus = append(l.commandMenus, list)
-	if len(l.commandMenus) > commandMenusKept {
-		l.commandMenus = slices.Delete(l.commandMenus, 0, 1)
+	l.commandListings = append(l.commandListings, list)
+	if len(l.commandListings) > commandListingsKept {
+		l.commandListings = slices.Delete(l.commandListings, 0, 1)
 	}
 }
 
-func (l *loop) dropCommandMenus(owner menuOwner) {
-	l.commandMenus = slices.DeleteFunc(l.commandMenus, func(list *commandMenu) bool {
+func (l *loop) dropCommandListings(owner sessionOwner) {
+	l.commandListings = slices.DeleteFunc(l.commandListings, func(list *commandListing) bool {
 		return list.owner == owner
 	})
 }
 
-func (l *loop) reviseList(list *commandMenu, revision bot.Revision) {
+func (l *loop) reviseList(list *commandListing, revision bot.Revision) {
 	err := l.sends.Revise(list.receipt, revision)
 	if err != nil {
 		l.reportf("Cannot edit the command list: %v", err)
 	}
 }
 
-func (l *loop) tappedList(callback bot.Callback) (*commandMenu, string) {
+func (l *loop) tappedList(callback bot.Callback) (*commandListing, string) {
 	fields := strings.Split(strings.TrimPrefix(callback.Data, commandsPrefix), ":")
 	if len(fields) != commandDataFields || fields[1] == "" {
 		return nil, ""
 	}
 
-	index := slices.IndexFunc(l.commandMenus, func(list *commandMenu) bool {
+	index := slices.IndexFunc(l.commandListings, func(list *commandListing) bool {
 		return list.key == fields[0] && list.topic.chatID == callback.ChatID
 	})
 	if index < 0 {
 		return nil, ""
 	}
 
-	return l.commandMenus[index], fields[1]
+	return l.commandListings[index], fields[1]
+}
+
+func (c *commandListing) splitAction(action string) (string, int, bool) {
+	verb, digits := action[:1], action[1:]
+
+	number := 0
+
+	if digits != "" {
+		parsed, err := strconv.Atoi(digits)
+		if err != nil || parsed < 0 {
+			return verb, 0, false
+		}
+
+		number = parsed
+	}
+
+	switch verb {
+	case actionGroup:
+		return verb, number, slices.Contains(commandGroups(), commandGroup(number))
+	case actionCommand:
+		return verb, number, number < len(c.onPage)
+	}
+
+	return verb, number, true
 }
 
 func (l *loop) tapCommands(ctx context.Context, callback bot.Callback) {
 	list, action := l.tappedList(callback)
 
 	switch {
-	case list == nil || l.menuOwnerOf(list.topic) != list.owner:
+	case list == nil || !l.stillRuns(list):
 		l.answer(ctx, callback.ID, pickerGoneText)
 
 		return
@@ -410,36 +332,25 @@ func (l *loop) tapCommands(ctx context.Context, callback bot.Callback) {
 		return
 	}
 
-	verb, number := action[:1], 0
-	if len(action) > 1 {
-		parsed, err := strconv.Atoi(action[1:])
-		if err != nil || parsed < 0 {
-			l.answer(ctx, callback.ID, "")
+	verb, number, valid := list.splitAction(action)
+	if !valid {
+		l.answer(ctx, callback.ID, "")
 
-			return
-		}
-
-		number = parsed
+		return
 	}
 
 	switch verb {
-	case "g":
+	case actionGroup:
 		list.card, list.group, list.page = nil, commandGroup(number), 0
-	case "p":
+	case actionPage:
 		list.card, list.page = nil, number
-	case "b":
+	case actionBack:
 		list.card = nil
-	case "t":
-		if number >= len(list.shown) {
-			l.answer(ctx, callback.ID, "")
-
-			return
-		}
-
-		l.openCard(ctx, callback, list, listed, list.shown[number])
+	case actionCommand:
+		l.openCard(ctx, callback, list, listed, list.onPage[number])
 
 		return
-	case "r":
+	case actionRun:
 		l.runCard(ctx, callback, list, listed)
 
 		return
@@ -447,12 +358,14 @@ func (l *loop) tapCommands(ctx context.Context, callback bot.Callback) {
 
 	l.answer(ctx, callback.ID, "")
 
+	list.settle(listed)
+
 	text, rows := list.render(listed)
 	l.reviseList(list, bot.Revision{Text: text, Rows: rows, Format: bot.FormatPlain})
 }
 
 func (l *loop) openCard(
-	ctx context.Context, callback bot.Callback, list *commandMenu,
+	ctx context.Context, callback bot.Callback, list *commandListing,
 	listed []listedCommand, wanted listedCommand,
 ) {
 	command, found := findListed(listed, wanted)
@@ -468,12 +381,12 @@ func (l *loop) openCard(
 
 	l.reviseList(list, bot.Revision{
 		Text: cardText(command), Format: bot.FormatMarkdown,
-		Rows: [][]bot.Button{{list.button(runButton, "r"), list.button(previousPageButton, "b")}},
+		Rows: [][]bot.Button{{list.button(runButton, actionRun), list.button(backButton, actionBack)}},
 	})
 }
 
 func (l *loop) runCard(
-	ctx context.Context, callback bot.Callback, list *commandMenu, listed []listedCommand,
+	ctx context.Context, callback bot.Callback, list *commandListing, listed []listedCommand,
 ) {
 	if list.card == nil {
 		l.answer(ctx, callback.ID, "")
@@ -492,12 +405,12 @@ func (l *loop) runCard(
 
 	list.ran = true
 
-	l.reviseList(list, bot.Revision{Text: command.shown, Rows: nil, Format: bot.FormatPlain})
+	l.reviseList(list, bot.Revision{Text: command.label, Rows: nil, Format: bot.FormatPlain})
 	l.runListed(ctx, list, callback.MessageID, command)
 }
 
 func (l *loop) runListed(
-	ctx context.Context, list *commandMenu, messageID int64, command listedCommand,
+	ctx context.Context, list *commandListing, messageID int64, command listedCommand,
 ) {
 	if command.group == groupTgc {
 		l.routeMessage(ctx, bot.Message{
@@ -509,11 +422,10 @@ func (l *loop) runListed(
 		return
 	}
 
-	if list.owner.live != nil {
-		l.prompt(list.owner.live, messageID, plainPrompt("/"+command.name))
-
-		return
+	switch session := list.owner.(type) {
+	case *liveSession:
+		l.prompt(session, messageID, plainPrompt("/"+command.name))
+	case *deskSession:
+		l.runDeskCommand(ctx, session, messageID, command.name)
 	}
-
-	l.runDeskCommand(ctx, list.owner.desk, messageID, command.name)
 }

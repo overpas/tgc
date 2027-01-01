@@ -38,7 +38,7 @@ func newRecord(sessionID, folder string, topic topicKey, name string) store.Sess
 		ID: sessionID, Folder: folder, ChatID: topic.chatID, ThreadID: topic.threadID,
 		TopicName: name, Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
 		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "", StartID: "", WorkFolder: "", OwnerNamed: false,
+		ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -168,11 +168,12 @@ func (l *loop) clearProgress(id string) {
 
 func (l *loop) markPrompted(id string) {
 	found := l.record(id)
-	if found == nil || found.Prompted {
+	if found == nil || found.Prompted && !found.FreshConversation {
 		return
 	}
 
 	found.Prompted = true
+	found.FreshConversation = false
 
 	l.saveState()
 }
