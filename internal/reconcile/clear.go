@@ -54,9 +54,7 @@ func (l *loop) endClearRun(desk *deskSession) {
 }
 
 func (l *loop) finishDeskClear(desk *deskSession, result attached.CommandResult) {
-	if result.Key != "" {
-		l.rekeyDesk(desk, result.Key)
-	}
+	l.rekeyDesk(desk, result.Key)
 
 	found := l.record(desk.key)
 	if found != nil && result.SessionID != "" && found.ConversationID != result.SessionID {
@@ -72,6 +70,17 @@ func (l *loop) confirmStoredConversation(found *store.Session) {
 	if found.FreshConversation && owned.HasConversation(l.options.Home, conversationID) {
 		l.markPrompted(found.ID)
 	}
+}
+
+func (l *loop) withConfirmedConversation(session store.Session) store.Session {
+	found := l.record(session.ID)
+	if found == nil {
+		return session
+	}
+
+	l.confirmStoredConversation(found)
+
+	return *found
 }
 
 func (l *loop) rekeyDesk(desk *deskSession, key string) {

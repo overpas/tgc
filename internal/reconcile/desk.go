@@ -725,15 +725,26 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 	l.settleProgress(desk.key, desk.topic, current, state)
 }
 
-func (l *loop) endDesk(desk *deskSession) {
-	l.endHanded(desk)
+func (l *loop) forgetDesk(desk *deskSession) {
 	delete(l.desks.clearing, desk)
 	l.dropCommandListings(desk)
+	delete(l.desks.sessions, desk.key)
+}
 
+func (l *loop) forgetDesks(match func(topicKey) bool) {
+	for _, desk := range l.desks.sessions {
+		if match(desk.topic) {
+			l.forgetDesk(desk)
+		}
+	}
+}
+
+func (l *loop) endDesk(desk *deskSession) {
+	l.endHanded(desk)
 	l.closeDeskRequests(desk, endSession)
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
-	delete(l.desks.sessions, desk.key)
+	l.forgetDesk(desk)
 
 	l.setStatus(desk.key, store.StatusEnded)
 

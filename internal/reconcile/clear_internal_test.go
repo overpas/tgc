@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"syscall"
 	"testing"
@@ -259,6 +260,92 @@ func TestTwoClearsThatWaitAtTheDeskKeepTheTopic(t *testing.T) {
 		current.desks.sessions["s3"] == nil || len(current.desks.clearing) != 0 ||
 		len(fake.all("closeForumTopic")) != 0 {
 		t.Fatalf("record = %+v", record)
+	}
+}
+
+func TestADeletedTopicForgetsTheClearThatWaitsAtTheDesk(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	desk := &fakeDeskCommands{
+		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	folder := t.TempDir()
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: "s1", SessionID: "s1", Folder: folder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record("s1")
+	say := func(id int64, text string) {
+		current.handleMessage(t.Context(), bot.Message{
+			ID: id, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: text,
+			Caption: "", AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+		})
+	}
+
+	say(11, "/clear")
+	current.dropTopic(topicKey{chatID: found.ChatID, threadID: found.ThreadID})
+
+	if len(current.desks.clearing) != 0 || len(current.desks.sessions) != 0 {
+		t.Fatalf("clearing = %v, sessions = %v", current.desks.clearing, current.desks.sessions)
 	}
 }
 
@@ -605,11 +692,13 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 	t.Parallel()
 
 	tests := []struct {
-		name string
-		file bool
+		name   string
+		file   bool
+		closed bool
 	}{
-		{name: "with no conversation file", file: false},
-		{name: "with its conversation file", file: true},
+		{name: "with no conversation file", file: false, closed: false},
+		{name: "with its conversation file", file: true, closed: false},
+		{name: "closed with its conversation file", file: true, closed: true},
 	}
 
 	for _, test := range tests {
@@ -726,6 +815,20 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 				if err != nil {
 					t.Fatal(err)
 				}
+			}
+
+			if test.closed {
+				closing := bot.Message{
+					ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: "/" + commandClose, Caption: "",
+					AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+				}
+				current.handleTopicMessage(t.Context(), live, closing, commandClose, true)
+				fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+					return call.buttons()[openAtDeskButton] ==
+						openAtDeskPrefix+strconv.FormatInt(deskThread, 10)
+				})
+
+				return
 			}
 
 			current.pauseSession(live)

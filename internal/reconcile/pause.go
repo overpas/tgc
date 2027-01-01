@@ -123,10 +123,7 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 func (l *loop) continueSession(
 	ctx context.Context, paused store.Session, messageID int64, prompt sessionPrompt,
 ) {
-	if found := l.record(paused.ID); found != nil {
-		l.confirmStoredConversation(found)
-		paused = *found
-	}
+	paused = l.withConfirmedConversation(paused)
 
 	topic := topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}
 

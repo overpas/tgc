@@ -58,8 +58,8 @@ func (d *Driver) settleLane(key string, result CommandResult) string {
 		d.moved[key] = moved
 	}
 
-	if moved.follows && result.SessionID != "" {
-		return result.SessionID
+	if moved.follows {
+		return moved.sessionID
 	}
 
 	return key

@@ -239,7 +239,13 @@ func (l *loop) removeButtons(chatID, messageID int64) {
 
 func (l *loop) openAtDeskRows(sessionID string, topic topicKey) [][]bot.Button {
 	found := l.record(sessionID)
-	if found == nil || !found.Prompted {
+	if found == nil {
+		return nil
+	}
+
+	l.confirmStoredConversation(found)
+
+	if !found.Prompted {
 		return nil
 	}
 

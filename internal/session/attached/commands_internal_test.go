@@ -243,6 +243,25 @@ func TestTheOldKeyOfAClearedSessionLastsOnlyAsLongAsTheSession(t *testing.T) {
 	}
 }
 
+func TestAFailedSecondClearStillGivesTheKeyOfTheFirst(t *testing.T) {
+	t.Parallel()
+
+	driver := New(t.TempDir())
+
+	driver.holdLane("old", "old")
+	driver.holdLane("old", "old")
+	driver.settleLane("old", CommandResult{
+		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: true, unknown: false,
+	})
+
+	key := driver.settleLane("old", CommandResult{
+		Entered: false, Refusal: "", Text: "", SessionID: "", Key: "", Fresh: false, unknown: false,
+	})
+	if key != freshLane {
+		t.Fatalf("key = %q, want %q", key, freshLane)
+	}
+}
+
 const hostKey = "host-1"
 
 func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) {
