@@ -26,6 +26,8 @@ const (
 	freshID         = "fresh"
 	compactName     = "compact"
 	escapedList     = "//list"
+	lastPluginLine  = "/acme:i"
+	htmlMode        = "HTML"
 )
 
 type listingSession struct {
@@ -132,6 +134,8 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 		})
 	}
 
+	commands[len(commands)-1].Description = strings.Repeat("x", 600)
+
 	session := &listingSession{
 		fakeSession: &fakeSession{
 			mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
@@ -173,18 +177,20 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Plugins, page 1 of 2") &&
 			call.buttons()[nextPageButton] != "" && call.buttons()["/acme:h"] != "" &&
-			call.buttons()["/acme:i"] == ""
+			call.buttons()[lastPluginLine] == ""
 	})
 
 	tap("p1")
 	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Plugins, page 2 of 2") &&
-			call.buttons()["/acme:i"] != "" && call.buttons()[backButton] != ""
+			call.buttons()[lastPluginLine] != "" && call.buttons()[backButton] != "" &&
+			call.params["parse_mode"] == nil
 	})
 
 	tap("t0")
 	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
-		return call.text() == "<code>/acme:i</code>\n\nPlugin i" && call.buttons()[runButton] != ""
+		return call.text() == "<code>/acme:i</code>\n\n"+strings.Repeat("x", 500) &&
+			call.params["parse_mode"] == htmlMode && call.buttons()[runButton] != ""
 	})
 
 	if len(session.texts()) != 0 {
@@ -194,13 +200,13 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	tap("r")
 	tap("r")
 	fake.waitFor(t, methodEdit, func(call telegramCall) bool {
-		return call.text() == "/acme:i" && len(call.buttons()) == 0
+		return call.text() == lastPluginLine && len(call.buttons()) == 0
 	})
 	fake.waitFor(t, "answerCallbackQuery", func(call telegramCall) bool {
 		return call.text() == choiceClosedText
 	})
 
-	if got := session.texts(); !slices.Equal(got, []string{"/acme:i"}) {
+	if got := session.texts(); !slices.Equal(got, []string{lastPluginLine}) {
 		t.Fatalf("sent = %q, want the command once", got)
 	}
 
@@ -228,11 +234,109 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 		return call.text() == commandGoneText
 	})
 
+	session.listed = commands
+
+	tap("t0")
+
+	session.listed = commands[:2]
+
+	tap("r")
+
+	answers := fake.all("answerCallbackQuery")
+	if last := answers[len(answers)-1].text(); last != commandGoneText ||
+		!slices.Equal(session.texts(), []string{lastPluginLine}) {
+		t.Fatalf("answer = %q, sent = %q, want the open card to run nothing", last, session.texts())
+	}
+
 	current.closeSession(current.live[topic], sessionEndedReason, nil)
 	tap("t0")
 	fake.waitFor(t, "answerCallbackQuery", func(call telegramCall) bool {
 		return call.text() == pickerGoneText
 	})
+}
+
+func TestTheOldestCommandListIsGoneAfterTooManyLists(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	session := &listingSession{
+		fakeSession: &fakeSession{
+			mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			status: nil,
+		},
+		listed: []owned.Command{{Name: deployWord, Description: shipText, Origin: owned.OriginOwner}},
+	}
+
+	t.Cleanup(session.Stop)
+
+	current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
+
+	keys := make([]string, 0, commandListingsKept+1)
+
+	for id := range commandListingsKept + 1 {
+		current.handleMessage(t.Context(), bot.Message{
+			ID: int64(11 + id), ChatID: deskChat, ThreadID: deskThread, Text: commandsText, Caption: "",
+			AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+		})
+
+		keys = append(keys, current.commandListings[len(current.commandListings)-1].key)
+	}
+
+	for _, key := range keys[:2] {
+		current.handleCallback(t.Context(), bot.Callback{
+			ID: tapID, ChatID: deskChat, ThreadID: deskThread, MessageID: 101,
+			Data: commandsPrefix + key + ":g0",
+		})
+	}
+
+	answers := fake.all("answerCallbackQuery")
+	if len(answers) != 2 || answers[0].text() != pickerGoneText || answers[1].text() != "" {
+		t.Fatalf("answers = %+v, want only the oldest list gone", answers)
+	}
 }
 
 func TestTheCommandListOpensOnTheFirstGroupWithCommandsInTheOrderOfTheGroups(t *testing.T) {
@@ -807,7 +911,7 @@ func TestACommandThatWaitsAtTheDeskIsMarkedAndKeepsItsPlace(t *testing.T) {
 	}
 }
 
-func TestTheTgcGroupAtTheDeskHoldsOnlyTheCommandsThatWorkThere(t *testing.T) {
+func TestTheDeskListHasOnlyTheTgcCommandsThatWorkThereAndIsGoneWithItsSession(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{

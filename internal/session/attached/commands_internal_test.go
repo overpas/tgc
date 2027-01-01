@@ -3,10 +3,13 @@ package attached
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -181,6 +184,26 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: true, unknown: false,
 	}) {
 		t.Fatalf("errors = %v %v %v, list = %v, after = %v", offered, waiting, listErr, list, found)
+	}
+}
+
+func TestTheListOfASessionWithManyCommandsIsAccepted(t *testing.T) {
+	t.Parallel()
+
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+
+	body := `{"session":"a","commands":[{"name":"deploy","source":"plugin","description":"` +
+		strings.Repeat("x", 1<<17) + `"}]}`
+	request := httptest.NewRequestWithContext(
+		t.Context(), http.MethodPost, "/commands", strings.NewReader(body),
+	)
+	response := httptest.NewRecorder()
+
+	New(t.TempDir()).requestHandler(stopped, noFiles, func(Event) {}).ServeHTTP(response, request)
+
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, want the list accepted", response.Code)
 	}
 }
 

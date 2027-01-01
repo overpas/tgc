@@ -711,7 +711,7 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 	}
 }
 
-func TestTheCommandListInAnEndedTopicStartsNothing(t *testing.T) {
+func TestInAnEndedTopicTheCommandListStartsNothingAndADoubleSlashNameRuns(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{

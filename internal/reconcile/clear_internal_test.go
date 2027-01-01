@@ -150,8 +150,9 @@ func TestAClearedDeskSessionThatEndsContinuesWithTheNewConversationAsNew(t *test
 			calls := continuer.started()
 			if len(calls) != 1 || calls[0].sessionID != "s2" || calls[0].prompted ||
 				!slices.Equal(continuer.session.texts(), []string{nextWords}) ||
-				len(fake.all(editTopicMethod)) != 0 {
-				t.Fatalf("calls = %+v, texts = %q", calls, continuer.session.texts())
+				len(current.renamedByTgc) != 0 {
+				t.Fatalf("calls = %+v, texts = %q, renamed = %v",
+					calls, continuer.session.texts(), current.renamedByTgc)
 			}
 		})
 	}
@@ -880,9 +881,9 @@ func TestClearOfASessionOfTgcKeepsTheTopicNameAndContinuesTheNewID(t *testing.T)
 			calls := continuer.started()
 			if len(calls) != 1 || calls[0].sessionID != freshID || calls[0].prompted != test.file ||
 				!slices.Equal(continuer.session.texts(), []string{deployText}) ||
-				len(fake.all(editTopicMethod)) != 0 || current.record(freshID).StartID != "" {
-				t.Fatalf("calls = %+v, texts = %q, record = %+v",
-					calls, continuer.session.texts(), current.record(freshID))
+				len(current.renamedByTgc) != 0 || current.record(freshID).StartID != "" {
+				t.Fatalf("calls = %+v, texts = %q, renamed = %v, record = %+v",
+					calls, continuer.session.texts(), current.renamedByTgc, current.record(freshID))
 			}
 		})
 	}

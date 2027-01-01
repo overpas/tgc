@@ -217,7 +217,7 @@ func TestFinishProbeForgetsTheSessionOfAGoneTopic(t *testing.T) {
 	}
 }
 
-func TestTheCommandListInAPausedTopicStartsNothing(t *testing.T) {
+func TestInAPausedTopicTheCommandListStartsNothingAndADoubleSlashNameRuns(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{

@@ -1460,7 +1460,7 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 	}
 }
 
-func TestTheCommandListInAnEmptyTopicStartsNothing(t *testing.T) {
+func TestInAnEmptyTopicTheCommandListStartsNothingAndADoubleSlashNameRuns(t *testing.T) {
 	t.Parallel()
 
 	fake := &fakeTelegram{
