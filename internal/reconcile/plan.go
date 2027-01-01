@@ -25,7 +25,7 @@ const (
 )
 
 type pendingPlan struct {
-	owner     sessionOwner
+	owner     topicSession
 	topic     topicKey
 	target    answerTarget
 	requestID string
@@ -50,7 +50,7 @@ func (l *loop) askPlan(live *liveSession, event owned.Event) {
 }
 
 func (l *loop) sendPlan(
-	owner sessionOwner, topic topicKey, target answerTarget, requestID, text string,
+	owner topicSession, topic topicKey, target answerTarget, requestID, text string,
 ) *pendingPlan {
 	key, number := l.newButtonKey()
 
@@ -78,7 +78,7 @@ func (l *loop) sendPlan(
 	return asked
 }
 
-func oldestPlan(plans map[string]*pendingPlan, owner sessionOwner) *pendingPlan {
+func oldestPlan(plans map[string]*pendingPlan, owner topicSession) *pendingPlan {
 	found := plansOf(plans, owner)
 	if len(found) == 0 {
 		return nil
@@ -87,7 +87,7 @@ func oldestPlan(plans map[string]*pendingPlan, owner sessionOwner) *pendingPlan 
 	return found[0]
 }
 
-func plansOf(plans map[string]*pendingPlan, owner sessionOwner) []*pendingPlan {
+func plansOf(plans map[string]*pendingPlan, owner topicSession) []*pendingPlan {
 	var found []*pendingPlan
 
 	for _, asked := range plans {

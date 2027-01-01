@@ -21,7 +21,7 @@ type DeskCommander interface {
 	Commands(ctx context.Context, key string) ([]owned.Command, error)
 	RunCommand(
 		ctx context.Context, key, line string, done func(attached.CommandResult),
-	) (bool, error)
+	) (fresh bool, err error)
 }
 
 func withoutEscape(text string) string {
@@ -70,13 +70,13 @@ func (l *loop) runDeskCommand(
 	}
 }
 
-func runFailureText(err error) string {
+func runFailureText(err error, fallback string) string {
 	refusal, refused := errors.AsType[attached.RefusalError](err)
 	if refused {
 		return refusal.Text
 	}
 
-	return deskNotReachedText
+	return fallback
 }
 
 func (l *loop) commandResult(
@@ -86,9 +86,8 @@ func (l *loop) commandResult(
 		return
 	}
 
-	var run *clearRun
 	if result.Fresh {
-		run = l.endClearRun(desk)
+		l.endClearRun(desk)
 	}
 
 	switch {
@@ -103,7 +102,7 @@ func (l *loop) commandResult(
 		l.sendNotice(desk.topic, failure)
 	case result.Fresh:
 		l.dropHandedCommand(desk, text, messageID)
-		l.finishDeskClear(desk, run, result.SessionID)
+		l.finishDeskClear(desk, result)
 	case strings.TrimSpace(result.Text) != "":
 		l.dropHandedCommand(desk, text, messageID)
 		l.sendMarkdown(desk.topic, result.Text)

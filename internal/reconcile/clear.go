@@ -11,9 +11,8 @@ import (
 const clearedText = "Claude started fresh. It no longer knows the earlier conversation."
 
 type clearRun struct {
-	terminal bool
-	missed   bool
-	pending  int
+	missed  bool
+	pending int
 }
 
 func startsFresh(commands []owned.Command, text string) bool {
@@ -33,20 +32,17 @@ func startFresh(found *store.Session, conversationID string) {
 func (l *loop) beginClear(desk *deskSession) {
 	run := l.desks.clearing[desk]
 	if run == nil {
-		found := l.record(desk.key)
-		run = &clearRun{
-			terminal: found != nil && found.ConversationID == desk.key, missed: false, pending: 0,
-		}
+		run = &clearRun{missed: false, pending: 0}
 		l.desks.clearing[desk] = run
 	}
 
 	run.pending++
 }
 
-func (l *loop) endClearRun(desk *deskSession) *clearRun {
+func (l *loop) endClearRun(desk *deskSession) {
 	run := l.desks.clearing[desk]
 	if run == nil {
-		return nil
+		return
 	}
 
 	run.pending--
@@ -55,22 +51,35 @@ func (l *loop) endClearRun(desk *deskSession) *clearRun {
 	if run.pending == 0 {
 		delete(l.desks.clearing, desk)
 	}
-
-	return run
 }
 
-func (l *loop) finishDeskClear(desk *deskSession, run *clearRun, sessionID string) {
-	if sessionID != "" && run != nil && run.terminal {
-		l.rekeyDesk(desk, sessionID)
+func (l *loop) finishDeskClear(desk *deskSession, result attached.CommandResult) {
+	if result.Key != "" {
+		l.rekeyDesk(desk, result.Key)
 	}
 
 	found := l.record(desk.key)
-	if found != nil && sessionID != "" && found.ConversationID != sessionID {
-		startFresh(found, sessionID)
+	if found != nil && result.SessionID != "" && found.ConversationID != result.SessionID {
+		startFresh(found, result.SessionID)
 		l.saveState()
 	}
 
 	l.sendNotice(desk.topic, clearedText)
+}
+
+func (l *loop) confirmConversation(desk *deskSession, event attached.Event) {
+	found := l.record(desk.key)
+	if found != nil && found.FreshConversation && found.ConversationID == event.SessionID &&
+		event.WorkFolder != "" {
+		l.markPrompted(desk.key)
+	}
+}
+
+func (l *loop) confirmStoredConversation(found *store.Session) {
+	if found.Desk && found.FreshConversation &&
+		owned.HasConversation(l.options.Home, found.ConversationID) {
+		l.markPrompted(found.ID)
+	}
 }
 
 func (l *loop) rekeyDesk(desk *deskSession, key string) {
@@ -115,9 +124,9 @@ func (l *loop) adoptCleared(event attached.Event) {
 		return
 	}
 
-	for desk, run := range l.desks.clearing {
+	for desk := range l.desks.clearing {
 		found := l.record(desk.key)
-		if run.terminal && found != nil && found.ProcessID == event.ProcessID {
+		if found != nil && found.ProcessID == event.ProcessID {
 			l.rekeyDesk(desk, event.Key)
 
 			return
@@ -162,8 +171,7 @@ func (l *loop) followClear(live *liveSession, sessionID string) {
 	}
 
 	found.ID = sessionID
-	found.Prompted = false
-	found.FreshConversation = true
+	startFresh(found, found.ConversationID)
 
 	l.files.move(old, sessionID)
 	l.saveState()

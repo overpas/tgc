@@ -19,13 +19,13 @@ type requestAnswers interface {
 	AnswerQuestion(requestID string, answers [][]string) error
 }
 
-type sessionOwner interface {
-	holdsRequests()
+type topicSession interface {
+	hasTopic()
 }
 
-func (*liveSession) holdsRequests() {}
+func (*liveSession) hasTopic() {}
 
-func (*deskSession) holdsRequests() {}
+func (*deskSession) hasTopic() {}
 
 type answerTarget interface {
 	AnswerQuestion(requestID string, answers [][]string) error

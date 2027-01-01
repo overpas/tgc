@@ -110,6 +110,8 @@ func (l *loop) openAtDesk(ctx context.Context, topic topicKey, buttonMessage int
 		return
 	}
 
+	l.confirmStoredConversation(found)
+
 	refusal := l.openAtDeskRefusal(*found, live != nil)
 	if refusal != "" {
 		l.sendNotice(topic, refusal)

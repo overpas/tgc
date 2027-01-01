@@ -90,17 +90,7 @@ func (m modSocket) send(ctx context.Context, route, body string) error {
 func (m modSocket) report(ctx context.Context, session, id string, entered bool) error {
 	body := fmt.Sprintf(`{"session":%q,"id":%q,"entered":%t}`, session, id, entered)
 
-	response, err := m.post(ctx, "/result", body)
-	if err != nil {
-		return err
-	}
-
-	err = response.Body.Close()
-	if err != nil {
-		return fmt.Errorf("close the answer: %w", err)
-	}
-
-	return nil
+	return m.send(ctx, "/result", body)
 }
 
 func (m modSocket) sendFile(ctx context.Context, body string) (string, error) {

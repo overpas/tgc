@@ -224,7 +224,7 @@ func (l *loop) handleTopicMessage(
 	case isCommand && isPicker:
 		l.showPicker(live.key, live.session, setting, commandArgs(message.Text))
 	case isCommand && command == commandCommands:
-		l.showCommands(ctx, live.key, commandArgs(message.Text))
+		l.showCommands(ctx, live, live.key, commandArgs(message.Text))
 	case strings.HasPrefix(message.Text, "//"):
 		l.prompt(live, message.ID, typedMessage(message.Text))
 	default:
@@ -554,6 +554,10 @@ func (l *loop) deliver(live *liveSession, prompt sessionPrompt) bool {
 	}
 
 	l.markPrompted(live.id)
+
+	if !startsFresh(live.session.Commands(), prompt.text) {
+		live.prompted = true
+	}
 
 	live.busy = true
 	live.changed = time.Now()

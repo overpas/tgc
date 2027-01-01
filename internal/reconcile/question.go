@@ -23,7 +23,7 @@ const (
 )
 
 type pendingQuestion struct {
-	owner     sessionOwner
+	owner     topicSession
 	topic     topicKey
 	target    answerTarget
 	requestID string
@@ -37,7 +37,7 @@ type pendingQuestion struct {
 }
 
 func newPendingQuestion(
-	owner sessionOwner, topic topicKey, target answerTarget, key string, number int,
+	owner topicSession, topic topicKey, target answerTarget, key string, number int,
 	requestID string,
 	questions []owned.Question,
 ) *pendingQuestion {
@@ -190,7 +190,7 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 }
 
 func (l *loop) sendQuestion(
-	owner sessionOwner, topic topicKey, target answerTarget, requestID string,
+	owner topicSession, topic topicKey, target answerTarget, requestID string,
 	questions []owned.Question,
 ) *pendingQuestion {
 	key, number := l.newButtonKey()
@@ -212,7 +212,7 @@ func (l *loop) sendQuestion(
 	return asked
 }
 
-func oldestQuestion(questions map[string]*pendingQuestion, owner sessionOwner) *pendingQuestion {
+func oldestQuestion(questions map[string]*pendingQuestion, owner topicSession) *pendingQuestion {
 	found := questionsOf(questions, owner)
 	if len(found) == 0 {
 		return nil
@@ -221,7 +221,7 @@ func oldestQuestion(questions map[string]*pendingQuestion, owner sessionOwner) *
 	return found[0]
 }
 
-func questionsOf(questions map[string]*pendingQuestion, owner sessionOwner) []*pendingQuestion {
+func questionsOf(questions map[string]*pendingQuestion, owner topicSession) []*pendingQuestion {
 	var found []*pendingQuestion
 
 	for _, asked := range questions {
@@ -237,7 +237,7 @@ func questionsOf(questions map[string]*pendingQuestion, owner sessionOwner) []*p
 	return found
 }
 
-func (l *loop) answerWithText(owner sessionOwner, text string) bool {
+func (l *loop) answerWithText(owner topicSession, text string) bool {
 	if asked := oldestQuestion(l.questions, owner); asked != nil {
 		l.commitAnswer(asked, []string{text})
 

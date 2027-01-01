@@ -39,7 +39,7 @@ func (l *loop) handleDeskMessage(
 	case isCommand && command == commandDesk:
 		l.sendNotice(topic, alreadyAtDeskText)
 	case isCommand && command == commandCommands:
-		l.showCommands(ctx, topic, commandArgs(text))
+		l.showDeskCommands(ctx, route.session.ID, topic, commandArgs(text))
 	case strings.HasPrefix(text, "/"):
 		l.handleDeskCommand(ctx, message, route, command, isCommand)
 	case route.deliver == nil:
@@ -47,6 +47,16 @@ func (l *loop) handleDeskMessage(
 	default:
 		route.deliver(typedMessage(text))
 	}
+}
+
+func (l *loop) showDeskCommands(ctx context.Context, id string, topic topicKey, query string) {
+	var session topicSession
+
+	if desk := l.desks.sessions[id]; desk != nil {
+		session = desk
+	}
+
+	l.showCommands(ctx, session, topic, query)
 }
 
 func (l *loop) handleDeskCommand(
@@ -94,7 +104,7 @@ func (l *loop) handOver(desk *deskSession, entry handedText, offer func() error)
 	err := offer()
 	if err != nil {
 		l.removeHanded(desk, len(desk.handed)-1)
-		l.sendNotice(desk.topic, runFailureText(err))
+		l.sendNotice(desk.topic, runFailureText(err, deskNotReachedText))
 
 		return false
 	}

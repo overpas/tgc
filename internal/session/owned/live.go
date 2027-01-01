@@ -79,6 +79,14 @@ func LiveRecordPIDs(home string) []int {
 	return pids
 }
 
+func HasConversation(home, sessionID string) bool {
+	files, err := filepath.Glob(
+		filepath.Join(home, ".claude", "projects", "*", sessionID+".jsonl"),
+	)
+
+	return err == nil && len(files) > 0
+}
+
 func OpenElsewhere(home, sessionID string) bool {
 	for _, name := range liveRecordFiles(home) {
 		record, ok := readLiveRecordFile(home, name)

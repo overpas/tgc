@@ -77,7 +77,7 @@ func (r resultRequest) result() CommandResult {
 	}
 
 	return CommandResult{
-		Entered: r.Entered, Refusal: "", Text: text, SessionID: r.SessionNow, Fresh: false,
+		Entered: r.Entered, Refusal: "", Text: text, SessionID: r.SessionNow, Key: "", Fresh: false,
 		unknown: r.Unknown,
 	}
 }

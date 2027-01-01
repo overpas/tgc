@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -80,7 +82,7 @@ func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
 				pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
 			}, func(context.Context, string) bool { return false })
 			_, _ = queues.next(t.Context(), t.Context(), "a")
-			queues.list(t.Context(), t.Context(), "a", []owned.Command{
+			queues.keepCommandsUntilRefresh(t.Context(), t.Context(), "a", []owned.Command{
 				{Name: skillName, Description: "", Origin: owned.OriginOwner},
 				{Name: mcpName, Description: "", Origin: owned.OriginPlugin},
 				{Name: compactName, Description: "", Origin: owned.OriginAgent},
@@ -116,7 +118,7 @@ func TestPromptsAndCommandsOfOneSessionLeaveInOrderAndNeverToAnother(t *testing.
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
 	_, _ = queues.next(t.Context(), t.Context(), "b")
-	queues.list(t.Context(), t.Context(), "a", skill)
+	queues.keepCommandsUntilRefresh(t.Context(), t.Context(), "a", skill)
 
 	first := queues.offer("a", "first", func(PromptResult) {})
 	_, skillErr := queues.offerCommand("a", skillName, func() {}, func(CommandResult) {})
@@ -153,7 +155,7 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 	results := make(chan CommandResult, 1)
 
 	_, _ = queues.next(t.Context(), t.Context(), "old")
-	queues.list(t.Context(), t.Context(), "old",
+	queues.keepCommandsUntilRefresh(t.Context(), t.Context(), "old",
 		[]owned.Command{{Name: "clear", Description: "", Origin: owned.OriginAgent}})
 
 	fresh, offered := queues.offerCommand(
@@ -163,7 +165,7 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 	waiting := queues.offer("old", "after", func(PromptResult) {})
 
 	queues.finish("old", clearing.id, CommandResult{
-		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Fresh: false, unknown: false,
+		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: false, unknown: false,
 	})
 
 	list, listErr := queues.takeCommandsAndRefresh(freshLane)
@@ -171,7 +173,7 @@ func TestASessionAfterAClearKeepsItsListAndItsWaitingMessages(t *testing.T) {
 
 	if !fresh || offered != nil || waiting != nil || listErr != nil || len(list) != 1 || !found ||
 		after.text != "after" || (<-results) != (CommandResult{
-		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Fresh: true, unknown: false,
+		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: true, unknown: false,
 	}) {
 		t.Fatalf("errors = %v %v %v, list = %v, after = %v", offered, waiting, listErr, list, found)
 	}
@@ -204,7 +206,7 @@ func TestACommandThatClaudeCodeDoesNotKnowGivesTheRefusalOfAnUnknownName(t *test
 	results := make(chan CommandResult, 1)
 
 	_, _ = queues.next(t.Context(), t.Context(), "a")
-	queues.list(t.Context(), t.Context(), "a",
+	queues.keepCommandsUntilRefresh(t.Context(), t.Context(), "a",
 		[]owned.Command{{Name: skillName, Description: "", Origin: owned.OriginOwner}})
 	_, err := queues.offerCommand(
 		"a", skillLine, func() {}, func(result CommandResult) { results <- result },
@@ -230,7 +232,7 @@ func TestTheOldKeyOfAClearedSessionLastsOnlyAsLongAsTheSession(t *testing.T) {
 	driver.keepLanes(nil)
 	_, whileWaiting := driver.laneID(t.Context(), "old")
 	driver.settleLane("old", CommandResult{
-		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Fresh: true, unknown: false,
+		Entered: true, Refusal: "", Text: "", SessionID: freshLane, Key: "", Fresh: true, unknown: false,
 	})
 	moved, afterResult := driver.laneID(t.Context(), "old")
 	driver.keepLanes(nil)
@@ -238,6 +240,48 @@ func TestTheOldKeyOfAClearedSessionLastsOnlyAsLongAsTheSession(t *testing.T) {
 
 	if !whileWaiting || !afterResult || moved != freshLane || afterEnd {
 		t.Fatalf("lane = %v %v %q %v", whileWaiting, afterResult, moved, afterEnd)
+	}
+}
+
+func TestTheKeyAfterAClearFollowsTheNewIDOnlyOutsideTheDesktopApp(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		host   string
+		wanted string
+	}{
+		{name: "a terminal", host: "", wanted: freshLane},
+		{name: "the desktop app", host: "host-1", wanted: "host-1"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			home := t.TempDir()
+			pid := strconv.Itoa(os.Getpid())
+			folder := filepath.Join(home, ".claude", "sessions")
+
+			err := os.MkdirAll(folder, 0o750)
+			if err == nil {
+				err = os.WriteFile(filepath.Join(folder, pid+".json"), []byte(
+					`{"pid":`+pid+`,"sessionId":"`+freshLane+`","hostSessionId":"`+test.host+`"}`,
+				), 0o600)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			driver := New(home)
+
+			got := driver.keyAfter("old", freshLane)
+
+			if got != test.wanted {
+				t.Fatalf("keyAfter() = %q, want %q", got, test.wanted)
+			}
+		})
 	}
 }
 

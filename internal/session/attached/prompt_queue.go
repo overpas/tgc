@@ -60,6 +60,7 @@ type CommandResult struct {
 	Refusal   string
 	Text      string
 	SessionID string
+	Key       string
 	Fresh     bool
 	unknown   bool
 }
@@ -368,7 +369,7 @@ func (q *promptQueues) take(
 
 func failedResult() CommandResult {
 	return CommandResult{
-		Entered: false, Refusal: "", Text: "", SessionID: "", Fresh: false, unknown: false,
+		Entered: false, Refusal: "", Text: "", SessionID: "", Key: "", Fresh: false, unknown: false,
 	}
 }
 

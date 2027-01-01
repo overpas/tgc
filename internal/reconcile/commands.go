@@ -83,7 +83,7 @@ type listedCommand struct {
 type commandListing struct {
 	key     string
 	topic   topicKey
-	owner   sessionOwner
+	session topicSession
 	receipt *bot.Receipt
 	query   string
 	group   commandGroup
@@ -157,28 +157,7 @@ func findListed(listed []listedCommand, wanted listedCommand) (listedCommand, bo
 	return listed[index], true
 }
 
-func (l *loop) deskAt(topic topicKey) *deskSession {
-	for _, desk := range l.desks.sessions {
-		if desk.topic == topic {
-			return desk
-		}
-	}
-
-	return nil
-}
-
-func (l *loop) stillRuns(list *commandListing) bool {
-	switch session := list.owner.(type) {
-	case *liveSession:
-		return l.live[list.topic] == session
-	case *deskSession:
-		return l.live[list.topic] == nil && l.deskAt(list.topic) == session
-	}
-
-	return false
-}
-
-func (l *loop) commandsOf(ctx context.Context, owner sessionOwner) ([]listedCommand, string) {
+func (l *loop) commandsOf(ctx context.Context, owner topicSession) ([]listedCommand, string) {
 	switch session := owner.(type) {
 	case *liveSession:
 		commands := session.session.Commands()
@@ -194,12 +173,7 @@ func (l *loop) commandsOf(ctx context.Context, owner sessionOwner) ([]listedComm
 
 		commands, err := l.options.DeskCommands.Commands(ctx, session.key)
 		if err != nil {
-			refusal := runFailureText(err)
-			if refusal == deskNotReachedText {
-				refusal = commandsUnreadableText
-			}
-
-			return nil, refusal
+			return nil, runFailureText(err, commandsUnreadableText)
 		}
 
 		return listedCommands(commands, true), ""
@@ -208,16 +182,10 @@ func (l *loop) commandsOf(ctx context.Context, owner sessionOwner) ([]listedComm
 	return nil, commandsNeedRunning
 }
 
-func (l *loop) showCommands(ctx context.Context, topic topicKey, query string) {
-	var owner sessionOwner
-
-	if live := l.live[topic]; live != nil {
-		owner = live
-	} else if desk := l.deskAt(topic); desk != nil {
-		owner = desk
-	}
-
-	listed, problem := l.commandsOf(ctx, owner)
+func (l *loop) showCommands(
+	ctx context.Context, session topicSession, topic topicKey, query string,
+) {
+	listed, problem := l.commandsOf(ctx, session)
 	if problem != "" {
 		l.sendNotice(topic, problem)
 
@@ -226,7 +194,7 @@ func (l *loop) showCommands(ctx context.Context, topic topicKey, query string) {
 
 	key, _ := l.newButtonKey()
 	list := &commandListing{
-		key: key, topic: topic, owner: owner, receipt: nil, query: query,
+		key: key, topic: topic, session: session, receipt: nil, query: query,
 		group: groupSkills, page: 0, onPage: nil, card: nil, ran: false,
 	}
 
@@ -258,9 +226,9 @@ func (l *loop) showCommands(ctx context.Context, topic topicKey, query string) {
 	}
 }
 
-func (l *loop) dropCommandListings(owner sessionOwner) {
+func (l *loop) dropCommandListings(session topicSession) {
 	l.commandListings = slices.DeleteFunc(l.commandListings, func(list *commandListing) bool {
-		return list.owner == owner
+		return list.session == session
 	})
 }
 
@@ -315,7 +283,7 @@ func (l *loop) tapCommands(ctx context.Context, callback bot.Callback) {
 	list, action := l.tappedList(callback)
 
 	switch {
-	case list == nil || !l.stillRuns(list):
+	case list == nil:
 		l.answer(ctx, callback.ID, pickerGoneText)
 
 		return
@@ -325,7 +293,7 @@ func (l *loop) tapCommands(ctx context.Context, callback bot.Callback) {
 		return
 	}
 
-	listed, problem := l.commandsOf(ctx, list.owner)
+	listed, problem := l.commandsOf(ctx, list.session)
 	if problem != "" {
 		l.answer(ctx, callback.ID, problem)
 
@@ -422,7 +390,7 @@ func (l *loop) runListed(
 		return
 	}
 
-	switch session := list.owner.(type) {
+	switch session := list.session.(type) {
 	case *liveSession:
 		l.prompt(session, messageID, plainPrompt("/"+command.name))
 	case *deskSession:

@@ -37,7 +37,10 @@ func pageCount(commands int) int {
 
 func (c *commandListing) settle(listed []listedCommand) {
 	if c.query == "" && len(inGroup(listed, c.group)) == 0 {
-		c.group = listed[0].group
+		groups := commandGroups()
+		c.group = groups[slices.IndexFunc(groups, func(group commandGroup) bool {
+			return len(inGroup(listed, group)) > 0
+		})]
 	}
 
 	selected := c.selection(listed)

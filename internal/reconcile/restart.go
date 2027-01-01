@@ -42,6 +42,11 @@ func (l *loop) handleEndedMessage(
 func (l *loop) restartSession(
 	ctx context.Context, ended store.Session, messageID int64, prompt sessionPrompt,
 ) {
+	if found := l.record(ended.ID); found != nil {
+		l.confirmStoredConversation(found)
+		ended = *found
+	}
+
 	conversationID, prompted := ended.Conversation()
 
 	topic := topicKey{chatID: ended.ChatID, threadID: ended.ThreadID}

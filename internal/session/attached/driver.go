@@ -64,11 +64,6 @@ type Driver struct {
 	moved       map[string]movedLane
 }
 
-type movedLane struct {
-	sessionID string
-	pending   int
-}
-
 func New(home string) *Driver {
 	driver := &Driver{
 		home: home, lookup: owned.ProcessOf, mutex: sync.Mutex{},
