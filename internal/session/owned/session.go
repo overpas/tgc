@@ -41,6 +41,7 @@ const (
 	EventCancel
 	EventToolCall
 	EventTitle
+	EventCleared
 )
 
 type Step struct {
@@ -104,6 +105,8 @@ type Session struct {
 	catalog     catalog
 	tools       []Tool
 	toolCalls   map[string]any
+	commands    []Command
+	resetting   bool
 }
 
 func newSession(
@@ -130,6 +133,8 @@ func newSession(
 		catalog:     catalog{models: nil, mode: "", prePlan: "", modelKey: "", effort: ""},
 		tools:       nil,
 		toolCalls:   map[string]any{},
+		commands:    nil,
+		resetting:   false,
 	}
 
 	session.queue = newEventQueue(session.quit)
@@ -141,6 +146,9 @@ func newSession(
 }
 
 func (s *Session) ID() string {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
 	return s.id
 }
 
@@ -375,8 +383,12 @@ func (s *Session) handle(line []byte) {
 	}
 
 	switch node.Key(typeKey).Text() {
+	case "conversation_reset":
+		s.resetting = true
 	case "result":
 		s.compacting = false
+
+		s.followReset(node.Key("session_id").Text())
 
 		event := resultEvent(node)
 
@@ -406,25 +418,60 @@ func (s *Session) handle(line []byte) {
 	case "control_response":
 		s.handleControlResponse(node)
 	case "system":
-		if node.Key(keySubtype).Text() == "status" {
-			s.noteCompaction(node.Key("status").Text() == "compacting")
-
-			if mode := node.Key("permissionMode").Text(); mode != "" {
-				s.mutex.Lock()
-				s.catalog.setMode(mode)
-
-				if mode != modePlan {
-					for _, exit := range s.planExits {
-						exit <- ModeLabel(mode)
-					}
-
-					s.planExits = nil
-				}
-
-				s.mutex.Unlock()
-			}
-		}
+		s.handleSystem(node)
 	}
+}
+
+func (s *Session) handleSystem(node wire.Node) {
+	switch node.Key(keySubtype).Text() {
+	case "commands_changed":
+		s.setCommands(node.Key("commands"))
+	case "status":
+		s.noteCompaction(node.Key("status").Text() == "compacting")
+		s.noteMode(node.Key("permissionMode").Text())
+	}
+}
+
+func (s *Session) noteMode(mode string) {
+	if mode == "" {
+		return
+	}
+
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+
+	s.catalog.setMode(mode)
+
+	if mode == modePlan {
+		return
+	}
+
+	for _, exit := range s.planExits {
+		exit <- ModeLabel(mode)
+	}
+
+	s.planExits = nil
+}
+
+func (s *Session) followReset(sessionID string) {
+	if !s.resetting || sessionID == "" {
+		return
+	}
+
+	s.resetting = false
+
+	if sessionID == s.ID() {
+		return
+	}
+
+	s.mutex.Lock()
+	s.id = sessionID
+	s.mutex.Unlock()
+
+	event := newEvent(EventCleared)
+	event.Text = sessionID
+
+	s.emit(event)
 }
 
 func CompactionStep() Step {

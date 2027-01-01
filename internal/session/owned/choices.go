@@ -116,6 +116,8 @@ func (s *Session) loadStart(body wire.Node) {
 	s.catalog.models = models
 	s.catalog.mode = body.Key("current_permission_mode").Text()
 	s.mutex.Unlock()
+
+	s.setCommands(body.Key("commands"))
 }
 
 func (s *Session) refreshSettings() error {
