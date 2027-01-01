@@ -178,25 +178,19 @@ func isPrompted(line wire.Node) bool {
 		return false
 	}
 
-	content := line.Path("message", "content")
+	text, found := promptText(line.Path("message", "content"))
 
-	parts, listed := content.Raw().([]any)
-	if !listed {
-		return content.Text() != "" && (origin != "" || !isTaskNotice(content.Text()))
-	}
+	return found && (origin != "" || !isTaskNotice(text))
+}
 
-	for _, part := range parts {
-		fields, _ := part.(map[string]any)
-		if fields["type"] == toolResultPart {
-			continue
+func promptText(content wire.Node) (string, bool) {
+	for _, part := range content.List() {
+		if part.Key("type").Text() != toolResultPart {
+			return part.Key("text").Text(), true
 		}
-
-		text, _ := fields["text"].(string)
-
-		return origin != "" || !isTaskNotice(text)
 	}
 
-	return false
+	return content.Text(), content.Text() != ""
 }
 
 func isTaskNotice(text string) bool {

@@ -75,21 +75,21 @@ type desktopEntry struct {
 	record   desktopRecord
 }
 
-type archiveCache struct {
+type desktopCache struct {
 	mutex   sync.Mutex
-	desktop map[string]desktopEntry
+	entries map[string]desktopEntry
 }
 
-func newArchiveCache() *archiveCache {
-	return &archiveCache{mutex: sync.Mutex{}, desktop: map[string]desktopEntry{}}
+func newDesktopCache() *desktopCache {
+	return &desktopCache{mutex: sync.Mutex{}, entries: map[string]desktopEntry{}}
 }
 
-func (c *archiveCache) desktopRecords(home string) []desktopRecord {
+func (c *desktopCache) desktopRecords(home string) []desktopRecord {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
 
-	previous := c.desktop
-	c.desktop = map[string]desktopEntry{}
+	previous := c.entries
+	c.entries = map[string]desktopEntry{}
 
 	root, err := os.OpenRoot(filepath.Join(home, desktopSessionsDir))
 	if err != nil {
@@ -123,7 +123,7 @@ func (c *archiveCache) desktopRecords(home string) []desktopRecord {
 			}
 		}
 
-		c.desktop[name] = entry
+		c.entries[name] = entry
 		records = append(records, entry.record)
 	}
 
@@ -142,7 +142,7 @@ func (d *Driver) runsAtDesk(ctx context.Context, session StoppedSession) bool {
 func (d *Driver) Archived(ctx context.Context, sessions []StoppedSession) map[string]time.Time {
 	d.turns.keep(sessions)
 
-	records := d.archives.desktopRecords(d.home)
+	records := d.desktop.desktopRecords(d.home)
 	now := time.Now()
 	found := map[string]time.Time{}
 
