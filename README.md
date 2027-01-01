@@ -119,29 +119,13 @@ The sessions are of two kinds, and the commands in a topic depend on the kind.
 
 - **A session that TGC runs** (from `/new`, from a topic that you create, or started again from a
   closed topic): `/stop`, `/mode`, `/model`, `/effort`, `/status`, `/desk`, `/commands` and
-  `/close` work in its topic. A question or a plan of Claude shows buttons. When the session ends, the topic gets the
-  command that continues it in the terminal.
+  `/close` work in its topic. A question or a plan of Claude shows buttons. When the session ends,
+  the topic gets the command that continues it in the terminal.
 - **A session at the desk** (the terminal or the desktop app): the topic takes text and files, and
   the commands `/status`, `/commands` and those of the session, but `/stop`, `/mode`, `/model`,
   `/effort` and `/close` work only at the desk. A message that you send while Claude works waits for
   the end of the turn. A permission request takes the first answer, from the phone or from the desk.
   A question or a plan of Claude waits at the desk.
-
-### Skills and commands of a session
-
-`/commands` in the topic of a running session shows its skills and commands in the groups Skills
-(yours and those of the project), Plugins (with MCP servers), Claude and tgc. A tap on a command
-shows its description and a Run button. `/commands deploy` shows the commands with "deploy" in
-their name or description.
-
-You can also send the name of a command, with arguments, such as `/ops:deploy prod`. A command of
-TGC wins over a skill of the same name: send `//list` to run the skill `list`.
-
-At the desk, your skills, the commands of plugins and MCP servers, and the Claude commands that
-finish on their own run from the topic. A command that can open a window on the computer, such as
-`/config`, is refused.
-
-`/clear` starts a fresh conversation in the same topic. Claude no longer knows the earlier one.
 
 `/desk` opens the session in a window on the computer, with all its conversation, and the topic
 follows it as a session at the desk. While Claude works on a turn, the window opens after it. After
@@ -163,6 +147,22 @@ Files:
 
 TGC closes the topic of an ended session and deletes it and its received files 14 days later. The
 setting `keep-days` changes this: see [Settings](#settings).
+
+### Skills and commands of a session
+
+`/commands` in the topic of a running session shows its skills and commands in the groups Skills
+(yours and those of the project), Plugins (with MCP servers), Claude and tgc. A tap on a command
+shows its description and a Run button. `/commands deploy` shows the commands with "deploy" in
+their name or description.
+
+You can also send the name of a command, with arguments, such as `/ops:deploy prod`. A command of
+TGC wins over a skill of the same name: send `//list` to run the skill `list`.
+
+At the desk, your skills, the commands of plugins and MCP servers, and the Claude commands that
+finish on their own run from the topic. A command that can open a window on the computer, such as
+`/config`, is refused.
+
+`/clear` starts a fresh conversation in the same topic. Claude no longer knows the earlier one.
 
 ### The assistant
 
