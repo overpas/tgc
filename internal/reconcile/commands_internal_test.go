@@ -19,6 +19,7 @@ import (
 
 const (
 	listedSessionID = "listed-session"
+	clearName       = "clear"
 	tapID           = "menu-tap"
 	deployWord      = "deploy"
 	deployProd      = "/deploy prod"
@@ -61,7 +62,7 @@ func (f *fakeDeskCommands) RunCommand(
 	f.lines = append(f.lines, key+": "+line)
 	f.dones = append(f.dones, done)
 
-	return line == "clear", f.answer
+	return line == clearName, f.answer
 }
 
 func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing.T) {
@@ -226,7 +227,6 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	})
 
 	menu = current.commandListings[1]
-	session.listed = nil
 	session.listed = commands[:2]
 
 	tap("t0")
@@ -407,8 +407,43 @@ func TestTheCommandListOpensOnTheFirstGroupWithCommandsInTheOrderOfTheGroups(t *
 		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
 	})
 
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+	first := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
 		return strings.HasPrefix(call.text(), "Plugins\n") && call.buttons()["/acme:ship"] != ""
+	})
+	tap := func(data string) {
+		current.handleCallback(t.Context(), bot.Callback{
+			ID: tapID, ChatID: deskChat, ThreadID: deskThread, MessageID: 101, Data: data,
+		})
+	}
+
+	tap(first.buttons()["tgc 10"])
+
+	own := fake.waitFor(t, methodEdit, func(call telegramCall) bool {
+		return call.buttons()[stopCommandText] != ""
+	})
+
+	tap(own.buttons()[stopCommandText])
+
+	card := fake.waitFor(t, methodEdit, func(call telegramCall) bool {
+		return call.buttons()[runButton] != ""
+	})
+
+	tap(card.buttons()[runButton])
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+nothingRunsText+noticeClose
+	})
+
+	if got := session.texts(); len(got) != 0 {
+		t.Fatalf("sent = %q, want the tgc command to run in tgc", got)
+	}
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: "/commands SHIPS", Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+	})
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == "1 command matches \"SHIPS\"." &&
+			call.buttons()["Plugin · /acme:ship"] != ""
 	})
 }
 
@@ -909,6 +944,27 @@ func TestACommandThatWaitsAtTheDeskIsMarkedAndKeepsItsPlace(t *testing.T) {
 		!slices.Equal(desk.lines, []string{"s1: " + deployWord}) || len(port.taken()) != 2 {
 		t.Fatalf("order = %q, lines = %q, prompts = %v", order, desk.lines, port.taken())
 	}
+
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: folder,
+		Name: deskName, ProcessID: 4242, Text: deployText,
+		Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+	current.finishQuietCommand(current.desks.sessions["s1"], 12, deployText)
+	current.sendNotice(topicKey{chatID: found.ChatID, threadID: found.ThreadID}, shipText)
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+shipText+noticeClose
+	})
+
+	if slices.ContainsFunc(fake.all(methodSendMessage), func(call telegramCall) bool {
+		return strings.Contains(call.text(), commandDoneText)
+	}) {
+		t.Fatal("a note says done for a command that Claude works on")
+	}
 }
 
 func TestTheDeskListHasOnlyTheTgcCommandsThatWorkThereAndIsGoneWithItsSession(t *testing.T) {
@@ -1007,6 +1063,17 @@ func TestTheDeskListHasOnlyTheTgcCommandsThatWorkThereAndIsGoneWithItsSession(t 
 		return len(buttons) == 6 && buttons["/status"] != "" && buttons["/commands"] != "" &&
 			buttons["/new"] != "" && buttons["/list"] != ""
 	})
+
+	const reloadText = "At the desk, type /reload-plugins."
+
+	desk.answer = attached.RefusalError{Text: reloadText}
+
+	say(12, commandsText)
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+reloadText+noticeClose
+	})
+
+	desk.answer = nil
 
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
@@ -1203,5 +1270,105 @@ func TestATgcCommandWinsOverACommandOfASessionOfTgc(t *testing.T) {
 
 	if len(session.texts()) != 0 {
 		t.Fatalf("sent = %q, want no command of the session", session.texts())
+	}
+
+	current.handleSessionEvent(t.Context(), sessionEvent{
+		live: current.live[topicKey{chatID: deskChat, threadID: deskThread}],
+		event: owned.Event{
+			Kind: owned.EventQuestion, Text: "", Failed: false, Stopped: false,
+			Request: owned.Request{ID: "asked", Tool: "", Summary: ""},
+			Step:    owned.Step{Tool: "", Detail: ""}, Arguments: nil,
+			Questions: []owned.Question{{
+				Header: "Pick", Text: "Which one?", Multi: false,
+				Options: []owned.Option{{Label: "This", Description: ""}},
+			}},
+		},
+	})
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: escapedList, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+	})
+
+	if got := session.texts(); !slices.Equal(got, []string{"/" + commandList}) ||
+		len(current.questions) != 1 {
+		t.Fatalf("sent = %q, questions = %d, want the command and an open question",
+			got, len(current.questions))
+	}
+}
+
+func TestAClearAsTheFirstMessageDoesNotNameTheTopic(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: []store.Session{{
+				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+				TopicName: newSessionTitle, Status: store.StatusOpen, StartedAt: time.Now(),
+				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
+				Desk: false, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+					Mode: "", Branch: "",
+				},
+			}},
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	session := &listingSession{
+		fakeSession: &fakeSession{
+			mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			status: nil,
+		},
+		listed: []owned.Command{{Name: clearName, Description: "", Origin: owned.OriginAgent}},
+	}
+
+	t.Cleanup(session.Stop)
+
+	live := current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, false)
+
+	current.prompt(live, 11, plainPrompt("/"+clearName))
+
+	if len(current.renamedByTgc) != 0 || !slices.Equal(session.texts(), []string{"/" + clearName}) {
+		t.Fatalf("renamed = %v, sent = %q", current.renamedByTgc, session.texts())
 	}
 }

@@ -20,7 +20,6 @@ const (
 	longLines    = 300
 	logMode      = 0o600
 	folderMode   = 0o750
-	cacheMode    = 0o750
 	exitEarly    = 3
 	openTries    = 50
 	openWait     = 10 * time.Millisecond
@@ -1102,7 +1101,7 @@ func cachePlugin(state *pluginState) error {
 
 	err = cache.RemoveAll(versions)
 	if err == nil {
-		err = cache.MkdirAll(target+"/hooks", cacheMode)
+		err = cache.MkdirAll(target+"/hooks", folderMode)
 	}
 
 	if err == nil {

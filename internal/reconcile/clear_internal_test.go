@@ -1037,7 +1037,7 @@ func TestAMessageThatWaitsBehindAClearDoesNotLetALaterMessageRenameTheTopic(t *t
 			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
 			status: nil,
 		},
-		listed: []owned.Command{{Name: "clear", Description: "", Origin: owned.OriginAgent}},
+		listed: []owned.Command{{Name: clearName, Description: "", Origin: owned.OriginAgent}},
 	}
 
 	t.Cleanup(session.Stop)
@@ -1069,6 +1069,17 @@ func TestAMessageThatWaitsBehindAClearDoesNotLetALaterMessageRenameTheTopic(t *t
 	want := []string{"send: /clear", "send: " + nextWords, "send: " + deployWord}
 	if got := session.ordered(); !slices.Equal(got, want) || len(current.renamedByTgc) != 0 {
 		t.Fatalf("order = %q, renamed = %v", got, current.renamedByTgc)
+	}
+
+	current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
+		Kind: owned.EventCleared, Text: "second-" + freshID, Failed: false, Stopped: false,
+		Request: owned.Request{ID: "", Tool: "", Summary: ""},
+		Step:    owned.Step{Tool: "", Detail: ""}, Questions: nil, Arguments: nil,
+	}})
+
+	record := current.record("second-" + freshID)
+	if record == nil || record.StartID != listedSessionID {
+		t.Fatalf("record = %+v, want the first id after two clears", record)
 	}
 }
 

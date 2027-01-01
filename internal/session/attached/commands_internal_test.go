@@ -116,6 +116,35 @@ func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
 	}
 }
 
+func TestTheListForTheOwnerLeavesOutWindowsAndGivesMCPCommandsToThePlugins(t *testing.T) {
+	t.Parallel()
+
+	stopped, stop := context.WithCancel(context.Background())
+	stop()
+
+	driver := New(t.TempDir())
+	driver.prompts = newPromptQueues(promptTiming{
+		pollWait: quickWait, presence: longWait, takeWait: longWait, liveCheck: longWait,
+	}, func(context.Context, string) bool { return false })
+	driver.holdLane("a", "a")
+	_, _ = driver.prompts.next(t.Context(), t.Context(), "a")
+	request := httptest.NewRequestWithContext(
+		t.Context(), http.MethodPost, "/commands", strings.NewReader(
+			`{"session":"a","commands":[{"name":"config","source":"builtin"},`+
+				`{"name":"acme:ask","source":"mcp"}]}`,
+		),
+	)
+
+	driver.requestHandler(stopped, noFiles, func(Event) {}).ServeHTTP(httptest.NewRecorder(), request)
+
+	got, err := driver.Commands(t.Context(), "a")
+
+	want := []owned.Command{{Name: "acme:ask", Description: "", Origin: owned.OriginPlugin}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("Commands() = %+v, %v, want %+v", got, err, want)
+	}
+}
+
 func TestPromptsAndCommandsOfOneSessionLeaveInOrderAndNeverToAnother(t *testing.T) {
 	t.Parallel()
 
