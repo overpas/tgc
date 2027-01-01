@@ -129,7 +129,7 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 		privateNames = append(privateNames, name)
 	}
 
-	for _, command := range []string{"stop", "mode", "effort", "status", "desk"} {
+	for _, command := range []string{"stop", "mode", "effort", "status", "desk", "commands"} {
 		bot.Say(mainChat, 0, ownerID, "/"+command)
 
 		bot.WaitCall(t, methodSend, func(call fakeCall) bool {
@@ -152,7 +152,9 @@ func TestCommandMenuListsTheTopicCommandsAndTheyWorkOnlyInASessionTopic(t *testi
 			call.Text() == noticeOpen+"/mode works only in a session topic."+noticeClose
 	})
 
-	want := []string{"stop", "mode", "model", "effort", "status", "desk", "close", "new", "list"}
+	want := []string{
+		"stop", "mode", "model", "effort", "status", "desk", "commands", "close", "new", "list",
+	}
 
 	if !reflect.DeepEqual(names, want) || general.Thread() != 0 ||
 		!reflect.DeepEqual(privateNames, []string{"new", "list", "settings", "model"}) {

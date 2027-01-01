@@ -285,6 +285,12 @@ func (f *fake) turn(message map[string]any) bool {
 	f.inTurn = true
 	defer func() { f.inTurn = false }()
 
+	if text == "/clear" {
+		f.clear()
+
+		return false
+	}
+
 	if strings.Contains(text, "compact") {
 		f.compact()
 		f.finish("", false, false)
@@ -746,7 +752,30 @@ func (f *fake) startAnswer() map[string]any {
 		list = append(list, entry)
 	}
 
-	return map[string]any{"models": list, "current_permission_mode": f.mode}
+	return map[string]any{
+		"models": list, "current_permission_mode": f.mode, "commands": commands(),
+	}
+}
+
+func commands() []map[string]any {
+	return []map[string]any{
+		{
+			keyName: "deploy", keyDesc: "Deploys the project (project)", "source": "project",
+			"descriptionEnding": " (project)",
+		},
+		{keyName: "list", keyDesc: "Lists the items", "source": "user"},
+		{keyName: "ops:ship", keyDesc: "Ships the release"},
+		{keyName: "clear", keyDesc: "Starts fresh", "builtin": true},
+	}
+}
+
+func (f *fake) clear() {
+	f.emit(map[string]any{
+		keyType: "conversation_reset", keySession: f.sessionID, "new_conversation_id": "unused",
+	})
+
+	f.sessionID += "-cleared"
+	f.finish("", false, false)
 }
 
 func (f *fake) respond(requestID any, body any) {

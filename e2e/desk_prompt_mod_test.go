@@ -19,8 +19,10 @@ const (
 )
 
 type modPrompt struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID      string `json:"id"`
+	Text    string `json:"text"`
+	Command string `json:"command"`
+	Args    string `json:"args"`
 }
 
 type modSocket struct {
@@ -69,6 +71,20 @@ func (m modSocket) next(ctx context.Context, session string) (modPrompt, error) 
 	}
 
 	return got, nil
+}
+
+func (m modSocket) send(ctx context.Context, route, body string) error {
+	response, err := m.post(ctx, route, body)
+	if err != nil {
+		return err
+	}
+
+	err = response.Body.Close()
+	if err != nil {
+		return fmt.Errorf("close the answer: %w", err)
+	}
+
+	return nil
 }
 
 func (m modSocket) report(ctx context.Context, session, id string, entered bool) error {
