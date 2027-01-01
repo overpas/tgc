@@ -28,6 +28,11 @@ const (
 	compactName     = "compact"
 	escapedList     = "//list"
 	lastPluginLine  = "/acme:i"
+	compactsText    = "Compacts"
+	shipsText       = "Ships"
+	listsText       = "Lists"
+	stopsText       = "Stops"
+	shipName        = "acme:ship"
 	htmlMode        = "HTML"
 )
 
@@ -127,7 +132,7 @@ func TestCommandListShowsGroupsPagesSearchAndCardsAndRunsACommandOnce(t *testing
 	commands = append(commands, []owned.Command{
 		{Name: commandList, Description: "Lists items", Origin: owned.OriginOwner},
 		{Name: commandModel, Description: "Of Claude", Origin: owned.OriginAgent},
-		{Name: compactName, Description: "Compacts", Origin: owned.OriginAgent},
+		{Name: compactName, Description: compactsText, Origin: owned.OriginAgent},
 	}...)
 	for _, name := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i"} {
 		commands = append(commands, owned.Command{
@@ -393,8 +398,82 @@ func TestTheCommandListOpensOnTheFirstGroupWithCommandsInTheOrderOfTheGroups(t *
 			status: nil,
 		},
 		listed: []owned.Command{
-			{Name: compactName, Description: "Compacts", Origin: owned.OriginAgent},
-			{Name: "acme:ship", Description: "Ships", Origin: owned.OriginPlugin},
+			{Name: compactName, Description: compactsText, Origin: owned.OriginAgent},
+			{Name: shipName, Description: shipsText, Origin: owned.OriginPlugin},
+		},
+	}
+
+	t.Cleanup(session.Stop)
+
+	current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: commandsText, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return strings.HasPrefix(call.text(), "Plugins\n") && call.buttons()["/acme:ship"] != "" &&
+			call.buttons()["tgc 10"] != ""
+	})
+}
+
+func TestRunOnATgcCommandOfTheListRunsItInTgc(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	session := &listingSession{
+		fakeSession: &fakeSession{
+			mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			status: nil,
+		},
+		listed: []owned.Command{
+			{Name: compactName, Description: compactsText, Origin: owned.OriginAgent},
+			{Name: shipName, Description: shipsText, Origin: owned.OriginPlugin},
 		},
 	}
 
@@ -436,6 +515,70 @@ func TestTheCommandListOpensOnTheFirstGroupWithCommandsInTheOrderOfTheGroups(t *
 	if got := session.texts(); len(got) != 0 {
 		t.Fatalf("sent = %q, want the tgc command to run in tgc", got)
 	}
+}
+
+func TestTheSearchFindsAWordOfTheDescription(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	session := &listingSession{
+		fakeSession: &fakeSession{
+			mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			status: nil,
+		},
+		listed: []owned.Command{
+			{Name: compactName, Description: compactsText, Origin: owned.OriginAgent},
+			{Name: shipName, Description: shipsText, Origin: owned.OriginPlugin},
+		},
+	}
+
+	t.Cleanup(session.Stop)
+
+	current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
 	current.handleMessage(t.Context(), bot.Message{
 		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: "/commands SHIPS", Caption: "",
@@ -944,7 +1087,200 @@ func TestACommandThatWaitsAtTheDeskIsMarkedAndKeepsItsPlace(t *testing.T) {
 		!slices.Equal(desk.lines, []string{"s1: " + deployWord}) || len(port.taken()) != 2 {
 		t.Fatalf("order = %q, lines = %q, prompts = %v", order, desk.lines, port.taken())
 	}
+}
 
+func TestACommandRunFromTheListThatWaitsIsMarkedOnTheListMessage(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	desk := &fakeDeskCommands{
+		mutex: sync.Mutex{}, listed: []owned.Command{
+			{Name: deployWord, Description: shipText, Origin: owned.OriginOwner},
+		}, lines: nil, dones: nil, answer: nil,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	folder := t.TempDir()
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: "s1", SessionID: "s1", Folder: folder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record("s1")
+	say := func(id int64, text string) {
+		current.handleMessage(t.Context(), bot.Message{
+			ID: id, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: text,
+			Caption: "", AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+		})
+	}
+
+	say(11, firstPromptWords)
+	current.handleDeskEvent(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventPrompt, Key: "s1", SessionID: "s1", Folder: folder,
+		Name: deskName, ProcessID: 4242, Text: firstPromptWords,
+		Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+	say(12, commandsText)
+
+	list := fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.buttons()[deployText] != ""
+	})
+	current.handleCallback(t.Context(), bot.Callback{
+		ID: tapID, ChatID: found.ChatID, ThreadID: found.ThreadID, MessageID: 101,
+		Data: list.buttons()[deployText],
+	})
+
+	card := fake.waitFor(t, methodEdit, func(call telegramCall) bool {
+		return call.buttons()[runButton] != ""
+	})
+	current.handleCallback(t.Context(), bot.Callback{
+		ID: tapID, ChatID: found.ChatID, ThreadID: found.ThreadID, MessageID: 101,
+		Data: card.buttons()[runButton],
+	})
+
+	fake.waitFor(t, "setMessageReaction", func(call telegramCall) bool {
+		return call.params["message_id"] == float64(101) && fmt.Sprint(call.params["reaction"]) != "[]"
+	})
+}
+
+func TestACommandThatClaudeWorksOnGetsNoDoneNote(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	desk := &fakeDeskCommands{
+		mutex: sync.Mutex{}, listed: nil, lines: nil, dones: nil, answer: nil,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	folder := t.TempDir()
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: "s1", SessionID: "s1", Folder: folder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record("s1")
+	say := func(id int64, text string) {
+		current.handleMessage(t.Context(), bot.Message{
+			ID: id, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: text,
+			Caption: "", AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+		})
+	}
+
+	say(11, deployText)
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
 		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
@@ -1064,17 +1400,6 @@ func TestTheDeskListHasOnlyTheTgcCommandsThatWorkThereAndIsGoneWithItsSession(t 
 			buttons["/new"] != "" && buttons["/list"] != ""
 	})
 
-	const reloadText = "At the desk, type /reload-plugins."
-
-	desk.answer = attached.RefusalError{Text: reloadText}
-
-	say(12, commandsText)
-	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
-		return call.text() == noticeOpen+reloadText+noticeClose
-	})
-
-	desk.answer = nil
-
 	current.handleDeskEvent(t.Context(), attached.Event{
 		Questions: nil, Dialog: nil,
 		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
@@ -1090,6 +1415,96 @@ func TestTheDeskListHasOnlyTheTgcCommandsThatWorkThereAndIsGoneWithItsSession(t 
 
 	fake.waitFor(t, "answerCallbackQuery", func(call telegramCall) bool {
 		return call.text() == pickerGoneText
+	})
+}
+
+func TestTheDeskListShowsTheRefusalOfTheDriver(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
+	desk := &fakeDeskCommands{
+		mutex: sync.Mutex{}, listed: []owned.Command{
+			{Name: deployWord, Description: shipText, Origin: owned.OriginOwner},
+		}, lines: nil, dones: nil, answer: nil,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways, DeskHandOver: port.offer, DeskCommands: desk,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	folder := t.TempDir()
+	current.handleListed(t.Context(), attached.Event{
+		Questions: nil, Dialog: nil,
+		SettingLabels: owned.SettingLabels{Model: "", Effort: "", Mode: ""},
+		Kind:          attached.EventListed, Key: "s1", SessionID: "s1", Folder: folder,
+		Name: deskName, ProcessID: 4242, Text: "", Step: attached.Step{Tool: "", Detail: ""},
+		Busy: false, PlaceholderName: "", RequestID: "", WorkFolder: "", InputKey: "",
+		Notice: attached.Notice{Line: "", Detail: ""},
+	})
+
+	for len(current.desks.starts) > 0 {
+		select {
+		case call := <-current.calls:
+			call()
+		case <-time.After(waitForFinish):
+			t.Fatal("the topic was never made")
+		}
+	}
+
+	found := current.record("s1")
+	say := func(id int64, text string) {
+		current.handleMessage(t.Context(), bot.Message{
+			ID: id, ChatID: found.ChatID, ThreadID: found.ThreadID, Text: text,
+			Caption: "", AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+		})
+	}
+
+	const reloadText = "At the desk, type /reload-plugins."
+
+	desk.answer = attached.RefusalError{Text: reloadText}
+
+	say(11, commandsText)
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+reloadText+noticeClose
 	})
 }
 
@@ -1110,8 +1525,8 @@ func TestATgcCommandWinsOverADeskCommandOfTheSameName(t *testing.T) {
 	port := &fakeHandOver{mutex: sync.Mutex{}, offers: nil, dones: nil, answer: nil}
 	desk := &fakeDeskCommands{
 		mutex: sync.Mutex{}, listed: []owned.Command{
-			{Name: commandList, Description: "Lists", Origin: owned.OriginOwner},
-			{Name: commandStop, Description: "Stops", Origin: owned.OriginOwner},
+			{Name: commandList, Description: listsText, Origin: owned.OriginOwner},
+			{Name: commandStop, Description: stopsText, Origin: owned.OriginOwner},
 		}, lines: nil, dones: nil, answer: nil,
 	}
 	current := newLoop(Options{
@@ -1252,8 +1667,8 @@ func TestATgcCommandWinsOverACommandOfASessionOfTgc(t *testing.T) {
 			status: nil,
 		},
 		listed: []owned.Command{
-			{Name: commandList, Description: "Lists", Origin: owned.OriginOwner},
-			{Name: commandStop, Description: "Stops", Origin: owned.OriginOwner},
+			{Name: commandList, Description: listsText, Origin: owned.OriginOwner},
+			{Name: commandStop, Description: stopsText, Origin: owned.OriginOwner},
 		},
 	}
 
@@ -1271,6 +1686,82 @@ func TestATgcCommandWinsOverACommandOfASessionOfTgc(t *testing.T) {
 	if len(session.texts()) != 0 {
 		t.Fatalf("sent = %q, want no command of the session", session.texts())
 	}
+}
+
+func TestADoubleSlashNameDoesNotAnswerAnOpenQuestion(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways, DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			Version: 0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{deskFolder: {
+				Group: store.Group{ChannelID: 701, AccessHash: 0, BotAdded: true}, Linked: true,
+			}}, Sessions: []store.Session{{
+				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
+				EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+				Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
+				WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+					Mode: "", Branch: "",
+				},
+			}},
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	session := &listingSession{
+		fakeSession: &fakeSession{
+			mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+			closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+			status: nil,
+		},
+		listed: []owned.Command{
+			{Name: commandList, Description: listsText, Origin: owned.OriginOwner},
+			{Name: commandStop, Description: stopsText, Origin: owned.OriginOwner},
+		},
+	}
+
+	t.Cleanup(session.Stop)
+
+	current.adopt(topicKey{chatID: deskChat, threadID: deskThread}, session, true)
 
 	current.handleSessionEvent(t.Context(), sessionEvent{
 		live: current.live[topicKey{chatID: deskChat, threadID: deskThread}],

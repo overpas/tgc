@@ -24,6 +24,7 @@ const (
 	effortName  = "effort"
 	freshLane   = "new"
 	oldLane     = "old"
+	askName     = "acme:ask"
 )
 
 func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
@@ -44,6 +45,11 @@ func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
 		{
 			name: "an MCP name with arguments", line: mcpName + " why now",
 			wantCommand: mcpName, wantArgs: "why now",
+			wantRefusal: "",
+		},
+		{
+			name: "the longest of two listed names", line: askName + " (MCP) why",
+			wantCommand: askName + " (MCP)", wantArgs: "why",
 			wantRefusal: "",
 		},
 		{
@@ -94,6 +100,8 @@ func TestOnlyACommandThatIsSafeAtTheDeskReachesTheSession(t *testing.T) {
 			queues.keepCommandsUntilRefresh(t.Context(), t.Context(), "a", []owned.Command{
 				{Name: skillName, Description: "", Origin: owned.OriginOwner},
 				{Name: mcpName, Description: "", Origin: owned.OriginPlugin},
+				{Name: askName, Description: "", Origin: owned.OriginPlugin},
+				{Name: askName + " (MCP)", Description: "", Origin: owned.OriginPlugin},
 				{Name: compactName, Description: "", Origin: owned.OriginAgent},
 				{Name: effortName, Description: "", Origin: owned.OriginAgent},
 				{Name: "config", Description: "", Origin: owned.OriginAgent},
@@ -140,7 +148,7 @@ func TestTheListForTheOwnerLeavesOutWindowsAndGivesMCPCommandsToThePlugins(t *te
 
 	got, err := driver.Commands(t.Context(), "a")
 
-	want := []owned.Command{{Name: "acme:ask", Description: "", Origin: owned.OriginPlugin}}
+	want := []owned.Command{{Name: askName, Description: "", Origin: owned.OriginPlugin}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("Commands() = %+v, %v, want %+v", got, err, want)
 	}
