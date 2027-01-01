@@ -165,7 +165,7 @@ func answeredTurn(tail []byte, since time.Time, cut bool) bool {
 		}
 	}
 
-	return false
+	return cut && !dated
 }
 
 func isPrompted(line wire.Node) bool {

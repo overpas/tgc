@@ -316,6 +316,13 @@ func TestArchivedGivesNoArchiveForASessionThatIsInUse(t *testing.T) {
 				conversationTail/len(answer)*2) + answer,
 			liveRecord: "", want: archived,
 		},
+		{
+			name: "a last line longer than the tail after an answered prompt",
+			conversation: prompt + answer + `{"type":"user","timestamp":"` + after +
+				`","message":{"content":[{"type":"tool_result","content":"` +
+				strings.Repeat("x", conversationTail) + `"}]}}` + "\n",
+			liveRecord: "", want: none,
+		},
 	}
 
 	for _, test := range tests {
