@@ -47,6 +47,7 @@ type Options struct {
 	DeskSessions    func(ctx context.Context) []attached.Event
 	DeskArchived    func(ctx context.Context, sessions []attached.StoppedSession) map[string]time.Time
 	DeskHandOver    func(ctx context.Context, key, text string, done func(attached.PromptResult)) error
+	DeskCommands    DeskCommander
 	DeskAllow       func(id string) error
 	DeskRefuse      func(id, reason string) error
 	DeskRelease     func(id string) error
@@ -81,6 +82,7 @@ type liveSession struct {
 	turn     *turn
 	turns    int
 	dropped  int
+	cleared  bool
 
 	openAtTurnEnd func()
 }
@@ -134,6 +136,8 @@ type loop struct {
 	startAssistant func(
 		ctx context.Context, folder, sessionID string, spec owned.AssistantSpec,
 	) startedAssistant
+	commandListings []*commandListing
+	commandWait     time.Duration
 }
 
 func (l *loop) newButtonKey() (string, int) {
@@ -144,40 +148,42 @@ func (l *loop) newButtonKey() (string, int) {
 
 func newLoop(options Options) *loop {
 	return &loop{
-		options:        options,
-		state:          options.State,
-		live:           map[topicKey]*liveSession{},
-		pending:        map[string]*pendingRequest{},
-		questions:      map[string]*pendingQuestion{},
-		plans:          map[string]*pendingPlan{},
-		pickers:        map[string]*picker{},
-		renamedByTgc:   map[topicKey]bool{},
-		lastButtonKey:  0,
-		keyToken:       rand.Text()[:keyTokenLength],
-		desks:          newDeskTracker(),
-		probes:         newProbeTracker(),
-		inbox:          make(chan sessionEvent, inboxSize),
-		calls:          make(chan func(), inboxSize),
-		deletions:      newDeletionTracker(),
-		pauses:         newPauseTracker(),
-		stopped:        newStoppedProcesses(),
-		quit:           make(chan struct{}),
-		startContinued: continueOwned,
-		startNew:       startOwned,
-		openWindow:     openDeskWindow,
-		openings:       newOpeningTracker(),
-		forwarders:     sync.WaitGroup{},
-		mediaWork:      sync.WaitGroup{},
-		files:          newFileTracker(),
-		albumWait:      albumWait,
-		modeWait:       modeWait,
-		sends:          nil,
-		reporting:      sync.Mutex{},
-		sending:        sync.WaitGroup{},
-		settings:       newSettingsState(options.Settings),
-		assistant:      newAssistantState(),
-		statuses:       newStatusTracker(),
-		startAssistant: startOwnedAssistant,
+		options:         options,
+		state:           options.State,
+		live:            map[topicKey]*liveSession{},
+		pending:         map[string]*pendingRequest{},
+		questions:       map[string]*pendingQuestion{},
+		plans:           map[string]*pendingPlan{},
+		pickers:         map[string]*picker{},
+		renamedByTgc:    map[topicKey]bool{},
+		lastButtonKey:   0,
+		keyToken:        rand.Text()[:keyTokenLength],
+		desks:           newDeskTracker(),
+		probes:          newProbeTracker(),
+		inbox:           make(chan sessionEvent, inboxSize),
+		calls:           make(chan func(), inboxSize),
+		deletions:       newDeletionTracker(),
+		pauses:          newPauseTracker(),
+		stopped:         newStoppedProcesses(),
+		quit:            make(chan struct{}),
+		startContinued:  continueOwned,
+		startNew:        startOwned,
+		openWindow:      openDeskWindow,
+		openings:        newOpeningTracker(),
+		forwarders:      sync.WaitGroup{},
+		mediaWork:       sync.WaitGroup{},
+		files:           newFileTracker(),
+		albumWait:       albumWait,
+		modeWait:        modeWait,
+		sends:           nil,
+		reporting:       sync.Mutex{},
+		sending:         sync.WaitGroup{},
+		settings:        newSettingsState(options.Settings),
+		assistant:       newAssistantState(),
+		statuses:        newStatusTracker(),
+		startAssistant:  startOwnedAssistant,
+		commandListings: nil,
+		commandWait:     commandWait,
 	}
 }
 

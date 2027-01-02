@@ -92,6 +92,7 @@ func (l *loop) adopt(key topicKey, started runningSession, prompted bool) *liveS
 		turn:     nil,
 		turns:    0,
 		dropped:  0,
+		cleared:  false,
 
 		openAtTurnEnd: nil,
 	}
@@ -253,6 +254,8 @@ func (l *loop) handleSessionEvent(ctx context.Context, item sessionEvent) {
 		}
 	case owned.EventTitle:
 		l.applyTitle(live, item.event.Text)
+	case owned.EventCleared:
+		l.followClear(live, item.event.Text)
 	case owned.EventToolCall:
 	}
 }
@@ -264,6 +267,8 @@ func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.E
 	state := bot.ProgressDone
 	dropped := live.dropped
 	live.dropped = 0
+	cleared := live.cleared
+	live.cleared = false
 
 	switch {
 	case result.Stopped:
@@ -275,6 +280,9 @@ func (l *loop) finishTurn(ctx context.Context, live *liveSession, result owned.E
 		l.sendNotice(live.key, "Error: "+result.Text)
 
 		state = bot.ProgressStopped
+	case cleared && strings.TrimSpace(result.Text) == "":
+		l.sendNotice(live.key, clearedText)
+		l.sendDroppedNote(live.key, dropped)
 	default:
 		if !live.turn.onlyCompacted() || strings.TrimSpace(result.Text) != "" {
 			l.sendAnswer(ctx, live.key, live.turn, result.Text)
@@ -436,6 +444,7 @@ func (l *loop) closeRequests(live *liveSession, outcome string) {
 	l.settleOpen(live, outcome)
 
 	l.dropPickers(live.session)
+	l.dropCommandListings(live)
 }
 
 func (l *loop) settleOpen(live *liveSession, outcome string) {
@@ -537,9 +546,7 @@ func (l *loop) dropChat(chatID int64) {
 		}
 	}
 
-	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
-		return desk.topic.chatID == chatID
-	})
+	l.forgetDesks(func(topic topicKey) bool { return topic.chatID == chatID })
 	maps.DeleteFunc(l.openings.topics, func(topic topicKey, _ *deskOpening) bool {
 		return topic.chatID == chatID
 	})
@@ -553,9 +560,7 @@ func (l *loop) dropTopic(key topicKey) {
 	})
 	l.discardDeskRequests(func(topic topicKey) bool { return topic == key })
 
-	maps.DeleteFunc(l.desks.sessions, func(_ string, desk *deskSession) bool {
-		return desk.topic == key
-	})
+	l.forgetDesks(func(topic topicKey) bool { return topic == key })
 	delete(l.openings.topics, key)
 
 	live := l.live[key]
@@ -586,4 +591,5 @@ func (l *loop) discardRequests(live *liveSession) {
 	}
 
 	l.dropPickers(live.session)
+	l.dropCommandListings(live)
 }

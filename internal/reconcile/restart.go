@@ -28,18 +28,22 @@ func (l *loop) handleEndedMessage(
 		l.sendNotice(topic, onlyTextAndFilesText)
 	case isCommand && command == commandDesk:
 		l.openAtDesk(ctx, topic, 0)
+	case isCommand && command == commandCommands:
+		l.sendNotice(topic, commandsNeedRunning)
 	case isCommand && isTopicCommand(command):
 		l.sendNotice(topic, endedCommandText)
 	case route.deliver == nil:
 		l.refuse(topic, route)
 	default:
-		route.deliver(plainPrompt(message.Text))
+		route.deliver(typedMessage(message.Text))
 	}
 }
 
 func (l *loop) restartSession(
 	ctx context.Context, ended store.Session, messageID int64, prompt sessionPrompt,
 ) {
+	ended = l.withConfirmedConversation(ended)
+
 	conversationID, prompted := ended.Conversation()
 
 	topic := topicKey{chatID: ended.ChatID, threadID: ended.ThreadID}
@@ -94,5 +98,5 @@ func (l *loop) takeFromDesk(deskID, conversationID string) {
 	found.ID = conversationID
 	found.Desk = false
 	found.ConversationID = ""
-	found.Prompted = true
+	found.Prompted = !found.FreshConversation
 }

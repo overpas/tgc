@@ -86,6 +86,7 @@ func TestArchivedSessionThatDoesNotRunLosesItsTopicAndItsFiles(t *testing.T) {
 			t.Cleanup(fake.server.Close)
 
 			found := store.Session{
+				StartID: "", FreshConversation: false,
 				ID: "a", Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 				Status: test.status, StartedAt: since, EndedAt: time.Now(), ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
@@ -102,7 +103,8 @@ func TestArchivedSessionThatDoesNotRunLosesItsTopicAndItsFiles(t *testing.T) {
 			}
 
 			current := newLoop(Options{
-				DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+				DeskCommands: nil,
+				DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 				Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 				SaveState: func(store.State) error { return nil },
 				State: store.State{
@@ -191,7 +193,8 @@ func TestArchiveFromBeforeTheFirstStartKeepsTheTopicAlsoAfterARestart(t *testing
 
 	archivedAt := time.Now().Add(-time.Hour)
 	options := Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskCommands: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: nil,
 		State: store.State{
@@ -199,6 +202,7 @@ func TestArchiveFromBeforeTheFirstStartKeepsTheTopicAlsoAfterARestart(t *testing
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, ArchivesSince: time.Time{},
 			Sessions: []store.Session{{
+				StartID: "", FreshConversation: false,
 				ID: "a", Folder: "/p", ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 				Status: store.StatusEnded, StartedAt: archivedAt, EndedAt: time.Now(), ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
@@ -259,7 +263,8 @@ func TestArchiveFromWhileTgcDidNotRunDeletesTheTopicAtTheStart(t *testing.T) {
 	since := time.Now().Add(-24 * time.Hour)
 	archivedAt := time.Now().Add(-time.Hour)
 	current := newLoop(Options{
-		DeskAnswer: nil, DeskApprove: nil, DeskRevise: nil,
+		DeskCommands: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
 		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: nil,
 		SaveState: func(store.State) error { return nil },
 		State: store.State{
@@ -267,6 +272,7 @@ func TestArchiveFromWhileTgcDidNotRunDeletesTheTopicAtTheStart(t *testing.T) {
 			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
 			MainLinked: false, Projects: map[string]store.Project{}, ArchivesSince: since,
 			Sessions: []store.Session{{
+				StartID: "", FreshConversation: false,
 				ID: "a", Folder: "/p", ChatID: deskChat, ThreadID: deskThread, TopicName: "n",
 				Status: store.StatusEnded, StartedAt: since, EndedAt: time.Now(), ProcessID: 0,
 				ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",

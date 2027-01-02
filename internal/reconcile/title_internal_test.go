@@ -46,7 +46,7 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -57,7 +57,8 @@ func TestTheFirstMessageNamesTheTopicWithItsFirstWordsAndThenWithTheTitle(t *tes
 			OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -184,7 +185,8 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: test.prompted, Desk: false,
-						ConversationID: "", WorkFolder: "", OwnerNamed: test.ownerNamed,
+						ConversationID: "", StartID: "", FreshConversation: false,
+						WorkFolder: "", OwnerNamed: test.ownerNamed,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -196,7 +198,8 @@ func TestATitleIsAskedOnlyForAFirstMessageWithTextOfAnUnnamedSession(t *testing.
 					OpensDesktopApp: false, ReadableTitles: !test.off, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -266,7 +269,7 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -278,7 +281,8 @@ func TestNoTitleLeavesTheFirstWordsAndSendsNoNotice(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: "", Out: &report, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -397,7 +401,8 @@ func TestATitleRenamesOnlyAnOpenSessionAndIsCutToTheTelegramLimit(t *testing.T) 
 					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -418,7 +423,7 @@ func TestATitleRenamesOnlyAnOpenSessionAndIsCutToTheTelegramLimit(t *testing.T) 
 			live := &liveSession{
 				key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 				session: nil, prompted: true, busy: false, closing: test.closing, queue: nil, turn: nil,
-				turns: 0, dropped: 0, openAtTurnEnd: nil,
+				turns: 0, dropped: 0, cleared: false, openAtTurnEnd: nil,
 			}
 
 			current.handleSessionEvent(t.Context(), sessionEvent{live: live, event: owned.Event{
@@ -488,7 +493,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -500,7 +505,8 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -521,7 +527,7 @@ func TestATopicThatTheOwnerNamedKeepsThatNameAgainstEachRenameOfTgc(t *testing.T
 			live := &liveSession{
 				key: topicKey{chatID: 1, threadID: 2}, id: "a", changed: time.Time{},
 				session: nil, prompted: false, busy: false, closing: false, queue: nil, turn: nil,
-				turns: 0, dropped: 0, openAtTurnEnd: nil,
+				turns: 0, dropped: 0, cleared: false, openAtTurnEnd: nil,
 			}
 
 			current.handleUpdate(t.Context(), bot.Update{
@@ -568,7 +574,7 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -579,7 +585,8 @@ func TestARenameOfTgcThatWaitsEndsWithTheNameOfTheOwner(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -641,7 +648,7 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 				ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 				Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 				ProgressMessageID: 0, Prompted: false, Desk: false,
-				ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -652,7 +659,8 @@ func TestARenameByTheOwnerWinsWhenTheLoopQuitsWhileARenameOfTgcWaits(t *testing.
 			OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -736,7 +744,7 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -748,7 +756,8 @@ func TestARenameByTheOwnerIsKeptWithNoMessageToTheSession(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -852,7 +861,7 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 7,
 						ProgressMessageID: 0, Prompted: false, Desk: false,
-						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -864,7 +873,8 @@ func TestTheNameOfTheOwnerWinsOverARenameOfTgcThatReachesTelegram(t *testing.T) 
 					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -971,7 +981,7 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 						ID: "a", Folder: "/p", ChatID: 1, ThreadID: 2, TopicName: newSessionTitle,
 						Status: store.StatusEnded, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
 						ProgressMessageID: 0, Prompted: true, Desk: false,
-						ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -983,7 +993,8 @@ func TestNoRenameIsRememberedForATopicWithoutARecord(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})

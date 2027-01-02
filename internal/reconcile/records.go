@@ -38,7 +38,7 @@ func newRecord(sessionID, folder string, topic topicKey, name string) store.Sess
 		ID: sessionID, Folder: folder, ChatID: topic.chatID, ThreadID: topic.threadID,
 		TopicName: name, Status: store.StatusOpen, StartedAt: time.Now(), EndedAt: time.Time{},
 		ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -93,6 +93,7 @@ func applyStatus(found *store.Session, status store.SessionStatus, processID int
 	found.Status = status
 	found.ProcessID = processID
 	found.ProgressMessageID = 0
+	found.StartID = ""
 
 	found.EndedAt = time.Time{}
 
@@ -172,6 +173,7 @@ func (l *loop) markPrompted(id string) {
 	}
 
 	found.Prompted = true
+	found.FreshConversation = false
 
 	l.saveState()
 }

@@ -19,13 +19,13 @@ type requestAnswers interface {
 	AnswerQuestion(requestID string, answers [][]string) error
 }
 
-type requestOwner interface {
-	holdsRequests()
+type topicSession interface {
+	hasTopic()
 }
 
-func (*liveSession) holdsRequests() {}
+func (*liveSession) hasTopic() {}
 
-func (*deskSession) holdsRequests() {}
+func (*deskSession) hasTopic() {}
 
 type answerTarget interface {
 	AnswerQuestion(requestID string, answers [][]string) error
@@ -70,12 +70,21 @@ type sessionSettings interface {
 	Change(setting owned.Setting, key string) (string, error)
 }
 
-type runningSession interface {
-	requestAnswers
-	sessionSettings
+type sessionFacts interface {
 	ID() string
 	ProcessID() int
 	SettingLabels() owned.SettingLabels
+}
+
+type commandLister interface {
+	Commands() []owned.Command
+}
+
+type runningSession interface {
+	requestAnswers
+	sessionSettings
+	sessionFacts
+	commandLister
 	Events() <-chan owned.Event
 	Send(text string) error
 	RequestTitle(text string) error

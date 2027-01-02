@@ -38,8 +38,9 @@ func TestAnOwnerMessageGoesToTheMainChatAsPlainText(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: "",
-		Out:  io.Discard, DeskEvents: nil, DeskAlive: nil, DeskSessions: nil, DeskHandOver: nil,
-		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil, OwnerMessages: nil,
+		Out:  io.Discard, DeskEvents: nil, DeskAlive: nil, DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil,
+		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil, OwnerMessages: nil,
 		AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
 	})

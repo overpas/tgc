@@ -197,7 +197,7 @@ func (l *loop) tapPicker(ctx context.Context, callback bot.Callback) {
 	l.refreshStatusLine(chosen.topic)
 
 	err = l.sends.Revise(chosen.receipt, bot.Revision{
-		Text: text, Rows: nil,
+		Text: text, Rows: nil, Format: bot.FormatPlain,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the choice message: %v", err)

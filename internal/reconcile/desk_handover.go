@@ -83,7 +83,7 @@ func (l *loop) markStopped(processID int) {
 }
 
 func (l *loop) takeOverLive(event attached.Event) {
-	if event.Kind == attached.EventEnd {
+	if endsDesk(event) {
 		return
 	}
 

@@ -131,7 +131,7 @@ func (c *desktopCache) desktopRecords(home string) []desktopRecord {
 }
 
 func (d *Driver) runsAtDesk(ctx context.Context, session StoppedSession) bool {
-	_, runs := d.runningSessionID(ctx, func(found record) bool {
+	_, _, runs := d.runningProcess(ctx, func(found record) bool {
 		return found.key() == session.Key ||
 			session.ConversationID != "" && found.SessionID == session.ConversationID
 	})

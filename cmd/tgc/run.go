@@ -216,6 +216,17 @@ func endInBackground(ctx context.Context, term terminal, dir store.Dir, err erro
 	return nil
 }
 
+func cleanEngine(term terminal, prepared runConfig) *speech.Engine {
+	engine := speech.New(prepared.dir.VoicePath())
+
+	err := engine.Clean()
+	if err != nil {
+		term.notify(err.Error())
+	}
+
+	return engine
+}
+
 func serve(
 	ctx context.Context, term terminal, prepared runConfig, account provision.Account,
 ) error {
@@ -234,14 +245,9 @@ func serve(
 
 	checking.Go(func() { watchReleases(checkCtx, term, prepared.dir, ownerMessages) })
 
-	engine := speech.New(prepared.dir.VoicePath())
+	engine := cleanEngine(term, prepared)
 
-	err := engine.Clean()
-	if err != nil {
-		term.notify(err.Error())
-	}
-
-	err = reconcile.Run(ctx, reconcile.Options{
+	err := reconcile.Run(ctx, reconcile.Options{
 		Bot:             bot.New(bot.APIBase(), prepared.token, prepared.state.OwnerID, term.notify),
 		Account:         account,
 		SaveState:       prepared.dir.SaveState,
@@ -255,6 +261,7 @@ func serve(
 		DeskSessions:    link.sessions,
 		DeskArchived:    link.archived,
 		DeskHandOver:    link.handOver,
+		DeskCommands:    link.commands,
 		DeskAllow:       link.allow,
 		DeskRefuse:      link.refuse,
 		FileRequests:    link.files,

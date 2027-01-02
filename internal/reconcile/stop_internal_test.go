@@ -119,7 +119,8 @@ func TestTurnWithNoStepThatStopsFailsOrEndsLeavesOnlyTheNote(t *testing.T) {
 						ID: "tgc-no-step", Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
+						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -131,6 +132,7 @@ func TestTurnWithNoStepThatStopsFailsOrEndsLeavesOnlyTheNote(t *testing.T) {
 					VoiceAnswers: false, ReadableTitles: false,
 				},
 				Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskCommands: nil,
 				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, AssistantFolder: "",

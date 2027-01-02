@@ -20,8 +20,10 @@ func TestSaveMakesAnIgnoredFolderOnlyTheOwnerCanRead(t *testing.T) {
 	session := store.Session{
 		ID: "", Folder: project, ChatID: -100, ThreadID: 7, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -73,8 +75,10 @@ func TestSaveUsesTheWorkFolderOfASession(t *testing.T) {
 	session := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        worktree,
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -93,8 +97,10 @@ func TestSaveRefusesASessionWithoutAFolder(t *testing.T) {
 	_, err := Save(store.Session{
 		ID: "", Folder: "", ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -111,8 +117,10 @@ func TestSaveKeepsAFileThatHasTheSameName(t *testing.T) {
 	session := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -161,8 +169,10 @@ func TestSaveRemovesAFileThatFailsToWrite(t *testing.T) {
 		store.Session{
 			ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 			Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-			ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-			OwnerNamed: false,
+			ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+			FreshConversation: false,
+			WorkFolder:        "",
+			OwnerNamed:        false,
 			StatusLine: store.StatusLine{
 				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 			},
@@ -208,8 +218,10 @@ func TestRemoveTopicDeletesTheFolderOfOneTopicAndTheEmptyRoot(t *testing.T) {
 	first := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 1, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -217,8 +229,10 @@ func TestRemoveTopicDeletesTheFolderOfOneTopicAndTheEmptyRoot(t *testing.T) {
 	second := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -251,8 +265,10 @@ func TestRemoveTopicDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T) {
 	before := store.Session{
 		ID: "conv-1", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -260,8 +276,10 @@ func TestRemoveTopicDeletesTheFilesOfTheFolderThatTheSessionLeft(t *testing.T) {
 	after := store.Session{
 		ID: "conv-2", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: worktree,
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        worktree,
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -293,8 +311,10 @@ func TestRemoveTopicAcceptsAFolderThatIsGone(t *testing.T) {
 	err := RemoveTopic(store.Session{
 		ID: "", Folder: filepath.Join(t.TempDir(), "missing"), ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -311,8 +331,10 @@ func TestDiscardRemovesTheFilesOfAGroup(t *testing.T) {
 	session := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -340,8 +362,10 @@ func TestRemoveTopicDeletesTheFilesOfAWorktreeThatTheSessionLeft(t *testing.T) {
 	inFirst := store.Session{
 		ID: "conv", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: true, ConversationID: "", WorkFolder: first,
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: true, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        first,
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -370,8 +394,10 @@ func TestDiscardRemovesTheEmptyFoldersAboveTheFiles(t *testing.T) {
 	session := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -397,8 +423,10 @@ func TestDiscardKeepsTheFolderOfAnotherFile(t *testing.T) {
 	session := store.Session{
 		ID: "", Folder: project, ChatID: 1, ThreadID: 2, TopicName: "",
 		Status: store.StatusOpen, StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0,
-		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", WorkFolder: "",
-		OwnerNamed: false,
+		ProgressMessageID: 0, Prompted: false, Desk: false, ConversationID: "", StartID: "",
+		FreshConversation: false,
+		WorkFolder:        "",
+		OwnerNamed:        false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},

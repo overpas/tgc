@@ -315,7 +315,7 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Fix it",
 			Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 			EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 17, Prompted: true, Desk: false,
-			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 			StatusLine: StatusLine{
 				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 			},
@@ -325,7 +325,7 @@ func TestLoadStateKeepsSessions(t *testing.T) {
 			Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
 			EndedAt: time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC), ProcessID: 0,
 			ProgressMessageID: 0, Prompted: false, Desk: false,
-			ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 			StatusLine: StatusLine{
 				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 			},
@@ -524,7 +524,7 @@ func TestLoadStateKeepsTheDeskMarkOfASession(t *testing.T) {
 		ID: "local_x", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Desk work",
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: true,
-		ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 		StatusLine: StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -555,6 +555,7 @@ func TestLoadStateKeepsTheConversationIDOfADeskSession(t *testing.T) {
 		Status: StatusEnded, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), ProcessID: 0,
 		ProgressMessageID: 0, Prompted: true, Desk: true, ConversationID: "conversation-1",
+		StartID: "", FreshConversation: false,
 		WorkFolder: "/p/sub", OwnerNamed: false,
 		StatusLine: StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -739,7 +740,8 @@ func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
 		{"session of tgc", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
-			Prompted: true, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			Prompted: true, Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
+			WorkFolder: "", OwnerNamed: false,
 			StatusLine: StatusLine{
 				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 			},
@@ -747,7 +749,8 @@ func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
 		{"session of tgc with no prompt", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
-			Prompted: false, Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+			Prompted: false, Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
+			WorkFolder: "", OwnerNamed: false,
 			StatusLine: StatusLine{
 				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 			},
@@ -755,7 +758,8 @@ func TestConversationOfADeskSessionIsItsConversationID(t *testing.T) {
 		{"desk session", Session{
 			ID: "a", Folder: "", ChatID: 0, ThreadID: 0, TopicName: "", Status: StatusOpen,
 			StartedAt: time.Time{}, EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0,
-			Prompted: false, Desk: true, ConversationID: "b", WorkFolder: "", OwnerNamed: false,
+			Prompted: false, Desk: true, ConversationID: "b", StartID: "", FreshConversation: false,
+			WorkFolder: "", OwnerNamed: false,
 			StatusLine: StatusLine{
 				MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 			},
@@ -787,7 +791,7 @@ func TestLoadStateKeepsTheMarkOfATopicThatTheOwnerNamed(t *testing.T) {
 		ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Login bug",
 		Status: StatusOpen, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 42, ProgressMessageID: 0, Prompted: false, Desk: false,
-		ConversationID: "", WorkFolder: "", OwnerNamed: true,
+		ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: true,
 		StatusLine: StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -837,7 +841,7 @@ func TestLoadStateKeepsTheStatusLineOfASession(t *testing.T) {
 		ID: "a", Folder: "/p", ChatID: -100, ThreadID: 3, TopicName: "Status",
 		Status: StatusPaused, StartedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC),
 		EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false,
-		ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		ConversationID: "", StartID: "", FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 		StatusLine: StatusLine{
 			MessageID: 12, PinRequested: true, ShownText: "Opus 5.6 · high · Auto · main", Model: "Opus 5.6",
 			Effort: "high", Mode: "Auto", Branch: "main",
@@ -881,6 +885,21 @@ func TestLoadStateReadsAVersionTwoFileWithNoStatusLine(t *testing.T) {
 	}) ||
 		got.Sessions[0].TopicName != "Status" || !got.Sessions[0].Prompted {
 		t.Fatalf("LoadState() = %+v, %v, %v, want the session with no status", got, found, loadErr)
+	}
+}
+
+func TestAStateWithNoFirstIDOfASessionStillLoads(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir()
+	err := os.WriteFile(filepath.Join(path, stateFile),
+		[]byte(`{"version":2,"sessions":[{"id":"s1","status":"paused"}]}`), 0o600)
+
+	state, found, loadErr := Dir{path: path}.LoadState()
+
+	if err != nil || loadErr != nil || !found || len(state.Sessions) != 1 ||
+		state.Sessions[0].ID != "s1" || state.Sessions[0].StartID != "" {
+		t.Fatalf("state = %+v, found = %v, errors = %v %v", state, found, err, loadErr)
 	}
 }
 

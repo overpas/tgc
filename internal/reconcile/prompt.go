@@ -21,6 +21,10 @@ func plainPrompt(text string) sessionPrompt {
 	return sessionPrompt{text: text, ownText: text, origin: typed()}
 }
 
+func typedMessage(text string) sessionPrompt {
+	return plainPrompt(withoutEscape(text))
+}
+
 func joinCaption(caption, body string) string {
 	switch {
 	case caption == "":

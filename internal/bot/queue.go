@@ -26,10 +26,11 @@ const (
 )
 
 var (
-	errQueueClosed = errors.New("tgc stops and sends no more messages")
-	errNotSent     = errors.New("the message to change was not sent")
-	ErrNoText      = errors.New("the message has no text")
-	errTooSlow     = errors.New("the upload took too long")
+	errQueueClosed     = errors.New("tgc stops and sends no more messages")
+	errNotSent         = errors.New("the message to change was not sent")
+	errRevisionTooLong = errors.New("the text is too long for one message")
+	ErrNoText          = errors.New("the message has no text")
+	errTooSlow         = errors.New("the upload took too long")
 )
 
 type clock interface {
@@ -494,16 +495,42 @@ func (q *SendQueue) EditMessage(chatID, messageID int64, text string) error {
 }
 
 type Revision struct {
-	Text string
-	Rows [][]Button
+	Text   string
+	Rows   [][]Button
+	Format TextFormat
 }
 
 func (q *SendQueue) Revise(target *Receipt, revision Revision) error {
-	queued := newItem(target.chatID, 0, []string{revision.Text}, levelPermission)
+	text, err := revisedText(revision)
+	if err != nil {
+		return err
+	}
+
+	queued := newItem(target.chatID, 0, []string{text}, levelPermission)
+	queued.formatted = revision.Format.sendsHTML()
 	queued.editOf = target
 	queued.rows = revision.Rows
 
 	return q.enqueue(queued)
+}
+
+func revisedText(revision Revision) (string, error) {
+	switch revision.Format {
+	case FormatNotice:
+		return noticeHTML(revision.Text), nil
+	case FormatMarkdown:
+		parts, _ := markdownPartsAndLastBlocks(revision.Text)
+
+		switch {
+		case len(parts) > 1:
+			return "", errRevisionTooLong
+		case len(parts) == 1:
+			return parts[0], nil
+		}
+	case FormatPlain:
+	}
+
+	return revision.Text, nil
 }
 
 func (q *SendQueue) CloseTopic(chatID, threadID int64) error {

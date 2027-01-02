@@ -19,7 +19,7 @@ const (
 	leftoverWait = time.Minute
 	longLines    = 300
 	logMode      = 0o600
-	cacheMode    = 0o750
+	folderMode   = 0o750
 	exitEarly    = 3
 	openTries    = 50
 	openWait     = 10 * time.Millisecond
@@ -164,6 +164,12 @@ func (f *fake) start() int {
 		keyEvent: "args", keyArgs: os.Args[1:], "cwd": folder, "pid": os.Getpid(),
 	})
 
+	if !resuming && f.hasConversation() {
+		_, _ = fmt.Fprintln(os.Stderr, "Error: Session ID "+f.sessionID+" is already in use.")
+
+		return 1
+	}
+
 	if resuming && !f.served() {
 		_, _ = fmt.Fprintln(os.Stderr, "No conversation found with session ID: "+f.sessionID)
 
@@ -284,6 +290,12 @@ func (f *fake) turn(message map[string]any) bool {
 
 	f.inTurn = true
 	defer func() { f.inTurn = false }()
+
+	if text == "/clear" {
+		f.clear()
+
+		return false
+	}
 
 	if strings.Contains(text, "compact") {
 		f.compact()
@@ -746,7 +758,67 @@ func (f *fake) startAnswer() map[string]any {
 		list = append(list, entry)
 	}
 
-	return map[string]any{"models": list, "current_permission_mode": f.mode}
+	return map[string]any{
+		"models": list, "current_permission_mode": f.mode, "commands": commands(),
+	}
+}
+
+func commands() []map[string]any {
+	return []map[string]any{
+		{
+			keyName: "deploy", keyDesc: "Deploys the project (project)", "source": "project",
+			"descriptionEnding": " (project)",
+		},
+		{keyName: "list", keyDesc: "Lists the items", "source": "user"},
+		{keyName: "ops:ship", keyDesc: "Ships the release"},
+		{keyName: "clear", keyDesc: "Starts fresh", "builtin": true},
+	}
+}
+
+func (f *fake) clear() {
+	f.emit(map[string]any{
+		keyType: "conversation_reset", keySession: f.sessionID, "new_conversation_id": "unused",
+	})
+
+	f.sessionID += "-cleared"
+	f.markServed()
+	f.writeConversation()
+	f.finish("", false, false)
+}
+
+func (f *fake) conversationFile() string {
+	return filepath.Join(".claude", "projects", "cleared", filepath.Base(f.sessionID)+".jsonl")
+}
+
+func (f *fake) hasConversation() bool {
+	home, err := os.OpenRoot(os.Getenv("HOME"))
+	if err != nil {
+		return false
+	}
+
+	defer func() { _ = home.Close() }()
+
+	_, err = home.Stat(f.conversationFile())
+
+	return err == nil
+}
+
+func (f *fake) writeConversation() {
+	home, err := os.OpenRoot(os.Getenv("HOME"))
+	if err != nil {
+		return
+	}
+
+	defer func() { _ = home.Close() }()
+
+	err = home.MkdirAll(filepath.Dir(f.conversationFile()), folderMode)
+	if err == nil {
+		err = home.WriteFile(f.conversationFile(), nil, logMode)
+	}
+
+	if err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+	}
 }
 
 func (f *fake) respond(requestID any, body any) {
@@ -1029,7 +1101,7 @@ func cachePlugin(state *pluginState) error {
 
 	err = cache.RemoveAll(versions)
 	if err == nil {
-		err = cache.MkdirAll(target+"/hooks", cacheMode)
+		err = cache.MkdirAll(target+"/hooks", folderMode)
 	}
 
 	if err == nil {

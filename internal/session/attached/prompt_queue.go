@@ -6,6 +6,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/overpas/tgc/internal/session/owned"
 )
 
 const (
@@ -53,10 +55,22 @@ func defaultTiming() promptTiming {
 	}
 }
 
+type CommandResult struct {
+	Entered   bool
+	Refusal   string
+	Text      string
+	SessionID string
+	Key       string
+	Fresh     bool
+	unknown   bool
+}
+
 type offeredPrompt struct {
 	id         string
 	text       string
-	done       func(PromptResult)
+	command    string
+	args       string
+	done       func(CommandResult)
 	timer      *time.Timer
 	generation int
 	stale      bool
@@ -79,12 +93,17 @@ type promptLane struct {
 	requestSeq int
 	seen       time.Time
 	wake       chan struct{}
+	commands   []owned.Command
+	listed     bool
+	listing    int
+	refresh    chan struct{}
 }
 
 func newPromptLane() *promptLane {
 	return &promptLane{
 		pending: nil, taken: map[string]*offeredPrompt{}, waiting: 0, requestSeq: 0, seen: time.Time{},
-		wake: make(chan struct{}),
+		wake: make(chan struct{}), commands: nil, listed: false, listing: 0,
+		refresh: make(chan struct{}),
 	}
 }
 
@@ -100,7 +119,7 @@ func (l *promptLane) present(now time.Time, timing promptTiming) bool {
 }
 
 func (l *promptLane) idle(now time.Time, timing promptTiming) bool {
-	return len(l.pending) == 0 && !l.present(now, timing)
+	return len(l.pending) == 0 && l.listing == 0 && !l.present(now, timing)
 }
 
 type promptQueues struct {
@@ -190,17 +209,27 @@ func (q *promptQueues) offer(sessionID, text string, done func(PromptResult)) er
 		return errNoAddOn
 	}
 
-	prompt := &offeredPrompt{
-		id: rand.Text()[:idLength], text: text, done: done, timer: nil, generation: 0, stale: false,
-	}
+	q.enqueue(sessionID, current, &offeredPrompt{
+		id: rand.Text()[:idLength], text: text, command: "", args: "",
+		done: func(result CommandResult) {
+			if result.Entered {
+				done(PromptEntered)
+			} else {
+				done(PromptFailed)
+			}
+		},
+		timer: nil, generation: 0, stale: false,
+	})
 
+	return nil
+}
+
+func (q *promptQueues) enqueue(sessionID string, current *promptLane, prompt *offeredPrompt) {
 	current.pending = append(current.pending, prompt)
 
 	q.retime(sessionID, current)
 
 	current.signal()
-
-	return nil
 }
 
 func (q *promptQueues) checkLive(
@@ -244,7 +273,7 @@ func (q *promptQueues) failUnserved(sessionID string, prompt *offeredPrompt, gen
 	q.mutex.Unlock()
 
 	if lost {
-		prompt.done(PromptFailed)
+		prompt.done(failedResult())
 	}
 }
 
@@ -338,7 +367,13 @@ func (q *promptQueues) take(
 	return prompt
 }
 
-func (q *promptQueues) report(sessionID, promptID string, entered bool) {
+func failedResult() CommandResult {
+	return CommandResult{
+		Entered: false, Refusal: "", Text: "", SessionID: "", Key: "", Fresh: false, unknown: false,
+	}
+}
+
+func (q *promptQueues) finish(sessionID, promptID string, result CommandResult) {
 	q.mutex.Lock()
 
 	current := q.lanes[sessionID]
@@ -354,25 +389,39 @@ func (q *promptQueues) report(sessionID, promptID string, entered bool) {
 
 		if prompt != nil {
 			prompt.disarm()
-			q.retime(sessionID, current)
+
+			if result.SessionID != "" && result.SessionID != sessionID {
+				q.follow(current, result.SessionID)
+			} else {
+				q.retime(sessionID, current)
+			}
 		}
 	}
 
 	q.mutex.Unlock()
 
-	if prompt == nil {
-		return
-	}
-
-	if entered {
-		prompt.done(PromptEntered)
-	} else {
-		prompt.done(PromptFailed)
+	if prompt != nil {
+		prompt.done(result)
 	}
 }
 
+func (q *promptQueues) follow(old *promptLane, sessionID string) {
+	next := q.laneOf(sessionID)
+	next.commands, next.listed, next.seen = old.commands, old.listed, time.Now()
+
+	for _, prompt := range old.pending {
+		prompt.disarm()
+	}
+
+	next.pending = append(old.pending, next.pending...)
+	old.pending = nil
+
+	q.retime(sessionID, next)
+	next.signal()
+}
+
 func (d *Driver) Offer(ctx context.Context, key, text string, done func(PromptResult)) error {
-	sessionID, ok := d.liveSessionID(ctx, key)
+	sessionID, ok := d.laneID(ctx, key)
 	if !ok {
 		return errSessionGone
 	}

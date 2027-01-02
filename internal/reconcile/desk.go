@@ -61,6 +61,7 @@ type deskTracker struct {
 	retryAt     map[string]time.Time
 	permissions map[string]*deskPermission
 	approved    map[string]*pendingPlan
+	clearing    map[*deskSession]*clearRun
 }
 
 func newDeskTracker() deskTracker {
@@ -69,6 +70,7 @@ func newDeskTracker() deskTracker {
 		unconfirmed: nil, starts: map[string][]attached.Event{},
 		unlisted: map[string]bool{}, retryAt: map[string]time.Time{},
 		permissions: map[string]*deskPermission{}, approved: map[string]*pendingPlan{},
+		clearing: map[*deskSession]*clearRun{},
 	}
 }
 
@@ -142,6 +144,8 @@ func (l *loop) routeDeskEvent(ctx context.Context, event attached.Event) bool {
 		return false
 	}
 
+	l.adoptCleared(event)
+
 	queued, starting := l.desks.starts[event.Key]
 	if starting {
 		l.desks.starts[event.Key] = append(queued, event)
@@ -180,6 +184,8 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 		return
 	}
 
+	l.adoptCleared(event)
+
 	desk := l.desks.sessions[event.Key]
 	if desk != nil {
 		if desk.turn == nil {
@@ -207,6 +213,10 @@ func (l *loop) handleListed(ctx context.Context, event attached.Event) {
 }
 
 func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event attached.Event) {
+	if l.endsClearedConversation(desk, event) {
+		return
+	}
+
 	l.followProcess(desk, event.ProcessID)
 	l.followConversationAt(desk, event)
 	l.renameDesk(desk, desk.nameAfter(event))
@@ -226,7 +236,7 @@ func (l *loop) applyDeskEvent(ctx context.Context, desk *deskSession, event atta
 		l.deskWaits(desk)
 	case attached.EventAnswer:
 		l.deskAnswer(ctx, desk, event.Text)
-	case attached.EventEnd:
+	case attached.EventEnd, attached.EventClearEnd:
 		l.endDesk(desk)
 	case attached.EventFinished:
 		l.deskFinished(desk, event)
@@ -277,9 +287,16 @@ func (l *loop) followConversationAt(desk *deskSession, event attached.Event) {
 		return
 	}
 
-	if applyConversation(found, event) {
-		l.saveState()
+	previous := found.ConversationID
+	if !applyConversation(found, event) {
+		return
 	}
+
+	if previous != found.ConversationID && l.desks.clearing[desk] != nil {
+		markFreshConversation(found, found.ConversationID)
+	}
+
+	l.saveState()
 }
 
 func applyConversation(found *store.Session, event attached.Event) bool {
@@ -291,6 +308,7 @@ func applyConversation(found *store.Session, event attached.Event) bool {
 	changed := found.ConversationID != event.SessionID || found.WorkFolder != folder
 
 	found.WorkFolder = folder
+	found.FreshConversation = found.FreshConversation && found.ConversationID == event.SessionID
 	found.ConversationID = event.SessionID
 
 	return changed
@@ -487,7 +505,8 @@ func (l *loop) registerDesk(event attached.Event, chatID, threadID int64) *deskS
 		ID: event.Key, Folder: event.Folder, ChatID: chatID, ThreadID: threadID,
 		TopicName: title, Status: store.StatusOpen, StartedAt: time.Now(),
 		EndedAt: time.Time{}, ProcessID: event.ProcessID, ProgressMessageID: 0, Prompted: false,
-		Desk: true, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+		Desk: true, ConversationID: "", StartID: "",
+		FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 		StatusLine: store.StatusLine{
 			MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 		},
@@ -720,13 +739,26 @@ func (l *loop) endDeskTurn(desk *deskSession, state bot.ProgressState) {
 	l.settleProgress(desk.key, desk.topic, current, state)
 }
 
+func (l *loop) forgetDesk(desk *deskSession) {
+	delete(l.desks.clearing, desk)
+	l.dropCommandListings(desk)
+	delete(l.desks.sessions, desk.key)
+}
+
+func (l *loop) forgetDesks(match func(topicKey) bool) {
+	for _, desk := range l.desks.sessions {
+		if match(desk.topic) {
+			l.forgetDesk(desk)
+		}
+	}
+}
+
 func (l *loop) endDesk(desk *deskSession) {
 	l.endHanded(desk)
-
 	l.closeDeskRequests(desk, endSession)
 	l.endDeskTurn(desk, bot.ProgressStopped)
 
-	delete(l.desks.sessions, desk.key)
+	l.forgetDesk(desk)
 
 	l.setStatus(desk.key, store.StatusEnded)
 
@@ -744,7 +776,8 @@ func (l *loop) endDesk(desk *deskSession) {
 func (l *loop) sweepDesks(ctx context.Context) {
 	for _, desk := range slices.Collect(maps.Values(l.desks.sessions)) {
 		found := l.record(desk.key)
-		if found != nil && found.ProcessID != 0 && !l.options.DeskAlive(ctx, found.ProcessID, found.ID) {
+		if found != nil && found.ProcessID != 0 &&
+			!l.options.DeskAlive(ctx, found.ProcessID, found.ID) && !l.useToleratedMiss(desk) {
 			l.endDesk(desk)
 		}
 	}

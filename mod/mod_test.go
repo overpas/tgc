@@ -118,3 +118,24 @@ func TestRegisterModuleWaitsNoLongerThanClaudeCodeLetsAFetchWait(t *testing.T) {
 		}
 	}
 }
+
+func TestRegisterModuleListsTheCommandsOfTheSessionAndRunsTheOneItGets(t *testing.T) {
+	t.Parallel()
+
+	files, err := mod.Files("/tmp/prompt.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	register := string(files["tgc/hooks/register.ts"])
+
+	for _, want := range []string{
+		"$.command.list()", "ask('/commands', { session, commands }", "void listCommands()",
+		"$.command.run({ command, args })", "...outcome, sessionNow",
+		"includes('no command named')", "const descriptionLimit = 500",
+	} {
+		if !strings.Contains(register, want) {
+			t.Errorf("register module = want %q", want)
+		}
+	}
+}

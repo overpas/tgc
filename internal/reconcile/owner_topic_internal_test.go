@@ -61,7 +61,8 @@ func TestATopicThatTheOwnerCreatesIsASessionOfItsProject(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -152,7 +153,8 @@ func TestTheListShowsTheNameThatTheOwnerGaveTheTopic(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -252,7 +254,8 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: true, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -283,7 +286,8 @@ func TestAPromptDoesNotRenameATopicThatTheOwnerNamed(t *testing.T) {
 					ID: filesSessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 					TopicName: ownerTopicName, Status: store.StatusPaused, StartedAt: time.Now(),
 					EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: false,
-					Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: true,
+					Desk: false, ConversationID: "", StartID: "",
+					FreshConversation: false, WorkFolder: "", OwnerNamed: true,
 					StatusLine: store.StatusLine{
 						MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 					},
@@ -366,7 +370,8 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 						ID: storedID, Folder: "/p", ChatID: deskChat, ThreadID: deskThread,
 						TopicName: ownerTopicName, Status: store.StatusEnded, StartedAt: time.Now(),
 						EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: false, ConversationID: "", WorkFolder: "", OwnerNamed: true,
+						Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
+						WorkFolder: "", OwnerNamed: true,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -378,7 +383,8 @@ func TestTheCreationOfATopicStartsNothing(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -485,7 +491,8 @@ func TestAMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -600,7 +607,8 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -633,7 +641,8 @@ func TestNewInATopicThatHasASessionMakesAnotherTopic(t *testing.T) {
 				ID: storedID, Folder: folder, ChatID: deskChat, ThreadID: deskThread + 1,
 				TopicName: ownerTopicName, Status: test.status, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-				Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+				Desk: test.desk, ConversationID: "", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -733,7 +742,8 @@ func TestWhatStartsNoSessionInATopicWithNoSession(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -814,7 +824,8 @@ func TestAReplyInTheGeneralTopicStartsNoSessionThere(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -886,7 +897,8 @@ func TestNewAsAReplyInTheGeneralTopicMakesATopic(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -965,7 +977,8 @@ func TestAMirroredDeskPromptStartsNoSession(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 	})
@@ -1052,7 +1065,8 @@ func TestFilesInATopicWithNoSessionStartOne(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -1154,7 +1168,8 @@ func TestAVoiceMessageInATopicWithNoSessionStartsOne(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 		SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: &fakeSpeech{
@@ -1272,7 +1287,8 @@ func TestARefusedFileInATopicWithNoSessionStartsNone(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -1386,7 +1402,8 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests: nil, OwnerMessages: nil, AssistantFolder: "",
 				SettingsFiles: absentSettingsFiles{}, SpeechEngine: nil,
 			})
@@ -1468,5 +1485,94 @@ func TestAFailedStartKeepsTheTopicOfTheOwnerForAnotherTry(t *testing.T) {
 				t.Fatalf("closed = %+v", closed)
 			}
 		})
+	}
+}
+
+func TestInAnEmptyTopicTheCommandListStartsNothingAndADoubleSlashNameRuns(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways, DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{t.TempDir(): {
+				Group: store.Group{ChannelID: 701, AccessHash: 0, BotAdded: true}, Linked: true,
+			}}, Sessions: nil,
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, err: nil, session: nil}
+	current.startContinued = continuer.start
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: commandsText, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "",
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+emptyTopicText+noticeClose
+	})
+
+	if len(continuer.started()) != 0 || len(current.live) != 0 {
+		t.Fatalf("calls = %+v, want no session", continuer.started())
+	}
+
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: nil,
+	}
+	continuer.session = session
+	current.startNew = func(context.Context, string, string) startedSession {
+		return startedSession{session: session, err: nil}
+	}
+
+	t.Cleanup(session.Stop)
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: escapedList, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: true, TopicName: "",
+	})
+
+	if got := session.texts(); !slices.Equal(got, []string{listCommand}) {
+		t.Fatalf("sent = %q, want the command of the session", got)
 	}
 }

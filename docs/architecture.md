@@ -63,7 +63,7 @@ flowchart TB
 | tgc daemon | The program that does the work. | In the background, from login. |
 | `tgc setup` | The install step of the same executable. It signs in with a QR code and the two-step password, creates the bot and the Community, adds the hooks and the add-on to Claude Code and starts tgc at login. | Once, and after each new build. |
 | `tgc hook` | A short mode of the same executable that Claude Code calls for an event of a desk session. One form waits for the answer to a permission request. | For each hook event. |
-| tgc add-on | A Claude Code plugin, embedded in the executable. It types the prompts from Telegram into a desk session as your words, and gives each session a tool that sends a file to its topic. | Inside each Claude Code session. |
+| tgc add-on | A Claude Code plugin, embedded in the executable. It types the prompts from Telegram into a desk session as your words, lists and runs the commands of the session, and gives each session a tool that sends a file to its topic. | Inside each Claude Code session. |
 | Published plugin | A Claude Code plugin of only text and an icon, in this repository, which is its marketplace. It guides the setup and explains problems; the program and the add-on do not know it ([decision 0030](decisions/0030-a-published-plugin-beside-the-add-on.md), [submission and changes](plugin-directory.md)). | When you ask Claude to set up tgc or to find a problem. |
 | `tgc status`, `start`, `stop`, `signout`, `update`, `uninstall` | Terminal commands of the same executable. `signout` and `uninstall` also end the sign-in of the account. | When you run them. |
 
@@ -88,7 +88,9 @@ functions: launchd on macOS, a systemd user unit on Linux
 - **A desk session.** tgc reads the live-session records of Claude Code and gives each live
   session with a conversation its topic. The hooks report prompts, tool use, replies and requests.
   A permission request shows buttons in the topic, and the first answer wins, from the phone or
-  from the desk. A message in the topic goes to the add-on, which submits it in the session.
+  from the desk. A message in the topic goes to the add-on, which submits it in the session. The
+  add-on also gives tgc the commands of the session and runs the one that the owner sends
+  ([decision 0032](decisions/0032-session-commands-through-the-drivers.md)).
 - **The status.** Each driver gives the status of its sessions to the loop, which keeps it in one
   pinned message of the topic
   ([decision 0030](decisions/0030-session-status-from-the-drivers.md)).

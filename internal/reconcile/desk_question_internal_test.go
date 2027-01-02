@@ -86,6 +86,7 @@ func TestDeskQuestionShowsButtonsAndGivesTheTapsToTheDriver(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -275,6 +276,7 @@ func TestDeskPlanApprovalShowsTheModeThatTheEventAfterThePlanGives(t *testing.T)
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -456,6 +458,7 @@ func TestDeskPlanApprovalShowsNoModeWhenNoEventComesInTime(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -607,6 +610,7 @@ func TestDeskKeepPlanningGivesTheStopFlagAndEndsTheTurnSoThatTheNextTextIsAPromp
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -780,6 +784,7 @@ func TestDeskTypedChangeGivesTheFramedRefusalToTheDriverAndKeepsTheTurn(t *testi
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -926,6 +931,7 @@ func TestDeskTopicDeletionDiscardsAnOpenQuestionAndPlanAndReleasesThem(t *testin
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1120,6 +1126,7 @@ func TestDeskPlanApprovedFromTheTurnEndShowsNoModeAndKeepsNothingOpen(t *testing
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1289,6 +1296,7 @@ func TestDeskSecondPlanClosesTheFirstOneAndATypedChangeGoesToTheSecond(t *testin
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1439,6 +1447,7 @@ func TestDeskMainAgentStepLeavesAnOpenPlanOpenForATypedChange(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1578,6 +1587,7 @@ func TestDeskTextAnswersAnOpenQuestionAndOtherwiseIsAPrompt(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -1762,6 +1772,7 @@ func TestDeskQuestionEndsAtTheDeskWithAnAnswerOrNone(t *testing.T) {
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskCommands: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -1983,6 +1994,7 @@ func TestDeskQuestionEndsWithTheTurnTheTimeOrTgc(t *testing.T) {
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskCommands: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -2183,6 +2195,7 @@ func TestDeskPlanEndsAtTheDeskWithAnApprovalOrARefusal(t *testing.T) {
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskCommands: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -2376,6 +2389,7 @@ func TestDeskPlanEndsWithTheNextPromptOrTheSession(t *testing.T) {
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+				DeskCommands: nil,
 				DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 				OwnerMessages: nil,
 				DeskRelease: func(id string) error {
@@ -2528,6 +2542,7 @@ func TestDeskQuestionOfASessionWithNoTopicIsReleasedAndShowsNothing(t *testing.T
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
+		DeskCommands: nil,
 		DeskHandOver: port.offer, DeskAllow: nil, DeskRefuse: nil, FileRequests: nil,
 		OwnerMessages: nil,
 		DeskRelease: func(id string) error {
@@ -2654,7 +2669,7 @@ func TestDeskQuestionBeforeTheFirstStepShowsNoProgressAndWaits(t *testing.T) {
 			VoiceAnswers: false, ReadableTitles: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+		DeskCommands: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 		DeskRelease:   func(string) error { return nil },
 		FileRequests:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, AssistantFolder: "",

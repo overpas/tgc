@@ -23,7 +23,7 @@ const (
 )
 
 type pendingQuestion struct {
-	owner     requestOwner
+	owner     topicSession
 	topic     topicKey
 	target    answerTarget
 	requestID string
@@ -37,7 +37,7 @@ type pendingQuestion struct {
 }
 
 func newPendingQuestion(
-	owner requestOwner, topic topicKey, target answerTarget, key string, number int,
+	owner topicSession, topic topicKey, target answerTarget, key string, number int,
 	requestID string,
 	questions []owned.Question,
 ) *pendingQuestion {
@@ -190,7 +190,7 @@ func (l *loop) askQuestion(live *liveSession, event owned.Event) {
 }
 
 func (l *loop) sendQuestion(
-	owner requestOwner, topic topicKey, target answerTarget, requestID string,
+	owner topicSession, topic topicKey, target answerTarget, requestID string,
 	questions []owned.Question,
 ) *pendingQuestion {
 	key, number := l.newButtonKey()
@@ -212,7 +212,7 @@ func (l *loop) sendQuestion(
 	return asked
 }
 
-func oldestQuestion(questions map[string]*pendingQuestion, owner requestOwner) *pendingQuestion {
+func oldestQuestion(questions map[string]*pendingQuestion, owner topicSession) *pendingQuestion {
 	found := questionsOf(questions, owner)
 	if len(found) == 0 {
 		return nil
@@ -221,7 +221,7 @@ func oldestQuestion(questions map[string]*pendingQuestion, owner requestOwner) *
 	return found[0]
 }
 
-func questionsOf(questions map[string]*pendingQuestion, owner requestOwner) []*pendingQuestion {
+func questionsOf(questions map[string]*pendingQuestion, owner topicSession) []*pendingQuestion {
 	var found []*pendingQuestion
 
 	for _, asked := range questions {
@@ -237,7 +237,7 @@ func questionsOf(questions map[string]*pendingQuestion, owner requestOwner) []*p
 	return found
 }
 
-func (l *loop) answerWithText(owner requestOwner, text string) bool {
+func (l *loop) answerWithText(owner topicSession, text string) bool {
 	if asked := oldestQuestion(l.questions, owner); asked != nil {
 		l.commitAnswer(asked, []string{text})
 
@@ -255,7 +255,7 @@ func (l *loop) answerWithText(owner requestOwner, text string) bool {
 
 func (l *loop) showQuestion(asked *pendingQuestion) {
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.text(), Rows: asked.rows(),
+		Text: asked.text(), Rows: asked.rows(), Format: bot.FormatPlain,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)
@@ -266,7 +266,7 @@ func (l *loop) closeQuestion(asked *pendingQuestion, outcome string, shown int) 
 	delete(l.questions, asked.key)
 
 	err := l.sends.Revise(asked.receipt, bot.Revision{
-		Text: asked.textAt(outcome, shown), Rows: nil,
+		Text: asked.textAt(outcome, shown), Rows: nil, Format: bot.FormatPlain,
 	})
 	if err != nil {
 		l.reportf("Cannot edit the question message: %v", err)

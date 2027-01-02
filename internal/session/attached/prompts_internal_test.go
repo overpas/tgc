@@ -169,7 +169,9 @@ func TestAPromptBehindATakenOneDoesNotExpireWhileTheTakenOneWaitsToEnter(t *test
 	behindArmed := len(queues.lanes["a"].pending) == 1 && queues.lanes["a"].pending[0].timer != nil
 	queues.mutex.Unlock()
 
-	queues.report("a", one.id, true)
+	queues.finish("a", one.id, CommandResult{
+		Entered: true, Refusal: "", Text: "", SessionID: "", Key: "", Fresh: false, unknown: false,
+	})
 
 	two, foundTwo := queues.next(t.Context(), t.Context(), "a")
 
@@ -336,8 +338,12 @@ func TestReportPassesTheSubmitResultToTheCaller(t *testing.T) {
 	one, _ := queues.next(t.Context(), t.Context(), "a")
 	two, _ := queues.next(t.Context(), t.Context(), "a")
 
-	queues.report("a", one.id, true)
-	queues.report("a", two.id, false)
+	queues.finish("a", one.id, CommandResult{
+		Entered: true, Refusal: "", Text: "", SessionID: "", Key: "", Fresh: false, unknown: false,
+	})
+	queues.finish("a", two.id, CommandResult{
+		Entered: false, Refusal: "", Text: "", SessionID: "", Key: "", Fresh: false, unknown: false,
+	})
 
 	entered := <-results
 	failed := <-results

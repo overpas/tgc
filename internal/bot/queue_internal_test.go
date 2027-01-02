@@ -789,7 +789,7 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 
 	queue.process(t.Context())
 
-	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil})
+	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil, Format: FormatPlain})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -798,6 +798,34 @@ func TestQueueEditsTheMessageThatAReceiptNames(t *testing.T) {
 
 	if len(sent.calls) != 2 || sent.calls[1].messageID != 101 || sent.calls[1].text != textDecided {
 		t.Fatalf("calls = %+v, want an edit of message 101", sent.calls)
+	}
+}
+
+func TestQueueRefusesARevisionThatDoesNotFitOneMessage(t *testing.T) {
+	t.Parallel()
+
+	sent := &fakeSender{mutex: sync.Mutex{}, calls: nil, failures: map[int]error{}, nextID: 100}
+	timeSource := &fakeClock{mutex: sync.Mutex{}, now: time.Unix(1000, 0)}
+	queue := newSendQueue(sent, timeSource, func(error) {}, func(int64, int64) {}, func(int64) {})
+
+	receipt, err := queue.Send(Outgoing{
+		ChatID: 1, ThreadID: 0, Text: textPermission, Format: FormatPlain, Urgent: true,
+		Silent: false, ReplyTo: 0, Rows: nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.process(t.Context())
+
+	err = queue.Revise(receipt, Revision{
+		Text: strings.Repeat("word ", 2000), Rows: nil, Format: FormatMarkdown,
+	})
+
+	queue.process(t.Context())
+
+	if !errors.Is(err, errRevisionTooLong) || len(sent.calls) != 1 {
+		t.Fatalf("error = %v, calls = %d, want no edit", err, len(sent.calls))
 	}
 }
 
@@ -824,7 +852,7 @@ func TestQueueReportsAnErrorAndSkipsTheEditOfAMessageThatWasNotSent(t *testing.T
 		t.Fatal(err)
 	}
 
-	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil})
+	err = queue.Revise(receipt, Revision{Text: textDecided, Rows: nil, Format: FormatPlain})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1034,7 +1062,7 @@ func TestQueueSendsAnUrgentEditWithButtonsBeforeAWaitingProgressChange(t *testin
 
 	rows := [][]Button{{{Text: "Blue", Data: "q:1:0:1"}}}
 
-	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows})
+	err = queue.Revise(receipt, Revision{Text: "next", Rows: rows, Format: FormatPlain})
 	if err != nil {
 		t.Fatal(err)
 	}

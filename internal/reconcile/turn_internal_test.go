@@ -44,7 +44,7 @@ func TestProgressTimeCountsFromTheStartOfTheTurnNotFromTheFirstStep(t *testing.T
 			VoiceAnswers: false, ReadableTitles: false,
 		},
 		Home: "", Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, SettingsFiles: absentSettingsFiles{}, AssistantFolder: "",
 		SpeechEngine: nil,

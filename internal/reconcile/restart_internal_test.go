@@ -106,7 +106,8 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 						ID: sessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: true,
-						Desk: test.desk, ConversationID: "", WorkFolder: "", OwnerNamed: false,
+						Desk: test.desk, ConversationID: "", StartID: "", FreshConversation: false,
+						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -118,7 +119,8 @@ func TestCommandsAndEmptyMessagesInAnEndedTopicAreAnswered(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease:  nil,
@@ -259,7 +261,9 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 						ID: sessionID, Folder: filepath.Join(t.TempDir(), test.subfolder),
 						ChatID: deskChat, ThreadID: deskThread, TopicName: endedTopicName,
 						Status: store.StatusEnded, StartedAt: ended, EndedAt: ended, ProcessID: 0,
-						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "", WorkFolder: "",
+						ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
+						StartID: "", FreshConversation: false,
+						WorkFolder: "",
 						OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
@@ -272,7 +276,8 @@ func TestStartThatItsSurroundingsRefuseLeavesTheEndedSessionEnded(t *testing.T) 
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: home, Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease:  nil,
@@ -362,6 +367,7 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 				ID: sessionID, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: true, Desk: false, ConversationID: "",
+				StartID: "", FreshConversation: false,
 				WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
@@ -373,7 +379,8 @@ func TestMessageInTheTopicOfAnEndedSessionOfTgcStartsItAgain(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -476,7 +483,8 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 				ID: deskKey, Folder: folder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended, EndedAt: ended,
 				ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-				ConversationID: conversationID, WorkFolder: "", OwnerNamed: false,
+				ConversationID: conversationID, StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -487,7 +495,8 @@ func TestMessageInTheTopicOfAnEndedDeskSessionStartsItUnderTgc(t *testing.T) {
 			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 		},
 		Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-		DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskSessions: nil, DeskCommands: nil,
+		DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -648,7 +657,8 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 						ID: deskKey, Folder: project, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: endedTopicName, Status: store.StatusEnded, StartedAt: ended,
 						EndedAt: ended, ProcessID: 0, ProgressMessageID: 0, Prompted: false, Desk: true,
-						ConversationID: conversationID, WorkFolder: workFolder, OwnerNamed: false,
+						ConversationID: conversationID, StartID: "", FreshConversation: false,
+						WorkFolder: workFolder, OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -660,7 +670,8 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 					OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
 				},
 				Home: t.TempDir(), Out: io.Discard, DeskEvents: nil, DeskAlive: deskAlways,
-				DeskSessions: nil, DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
+				DeskSessions: nil, DeskCommands: nil,
+				DeskHandOver: nil, DeskAllow: nil, DeskRefuse: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				DeskRelease:  nil,
@@ -707,5 +718,101 @@ func TestEndedDeskSessionStartsInTheFolderWhereItRan(t *testing.T) {
 				t.Fatalf("answer = %q, want the folder-gone answer for %s", answer.text(), workFolder)
 			}
 		})
+	}
+}
+
+func TestInAnEndedTopicTheCommandListStartsNothingAndADoubleSlashNameRuns(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeTelegram{
+		server: nil, mutex: sync.Mutex{}, calls: nil, nextMessage: 100, nextThread: 500,
+	}
+	fake.server = httptest.NewServer(fake)
+
+	t.Cleanup(fake.server.Close)
+
+	account := &fakeAccount{
+		mutex: sync.Mutex{}, created: 0, addFails: 0, added: 0, linked: 0, lastTitle: "",
+		posts: nil, failOnPost: 0,
+	}
+	current := newLoop(Options{
+		DeskArchived: nil,
+		DeskAnswer:   nil, DeskApprove: nil, DeskRevise: nil,
+		Bot: bot.New(fake.server.URL, "123:tok", ownerChatID, nil), Account: account,
+		SaveState: func(store.State) error { return nil },
+		Settings: store.Settings{
+			Folders: 10, KeepDays: 14, KeepForever: false,
+			OpensDesktopApp: false, ReadableTitles: false, VoiceAnswers: false,
+		},
+		Home: "", Out: io.Discard, DeskEvents: nil, DeskSessions: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil, FileRequests: nil,
+		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
+		SpeechEngine: nil,
+		DeskAlive:    deskAlways, DeskHandOver: nil, DeskCommands: nil,
+		State: store.State{
+			ArchivesSince: time.Time{},
+			Version:       0, OwnerID: ownerChatID, BotUserName: botUserName, CommunityChannelID: 9,
+			CommunityAccessHash: 0, Group: store.Group{ChannelID: 0, AccessHash: 0, BotAdded: false},
+			MainLinked: false, Projects: map[string]store.Project{deskFolder: {
+				Group: store.Group{ChannelID: 701, AccessHash: 0, BotAdded: true}, Linked: true,
+			}}, Sessions: []store.Session{{
+				ID: listedSessionID, Folder: t.TempDir(), ChatID: deskChat, ThreadID: deskThread,
+				TopicName: deskName, Status: store.StatusEnded, StartedAt: time.Now(),
+				EndedAt: time.Now(), ProcessID: 0, ProgressMessageID: 0, Prompted: true,
+				Desk: false, ConversationID: "", StartID: "", FreshConversation: false,
+				WorkFolder: "", OwnerNamed: false,
+				StatusLine: store.StatusLine{
+					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
+					Mode: "", Branch: "",
+				},
+			}},
+		},
+	})
+
+	current.openQueue()
+
+	runCtx, stop := context.WithCancel(context.Background())
+
+	var running sync.WaitGroup
+
+	running.Go(func() { current.sends.Run(runCtx) })
+
+	t.Cleanup(func() {
+		stop()
+		running.Wait()
+	})
+
+	continuer := &fakeContinuer{mutex: sync.Mutex{}, calls: nil, err: nil, session: nil}
+	current.startContinued = continuer.start
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 11, ChatID: deskChat, ThreadID: deskThread, Text: commandsText, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+	})
+
+	fake.waitFor(t, methodSendMessage, func(call telegramCall) bool {
+		return call.text() == noticeOpen+commandsNeedRunning+noticeClose
+	})
+
+	if len(continuer.started()) != 0 || len(current.live) != 0 {
+		t.Fatalf("calls = %+v, want no session", continuer.started())
+	}
+
+	session := &fakeSession{
+		mutex: sync.Mutex{}, id: listedSessionID, pid: 0, events: make(chan owned.Event),
+		closed: sync.Once{}, sent: nil, stops: 0, order: nil, titleErr: nil, sendErr: nil,
+		status: nil,
+	}
+	continuer.session = session
+
+	t.Cleanup(session.Stop)
+
+	current.handleMessage(t.Context(), bot.Message{
+		ID: 12, ChatID: deskChat, ThreadID: deskThread, Text: escapedList, Caption: "",
+		AlbumID: "", Attachments: nil, TopicMessage: false, TopicName: "",
+	})
+
+	if got := session.texts(); !slices.Equal(got, []string{listCommand}) {
+		t.Fatalf("sent = %q, want the command of the session", got)
 	}
 }

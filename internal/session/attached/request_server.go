@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,7 +16,9 @@ const (
 	nextRoute      = "POST /next"
 	resultRoute    = "POST /result"
 	sendFileRoute  = "POST /send-file"
+	commandsRoute  = "POST /commands"
 	maxRequestBody = 1 << 16
+	maxCommandBody = 1 << 22
 	headerWait     = 5 * time.Second
 )
 
@@ -43,14 +46,40 @@ type nextRequest struct {
 }
 
 type nextAnswer struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	ID      string `json:"id"`
+	Text    string `json:"text"`
+	Command string `json:"command,omitempty"`
+	Args    string `json:"args,omitempty"`
 }
 
 type resultRequest struct {
-	Session string `json:"session"`
-	ID      string `json:"id"`
-	Entered bool   `json:"entered"`
+	Session    string   `json:"session"`
+	ID         string   `json:"id"`
+	Entered    bool     `json:"entered"`
+	Text       string   `json:"text"`
+	Context    []string `json:"context"`
+	Unknown    bool     `json:"unknown"`
+	SessionNow string   `json:"sessionNow"`
+}
+
+func (r resultRequest) result() CommandResult {
+	text := r.Text
+	if text == "" {
+		var shown []string
+
+		for _, entry := range r.Context {
+			if !strings.HasPrefix(entry, "<") {
+				shown = append(shown, entry)
+			}
+		}
+
+		text = strings.Join(shown, "\n")
+	}
+
+	return CommandResult{
+		Entered: r.Entered, Refusal: "", Text: text, SessionID: r.SessionNow, Key: "", Fresh: false,
+		unknown: r.Unknown,
+	}
 }
 
 func (d *Driver) requestHandler(
@@ -75,20 +104,24 @@ func (d *Driver) requestHandler(
 			return
 		}
 
-		writeAnswer(writer, nextAnswer{ID: prompt.id, Text: prompt.text})
+		writeAnswer(writer, nextAnswer{
+			ID: prompt.id, Text: prompt.text, Command: prompt.command, Args: prompt.args,
+		})
 	})
 
 	mux.HandleFunc(resultRoute, func(writer http.ResponseWriter, request *http.Request) {
 		var body resultRequest
-		if !decodeBody(writer, request, &body) {
+		if !decodeLimited(writer, request, maxCommandBody, &body) {
 			http.Error(writer, "bad request", http.StatusBadRequest)
 
 			return
 		}
 
-		d.prompts.report(body.Session, body.ID, body.Entered)
+		d.prompts.finish(body.Session, body.ID, body.result())
 		writer.WriteHeader(http.StatusNoContent)
 	})
+
+	mux.Handle(commandsRoute, d.commandsHandler(lifetime))
 
 	mux.HandleFunc(sendFileRoute, func(writer http.ResponseWriter, request *http.Request) {
 		var body sendFileRequest
@@ -147,7 +180,13 @@ func awaitFileAnswer(
 }
 
 func decodeBody(writer http.ResponseWriter, request *http.Request, target any) bool {
-	err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, maxRequestBody)).Decode(target)
+	return decodeLimited(writer, request, maxRequestBody, target)
+}
+
+func decodeLimited(
+	writer http.ResponseWriter, request *http.Request, limit int64, target any,
+) bool {
+	err := json.NewDecoder(http.MaxBytesReader(writer, request.Body, limit)).Decode(target)
 
 	return err == nil
 }

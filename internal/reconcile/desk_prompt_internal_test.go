@@ -99,8 +99,8 @@ func TestDeskMessageGoesOnlyToTheSessionOfItsTopic(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -231,8 +231,8 @@ func TestDeskMessageThatDoesNotRunGetsItsAnswer(t *testing.T) {
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-				DeskHandOver: port.offer,
-				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskCommands: nil, DeskHandOver: port.offer,
+				DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				SpeechEngine: nil,
@@ -320,8 +320,8 @@ func TestDeskMessageToAnIdleSessionGetsNoWaitingReaction(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -437,8 +437,8 @@ func TestDeskMessageThatWaitsGetsTheWaitingReactionAndNoNote(t *testing.T) {
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-				DeskHandOver: port.offer,
-				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskCommands: nil, DeskHandOver: port.offer,
+				DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				SpeechEngine: nil,
@@ -553,8 +553,8 @@ func TestDeskPromptOfAHandedMessageOpensTheTurnWithoutAPostAndTheNextOneIsPosted
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -666,8 +666,8 @@ func TestDeskStopDropsAHandedTextWhoseEchoNeverCame(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -769,8 +769,8 @@ func TestDeskMessageWithoutAHandOverPortIsAnsweredAsNotReached(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: nil,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: nil,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -852,8 +852,8 @@ func TestDeskMessageThatFailsToEnterIsAnsweredAndNotKeptForTheEcho(t *testing.T)
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -957,8 +957,8 @@ func TestMessageToAnEndedDeskSessionWhoseFolderIsGoneStaysEnded(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -1036,7 +1036,7 @@ func TestEnteredReportBeforeTheStopOfThePreviousTurnKeepsTheHandedText(t *testin
 
 	desk.handed = []handedText{{
 		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
-		origin: speechOrigin{spoken: false, language: ""},
+		origin: speechOrigin{spoken: false, language: ""}, command: false,
 	}}
 
 	desk.markEntered(phoneText, 0)
@@ -1061,7 +1061,7 @@ func TestDeskPromptWithTheTextOfAWaitingPhoneMessageIsNotTakenAsItsEcho(t *testi
 
 	desk.handed = []handedText{{
 		text: phoneText, messageID: 0, marked: false, entered: false, forgetAtTurn: 0,
-		origin: speechOrigin{spoken: false, language: ""},
+		origin: speechOrigin{spoken: false, language: ""}, command: false,
 	}}
 
 	if desk.echoIndex(phoneText) >= 0 {
@@ -1134,7 +1134,8 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 						ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 						TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 						EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-						Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+						Desk: true, ConversationID: "s1", StartID: "", FreshConversation: false,
+						WorkFolder: "", OwnerNamed: false,
 						StatusLine: store.StatusLine{
 							MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "",
 							Mode: "", Branch: "",
@@ -1147,8 +1148,8 @@ func TestDeskMessageAfterTheEndOfATurnGetsNoWaitingReactionAndNoSecondPost(t *te
 				},
 				Home: "",
 				Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-				DeskHandOver: port.offer,
-				DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+				DeskCommands: nil, DeskHandOver: port.offer,
+				DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 				FileRequests:  nil,
 				OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 				SpeechEngine: nil,
@@ -1283,7 +1284,8 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-				Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+				Desk: true, ConversationID: "s1", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1295,8 +1297,8 @@ func TestDeskSessionThatShowedIdleAfterATurnCountsAsBusyAgain(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -1388,7 +1390,8 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 				ID: deskKey, Folder: deskFolder, ChatID: deskChat, ThreadID: deskThread,
 				TopicName: deskName, Status: store.StatusOpen, StartedAt: time.Now(),
 				EndedAt: time.Time{}, ProcessID: 4242, ProgressMessageID: 0, Prompted: false,
-				Desk: true, ConversationID: "s1", WorkFolder: "", OwnerNamed: false,
+				Desk: true, ConversationID: "s1", StartID: "",
+				FreshConversation: false, WorkFolder: "", OwnerNamed: false,
 				StatusLine: store.StatusLine{
 					MessageID: 0, PinRequested: false, ShownText: "", Model: "", Effort: "", Mode: "", Branch: "",
 				},
@@ -1400,8 +1403,8 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 		},
 		Home: "",
 		Out:  io.Discard, DeskEvents: nil, DeskAlive: deskAlways, DeskSessions: nil,
-		DeskHandOver: port.offer,
-		DeskAllow:    nil, DeskRefuse: nil, DeskRelease: nil,
+		DeskCommands: nil, DeskHandOver: port.offer,
+		DeskAllow: nil, DeskRefuse: nil, DeskRelease: nil,
 		FileRequests:  nil,
 		OwnerMessages: nil, AssistantFolder: "", SettingsFiles: absentSettingsFiles{},
 		SpeechEngine: nil,
@@ -1461,5 +1464,30 @@ func TestDeskTurnThatContinuesAfterItsAnswerShowsTheNextAnswer(t *testing.T) {
 
 	if !answered {
 		t.Fatalf("messages = %+v, want the second answer", fake.all(methodSendMessage))
+	}
+}
+
+func TestThePromptOfACommandTakesTheHandedCommandWithItsExactText(t *testing.T) {
+	t.Parallel()
+
+	desk := &deskSession{
+		key: deskKey, topic: topicKey{chatID: 0, threadID: 0}, seenName: "", waiting: false,
+		busy: true, ignoresListedBusy: false, placeholder: false, changed: time.Time{},
+		turn: nil, turns: 0, handed: []handedText{
+			{
+				text: "/deploy a", messageID: 1, marked: false, entered: false, forgetAtTurn: 0,
+				origin: speechOrigin{spoken: false, language: ""}, command: true,
+			},
+			{
+				text: "/deploy b", messageID: 2, marked: false, entered: false, forgetAtTurn: 0,
+				origin: speechOrigin{spoken: false, language: ""}, command: true,
+			},
+		},
+	}
+
+	index := desk.echoIndex("/deploy b")
+
+	if index != 1 {
+		t.Fatalf("index = %d, want the second entry", index)
 	}
 }

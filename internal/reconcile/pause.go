@@ -57,7 +57,7 @@ func (l *loop) recoverSessions(ctx context.Context) {
 		}
 
 		if found.ProcessID != 0 {
-			owned.StopLeftover(ctx, found.ProcessID, found.ID)
+			owned.StopLeftover(ctx, found.ProcessID, found.ProcessSessionID())
 		}
 
 		if found.ProgressMessageID != 0 {
@@ -123,6 +123,8 @@ func (l *loop) finishProbe(id string, chatID int64, err error) {
 func (l *loop) continueSession(
 	ctx context.Context, paused store.Session, messageID int64, prompt sessionPrompt,
 ) {
+	paused = l.withConfirmedConversation(paused)
+
 	topic := topicKey{chatID: paused.ChatID, threadID: paused.ThreadID}
 
 	live := l.openContinued(
